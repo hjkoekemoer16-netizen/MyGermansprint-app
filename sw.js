@@ -1,8 +1,8 @@
 /* =====================================================================
    TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v10.0.0 (Selected-Card Move to Now, Anchored Catch Back & Chain Shift)
+   Version: v12.0.0 (Coalesced Refresh, Non-Blocking SW & Telemetry)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v10';
+const CACHE_NAME = 'telc-sprint-pwa-v12';
 const APP_SHELL = [
   './',
   './index.html',
@@ -86,29 +86,38 @@ self.addEventListener('fetch', (event) => {
           (await cache.match(req)) ||
           (await cache.match('./'));
 
-        const networkUpdate = fetch(req, { cache: 'no-cache' })
-          .then(async (netRes) => {
-            if (netRes && netRes.status === 200) {
-              const netClone = netRes.clone();
-              const prevLen = cached ? (cached.headers.get('content-length') || '') : '';
-              const nextLen = netRes.headers.get('content-length') || '';
-              await cache.put('./index.html', netClone);
-              if (cached && prevLen !== nextLen) {
-                const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-                for (const c of clients) {
-                  c.postMessage({ type: 'APP_UPDATED' });
+        const scheduleBackgroundUpdate = () => {
+          setTimeout(() => {
+            fetch(req, { cache: 'no-cache' })
+              .then(async (netRes) => {
+                if (netRes && netRes.status === 200) {
+                  const netClone = netRes.clone();
+                  const prevLen = cached ? (cached.headers.get('content-length') || '') : '';
+                  const prevEtag = cached ? (cached.headers.get('etag') || '') : '';
+                  const nextLen = netRes.headers.get('content-length') || '';
+                  const nextEtag = netRes.headers.get('etag') || '';
+                  await cache.put('./index.html', netClone);
+                  const changed = (prevLen && nextLen && prevLen !== nextLen) || (prevEtag && nextEtag && prevEtag !== nextEtag);
+                  if (cached && changed) {
+                    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+                    for (const c of clients) {
+                      c.postMessage({ type: 'APP_UPDATED' });
+                    }
+                  }
                 }
-              }
-            }
-            return netRes;
-          })
-          .catch(() => cached);
+              })
+              .catch(() => {});
+          }, 1800);
+        };
 
         if (cached) {
-          event.waitUntil(networkUpdate);
+          event.waitUntil(new Promise((resolve) => {
+            scheduleBackgroundUpdate();
+            resolve();
+          }));
           return cached;
         }
-        return networkUpdate;
+        return fetch(req, { cache: 'no-cache' });
       })
     );
     return;
