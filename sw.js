@@ -1,8 +1,8 @@
 /* =====================================================================
    TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v5.0.0
+   Version: v7.0.0
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v5';
+const CACHE_NAME = 'telc-sprint-pwa-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -48,6 +48,27 @@ self.addEventListener('message', (event) => {
   }
 });
 
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './index.html';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if (event.notification && event.notification.data && event.notification.data.tab && 'postMessage' in client) {
+            client.postMessage({ type: 'NAV_TAB', tab: event.notification.data.tab });
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -59,8 +80,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  /* Strictly bypass live Gemini API requests so personal AI calls never cache */
-  if (url.hostname.includes('generativelanguage.googleapis.com')) {
+  /* Strictly bypass live Gemini & GitHub Sync API requests so they never cache */
+  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com')) {
     return;
   }
 

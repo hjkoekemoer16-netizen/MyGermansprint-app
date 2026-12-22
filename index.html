@@ -13,7 +13,7 @@
   <link rel="manifest" id="pwa-manifest-link" href="./manifest.webmanifest" />
   <link rel="icon" id="pwa-favicon-link" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" id="pwa-apple-icon-link" sizes="180x180" href="./icon-180.png" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=_OrsOaPHrpNvNEyWEAMVlEes7GptwXkV_Hg2hZGjpjLBfSpEBkb9RXKy3IiAFDRGZsJMJt7Fi1mxz1CgIRY8L6R2DniqfEO6baSgo0KQRlZFp667hYFjwlM0A0U_bg4d1lIT7Sa4nJMunkGBxcp0mBvPz38KiczQYetsoUiLLClrmPsyUysNW0tKZWfiksv_-te5_YSx-cavBU9wrg2RR-c9zp_vc4U_9wdYZmFr3zdOK21_Wity3H36lCjWSc8UM9VT2k_uExQiB9arDR2OZgPpmVHzNYZg3hTKGEB2LFHvs5esG3JvE8oe07ByoXH07rKOPMhwJyRRDfCPdQj7qwkfcKYZ8u1tNGadJiJbPbu4A3leWji_UCvsauYXlFIp" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://gc.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pCaU5HTTRZamRsWkRsbE5UazFObVV5TURBd05qWXpNemxoTWpjME9EVXlaakE0WW1KbU1qSmhPV0V3TjJJd05qSVNDeElIRVByemlaNmNCUmdCJmZpbGVuYW1lPVRFTEMlMjBHZW5lcmFsJTIwU3ByaW50JTIwJTI2JTIwTGlmZSUyMENvbW1hbmQlMjBDZW50ZXItdjcuaHRtbCZvcGk9MTAzMTM1MDUw"/><script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* Semantic Design Tokens & Compact Reusable Classes (Pass 1 Micro-Kernel) */
     :root { color-scheme: light; }
@@ -108,12 +108,14 @@
       flex-shrink: 0;
     }
     html[data-device="phone"] #btn-hdr-chime,
+    html[data-device="phone"] #btn-hdr-sync,
     html[data-device="phone"] #btn-hdr-install,
     html[data-device="phone"] #btn-hdr-device,
     html[data-device="phone"] #btn-hdr-settings {
       padding: 0.42rem 0.5rem !important;
       flex-shrink: 0;
     }
+    html[data-device="phone"] #hdr-sync-lbl,
     html[data-device="phone"] #hdr-install-lbl {
       display: none !important;
     }
@@ -315,6 +317,7 @@
           <button id="btn-hdr-install" type="button" data-act="open-install-modal" class="px-2.5 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 text-xs font-extrabold transition flex items-center gap-1.5" title="Install App on Phone or Computer">
             <span>📲</span><span id="hdr-install-lbl">Install</span><span id="hdr-install-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
           </button>
+          <button id="btn-hdr-sync" type="button" data-act="hdr-sync-click" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition flex items-center gap-1.5" title="Cloud Sync (Private GitHub Repo)"><span id="hdr-sync-ico">☁️</span><span id="hdr-sync-lbl">Sync</span><span id="hdr-sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span></button>
           <button id="btn-hdr-device" type="button" data-act="cycle-device-mode" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition" title="Switch Auto / Phone / Computer Layout">💻 Auto</button>
           <button id="btn-hdr-settings" type="button" data-act="toggle-settings" class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold transition flex items-center gap-1.5" title="Settings &amp; AI">
             <span>⚙️</span><span id="hdr-settings-lbl">Settings</span><span id="hdr-ai-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -4727,7 +4730,7 @@ ar6|Word Order|Rule 6 • Brief Closing|Start with "Deshalb" (Pos 1): ich bitte 
     if (!TELC) return;
     var esc = TELC.kit.esc;
 
-    var SW_SOURCE = "/* =====================================================================\n   TELC General Sprint & Life Command Center \u2014 Offline-First Service Worker\n   Version: v5.0.0\n   ===================================================================== */\nconst CACHE_NAME = 'telc-sprint-pwa-v5';\nconst APP_SHELL = [\n  './',\n  './index.html',\n  './manifest.webmanifest',\n  './icon-180.png',\n  './icon-192.png',\n  './icon-512.png'\n];\nconst RUNTIME_CDN_HOSTS = ['cdn.tailwindcss.com'];\n\nself.addEventListener('install', (event) => {\n  event.waitUntil(\n    caches.open(CACHE_NAME).then(async (cache) => {\n      for (const asset of APP_SHELL) {\n        try {\n          await cache.add(new Request(asset, { cache: 'reload' }));\n        } catch (err) {\n          /* Ignore optional missing asset during single-file testing */\n        }\n      }\n      try {\n        const twReq = new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' });\n        const twRes = await fetch(twReq);\n        if (twRes) await cache.put('https://cdn.tailwindcss.com', twRes);\n      } catch (err) {}\n    }).then(() => self.skipWaiting())\n  );\n});\n\nself.addEventListener('activate', (event) => {\n  event.waitUntil(\n    caches.keys().then((keys) =>\n      Promise.all(\n        keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : Promise.resolve()))\n      )\n    ).then(() => self.clients.claim())\n  );\n});\n\nself.addEventListener('message', (event) => {\n  if (event.data && event.data.type === 'SKIP_WAITING') {\n    self.skipWaiting();\n  }\n});\n\nself.addEventListener('fetch', (event) => {\n  const req = event.request;\n  if (req.method !== 'GET') return;\n\n  let url;\n  try {\n    url = new URL(req.url);\n  } catch (e) {\n    return;\n  }\n\n  /* Strictly bypass live Gemini API requests so personal AI calls never cache */\n  if (url.hostname.includes('generativelanguage.googleapis.com')) {\n    return;\n  }\n\n  /* Navigation requests: Network-first with instant offline cached shell fallback */\n  if (req.mode === 'navigate') {\n    event.respondWith(\n      fetch(req)\n        .then((res) => {\n          const copy = res.clone();\n          caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));\n          return res;\n        })\n        .catch(async () => {\n          const cache = await caches.open(CACHE_NAME);\n          return (\n            (await cache.match(req)) ||\n            (await cache.match('./index.html')) ||\n            (await cache.match('./'))\n          );\n        })\n    );\n    return;\n  }\n\n  /* Same-origin assets & Tailwind CDN: Cache-first with background refresh */\n  if (url.origin === self.location.origin || RUNTIME_CDN_HOSTS.includes(url.hostname)) {\n    event.respondWith(\n      caches.open(CACHE_NAME).then(async (cache) => {\n        const cached = await cache.match(req) || (RUNTIME_CDN_HOSTS.includes(url.hostname) ? await cache.match('https://cdn.tailwindcss.com') : null);\n        const fetchPromise = fetch(req)\n          .then((netRes) => {\n            if (netRes && (netRes.status === 200 || netRes.type === 'opaque')) {\n              cache.put(req, netRes.clone());\n            }\n            return netRes;\n          })\n          .catch(() => cached);\n        return cached || fetchPromise;\n      })\n    );\n  }\n});\n";
+    var SW_SOURCE = "/* =====================================================================\n   TELC General Sprint & Life Command Center \u2014 Offline-First Service Worker\n   Version: v7.0.0\n   ===================================================================== */\nconst CACHE_NAME = 'telc-sprint-pwa-v7';\nconst APP_SHELL = [\n  './',\n  './index.html',\n  './manifest.webmanifest',\n  './icon-180.png',\n  './icon-192.png',\n  './icon-512.png'\n];\nconst RUNTIME_CDN_HOSTS = ['cdn.tailwindcss.com'];\n\nself.addEventListener('install', (event) => {\n  event.waitUntil(\n    caches.open(CACHE_NAME).then(async (cache) => {\n      for (const asset of APP_SHELL) {\n        try {\n          await cache.add(new Request(asset, { cache: 'reload' }));\n        } catch (err) {\n          /* Ignore optional missing asset during single-file testing */\n        }\n      }\n      try {\n        const twReq = new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' });\n        const twRes = await fetch(twReq);\n        if (twRes) await cache.put('https://cdn.tailwindcss.com', twRes);\n      } catch (err) {}\n    }).then(() => self.skipWaiting())\n  );\n});\n\nself.addEventListener('activate', (event) => {\n  event.waitUntil(\n    caches.keys().then((keys) =>\n      Promise.all(\n        keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : Promise.resolve()))\n      )\n    ).then(() => self.clients.claim())\n  );\n});\n\nself.addEventListener('message', (event) => {\n  if (event.data && event.data.type === 'SKIP_WAITING') {\n    self.skipWaiting();\n  }\n});\n\nself.addEventListener('notificationclick', (event) => {\n  event.notification.close();\n  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './index.html';\n  event.waitUntil(\n    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {\n      for (const client of clientList) {\n        if ('focus' in client) {\n          client.focus();\n          if (event.notification && event.notification.data && event.notification.data.tab && 'postMessage' in client) {\n            client.postMessage({ type: 'NAV_TAB', tab: event.notification.data.tab });\n          }\n          return;\n        }\n      }\n      if (self.clients.openWindow) {\n        return self.clients.openWindow(targetUrl);\n      }\n    })\n  );\n});\n\nself.addEventListener('fetch', (event) => {\n  const req = event.request;\n  if (req.method !== 'GET') return;\n\n  let url;\n  try {\n    url = new URL(req.url);\n  } catch (e) {\n    return;\n  }\n\n  /* Strictly bypass live Gemini & GitHub Sync API requests so they never cache */\n  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com')) {\n    return;\n  }\n\n  /* Navigation requests: Network-first with instant offline cached shell fallback */\n  if (req.mode === 'navigate') {\n    event.respondWith(\n      fetch(req)\n        .then((res) => {\n          const copy = res.clone();\n          caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));\n          return res;\n        })\n        .catch(async () => {\n          const cache = await caches.open(CACHE_NAME);\n          return (\n            (await cache.match(req)) ||\n            (await cache.match('./index.html')) ||\n            (await cache.match('./'))\n          );\n        })\n    );\n    return;\n  }\n\n  /* Same-origin assets & Tailwind CDN: Cache-first with background refresh */\n  if (url.origin === self.location.origin || RUNTIME_CDN_HOSTS.includes(url.hostname)) {\n    event.respondWith(\n      caches.open(CACHE_NAME).then(async (cache) => {\n        const cached = await cache.match(req) || (RUNTIME_CDN_HOSTS.includes(url.hostname) ? await cache.match('https://cdn.tailwindcss.com') : null);\n        const fetchPromise = fetch(req)\n          .then((netRes) => {\n            if (netRes && (netRes.status === 200 || netRes.type === 'opaque')) {\n              cache.put(req, netRes.clone());\n            }\n            return netRes;\n          })\n          .catch(() => cached);\n        return cached || fetchPromise;\n      })\n    );\n  }\n});\n";
     var MANIFEST_TEMPLATE = {
   "id": "./index.html",
   "name": "TELC General Sprint & Life Command Center",
@@ -5458,5 +5461,1194 @@ ar6|Word Order|Rule 6 • Brief Closing|Start with "Deshalb" (Pos 1): ich bitte 
     if (TELC.state.activeTab === 'settings') TELC.renderMain();
   })();
   </script>
+
+  <!-- =====================================================================
+       MODULE 8: CROSS-DEVICE CLOUD SYNC ENGINE (PRIVATE GITHUB REPOSITORY)
+       (Isolated Credentials Vault, UTF-8 Base64 Codec, Auto-Pull/Push,
+        Smart Non-Destructive Merge, 409 Conflict Banner & 1-Tap Pairing)
+       ===================================================================== -->
+  <script data-module="cloud-sync">
+  (function () {
+    'use strict';
+    var TELC = window.TELC;
+    if (!TELC) return;
+    var esc = TELC.kit.esc;
+
+    var SYNC_CFG_KEY = 'telc_cloud_sync_v1';
+    var AUTO_PUSH_DELAY_MS = 3000;
+    var PULL_THROTTLE_MS = 30000;
+
+    function suggestDeviceLabel() {
+      var isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      return isMob ? 'Phone' : 'PC';
+    }
+
+    function loadSyncCfg() {
+      var raw = null;
+      try { raw = window.localStorage ? window.localStorage.getItem(SYNC_CFG_KEY) : null; } catch (e) {}
+      var d = {};
+      if (raw) { try { d = JSON.parse(raw) || {}; } catch (e) {} }
+      return {
+        owner: String(d.owner || '').trim(),
+        repo: String(d.repo || 'telc-sprint-sync').trim(),
+        path: String(d.path || 'telc-state.json').trim(),
+        branch: String(d.branch || 'main').trim(),
+        token: String(d.token || '').trim(),
+        deviceName: String(d.deviceName || suggestDeviceLabel()).trim(),
+        autoSync: typeof d.autoSync === 'boolean' ? d.autoSync : true,
+        lastSha: String(d.lastSha || ''),
+        lastSyncAt: Number(d.lastSyncAt || 0),
+        lastPullAt: Number(d.lastPullAt || 0),
+        dirty: Boolean(d.dirty),
+        lastStatus: 'idle',
+        lastMessage: ''
+      };
+    }
+
+    function persistSyncCfg() {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(SYNC_CFG_KEY, JSON.stringify({
+            owner: sync.cfg.owner,
+            repo: sync.cfg.repo,
+            path: sync.cfg.path,
+            branch: sync.cfg.branch,
+            token: sync.cfg.token,
+            deviceName: sync.cfg.deviceName,
+            autoSync: sync.cfg.autoSync,
+            lastSha: sync.cfg.lastSha,
+            lastSyncAt: sync.cfg.lastSyncAt,
+            lastPullAt: sync.cfg.lastPullAt,
+            dirty: sync.cfg.dirty
+          }));
+        }
+      } catch (e) {}
+    }
+
+    var sync = TELC.sync = {
+      cfg: loadSyncCfg(),
+      busy: false,
+      pushTimer: null,
+      conflict: null, /* { remoteState, remoteSha, reason } */
+      showTokenPlain: false,
+      pairStatus: '',
+      isConfigured: function () {
+        var c = sync.cfg;
+        return Boolean(c.owner && c.repo && c.path && c.token);
+      }
+    };
+
+    /* UTF-8 Safe Base64 Helpers (supports German äöüß & emojis) */
+    function utf8ToBase64(str) {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      var clean = String(b64 || '').replace(/\s+/g, '');
+      var bin = atob(clean);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    /* Sanitize payload so credentials are NEVER uploaded to GitHub */
+    function buildCleanPayload() {
+      var copy = JSON.parse(JSON.stringify(TELC.state || {}));
+      copy.geminiKey = '';
+      if (!copy._syncMeta) copy._syncMeta = { updatedAt: Date.now(), deviceName: sync.cfg.deviceName, rev: 1 };
+      return copy;
+    }
+
+    /* Smart Non-Destructive Merge between Local State & Remote State */
+    function smartMergeStates(local, remote) {
+      var lMeta = (local && local._syncMeta) || { updatedAt: 0, rev: 0 };
+      var rMeta = (remote && remote._syncMeta) || { updatedAt: 0, rev: 0 };
+      var newerIsRemote = (rMeta.updatedAt || 0) >= (lMeta.updatedAt || 0);
+      var base = JSON.parse(JSON.stringify(newerIsRemote ? (remote || {}) : (local || {})));
+      var other = JSON.parse(JSON.stringify(newerIsRemote ? (local || {}) : (remote || {})));
+
+      /* 1. Union nested boolean maps (dayBlocksDone, dayHabits, familyChecks) */
+      ['dayBlocksDone', 'dayHabits', 'familyChecks'].forEach(function (k) {
+        var res = Object.assign({}, other[k] || {}, base[k] || {});
+        Object.keys(res).forEach(function (dayId) {
+          var m = {};
+          var oDay = (other[k] && other[k][dayId]) || {};
+          var bDay = (base[k] && base[k][dayId]) || {};
+          Object.keys(oDay).forEach(function (fk) { if (oDay[fk]) m[fk] = true; });
+          Object.keys(bDay).forEach(function (fk) { if (bDay[fk]) m[fk] = true; });
+          res[dayId] = m;
+        });
+        base[k] = res;
+      });
+
+      /* 2. Union flat boolean completion/mastery maps */
+      ['phaseChecks', 'mapDone', 'vocabMastered', 'verbMastered69', 'sbChalDone', 'sbLessonDone', 'drillDone'].forEach(function (k) {
+        var m = {};
+        var oMap = other[k] || {};
+        var bMap = base[k] || {};
+        Object.keys(oMap).forEach(function (fk) { if (oMap[fk]) m[fk] = true; });
+        Object.keys(bMap).forEach(function (fk) { if (bMap[fk]) m[fk] = true; });
+        base[k] = m;
+      });
+
+      /* 3. Take higher numeric counters */
+      ['sb70Count', 'sb40Count', 'storiesCount', 'smallTalkCount'].forEach(function (k) {
+        base[k] = Math.max(Number(local && local[k]) || 0, Number(remote && remote[k]) || 0);
+      });
+
+      /* 4. Deduplicate correctionsLog by normalized original::correctedPlain */
+      var norm = TELC.normAns || function (s) { return String(s || '').trim().toLowerCase(); };
+      var mergedLog = [];
+      var seen = {};
+      [].concat(base.correctionsLog || [], other.correctionsLog || []).forEach(function (item) {
+        if (!item) return;
+        var sig = norm(item.original || '') + '::' + norm(item.correctedPlain || '');
+        if (!seen[sig]) {
+          seen[sig] = item;
+          mergedLog.push(item);
+        } else {
+          seen[sig].repeatCount = Math.max(Number(seen[sig].repeatCount) || 1, Number(item.repeatCount) || 1);
+          seen[sig].mastered = Boolean(seen[sig].mastered || item.mastered);
+        }
+      });
+      base.correctionsLog = mergedLog;
+
+      /* 5. Never carry API keys inside state */
+      base.geminiKey = '';
+      base._syncMeta = {
+        updatedAt: Date.now(),
+        deviceName: sync.cfg.deviceName,
+        rev: Math.max(Number(lMeta.rev) || 0, Number(rMeta.rev) || 0) + 1
+      };
+      return base;
+    }
+
+    /* Update compact header sync button & dot */
+    function updateHeaderSyncUi() {
+      var ico = document.getElementById('hdr-sync-ico');
+      var lbl = document.getElementById('hdr-sync-lbl');
+      var dot = document.getElementById('hdr-sync-dot');
+      var btn = document.getElementById('btn-hdr-sync');
+      if (!btn) return;
+
+      if (!sync.isConfigured()) {
+        if (ico) ico.textContent = '☁️';
+        if (lbl) lbl.textContent = 'Sync';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        btn.title = 'Cloud Sync not connected — click to set up';
+      } else if (sync.conflict) {
+        if (ico) ico.textContent = '⚠️';
+        if (lbl) lbl.textContent = 'Conflict';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 pulse-dot';
+        btn.title = 'Sync conflict — open to Smart Merge';
+      } else if (sync.busy) {
+        if (ico) ico.textContent = '🔄';
+        if (lbl) lbl.textContent = 'Syncing…';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-indigo-400 pulse-dot';
+        btn.title = 'Syncing with private GitHub repo…';
+      } else if (sync.cfg.lastStatus === 'error') {
+        if (ico) ico.textContent = '⚠️';
+        if (lbl) lbl.textContent = 'Retry';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        btn.title = 'Last sync issue: ' + (sync.cfg.lastMessage || 'Check token & connection');
+      } else if (sync.cfg.dirty) {
+        if (ico) ico.textContent = '☁️';
+        if (lbl) lbl.textContent = 'Pending';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        btn.title = 'Unsynced local edits — will push shortly';
+      } else {
+        if (ico) ico.textContent = '☁️';
+        if (lbl) lbl.textContent = 'Synced';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        var ts = sync.cfg.lastSyncAt ? new Date(sync.cfg.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        btn.title = 'Synced with ' + sync.cfg.owner + '/' + sync.cfg.repo + (ts ? ' at ' + ts : '');
+      }
+    }
+
+    function apiEndpoint() {
+      var c = sync.cfg;
+      var encPath = c.path.split('/').map(encodeURIComponent).join('/');
+      return 'https://api.github.com/repos/' + encodeURIComponent(c.owner) + '/' + encodeURIComponent(c.repo) + '/contents/' + encPath;
+    }
+
+    function apiHeaders(extra) {
+      return Object.assign({
+        'Authorization': 'Bearer ' + sync.cfg.token,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      }, extra || {});
+    }
+
+    /* Pull remote JSON from GitHub REST API */
+    function pullRemote(opts) {
+      opts = opts || {};
+      if (!sync.isConfigured() || !navigator.onLine) return Promise.resolve({ skipped: true });
+      if (sync.busy) return Promise.resolve({ busy: true });
+
+      sync.busy = true;
+      updateHeaderSyncUi();
+      var url = apiEndpoint() + '?ref=' + encodeURIComponent(sync.cfg.branch || 'main') + '&_t=' + Date.now();
+
+      return fetch(url, { method: 'GET', headers: apiHeaders(), cache: 'no-store' })
+        .then(function (resp) {
+          if (resp.status === 404) {
+            /* File not created yet in private repo */
+            return { notFound: true };
+          }
+          if (!resp.ok) {
+            return resp.json().catch(function () { return {}; }).then(function (errData) {
+              throw new Error((errData && errData.message) || ('HTTP ' + resp.status));
+            });
+          }
+          return resp.json();
+        })
+        .then(function (data) {
+          sync.busy = false;
+          sync.cfg.lastPullAt = Date.now();
+
+          if (data && data.notFound) {
+            sync.cfg.lastSha = '';
+            sync.cfg.lastStatus = 'ok';
+            sync.cfg.lastMessage = 'Connected! Repo file not created yet — click "Force Push This Device" to create it.';
+            persistSyncCfg();
+            updateHeaderSyncUi();
+            return { notFound: true };
+          }
+
+          var remoteSha = data.sha || '';
+          var remoteState = JSON.parse(base64ToUtf8(data.content || ''));
+          var lMeta = (TELC.state && TELC.state._syncMeta) || { updatedAt: 0 };
+          var rMeta = (remoteState && remoteState._syncMeta) || { updatedAt: 0 };
+
+          if (opts.force) {
+            TELC.hydrateState(remoteState);
+            TELC.saveState(true, true /* skipSyncMark */);
+            sync.cfg.lastSha = remoteSha;
+            sync.cfg.lastSyncAt = Date.now();
+            sync.cfg.dirty = false;
+            sync.conflict = null;
+            sync.cfg.lastStatus = 'ok';
+            sync.cfg.lastMessage = 'Pulled latest cloud version from ' + (rMeta.deviceName || 'another device') + '.';
+            persistSyncCfg();
+            TELC.renderMain();
+            TELC.showToast('☁️ Cloud Pulled', sync.cfg.lastMessage, false);
+            return { pulled: true };
+          }
+
+          if (remoteSha && remoteSha === sync.cfg.lastSha) {
+            sync.cfg.lastStatus = 'ok';
+            sync.cfg.lastMessage = 'Up to date with cloud.';
+            persistSyncCfg();
+            updateHeaderSyncUi();
+            return { upToDate: true };
+          }
+
+          /* Remote changed! */
+          if (!sync.cfg.dirty) {
+            TELC.hydrateState(remoteState);
+            TELC.saveState(true, true /* skipSyncMark */);
+            sync.cfg.lastSha = remoteSha;
+            sync.cfg.lastSyncAt = Date.now();
+            sync.conflict = null;
+            sync.cfg.lastStatus = 'ok';
+            sync.cfg.lastMessage = 'Synced updates from ' + (rMeta.deviceName || 'another device') + '.';
+            persistSyncCfg();
+            TELC.renderMain();
+            if (!opts.silent) TELC.showToast('☁️ Synced from ' + (rMeta.deviceName || 'Cloud'), 'Your latest progress is now loaded.', false);
+            return { pulled: true };
+          }
+
+          /* Both local and remote changed -> surface Smart Merge conflict banner */
+          sync.conflict = {
+            remoteState: remoteState,
+            remoteSha: remoteSha,
+            reason: 'Both this device (' + sync.cfg.deviceName + ') and ' + (rMeta.deviceName || 'another device') + ' have unsynced edits.'
+          };
+          sync.cfg.lastStatus = 'conflict';
+          sync.cfg.lastMessage = sync.conflict.reason;
+          persistSyncCfg();
+          updateHeaderSyncUi();
+          TELC.renderMain();
+          TELC.showToast('⚠️ Sync Conflict', 'Tap "Smart Merge" at the top of the screen to combine both devices safely.', false);
+          return { conflict: true };
+        })
+        .catch(function (err) {
+          sync.busy = false;
+          sync.cfg.lastStatus = 'error';
+          sync.cfg.lastMessage = 'Pull failed: ' + (err && err.message ? err.message : String(err));
+          persistSyncCfg();
+          updateHeaderSyncUi();
+          if (!opts.silent) TELC.showToast('Sync Error', sync.cfg.lastMessage, false);
+          return { error: sync.cfg.lastMessage };
+        });
+    }
+
+    /* Push local JSON to GitHub REST API */
+    function pushLocal(opts) {
+      opts = opts || {};
+      if (!sync.isConfigured() || !navigator.onLine) return Promise.resolve({ skipped: true });
+      if (sync.busy) return Promise.resolve({ busy: true });
+
+      sync.busy = true;
+      updateHeaderSyncUi();
+
+      var payloadObj = buildCleanPayload();
+      payloadObj._syncMeta = {
+        updatedAt: Date.now(),
+        deviceName: sync.cfg.deviceName,
+        rev: (Number(payloadObj._syncMeta && payloadObj._syncMeta.rev) || 0) + 1
+      };
+      var jsonStr = JSON.stringify(payloadObj, null, 2);
+      var b64 = utf8ToBase64(jsonStr);
+
+      var body = {
+        message: 'TELC Sprint sync from ' + sync.cfg.deviceName,
+        content: b64,
+        branch: sync.cfg.branch || 'main'
+      };
+      if (sync.cfg.lastSha && !opts.ignoreSha) {
+        body.sha = sync.cfg.lastSha;
+      }
+
+      return fetch(apiEndpoint(), {
+        method: 'PUT',
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body)
+      }).then(function (resp) {
+        if (resp.status === 409) {
+          sync.busy = false;
+          if (!opts.retrying) {
+            return pullRemote({ silent: true });
+          }
+          throw new Error('Conflict (HTTP 409) — cloud file changed simultaneously.');
+        }
+        if (!resp.ok) {
+          return resp.json().catch(function () { return {}; }).then(function (errData) {
+            throw new Error((errData && errData.message) || ('HTTP ' + resp.status));
+          });
+        }
+        return resp.json();
+      }).then(function (data) {
+        if (!data || !data.content) return data;
+        sync.busy = false;
+        sync.cfg.lastSha = data.content.sha || sync.cfg.lastSha;
+        sync.cfg.lastSyncAt = Date.now();
+        sync.cfg.dirty = false;
+        sync.conflict = null;
+        sync.cfg.lastStatus = 'ok';
+        sync.cfg.lastMessage = 'Pushed to ' + sync.cfg.owner + '/' + sync.cfg.repo + ' at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+        TELC.state._syncMeta = payloadObj._syncMeta;
+        persistSyncCfg();
+        updateHeaderSyncUi();
+        if (!opts.silent) TELC.showToast('☁️ Cloud Saved', 'Progress synced to private GitHub repo.', false);
+        return { pushed: true };
+      }).catch(function (err) {
+        sync.busy = false;
+        sync.cfg.lastStatus = 'error';
+        sync.cfg.lastMessage = 'Push failed: ' + (err && err.message ? err.message : String(err));
+        persistSyncCfg();
+        updateHeaderSyncUi();
+        if (!opts.silent) TELC.showToast('Sync Error', sync.cfg.lastMessage, false);
+        return { error: sync.cfg.lastMessage };
+      });
+    }
+
+    function scheduleAutoPush() {
+      if (!sync.isConfigured() || !sync.cfg.autoSync || sync.conflict) return;
+      if (sync.pushTimer) clearTimeout(sync.pushTimer);
+      sync.pushTimer = setTimeout(function () {
+        sync.pushTimer = null;
+        if (navigator.onLine && sync.cfg.dirty && !sync.conflict) {
+          pushLocal({ silent: true });
+        }
+      }, AUTO_PUSH_DELAY_MS);
+    }
+
+    /* Hook TELC.saveState non-destructively */
+    var origSaveState = TELC.saveState;
+    TELC.saveState = function (immediate, skipSyncMark) {
+      if (!skipSyncMark) {
+        var prevRev = (TELC.state._syncMeta && Number(TELC.state._syncMeta.rev)) || 0;
+        TELC.state._syncMeta = {
+          updatedAt: Date.now(),
+          deviceName: sync.cfg.deviceName,
+          rev: prevRev + 1
+        };
+        sync.cfg.dirty = true;
+        persistSyncCfg();
+        updateHeaderSyncUi();
+        scheduleAutoPush();
+      }
+      return origSaveState.call(TELC, immediate);
+    };
+
+    /* Conflict Resolution Banner */
+    function renderConflictBanner() {
+      if (!sync.conflict) return '';
+      return '<div class="cd !p-3 !bg-amber-50 !border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs mb-3">' +
+        '<div><div class="font-extrabold text-amber-950">⚠️ Cloud Sync Conflict Detected</div>' +
+        '<div class="text-amber-900 mt-0.5">' + esc(sync.conflict.reason) + ' Choose how to resolve safely:</div></div>' +
+        '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+        '<button type="button" data-act="sync-merge" class="bp !bg-emerald-600 !py-1.5 !px-3">🔀 Smart Merge (Recommended)</button>' +
+        '<button type="button" data-act="sync-force-push" class="bg !py-1.5 !px-2.5">⬆️ Push This Device</button>' +
+        '<button type="button" data-act="sync-force-pull" class="bg !py-1.5 !px-2.5">⬇️ Pull Cloud</button>' +
+        '</div></div>';
+    }
+
+    var origCmdView = TELC.views.command;
+    var origStudyView = TELC.views.study;
+    TELC.views.command = function () { return renderConflictBanner() + origCmdView(); };
+    TELC.views.study = function () { return renderConflictBanner() + origStudyView(); };
+
+    /* Inject Cloud Sync Sub-Tab into Settings */
+    function renderSyncSettingsPanel() {
+      var c = sync.cfg;
+      var ok = sync.isConfigured();
+      var lastTs = c.lastSyncAt ? new Date(c.lastSyncAt).toLocaleString() : 'Never';
+      var statusBadge = ok
+        ? (sync.conflict
+            ? '<span class="tg bg-amber-100 text-amber-900 border border-amber-300">⚠️ Conflict Needs Merge</span>'
+            : (c.lastStatus === 'error'
+                ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">✗ Error</span>'
+                : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Connected • ' + esc(c.owner + '/' + c.repo) + '</span>'))
+        : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">○ Not Configured</span>';
+
+      return '<div class="cd space-y-4">' +
+        renderConflictBanner() +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' + statusBadge +
+            '<span class="tg bg-indigo-50 text-indigo-900 border border-indigo-200">Device: ' + esc(c.deviceName) + '</span>' +
+          '</div>' +
+          '<span class="text-[11px] font-bold text-slate-500">Last Sync: <strong class="text-slate-800">' + esc(lastTs) + '</strong></span>' +
+        '</div>' +
+
+        '<div><h3 class="text-base font-extrabold text-slate-900">☁️ Cross-Device Cloud Sync (Private GitHub Repo)</h3>' +
+        '<p class="text-xs text-slate-500 mt-0.5">Automatically syncs all 27-day sprint logs, drills, corrections, vocab, verbs, faith notes, and family highlights between your phone and PC. Your GitHub token and personal Gemini API key stay isolated locally on each device and are never included in cloud payloads or backup exports.</p></div>' +
+
+        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">' +
+          '<div><label class="block font-extrabold text-slate-700 mb-1">GitHub Username</label><input id="sync-owner" type="text" value="' + esc(c.owner) + '" placeholder="e.g., maxweber" class="in font-mono" /></div>' +
+          '<div><label class="block font-extrabold text-slate-700 mb-1">Private Sync Repo</label><input id="sync-repo" type="text" value="' + esc(c.repo) + '" placeholder="telc-sprint-sync" class="in font-mono" /></div>' +
+          '<div><label class="block font-extrabold text-slate-700 mb-1">Data File</label><input id="sync-path" type="text" value="' + esc(c.path) + '" placeholder="telc-state.json" class="in font-mono" /></div>' +
+          '<div><label class="block font-extrabold text-slate-700 mb-1">Device Label</label><input id="sync-dev" type="text" value="' + esc(c.deviceName) + '" placeholder="Phone / PC" class="in" /></div>' +
+        '</div>' +
+
+        '<div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5 text-xs">' +
+          '<div class="lg:col-span-2"><label class="block font-extrabold text-slate-700 mb-1">Fine-Grained GitHub Token (Contents: Read &amp; write on private repo only)</label>' +
+            '<div class="flex gap-1.5">' +
+              '<input id="sync-token" type="' + (sync.showTokenPlain ? 'text' : 'password') + '" value="' + esc(c.token) + '" placeholder="github_pat_..." autocomplete="off" spellcheck="false" class="in font-mono" />' +
+              '<button type="button" data-act="sync-tog-tok" class="bg shrink-0">' + (sync.showTokenPlain ? 'Hide' : 'Show') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-end"><label class="flex items-center gap-2 sc w-full cursor-pointer !py-2">' +
+            '<input id="sync-auto" type="checkbox" ' + (c.autoSync ? 'checked' : '') + ' />' +
+            '<span class="font-bold text-slate-800">Auto-sync on edit &amp; app open</span>' +
+          '</label></div>' +
+        '</div>' +
+
+        '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            '<button type="button" data-act="sync-save-test" class="bp">💾 Save &amp; Test Connection</button>' +
+            '<button type="button" data-act="sync-now" class="bd">🔄 Sync Now</button>' +
+            '<button type="button" data-act="sync-force-push" class="bg">⬆️ Force Push This Device</button>' +
+            '<button type="button" data-act="sync-force-pull" class="bg">⬇️ Force Pull Cloud</button>' +
+          '</div>' +
+          '<button type="button" data-act="sync-disconnect" class="bg !text-rose-700">🗑️ Disconnect</button>' +
+        '</div>' +
+
+        (c.lastMessage ? '<div class="p-2.5 rounded-xl border text-xs font-semibold ' + (c.lastStatus === 'error' ? 'bg-rose-50 border-rose-300 text-rose-900' : c.lastStatus === 'conflict' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-emerald-50 border-emerald-300 text-emerald-950') + '">' + esc(c.lastMessage) + '</div>' : '') +
+
+        /* 1-Tap Device Pairing Code */
+        '<div class="sc space-y-2">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div><div class="text-xs font-extrabold text-slate-900">🔗 1-Tap Device Pairing Code (Phone &harr; PC)</div>' +
+            '<div class="text-[11px] text-slate-600">Copy this code from your primary device and paste it on your second device to pair in 5 seconds.</div></div>' +
+            '<button type="button" data-act="sync-copy-pair" class="bg !py-1.5 !px-3" ' + (!ok ? 'disabled style="opacity:.5"' : '') + '>📋 Copy Pairing Code</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap sm:flex-nowrap gap-1.5">' +
+            '<input id="sync-pair-in" type="text" placeholder="Paste pairing code from your other device..." class="in font-mono" />' +
+            '<button type="button" data-act="sync-apply-pair" class="bp shrink-0">Apply Code</button>' +
+          '</div>' +
+          (sync.pairStatus ? '<div class="text-[11px] font-bold text-indigo-800">' + esc(sync.pairStatus) + '</div>' : '') +
+        '</div>' +
+
+        '<div class="sc text-[11px] text-slate-600 space-y-1">' +
+          '<div class="font-extrabold text-slate-800">Quick Setup Checklist (1 Minute, Free):</div>' +
+          '<ol class="list-decimal pl-4 space-y-0.5">' +
+            '<li>On GitHub, create a new <strong>Private repository</strong> named <code>telc-sprint-sync</code> with <strong>Add README</strong> turned on.</li>' +
+            '<li>Go to GitHub <strong>Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Fine-grained tokens &rarr; Generate new token</strong>.</li>' +
+            '<li>Under <strong>Repository access</strong>, select <strong>Only select repositories</strong> &rarr; pick <code>telc-sprint-sync</code>.</li>' +
+            '<li>Under <strong>Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>, then generate and paste the token above.</li>' +
+          '</ol>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var prevSettingsFn = TELC.views.settings;
+    TELC.views.settings = function () {
+      var st = TELC.state;
+      var html = prevSettingsFn();
+      var isSyncSub = (st.settingsSubTab === 'sync');
+      var btnHtml = '<button type="button" data-act="set-sub" data-sub="sync" class="' + (isSyncSub ? 'bd' : 'bg') + '">☁️ Cloud Sync</button>';
+
+      /* Inject the Cloud Sync sub-tab button cleanly right next to Backup */
+      var marker = '💾 Backup, Cartridges &amp; Telemetry</button>';
+      if (html.indexOf(marker) !== -1) {
+        html = html.replace(marker, marker + btnHtml);
+      } else {
+        var altMarker = 'data-sub="backup"';
+        var pos = html.indexOf(altMarker);
+        if (pos !== -1) {
+          var endBtn = html.indexOf('</button>', pos);
+          if (endBtn !== -1) html = html.slice(0, endBtn + 9) + btnHtml + html.slice(endBtn + 9);
+        }
+      }
+
+      if (isSyncSub) {
+        /* Replace active panel body with Cloud Sync panel */
+        var panelMarkers = [
+          '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-3"><h3 class="text-sm font-extrabold">💾 Full JSON Backup',
+          '<div class="cd space-y-3.5"><div class="flex justify-between items-center">',
+          '<div class="cd space-y-3"><h3 class="text-base font-extrabold">🔔',
+          '<div class="cd space-y-3"><h3 class="text-base font-extrabold">🗓️'
+        ];
+        var cutIdx = -1;
+        for (var i = 0; i < panelMarkers.length; i++) {
+          var f = html.indexOf(panelMarkers[i]);
+          if (f !== -1) { cutIdx = f; break; }
+        }
+        if (cutIdx !== -1) {
+          html = html.slice(0, cutIdx) + renderSyncSettingsPanel() + '</div>';
+        } else {
+          html += renderSyncSettingsPanel();
+        }
+      }
+      return html;
+    };
+
+    function readSyncDom() {
+      var o = document.getElementById('sync-owner');
+      var r = document.getElementById('sync-repo');
+      var p = document.getElementById('sync-path');
+      var d = document.getElementById('sync-dev');
+      var t = document.getElementById('sync-token');
+      var a = document.getElementById('sync-auto');
+      if (o) sync.cfg.owner = o.value.trim();
+      if (r) sync.cfg.repo = r.value.trim() || 'telc-sprint-sync';
+      if (p) sync.cfg.path = p.value.trim() || 'telc-state.json';
+      if (d) sync.cfg.deviceName = d.value.trim() || suggestDeviceLabel();
+      if (t) sync.cfg.token = t.value.trim();
+      if (a) sync.cfg.autoSync = Boolean(a.checked);
+      persistSyncCfg();
+    }
+
+    /* Register Actions */
+    TELC.registerActions({
+      'hdr-sync-click': function () {
+        if (!sync.isConfigured()) {
+          if (TELC.state.activeTab !== 'settings') TELC.state.lastPrimaryTab = TELC.state.activeTab;
+          TELC.state.activeTab = 'settings';
+          TELC.state.settingsSubTab = 'sync';
+          TELC.saveState(true, true);
+          TELC.renderMain();
+          return;
+        }
+        if (sync.conflict) {
+          if (TELC.state.activeTab !== 'settings') TELC.state.lastPrimaryTab = TELC.state.activeTab;
+          TELC.state.activeTab = 'settings';
+          TELC.state.settingsSubTab = 'sync';
+          TELC.renderMain();
+          return;
+        }
+        if (sync.cfg.dirty) pushLocal({ silent: false });
+        else pullRemote({ silent: false });
+      },
+      'sync-tog-tok': function () {
+        readSyncDom();
+        sync.showTokenPlain = !sync.showTokenPlain;
+        TELC.renderMain();
+      },
+      'sync-save-test': function () {
+        readSyncDom();
+        if (!sync.isConfigured()) {
+          sync.cfg.lastStatus = 'error';
+          sync.cfg.lastMessage = 'Enter GitHub Username, Repo, Data File, and Fine-Grained Token first.';
+          TELC.renderMain();
+          return;
+        }
+        pullRemote({ silent: false }).then(function () { TELC.renderMain(); });
+      },
+      'sync-now': function () {
+        readSyncDom();
+        if (!sync.isConfigured()) { TELC.showToast('Sync Not Configured', 'Enter your private GitHub repo details first.', false); return; }
+        if (sync.cfg.dirty) pushLocal({ silent: false }).then(function () { TELC.renderMain(); });
+        else pullRemote({ silent: false }).then(function () { TELC.renderMain(); });
+      },
+      'sync-force-push': function () {
+        readSyncDom();
+        if (!sync.isConfigured()) { TELC.showToast('Sync Not Configured', 'Enter your private GitHub repo details first.', false); return; }
+        if (sync.conflict && sync.conflict.remoteSha) sync.cfg.lastSha = sync.conflict.remoteSha;
+        pushLocal({ silent: false }).then(function () { TELC.renderMain(); });
+      },
+      'sync-force-pull': function () {
+        readSyncDom();
+        if (!sync.isConfigured()) { TELC.showToast('Sync Not Configured', 'Enter your private GitHub repo details first.', false); return; }
+        pullRemote({ force: true, silent: false }).then(function () { TELC.renderMain(); });
+      },
+      'sync-merge': function () {
+        if (!sync.conflict) return;
+        var merged = smartMergeStates(TELC.state, sync.conflict.remoteState);
+        TELC.hydrateState(merged);
+        TELC.saveState(true, true);
+        sync.cfg.lastSha = sync.conflict.remoteSha || sync.cfg.lastSha;
+        sync.conflict = null;
+        pushLocal({ silent: false }).then(function () { TELC.renderMain(); });
+      },
+      'sync-disconnect': function () {
+        if (sync.pushTimer) { clearTimeout(sync.pushTimer); sync.pushTimer = null; }
+        sync.cfg.token = '';
+        sync.cfg.lastSha = '';
+        sync.cfg.dirty = false;
+        sync.conflict = null;
+        sync.cfg.lastStatus = 'idle';
+        sync.cfg.lastMessage = 'Disconnected from GitHub Sync. Local data remains safe on this device.';
+        persistSyncCfg();
+        updateHeaderSyncUi();
+        TELC.renderMain();
+      },
+      'sync-copy-pair': function () {
+        readSyncDom();
+        if (!sync.isConfigured()) return;
+        var code = utf8ToBase64(JSON.stringify({
+          owner: sync.cfg.owner,
+          repo: sync.cfg.repo,
+          path: sync.cfg.path,
+          branch: sync.cfg.branch,
+          token: sync.cfg.token
+        }));
+        TELC.copyTextSafe(code);
+        sync.pairStatus = '✓ Pairing code copied! Paste it into Cloud Sync on your other device.';
+        TELC.showToast('Pairing Code Copied', 'Paste into ⚙️ Settings → ☁️ Cloud Sync on your other device.', false);
+        TELC.renderMain();
+      },
+      'sync-apply-pair': function () {
+        var inp = document.getElementById('sync-pair-in');
+        var raw = inp ? inp.value.trim() : '';
+        if (!raw) return;
+        try {
+          var parsed = JSON.parse(base64ToUtf8(raw));
+          if (!parsed.owner || !parsed.repo || !parsed.token) throw new Error('Incomplete pairing code.');
+          sync.cfg.owner = parsed.owner;
+          sync.cfg.repo = parsed.repo;
+          sync.cfg.path = parsed.path || 'telc-state.json';
+          sync.cfg.branch = parsed.branch || 'main';
+          sync.cfg.token = parsed.token;
+          sync.cfg.lastSha = '';
+          sync.pairStatus = '✓ Paired! Pull or Smart Merge your cloud progress now.';
+          persistSyncCfg();
+          updateHeaderSyncUi();
+          pullRemote({ silent: false }).then(function () { TELC.renderMain(); });
+        } catch (e) {
+          sync.pairStatus = '✗ Invalid pairing code.';
+          TELC.renderMain();
+        }
+      }
+    });
+
+    /* Auto-pull on boot, visibility return, and reconnect */
+    document.addEventListener('visibilitychange', function () {
+      if (!sync.isConfigured()) return;
+      if (document.visibilityState === 'hidden') {
+        if (sync.cfg.dirty && navigator.onLine && !sync.conflict) pushLocal({ silent: true });
+      } else if (document.visibilityState === 'visible') {
+        var elapsed = Date.now() - (sync.cfg.lastPullAt || 0);
+        if (elapsed > PULL_THROTTLE_MS && navigator.onLine) {
+          pullRemote({ silent: true });
+        }
+      }
+    });
+
+    window.addEventListener('online', function () {
+      if (!sync.isConfigured()) return;
+      if (sync.cfg.dirty && !sync.conflict) pushLocal({ silent: true });
+      else pullRemote({ silent: true });
+    });
+
+    updateHeaderSyncUi();
+    if (sync.isConfigured() && navigator.onLine) {
+      setTimeout(function () { pullRemote({ silent: true }); }, 1200);
+    }
+  })();
+  </script>
+
+
+  <!-- =====================================================================
+       MODULE 9: RELIABLE NOTIFICATIONS & CUSTOM SCHEDULE BREAKS (v7)
+       (SW showNotification + Notification fallback, permission diagnostics,
+        block start/end alerts, alert history, & custom schedule breaks)
+       ===================================================================== -->
+  <script data-module="notifications-and-breaks">
+  (function () {
+    'use strict';
+    var TELC = window.TELC;
+    if (!TELC) return;
+    var esc = TELC.kit.esc;
+
+    TELC.registerDefaults({
+      dayCustomBreaks: {},
+      alertOnStart: true,
+      alertOnEnd: true
+    });
+
+    var notifState = TELC.notif = {
+      history: [],
+      lastDelivery: 'Not tested yet',
+      firedKeys: {},
+      breakComposerOpen: false,
+      breakDraft: { title: 'Reset Break', dur: 10, anchor: '', col: 'sky', pinned: false, afterBlockId: '' }
+    };
+
+    var BREAK_PRESETS = [
+      { label: '10m Reset', title: 'Mindset Reset Break', dur: 10, col: 'sky' },
+      { label: '15m Walk', title: 'Fresh-Air Walk', dur: 15, col: 'teal' },
+      { label: '20m Baby/Mom Break', title: 'Baby & Mom Relief Break', dur: 20, col: 'teal' },
+      { label: '5m Stretch', title: 'Desk & Posture Stretch', dur: 5, col: 'sky' }
+    ];
+
+    function recordHistory(title, sub, delivery) {
+      notifState.lastDelivery = delivery;
+      notifState.history.unshift({
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        title: title,
+        sub: sub,
+        delivery: delivery
+      });
+      if (notifState.history.length > 15) notifState.history.length = 15;
+    }
+
+    function getDetailedNotifStatus() {
+      var apiOk = ('Notification' in window) && typeof window.Notification !== 'undefined';
+      var swOk = ('serviceWorker' in navigator);
+      var perm = apiOk ? (window.Notification.permission || 'default') : 'unsupported';
+      var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      var standalone = Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true
+      );
+      var hint = '';
+      if (perm === 'granted') {
+        hint = swOk ? 'OS & PWA notifications enabled via Service Worker.' : 'OS notifications enabled.';
+      } else if (perm === 'denied') {
+        hint = 'Blocked in browser/OS settings. Enable Notifications for this site/app in browser or iOS/Android Settings.';
+      } else if (isIOS && !standalone) {
+        hint = 'On iPhone/iPad, install to Home Screen first (📲 Install) and launch from there for Web Notifications.';
+      } else if (!apiOk) {
+        hint = 'Browser Notification API unavailable here; in-app toasts & gentle chime still work.';
+      } else {
+        hint = 'Tap "Enable & Test OS Notifications" to trigger the browser permission prompt.';
+      }
+      return { perm: perm, apiOk: apiOk, swOk: swOk, isIOS: isIOS, standalone: standalone, hint: hint };
+    }
+
+    TELC.getNotifStatus = function () {
+      return getDetailedNotifStatus().perm;
+    };
+
+    TELC.requestNotificationPermission = function (onDone) {
+      var info = getDetailedNotifStatus();
+      if (!info.apiOk) {
+        var msg = 'Notification API unsupported in this context; using in-app toast + chime.';
+        recordHistory('Permission Check', msg, 'In-App Only');
+        if (onDone) onDone('unsupported', msg);
+        return Promise.resolve('unsupported');
+      }
+      if (info.perm === 'granted') {
+        if (onDone) onDone('granted', 'Already granted.');
+        return Promise.resolve('granted');
+      }
+      if (info.perm === 'denied') {
+        var dMsg = info.hint;
+        recordHistory('Permission Denied', dMsg, 'Blocked');
+        if (onDone) onDone('denied', dMsg);
+        return Promise.resolve('denied');
+      }
+      try {
+        var p = window.Notification.requestPermission();
+        if (p && typeof p.then === 'function') {
+          return p.then(function (res) {
+            recordHistory('Permission Request', 'Result: ' + res, res);
+            if (onDone) onDone(res, 'Permission: ' + res);
+            return res;
+          });
+        }
+      } catch (e) {}
+      return new Promise(function (resolve) {
+        try {
+          window.Notification.requestPermission(function (res) {
+            recordHistory('Permission Request', 'Result: ' + res, res);
+            if (onDone) onDone(res, 'Permission: ' + res);
+            resolve(res);
+          });
+        } catch (e) {
+          resolve('default');
+        }
+      });
+    };
+
+    function dispatchSystemNotification(title, sub, tag) {
+      var info = getDetailedNotifStatus();
+      if (!info.apiOk || info.perm !== 'granted') {
+        recordHistory(title, sub, 'In-App Toast (' + info.perm + ')');
+        return;
+      }
+      var opts = {
+        body: sub || '',
+        tag: tag || 'telc-alert',
+        renotify: true,
+        icon: (TELC.pwa && TELC.pwa.icons && TELC.pwa.icons['192']) || './icon-192.png',
+        badge: (TELC.pwa && TELC.pwa.icons && TELC.pwa.icons['192']) || './icon-192.png',
+        data: { url: './index.html', tab: TELC.state.activeTab || 'command' }
+      };
+
+      if (info.swOk && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          if (reg && typeof reg.showNotification === 'function') {
+            return reg.showNotification(title, opts).then(function () {
+              recordHistory(title, sub, 'SW showNotification ✓');
+            });
+          }
+          throw new Error('No showNotification');
+        }).catch(function () {
+          try {
+            new window.Notification(title, { body: opts.body, tag: opts.tag, icon: opts.icon });
+            recordHistory(title, sub, 'Notification() fallback ✓');
+          } catch (e2) {
+            recordHistory(title, sub, 'OS Blocked: ' + (e2 && e2.message ? e2.message : 'error'));
+          }
+        });
+      } else {
+        try {
+          new window.Notification(title, { body: opts.body, tag: opts.tag, icon: opts.icon });
+          recordHistory(title, sub, 'Notification() ✓');
+        } catch (e) {
+          recordHistory(title, sub, 'OS Blocked: ' + (e && e.message ? e.message : 'error'));
+        }
+      }
+    }
+
+    var origShowToast = TELC.showToast;
+    TELC.showToast = function (title, sub, allowSnooze) {
+      var c = document.getElementById('toast-container');
+      if (TELC.state.chimeEnabled && typeof TELC.playGentleChime === 'function') {
+        TELC.playGentleChime();
+      }
+      dispatchSystemNotification(title, sub, 'telc-' + String(title || 'alert').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24));
+      if (!c) return;
+      var d = document.createElement('div');
+      d.className = 'pointer-events-auto bg-slate-900 text-white border border-indigo-400/40 rounded-2xl shadow-2xl p-3.5 flex flex-col gap-2';
+      d.innerHTML =
+        '<div class="flex items-start justify-between gap-2">' +
+          '<div><div class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>' + esc(title) + '</div>' +
+          '<div class="text-xs text-slate-200 mt-0.5">' + esc(sub) + '</div></div>' +
+          '<button type="button" data-x="1" class="text-slate-400 hover:text-white text-sm font-bold px-1">&times;</button>' +
+        '</div>' +
+        '<div class="flex justify-end gap-2">' +
+          (allowSnooze !== false ? '<button type="button" data-snz="1" class="bp !py-1 !px-2.5 !text-[11px]">⏰ Snooze 10m</button>' : '') +
+          '<button type="button" data-x="1" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px] font-semibold">Got It</button>' +
+        '</div>';
+      d.addEventListener('click', function (ev) {
+        if (ev.target.getAttribute('data-snz')) {
+          TELC.snoozedAlerts.push({ fireAtMs: Date.now() + 600000, title: 'Snoozed: ' + title, subtitle: sub });
+          if (d.parentNode) d.parentNode.removeChild(d);
+          origShowToast('Snoozed 10 Minutes', 'Gentle reminder queued for 10m.', false);
+        } else if (ev.target.getAttribute('data-x') && d.parentNode) {
+          d.parentNode.removeChild(d);
+        }
+      });
+      c.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 20000);
+    };
+
+    if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'NAV_TAB' && ev.data.tab) {
+          TELC.state.activeTab = ev.data.tab;
+          TELC.renderMain();
+        }
+      });
+    }
+
+    function getTodayId() {
+      var n = new Date();
+      return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    }
+    function getNowMinExact() {
+      var n = new Date();
+      return n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60;
+    }
+
+    function checkScheduleAlerts() {
+      if (!TELC.state.chimeEnabled) return;
+      if (!TELC.state.alertOnStart && !TELC.state.alertOnEnd) return;
+      var dayObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      var todayId = getTodayId();
+      if (!dayObj || dayObj.id !== todayId) return;
+      if (!TELC.state.dayConfigs || !TELC.state.dayConfigs[todayId]) return;
+
+      var cards = document.querySelectorAll('#app-main .sched-card[data-bid]');
+      if (!cards.length) return;
+      var nowM = getNowMinExact();
+      var doneM = (TELC.state.dayBlocksDone && TELC.state.dayBlocksDone[todayId]) || {};
+
+      cards.forEach(function (c) {
+        if (c.classList.contains('is-skipped')) return;
+        var bid = c.getAttribute('data-bid');
+        if (!bid || doneM[bid]) return;
+        var btn = c.querySelector('.sched-time-btn span');
+        if (!btn) return;
+        var m = btn.textContent.match(/^(\d{2}):(\d{2})–(\d{2}):(\d{2})/);
+        if (!m) return;
+        var sM = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+        var eM = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+        if (eM <= sM) eM += 1440;
+        var titleEl = c.querySelector('.text-sm.font-bold');
+        var bTitle = titleEl ? titleEl.textContent.trim() : bid;
+
+        if (TELC.state.alertOnStart && nowM >= sM && nowM < sM + 1.5) {
+          var sk = todayId + ':' + bid + ':start:' + sM;
+          if (!notifState.firedKeys[sk]) {
+            notifState.firedKeys[sk] = true;
+            TELC.showToast('Block Starting: ' + bTitle, 'Scheduled at ' + m[1] + ':' + m[2] + '.', true);
+          }
+        }
+        if (TELC.state.alertOnEnd && nowM >= eM && nowM < eM + 1.5) {
+          var ek = todayId + ':' + bid + ':end:' + eM;
+          if (!notifState.firedKeys[ek]) {
+            notifState.firedKeys[ek] = true;
+            TELC.showToast('Block Complete: ' + bTitle, 'Finished at ' + m[3] + ':' + m[4] + '. Time for transition or rest.', true);
+          }
+        }
+      });
+    }
+    setInterval(checkScheduleAlerts, 15000);
+
+    function getDayBreaks(dayId, create) {
+      if (!TELC.state.dayCustomBreaks) TELC.state.dayCustomBreaks = {};
+      if (!TELC.state.dayCustomBreaks[dayId] && create) TELC.state.dayCustomBreaks[dayId] = [];
+      return TELC.state.dayCustomBreaks[dayId] || [];
+    }
+
+    function injectBreakComposerIntoCommand() {
+      if (TELC.state.activeTab !== 'command') return;
+      var main = document.getElementById('app-main');
+      if (!main) return;
+      var dayObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      if (!dayObj) return;
+
+      var catchBtn = main.querySelector('[data-act="sched-catch-back"]');
+      if (catchBtn && catchBtn.parentElement && !main.querySelector('[data-act="brk-toggle-composer"]')) {
+        var bBtn = document.createElement('button');
+        bBtn.type = 'button';
+        bBtn.setAttribute('data-act', 'brk-toggle-composer');
+        bBtn.className = 'bg !border-sky-300 !text-sky-900 hover:!bg-sky-50 !font-extrabold';
+        bBtn.textContent = notifState.breakComposerOpen ? '✕ Close Break' : '+ Add Break';
+        catchBtn.parentElement.insertBefore(bBtn, catchBtn.nextSibling);
+      }
+
+      var listSec = main.querySelectorAll('section.space-y-2');
+      var cardsSec = listSec.length ? listSec[listSec.length - 1] : null;
+      if (!cardsSec) return;
+
+      var existingComposer = document.getElementById('brk-inline-composer');
+      if (existingComposer) existingComposer.parentNode.removeChild(existingComposer);
+
+      if (notifState.breakComposerOpen) {
+        var dr = notifState.breakDraft;
+        var comp = document.createElement('section');
+        comp.id = 'brk-inline-composer';
+        comp.className = 'cd !p-3 !border-sky-300 bg-sky-50/40 space-y-2.5 text-xs mb-2';
+        comp.innerHTML =
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="font-extrabold text-sky-950">☕ Add Custom Break to ' + esc(dayObj.label) + ' <span class="text-[11px] font-medium text-slate-600">(Protected during Catch Back)</span></div>' +
+            '<div class="flex flex-wrap gap-1">' +
+              BREAK_PRESETS.map(function (p) {
+                return '<button type="button" data-act="brk-preset" data-title="' + esc(p.title) + '" data-dur="' + p.dur + '" data-col="' + p.col + '" class="px-2 py-1 rounded-lg bg-white border border-sky-200 hover:bg-sky-100 font-bold text-sky-950">' + esc(p.label) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' +
+            '<input id="brk-in-title" type="text" value="' + esc(dr.title) + '" placeholder="Break title..." class="in" />' +
+            '<input id="brk-in-dur" type="number" min="5" max="120" step="5" value="' + Number(dr.dur || 10) + '" class="in" />' +
+            '<input id="brk-in-anchor" type="time" value="' + esc(dr.anchor || '') + '" class="in font-mono" title="Optional fixed start time" />' +
+            '<button type="button" data-act="brk-create" class="bp !bg-sky-700 hover:!bg-sky-800">✓ Insert Break</button>' +
+          '</div>';
+        cardsSec.parentNode.insertBefore(comp, cardsSec);
+      }
+
+      var breaks = getDayBreaks(dayObj.id, false);
+      if (breaks.length) {
+        var bMap = {};
+        breaks.forEach(function (br) { bMap[br.id] = br; });
+        cardsSec.querySelectorAll('.sched-card[data-bid]').forEach(function (card) {
+          var bid = card.getAttribute('data-bid');
+          if (!bMap[bid] || card.querySelector('[data-act="brk-remove"]')) return;
+          var titleEl = card.querySelector('.text-sm.font-bold');
+          if (titleEl && !titleEl.querySelector('.brk-tag')) {
+            var sp = document.createElement('span');
+            sp.className = 'brk-tag tg bg-sky-100 text-sky-900 border border-sky-200 ml-1.5';
+            sp.textContent = '☕ Custom Break';
+            titleEl.appendChild(sp);
+          }
+          var actionRow = card.querySelector('.flex.flex-wrap.items-center.gap-1.self-end, .flex.flex-wrap.items-center.gap-1.sm\\:self-center');
+          if (actionRow) {
+            var rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.setAttribute('data-act', 'brk-remove');
+            rmBtn.setAttribute('data-bid', bid);
+            rmBtn.className = 'bg !py-1 !px-2 !text-[11px] !text-rose-700 !border-rose-200 hover:!bg-rose-50';
+            rmBtn.textContent = '🗑️';
+            rmBtn.title = 'Remove custom break';
+            actionRow.appendChild(rmBtn);
+          }
+        });
+      }
+    }
+
+    var prevRenderMain = TELC.renderMain;
+    TELC.renderMain = function () {
+      prevRenderMain();
+      injectBreakComposerIntoCommand();
+    };
+
+    var prevSettings = TELC.views.settings;
+    TELC.views.settings = function () {
+      var html = prevSettings();
+      if (TELC.state.settingsSubTab !== 'audio') return html;
+      var info = getDetailedNotifStatus();
+      var histRows = notifState.history.length
+        ? notifState.history.slice(0, 8).map(function (h) {
+            return '<div class="sc !p-2 flex items-center justify-between gap-2 text-[11px]">' +
+              '<div class="min-w-0"><strong class="text-slate-900">' + esc(h.title) + '</strong> <span class="text-slate-500">• ' + esc(h.sub || '') + '</span></div>' +
+              '<span class="tg bg-slate-200 text-slate-800 shrink-0">' + esc(h.time) + ' • ' + esc(h.delivery) + '</span></div>';
+          }).join('')
+        : '<div class="text-[11px] text-slate-400">No alerts recorded in this session yet.</div>';
+
+      var diagBox =
+        '<div class="cd !p-3.5 !border-indigo-200 bg-indigo-50/30 space-y-3 mt-3 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="font-extrabold text-slate-900">🩺 Notification Diagnostics &amp; Schedule Alerts</div>' +
+            '<span class="tg ' + (info.perm === 'granted' ? 'bg-emerald-100 text-emerald-900' : info.perm === 'denied' ? 'bg-rose-100 text-rose-900' : 'bg-amber-100 text-amber-950') + '">Permission: ' + esc(info.perm) + '</span>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-700">' + esc(info.hint) + ' <span class="text-slate-500">(Last: ' + esc(notifState.lastDelivery) + ')</span></p>' +
+          '<div class="flex flex-wrap gap-3">' +
+            '<label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" data-act="tog-alert-start" ' + (TELC.state.alertOnStart ? 'checked' : '') + ' /> Alert when a block starts</label>' +
+            '<label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" data-act="tog-alert-end" ' + (TELC.state.alertOnEnd ? 'checked' : '') + ' /> Alert when a block ends</label>' +
+            '<button type="button" data-act="req-notif-diag" class="bp !py-1 !px-3 !text-[11px]">🔔 Enable &amp; Test OS Notification</button>' +
+          '</div>' +
+          '<div class="space-y-1 pt-2 border-t border-indigo-200/60"><div class="text-[10px] font-extrabold uppercase text-slate-500">Recent Alert Log</div>' + histRows + '</div>' +
+        '</div>';
+
+      return html + diagBox;
+    };
+
+    TELC.registerActions({
+      'brk-toggle-composer': function () {
+        notifState.breakComposerOpen = !notifState.breakComposerOpen;
+        TELC.renderMain();
+      },
+      'brk-preset': function (el) {
+        notifState.breakDraft.title = el.getAttribute('data-title') || 'Break';
+        notifState.breakDraft.dur = Number(el.getAttribute('data-dur')) || 10;
+        notifState.breakDraft.col = el.getAttribute('data-col') || 'sky';
+        var ti = document.getElementById('brk-in-title'), di = document.getElementById('brk-in-dur');
+        if (ti) ti.value = notifState.breakDraft.title;
+        if (di) di.value = notifState.breakDraft.dur;
+      },
+      'brk-create': function () {
+        var dayObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+        if (!dayObj) return;
+        var ti = document.getElementById('brk-in-title'), di = document.getElementById('brk-in-dur'), ai = document.getElementById('brk-in-anchor');
+        var title = (ti && ti.value.trim()) || notifState.breakDraft.title || 'Break';
+        var dur = Math.max(5, Math.min(120, Number(di && di.value) || 10));
+        var anchor = (ai && ai.value) ? ai.value : '';
+        var brkId = 'brk_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+        var list = getDayBreaks(dayObj.id, true);
+        list.push({ id: brkId, title: title, detail: 'Custom scheduled break (protected in Catch Back)', dur: dur, col: notifState.breakDraft.col || 'sky', anchor: anchor, pinned: Boolean(anchor) });
+        if (anchor) {
+          TELC.state.dayBlockOverrides = TELC.state.dayBlockOverrides || {};
+          TELC.state.dayBlockOverrides[dayObj.id] = TELC.state.dayBlockOverrides[dayObj.id] || {};
+          var parts = anchor.split(':');
+          TELC.state.dayBlockOverrides[dayObj.id][brkId] = { pinned: true, startMin: (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0) };
+        }
+        notifState.breakComposerOpen = false;
+        TELC.saveState();
+        TELC.showToast('Break Added', title + ' (' + dur + 'm) added to ' + dayObj.label + '.', false);
+        TELC.renderMain();
+      },
+      'brk-remove': function (el) {
+        var dayObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+        if (!dayObj) return;
+        var bid = el.getAttribute('data-bid');
+        var list = getDayBreaks(dayObj.id, false);
+        TELC.state.dayCustomBreaks[dayObj.id] = list.filter(function (x) { return x.id !== bid; });
+        if (TELC.state.dayBlockOverrides && TELC.state.dayBlockOverrides[dayObj.id]) {
+          delete TELC.state.dayBlockOverrides[dayObj.id][bid];
+        }
+        if (Array.isArray(TELC.state.dayBlockOrders && TELC.state.dayBlockOrders[dayObj.id])) {
+          TELC.state.dayBlockOrders[dayObj.id] = TELC.state.dayBlockOrders[dayObj.id].filter(function (id) { return id !== bid; });
+        }
+        TELC.saveState();
+        TELC.showToast('Break Removed', 'Custom break removed from ' + dayObj.label + '.', false);
+        TELC.renderMain();
+      },
+      'tog-alert-start': function (el) { TELC.state.alertOnStart = Boolean(el.checked); TELC.saveState(); },
+      'tog-alert-end': function (el) { TELC.state.alertOnEnd = Boolean(el.checked); TELC.saveState(); },
+      'req-notif-diag': function () {
+        TELC.requestNotificationPermission(function (res, msg) {
+          TELC.showToast('Notification Test (' + res + ')', msg, true);
+          TELC.renderMain();
+        });
+      }
+    });
+
+    var origTestToast = TELC.actions['test-toast'];
+    TELC.actions['test-toast'] = function () {
+      var info = getDetailedNotifStatus();
+      if (info.perm === 'default') {
+        TELC.requestNotificationPermission(function () {
+          if (origTestToast) origTestToast();
+          TELC.renderMain();
+        });
+      } else {
+        if (origTestToast) origTestToast();
+        TELC.renderMain();
+      }
+    };
+
+    if (TELC.sync && typeof TELC.sync.smartMergeStates === 'function') {
+      var origMerge = TELC.sync.smartMergeStates;
+      TELC.sync.smartMergeStates = function (local, remote) {
+        var merged = origMerge(local, remote);
+        var lBr = (local && local.dayCustomBreaks) || {};
+        var rBr = (remote && remote.dayCustomBreaks) || {};
+        var outBr = Object.assign({}, rBr, lBr);
+        Object.keys(outBr).forEach(function (dayId) {
+          var byId = {};
+          [].concat(rBr[dayId] || [], lBr[dayId] || []).forEach(function (b) {
+            if (b && b.id) byId[b.id] = b;
+          });
+          outBr[dayId] = Object.keys(byId).map(function (k) { return byId[k]; });
+        });
+        merged.dayCustomBreaks = outBr;
+        return merged;
+      };
+    }
+
+    injectBreakComposerIntoCommand();
+  })();
+  </script>
+
 </body>
 </html>
