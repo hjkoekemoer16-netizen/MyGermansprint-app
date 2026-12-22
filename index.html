@@ -324,6 +324,30 @@
     html[data-theme="dark"] table.m-sticky-col th:first-child,
     html[data-theme="dark"] table.m-sticky-col td:first-child { background: #0f172a !important; }
     html[data-theme="dark"] table.m-sticky-col thead th:first-child { background: #1e293b !important; }
+
+    /* High-contrast Dark Mode readability for Cloud Sync conflict banner */
+    html[data-theme="dark"] .cd.\!bg-amber-50 { background-color: #451a03 !important; border-color: #f59e0b !important; }
+    html[data-theme="dark"] .cd.\!bg-amber-50 .text-amber-950 { color: #fde68a !important; }
+    html[data-theme="dark"] .cd.\!bg-amber-50 .text-amber-900 { color: #fcd34d !important; }
+
+    /* Distinct high-contrast control bar & 2x larger main section tabs on PC only */
+    html[data-device="desktop"] header.sticky {
+      background-color: #1e1b4b !important;
+      border-bottom: 3px solid #6366f1 !important;
+    }
+    html[data-device="desktop"] #top-nav-wrap {
+      background-color: #312e81 !important;
+      border-top: 1px solid #4f46e5 !important;
+    }
+    html[data-device="desktop"] #top-nav button {
+      font-size: 1.5rem !important;
+      line-height: 1.8rem !important;
+      padding: 0.9rem 1rem !important;
+      gap: 0.5rem !important;
+    }
+    html[data-device="desktop"] #top-nav button span:first-child {
+      font-size: 1.6rem !important;
+    }
   </style>
 
 </head>
@@ -5817,7 +5841,33 @@ ar6|Word Order|Rule 6 • Brief Closing|Start with "Deshalb" (Pos 1): ich bitte 
             return { pulled: true };
           }
 
-          /* Both local and remote changed -> surface Smart Merge conflict banner */
+          /* Both local and remote changed -> Auto Smart Merge if enabled */
+          if (sync.cfg.autoSmartMerge !== false) {
+            try {
+              if (window.localStorage) {
+                window.localStorage.setItem('telc_pre_merge_backup_v1', JSON.stringify({
+                  savedAt: Date.now(),
+                  state: JSON.parse(JSON.stringify(TELC.state || {}))
+                }));
+              }
+            } catch (e) {}
+            var merged = smartMergeStates(TELC.state, remoteState);
+            TELC.hydrateState(merged);
+            TELC.saveState(true, true /* skipSyncMark */);
+            sync.cfg.lastSha = remoteSha;
+            sync.conflict = null;
+            sync.lastMergeNote = 'Auto-merged pull conflict at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+            sync.cfg.lastStatus = 'ok';
+            sync.cfg.lastMessage = sync.lastMergeNote;
+            persistSyncCfg();
+            updateHeaderSyncUi();
+            TELC.renderMain();
+            TELC.showToast('🔀 Auto-Merged Cloud Updates', 'Combined edits from ' + (rMeta.deviceName || 'another device') + ' and ' + sync.cfg.deviceName + '.', false);
+            pushLocal({ silent: true });
+            return { autoMerged: true };
+          }
+
+          /* autoSmartMerge explicitly OFF -> surface manual conflict banner */
           sync.conflict = {
             remoteState: remoteState,
             remoteSha: remoteSha,
