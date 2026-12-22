@@ -1,8 +1,8 @@
 /* =====================================================================
    TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v7.0.0
+   Version: v10.0.0 (Selected-Card Move to Now, Anchored Catch Back & Chain Shift)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v7';
+const CACHE_NAME = 'telc-sprint-pwa-v10';
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,9 +19,7 @@ self.addEventListener('install', (event) => {
       for (const asset of APP_SHELL) {
         try {
           await cache.add(new Request(asset, { cache: 'reload' }));
-        } catch (err) {
-          /* Ignore optional missing asset during single-file testing */
-        }
+        } catch (err) {}
       }
       try {
         const twReq = new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' });
@@ -74,39 +72,48 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   let url;
-  try {
-    url = new URL(req.url);
-  } catch (e) {
-    return;
-  }
+  try { url = new URL(req.url); } catch (e) { return; }
 
-  /* Strictly bypass live Gemini & GitHub Sync API requests so they never cache */
   if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com')) {
     return;
   }
 
-  /* Navigation requests: Network-first with instant offline cached shell fallback */
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
-          return res;
-        })
-        .catch(async () => {
-          const cache = await caches.open(CACHE_NAME);
-          return (
-            (await cache.match(req)) ||
-            (await cache.match('./index.html')) ||
-            (await cache.match('./'))
-          );
-        })
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached =
+          (await cache.match('./index.html')) ||
+          (await cache.match(req)) ||
+          (await cache.match('./'));
+
+        const networkUpdate = fetch(req, { cache: 'no-cache' })
+          .then(async (netRes) => {
+            if (netRes && netRes.status === 200) {
+              const netClone = netRes.clone();
+              const prevLen = cached ? (cached.headers.get('content-length') || '') : '';
+              const nextLen = netRes.headers.get('content-length') || '';
+              await cache.put('./index.html', netClone);
+              if (cached && prevLen !== nextLen) {
+                const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+                for (const c of clients) {
+                  c.postMessage({ type: 'APP_UPDATED' });
+                }
+              }
+            }
+            return netRes;
+          })
+          .catch(() => cached);
+
+        if (cached) {
+          event.waitUntil(networkUpdate);
+          return cached;
+        }
+        return networkUpdate;
+      })
     );
     return;
   }
 
-  /* Same-origin assets & Tailwind CDN: Cache-first with background refresh */
   if (url.origin === self.location.origin || RUNTIME_CDN_HOSTS.includes(url.hostname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
