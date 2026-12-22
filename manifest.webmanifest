@@ -1,0 +1,37 @@
+{
+  "id": "./index.html",
+  "name": "TELC General Sprint & Life Command Center",
+  "short_name": "TELC Sprint",
+  "description": "27-Day telc Deutsch A2-B1 / B2 Sabbatical & Family Command Center with Offline Rule Grader, ESV Study, Verb Mastery, Sentence Builder & Vocab.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": [
+    "education",
+    "productivity",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "./icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
