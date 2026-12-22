@@ -188,6 +188,7 @@
           </button>
           <button id="btn-hdr-sync" type="button" data-act="hdr-sync-click" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition flex items-center gap-1.5" title="Cloud Sync (Private GitHub Repo)"><span id="hdr-sync-ico">☁️</span><span id="hdr-sync-lbl">Sync</span><span id="hdr-sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span></button>
           <button id="btn-hdr-device" type="button" data-act="cycle-device-mode" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition" title="Switch Auto / Phone / Computer Layout">💻 Auto</button>
+          <button id="btn-hdr-theme" type="button" data-act="toggle-theme-quick" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition" title="Toggle Light / Dark Theme">🌓</button>
           <button id="btn-hdr-settings" type="button" data-act="toggle-settings" class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold transition flex items-center gap-1.5" title="Settings &amp; AI">
             <span>⚙️</span><span id="hdr-settings-lbl">Settings</span><span id="hdr-ai-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           </button>
@@ -920,6 +921,14 @@ c1|A1–A2 Syntax|Verb Position 2 & Time-First Inversion|In every Hauptsatz, the
       var top = document.getElementById('top-nav'), bot = document.getElementById('bottom-nav');
       if (top) top.innerHTML = NAV.map(function (t) { var on = st.activeTab === t.id; return '<button type="button" data-act="nav" data-tab="' + t.id + '" class="py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 ' + (on ? 'border-indigo-400 text-white bg-slate-900/80' : 'border-transparent text-slate-400 hover:text-slate-200') + '"><span>' + t.icon + '</span><span>' + esc(t.label) + '</span></button>'; }).join('');
       if (bot) bot.innerHTML = NAV.map(function (t) { var on = st.activeTab === t.id; return '<button type="button" data-act="nav" data-tab="' + t.id + '" class="py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold ' + (on ? 'text-indigo-300 bg-slate-900 border-t-2 border-indigo-400' : 'text-slate-400') + '"><span class="text-sm leading-none">' + t.icon + '</span><span>' + esc(t.short) + '</span></button>'; }).join('');
+      var thBtn = document.getElementById('btn-hdr-theme');
+      if (thBtn) {
+        var activeTh = document.documentElement.getAttribute('data-theme') || 'light';
+        thBtn.textContent = activeTh === 'dark' ? '☀️' : '🌙';
+        thBtn.title = activeTh === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+      }
+      var cb = document.getElementById('btn-hdr-chime');
+      if (cb) cb.textContent = st.chimeEnabled ? '🔔 ON' : '🔕 OFF';
     }
 
     TELC.renderMain = function () {
@@ -931,7 +940,27 @@ c1|A1–A2 Syntax|Verb Position 2 & Time-First Inversion|In every Hauptsatz, the
     TELC.renderCurrentScope = TELC.renderMain;
 
     TELC.registerActions({
-      'nav': function (el) { TELC.state.activeTab = el.getAttribute('data-tab'); TELC.saveState(); TELC.renderMain(); },
+      'nav': function (el) { TELC.state.lastPrimaryTab = el.getAttribute('data-tab'); TELC.state.activeTab = el.getAttribute('data-tab'); TELC.saveState(); TELC.renderMain(); },
+      'toggle-settings': function () {
+        if (TELC.state.activeTab === 'settings') TELC.state.activeTab = TELC.state.lastPrimaryTab || 'command';
+        else { TELC.state.lastPrimaryTab = TELC.state.activeTab; TELC.state.activeTab = 'settings'; }
+        TELC.saveState();
+        TELC.renderMain();
+      },
+      'toggle-chime': function () {
+        TELC.state.chimeEnabled = !TELC.state.chimeEnabled;
+        TELC.saveState();
+        if (TELC.state.chimeEnabled) TELC.playGentleChime();
+        TELC.renderMain();
+      },
+      'toggle-theme-quick': function () {
+        var cur = document.documentElement.getAttribute('data-theme') || 'light';
+        var next = cur === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('telc_theme_v1', next); } catch (e) {}
+        document.documentElement.setAttribute('data-theme', next);
+        document.documentElement.setAttribute('data-theme-pref', next);
+        TELC.renderMain();
+      },
       'day-step': function (el) { var ni = Math.max(0, Math.min(CORE.days.length-1, curDay().idx + Number(el.getAttribute('data-d')))); TELC.state.selectedDayId = CORE.days[ni].id; TELC.saveState(); TELC.renderMain(); },
       'set-theme': function (el) {
         var pref = el.getAttribute('data-theme-val') || 'auto';
