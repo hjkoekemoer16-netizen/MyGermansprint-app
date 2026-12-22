@@ -1,8 +1,8 @@
 /* =====================================================================
    TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v13.0.0 (Selector Fix, Guarded Post-Render & Coalesced Refresh)
+   Version: v14.0.0 (CEFR A1-B2 Mock Exam Center, Strict AI Examiner & AI Exam Generator)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v13';
+const CACHE_NAME = 'telc-sprint-pwa-v14';
 const APP_SHELL = [
   './',
   './index.html',
