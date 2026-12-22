@@ -293,6 +293,39 @@
       }
     }
   </style>
+
+  <style id="theme-toggle-css">
+    /* Light / Dark View Toggle — controlled via html[data-theme="light" | "dark"] */
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="dark"] body { background: #020617 !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] .cd { background: #0f172a !important; border-color: #1e293b !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] .sc { background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] .in,
+    html[data-theme="dark"] .sl,
+    html[data-theme="dark"] .ta { background: #020617 !important; border-color: #334155 !important; color: #f8fafc !important; }
+    html[data-theme="dark"] .bg { background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] .bg:hover { background: #334155 !important; }
+    html[data-theme="dark"] .sched-time-btn { background: #1e293b !important; border-color: #475569 !important; color: #f1f5f9 !important; }
+    html[data-theme="dark"] .sched-card.is-skipped { background: #0f172a !important; border-color: #334155 !important; }
+    html[data-theme="dark"] .sched-card.is-selected { background: #1e1b4b !important; border-color: #6366f1 !important; }
+    html[data-theme="dark"] #desktop-shortcut-inner { background: #0f172a !important; border-color: #1e293b !important; color: #94a3b8 !important; }
+    html[data-theme="dark"] #desktop-shortcut-inner kbd { background: #1e293b !important; border-color: #475569 !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] .text-slate-900 { color: #f8fafc !important; }
+    html[data-theme="dark"] .text-slate-800 { color: #e2e8f0 !important; }
+    html[data-theme="dark"] .text-slate-700 { color: #cbd5e1 !important; }
+    html[data-theme="dark"] .text-slate-600 { color: #94a3b8 !important; }
+    html[data-theme="dark"] .text-slate-500 { color: #94a3b8 !important; }
+    html[data-theme="dark"] .bg-white { background-color: #0f172a !important; }
+    html[data-theme="dark"] .bg-slate-50 { background-color: #020617 !important; }
+    html[data-theme="dark"] .bg-slate-100 { background-color: #1e293b !important; }
+    html[data-theme="dark"] .border-slate-200,
+    html[data-theme="dark"] .border-slate-100 { border-color: #334155 !important; }
+    html[data-theme="dark"] #pwa-install-dialog { background: #0f172a !important; border-color: #334155 !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] table.m-sticky-col th:first-child,
+    html[data-theme="dark"] table.m-sticky-col td:first-child { background: #0f172a !important; }
+    html[data-theme="dark"] table.m-sticky-col thead th:first-child { background: #1e293b !important; }
+  </style>
+
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="err-banner" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 16px;font-size:12px;border-bottom:2px solid #ef4444;"></div>
@@ -1199,6 +1232,7 @@ c7|Polish & Bridges|False Friends & Automatic Redemittel Bridges|Avoid traps: be
         TELC.saveState();
         return;
       }
+      ov.pinned = true;
       ov.startMin = newStartMin;
       var newEnd = newStartMin + effDur;
       var gap = getGapMin(d.id);
@@ -2139,8 +2173,10 @@ c7|Polish & Bridges|False Friends & Automatic Redemittel Bridges|Avoid traps: be
         if (schedBlurTimer) { clearTimeout(schedBlurTimer); schedBlurTimer = null; }
         var d = curDay(), bid = el.getAttribute('data-bid'), snap = getSnapNowMin();
         setBlockStartTime(d, bid, snap);
+        var sch = buildSchedule(d), blk = sch.blocks.filter(function (x) { return x.id === bid; })[0];
+        var actualRange = blk ? (blk.startHm + '–' + blk.endLabel) : m2hm(snap);
         TELC.renderMain();
-        TELC.showToast('📍 Block Moved to ' + m2hm(snap), 'Downstream unpinned blocks rippled automatically.', false);
+        TELC.showToast('📍 Block Moved to ' + actualRange, 'Downstream unpinned blocks rippled automatically.', false);
       },
       'sched-start-now': function (el) {
         if (schedBlurTimer) { clearTimeout(schedBlurTimer); schedBlurTimer = null; }
@@ -2152,7 +2188,7 @@ c7|Polish & Bridges|False Friends & Automatic Redemittel Bridges|Avoid traps: be
           t.mode = 'run'; t.label = blk.title; t.totalSec = Math.round(blk.dur * 60); t.remainingSec = t.totalSec; t.running = true;
         }
         TELC.renderMain();
-        if (blk) TELC.showToast('▶ Started at ' + m2hm(snap), blk.title + ' (' + blk.dur + 'm Focus Clock active).', false);
+        if (blk) TELC.showToast('▶ Started at ' + blk.startHm + '–' + blk.endLabel, blk.title + ' (' + blk.dur + 'm Focus Clock active).', false);
       },
       'sched-reset-card': function (el) {
         if (schedBlurTimer) { clearTimeout(schedBlurTimer); schedBlurTimer = null; }
@@ -7893,6 +7929,81 @@ ar6|Word Order|Rule 6 • Brief Closing|Start with "Deshalb" (Pos 1): ich bitte 
     };
     if (window.requestAnimationFrame) window.requestAnimationFrame(runBoot);
     else runBoot();
+  })();
+  </script>
+
+
+  <!-- =====================================================================
+       MODULE 14: LIGHT / DARK VIEW TOGGLE (Settings Menu)
+       (Isolated storage key 'telc_theme_v1': 'auto' | 'light' | 'dark')
+       ===================================================================== -->
+  <script data-module="theme-toggle-v13">
+  (function () {
+    'use strict';
+    var TELC = window.TELC;
+    if (!TELC) return;
+
+    var THEME_KEY = 'telc_theme_v1';
+    var htmlEl = document.documentElement;
+    var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    function getPref() {
+      try {
+        var v = window.localStorage ? window.localStorage.getItem(THEME_KEY) : 'light';
+        return (v === 'dark' || v === 'light' || v === 'auto') ? v : 'light';
+      } catch (e) { return 'light'; }
+    }
+
+    function applyTheme(pref) {
+      var mode = pref === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : pref;
+      htmlEl.setAttribute('data-theme', mode);
+      htmlEl.setAttribute('data-theme-pref', pref);
+    }
+
+    function setPref(pref) {
+      try { if (window.localStorage) window.localStorage.setItem(THEME_KEY, pref); } catch (e) {}
+      applyTheme(pref);
+    }
+
+    if (mq && mq.addEventListener) {
+      mq.addEventListener('change', function () {
+        if (getPref() === 'auto') applyTheme('auto');
+      });
+    }
+
+    /* Inject Light / Dark / Auto toggle card into Settings */
+    var prevSettings = TELC.views.settings;
+    TELC.views.settings = function () {
+      var html = prevSettings();
+      var pref = getPref();
+      var effective = htmlEl.getAttribute('data-theme') || 'light';
+      var cardHtml =
+        '<div class="cd !p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 !border-slate-300 mb-2">' +
+          '<div class="text-xs">' +
+            '<div class="font-extrabold text-slate-900">🌗 Appearance (Light / Dark View)</div>' +
+            '<div class="text-[11px] text-slate-600 mt-0.5">Active view: <strong class="uppercase">' + effective + '</strong>' + (pref === 'auto' ? ' (following system theme)' : '') + '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            [['light', '☀️ Light'], ['dark', '🌙 Dark'], ['auto', '💻 Auto']].map(function (opt) {
+              return '<button type="button" data-act="set-theme-mode" data-theme-val="' + opt[0] + '" class="' + (pref === opt[0] ? 'bp' : 'bg') + ' !py-1.5 !px-3">' + opt[1] + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+
+      var marker = '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="set-sub"';
+      var pos = html.indexOf(marker);
+      return pos !== -1 ? (html.slice(0, pos) + cardHtml + html.slice(pos)) : (cardHtml + html);
+    };
+
+    TELC.registerActions({
+      'set-theme-mode': function (el) {
+        var val = el.getAttribute('data-theme-val') || 'light';
+        setPref(val);
+        TELC.renderMain();
+      }
+    });
+
+    applyTheme(getPref());
   })();
   </script>
 
