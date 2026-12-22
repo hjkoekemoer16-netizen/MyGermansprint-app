@@ -1,8 +1,8 @@
 /* =====================================================================
    TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v14.0.0 (Move-to-Now Pin Fix, Selector-Safe, Coalesced Refresh)
+   Version: v13.0.0 (Selector Fix, Guarded Post-Render & Coalesced Refresh)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v14';
+const CACHE_NAME = 'telc-sprint-pwa-v13';
 const APP_SHELL = [
   './',
   './index.html',
