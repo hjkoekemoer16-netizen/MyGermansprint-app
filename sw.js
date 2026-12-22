@@ -1,8 +1,8 @@
 /* =====================================================================
    TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v12.0.0 (Coalesced Refresh, Non-Blocking SW & Telemetry)
+   Version: v13.0.0 (Selector-Safe, Coalesced Refresh, Non-Blocking SW & Telemetry)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v12';
+const CACHE_NAME = 'telc-sprint-pwa-v13';
 const APP_SHELL = [
   './',
   './index.html',
