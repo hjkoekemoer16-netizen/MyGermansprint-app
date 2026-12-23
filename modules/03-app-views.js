@@ -27,6 +27,7 @@
       return { days: days, lessons: lessons, cards: cards };
     });
 
+    TELC._coreRef = CORE;
     var PRESETS = {
       standard: { id: 'standard', name: 'Standard Full-Time Sprint', desc: '06:30–22:15 • B 07:15 / L 12:30 / D 18:15 • 240m Study • 45m Ex • 30m Faith • 150m Fam', wakeTime: '06:30', bedTime: '22:15', breakfastTime: '07:15', breakfastMin: 30, lunchTime: '12:30', lunchMin: 45, dinnerTime: '18:15', dinnerMin: 45, anchorMeals: true, studyMin: 240, exerciseMin: 45, exerciseMode: 'Crosstrainer + Power Tower', bibleMin: 30, familyMin: 150, napMin: 0 },
       holiday:  { id: 'holiday', name: 'Holiday / Weekend Family Priority', desc: '07:00–22:15 • 75m Maint. • 30m Walk • 270m Family', wakeTime: '07:00', bedTime: '22:15', breakfastTime: '08:00', breakfastMin: 40, lunchTime: '12:45', lunchMin: 60, dinnerTime: '18:00', dinnerMin: 60, anchorMeals: true, studyMin: 75, exerciseMin: 30, exerciseMode: 'Family Walk / Bike', bibleMin: 30, familyMin: 270, napMin: 0 },
@@ -136,6 +137,7 @@
       var c = dayCfg(d), stMin = Math.max(30, Number(c.studyMin)||240);
       var baseOut = Math.round(stMin*0.6), baseRep = Math.round(stMin*0.25), baseInp = Math.max(15, stMin-baseOut-baseRep);
       var out1 = stMin >= 180 ? Math.round(baseOut*0.55) : baseOut, out2 = stMin >= 180 ? baseOut-out1 : 0;
+      if (d && d.isLifeOnly) { stMin = 0; baseOut = 0; baseRep = 0; baseInp = 0; out1 = 0; out2 = 0; }
       var fA = Math.round((Number(c.familyMin)||150)*0.45), fE = Math.max(30, (Number(c.familyMin)||150)-fA);
       var raw = [
         { id:'faith', cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:'ESV Scripture & Prayer ('+d.scripture+')', detail:d.devoTheme },
@@ -154,6 +156,7 @@
         { id:'fam_eve', cat:'Family', col:'teal', dur:fE, jTab:'family', jLbl:'Family →', title:'Boys Bedtime & Marriage Catch-Up', detail:'Target sleep '+(c.bedTime||'22:15') }
       );
 
+      if (d && d.isLifeOnly) raw = raw.filter(function (b) { return !b.isStudy; });
       var ord = TELC.state.dayBlockOrders[d.id];
       if (Array.isArray(ord) && ord.length) {
         var map = {}; raw.forEach(function (b) { map[b.id] = b; });
@@ -817,12 +820,12 @@
     /* ---------------- TAB 2: FAITH (ESV Study, Journal & Q&A) ---------------- */
     var FAITH_CHIPS = ['What is the historical & literary context of today\'s passage?','Which ESV cross-references deepen today\'s theme?','How can I live this out today with my wife & three boys (12y, 8y, 5m)?','How does today\'s passage guard my mind against exam pressure?'];
     TELC.views.faith = function () {
-      var st = TELC.state, d = curDay(), cfg = dayCfg(d), done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].faith);
+      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].faith);
       var jrn = st.faithJournal[d.id] || { obs: '', app: '', prayer: (st.dayNotes[d.id] && st.dayNotes[d.id].prayer) || '' };
       var qa = st.faithQA[d.id] || [], streak = CORE.days.filter(function (x) { return st.dayHabits[x.id] && st.dayHabits[x.id].faith; }).length;
       return renderTimerBanner() +
         '<section class="cd bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/40 !border-amber-200 space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ ESV Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + streak + '/27</span></div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ ESV Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + Object.keys(st.dayHabits||{}).filter(function(k){return st.dayHabits[k]&&st.dayHabits[k].faith;}).length + ' Days</span></div>' +
           '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="ESV Devotional (' + esc(d.scripture) + ')" class="bd">▶ ' + (cfg.bibleMin||30) + 'm Timer</button><button type="button" data-act="toggle-habit" data-hk="faith" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Faith Complete' : 'Mark Complete') + '</button></div></div>' +
           '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 space-y-2"><h2 class="text-lg font-extrabold">' + esc(d.scripture) + ' (ESV) — ' + esc(d.devoTheme) + '</h2>' +
             '<div class="sc !bg-white"><div class="text-[10px] font-extrabold uppercase text-slate-500">Passage Core Truth</div><p class="text-xs sm:text-sm font-medium mt-0.5">' + esc(d.esvSum) + '</p></div>' +
@@ -853,13 +856,13 @@
           var vd = !!st.mapDone[vn], vf = !!st.mapFlag[vn];
           return '<div class="inline-flex rounded-xl border overflow-hidden text-xs ' + (vf ? 'border-rose-400 bg-rose-50' : vd ? 'border-emerald-400 bg-emerald-100' : 'border-slate-200 bg-white') + '"><button type="button" data-act="tog-map" data-m="' + vn + '" class="px-2 py-1 font-extrabold">' + (vd ? '✓ ' : '') + 'M' + vn + '</button><button type="button" data-act="flg-map" data-m="' + vn + '" class="px-1.5 border-l text-[10px] ' + (vf ? 'bg-rose-600 text-white' : 'text-slate-400') + '">⚑</button></div>';
         }).join('') + '</div></div>' +
-        '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">' + PHASES.map(function (ph) {
+        '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">' + (TELC.v22GetDynamicPhases ? TELC.v22GetDynamicPhases(PHASES) : PHASES).map(function (ph) {
           return '<div class="cd space-y-1.5"><div class="flex justify-between items-center"><h4 class="text-xs font-extrabold">' + esc(ph[1]) + '</h4><span class="tg bg-indigo-50 text-indigo-700">' + esc(ph[2]) + '</span></div>' + ph[3].map(function (it, i) { var pk = ph[0]+'-'+i, ck = !!st.phaseChecks[pk]; return '<label class="flex items-start gap-2 text-xs py-0.5 cursor-pointer"><input type="checkbox" data-act="tog-phase" data-pk="' + pk + '" ' + (ck ? 'checked' : '') + ' /><span class="' + (ck ? 'line-through text-slate-400' : '') + '">' + esc(it) + '</span></label>'; }).join('') + '</div>';
-        }).join('') + '</div><div class="cd space-y-2"><h4 class="text-xs font-extrabold">Timed Mock Exam Log</h4>' + [['t1','Test 1 (Dec 21)'],['t2','Test 2 (Jan 4)'],['t3','Test 3 (Jan 11)']].map(function (m) {
+        }).join('') + '</div><div class="cd space-y-2"><h4 class="text-xs font-extrabold">Timed Mock Exam Log</h4>' + (TELC.v22GetMockLabels ? TELC.v22GetMockLabels() : [['t1','Test 1'],['t2','Test 2'],['t3','Test 3']]).map(function (m) {
           var sc = st.mockScores[m[0]] || {};
           return '<div class="sc space-y-1.5"><div class="text-xs font-extrabold">' + m[1] + '</div><div class="grid grid-cols-5 gap-1">' + ['lesen','sb','hoeren','brief','oral'].map(function (f) { return '<input type="text" placeholder="' + f + '" value="' + esc(sc[f]||'') + '" data-mock="' + m[0] + '" data-mf="' + f + '" class="in !px-1.5 !py-1 !text-[11px]" />'; }).join('') + '</div><input type="text" placeholder="Weaknesses to repair..." value="' + esc(sc.notes||'') + '" data-mock="' + m[0] + '" data-mf="notes" class="in !py-1" /></div>';
         }).join('') + '</div></div>' +
-        '<div class="cd"><h4 class="text-xs font-extrabold mb-2">27-Day Sabbatical Calendar (Click to Jump)</h4><div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">' + CORE.days.map(function (dy) {
+        '<div class="cd"><h4 class="text-xs font-extrabold mb-2">' + CORE.days.filter(function(x){return !x.isLifeOnly;}).length + '-Day Study Journey Calendar (' + esc(st.studyStartDate||'2026-12-21') + ' → ' + esc(st.examDate||'2027-01-16') + ' — Click to Jump)</h4><div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">' + CORE.days.map(function (dy) {
           var sel = dy.id === st.selectedDayId, dn = Object.keys(st.dayBlocksDone[dy.id]||{}).filter(function (k) { return st.dayBlocksDone[dy.id][k]; }).length;
           return '<button type="button" data-act="jump-day" data-dayid="' + dy.id + '" class="text-left p-2 rounded-xl border text-xs ' + (sel ? 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-500' : dy.isExamDay ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white') + '"><div class="flex justify-between font-extrabold text-[11px]"><span>' + esc(dy.label) + '</span><span class="text-slate-400">' + esc(dy.shortDate.split(',')[1]) + '</span></div><div class="text-[11px] text-slate-600 truncate mt-0.5">' + esc(dy.note) + '</div>' + (dn ? '<span class="tg bg-emerald-100 text-emerald-800 mt-1">✓ '+dn+'</span>' : '') + '</button>';
         }).join('') + '</div></div></div>';
@@ -1047,17 +1050,17 @@
       return TELC.state.exerciseLogs[d.id];
     }
     TELC.views.exercise = function () {
-      var st = TELC.state, d = curDay(), cfg = dayCfg(d), lg = exLog(d, cfg), done = !!((st.dayHabits[d.id] && st.dayHabits[d.id].fitness) || lg.logged);
+      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), lg = exLog(d, cfg), done = !!((st.dayHabits[d.id] && st.dayHabits[d.id].fitness) || lg.logged);
       var totW = 0, totReps = 0;
-      CORE.days.forEach(function (x) {
-        var l = st.exerciseLogs[x.id];
-        if ((st.dayHabits[x.id] && st.dayHabits[x.id].fitness) || (l && l.logged)) totW++;
+      Object.keys(Object.assign({}, st.dayHabits||{}, st.exerciseLogs||{})).forEach(function (k) {
+        var l = st.exerciseLogs && st.exerciseLogs[k];
+        if ((st.dayHabits && st.dayHabits[k] && st.dayHabits[k].fitness) || (l && l.logged)) totW++;
         if (l) totReps += (Number(l.pullups)||0)+(Number(l.dips)||0)+(Number(l.pushups)||0)+(Number(l.core)||0);
       });
       var mObj = EX_MODES.filter(function (m) { return m[0] === (cfg.exerciseMode||lg.mode); })[0] || EX_MODES[0];
       var defAdv = d.idx === 25 ? '🌿 Taper Friday: 25m easy outdoor walk + gentle mobility only so your nervous system stays fresh for exam morning!' : Number(lg.sleep) <= 2 ? '🌙 Low-Sleep Fatherhood Reset: Keep heart rate in easy Zone 1–2 for 20–25m; leave 3 reps in reserve on Power Tower.' : '⚡ High-Readiness Session: 4 crisp Power Tower rounds + 20m Zone 2 Crosstrainer flush for peak BDNF brain oxygenation!';
       return renderTimerBanner() +
-        '<section class="cd space-y-3"><div class="flex flex-wrap justify-between items-start gap-2"><div><span class="tg bg-rose-100 text-rose-900">💪 42yo Dad Longevity • ' + totW + '/27 Workouts • ' + totReps + ' Total Reps</span><h2 class="text-lg font-extrabold mt-1">' + esc(mObj[0]) + ' (' + lg.min + 'm)</h2><p class="text-xs text-slate-600">' + esc(mObj[3]) + '</p></div>' +
+        '<section class="cd space-y-3"><div class="flex flex-wrap justify-between items-start gap-2"><div><span class="tg bg-rose-100 text-rose-900">💪 42yo Dad Longevity • ' + totW + ' Workouts • ' + totReps + ' Total Reps</span><h2 class="text-lg font-extrabold mt-1">' + esc(mObj[0]) + ' (' + lg.min + 'm)</h2><p class="text-xs text-slate-600">' + esc(mObj[3]) + '</p></div>' +
           '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + lg.min + '" data-lbl="' + esc(mObj[0]) + '" class="bp">▶ ' + lg.min + 'm Timer</button><button type="button" data-act="ex-done" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Logged' : '✓ Log Workout') + '</button></div></div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' + EX_MODES.map(function (m) { var on = m[0] === mObj[0]; return '<button type="button" data-act="ex-mode" data-mode="' + esc(m[0]) + '" data-min="' + m[1] + '" class="p-2.5 rounded-xl border text-left ' + (on ? 'border-rose-600 bg-rose-50' : 'bg-white border-slate-200') + '"><div class="text-[10px] font-extrabold text-rose-800">' + m[2] + ' • ' + m[1] + 'm</div><div class="text-xs font-extrabold mt-0.5">' + m[0] + '</div></button>'; }).join('') + '</div></section>' +
         '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd space-y-3"><div class="text-xs font-extrabold">Sleep &amp; Baby-Night Quality (1–5)</div><div class="flex gap-1.5">' + [1,2,3,4,5].map(function (n) { return '<button type="button" data-act="ex-sleep" data-v="' + n + '" class="flex-1 py-1.5 rounded-xl border text-xs font-extrabold ' + (Number(lg.sleep)===n ? 'bg-slate-900 text-white' : 'bg-white') + '">' + n + '/5</button>'; }).join('') + '</div>' +
@@ -1065,7 +1068,7 @@
             return '<div class="sc"><div class="text-[11px] font-extrabold">' + r[1] + '</div><div class="flex gap-1 mt-1"><button type="button" data-act="ex-rep" data-f="' + r[0] + '" data-d="-5" class="bg !px-2">-5</button><input type="number" data-ex-in="' + r[0] + '" value="' + (lg[r[0]]||0) + '" class="in text-center !px-1" /><button type="button" data-act="ex-rep" data-f="' + r[0] + '" data-d="5" class="br !px-2">+5</button></div></div>';
           }).join('') + '</div><textarea rows="2" data-ex-in="notes" placeholder="Session notes (Crosstrainer level, reps, walk)..." class="ta">' + esc(lg.notes||'') + '</textarea></div>' +
           '<div class="cd flex flex-col justify-between gap-3"><div class="space-y-2"><div class="flex justify-between items-center"><span class="tg bg-rose-100 text-rose-900">Smart Coach</span><button type="button" data-act="ex-adapt" class="bd">' + (TELC.isBusy('ex-ai') ? '⏳...' : '✨ Adapt') + '</button></div><div class="sc text-xs leading-relaxed whitespace-pre-wrap">' + esc(st.exerciseAdvice[d.id] || defAdv) + '</div></div>' +
-          '<div><div class="text-xs font-extrabold mb-1.5">27-Day Streak Grid</div><div class="grid grid-cols-9 gap-1">' + CORE.days.map(function (x) { var l = st.exerciseLogs[x.id], ok = !!((st.dayHabits[x.id]&&st.dayHabits[x.id].fitness)||(l&&l.logged)); return '<button type="button" data-act="jump-day-stay" data-dayid="' + x.id + '" class="h-8 rounded-lg border text-[11px] font-extrabold ' + (x.id===d.id?'ring-2 ring-indigo-500 ':'') + (ok?'bg-emerald-600 text-white':'bg-slate-50') + '">' + (x.isExamDay?'★':x.dayNum) + '</button>'; }).join('') + '</div></div></div></section>';
+          '<div><div class="text-xs font-extrabold mb-1.5">Daily Streak Grid</div><div class="grid grid-cols-9 gap-1">' + CORE.days.map(function (x) { var l = st.exerciseLogs[x.id], ok = !!((st.dayHabits[x.id]&&st.dayHabits[x.id].fitness)||(l&&l.logged)); return '<button type="button" data-act="jump-day-stay" data-dayid="' + x.id + '" class="h-8 rounded-lg border text-[11px] font-extrabold ' + (x.id===d.id?'ring-2 ring-indigo-500 ':'') + (ok?'bg-emerald-600 text-white':'bg-slate-50') + '">' + (x.isExamDay?'★':x.dayNum) + '</button>'; }).join('') + '</div></div></div></section>';
     };
 
     /* ---------------- TAB 5: FAMILY ---------------- */
@@ -1076,7 +1079,7 @@
       ['baby5m','👶 5-Month-Old Baby Boy','5 Months',['Carrier/stroller fresh-air walk','Tummy-time floor play, smiles & songs','Hands-on diaper / feeding relief for Mom'],'Pop him in the carrier/stroller for a 25m walk so Mom gets quiet rest while you get fresh air.']
     ];
     TELC.views.family = function () {
-      var st = TELC.state, d = curDay(), cfg = dayCfg(d), fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {};
+      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {};
       var done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].family);
       var mems = CORE.days.map(function (x) { var t = st.dayNotes[x.id] && st.dayNotes[x.id].familyWin; return t ? { d: x, t: t } : null; }).filter(Boolean);
       return renderTimerBanner() +
@@ -1142,7 +1145,9 @@
       var st = TELC.state, d = curDay();
       var b = document.getElementById('hdr-phase-badge'); if (b) b.textContent = d.isExamDay ? 'EXAM DAY • Phase 4' : 'Phase ' + d.phase + ' • ' + d.label;
       var sel = document.getElementById('day-select');
-      if (sel && sel.options.length !== CORE.days.length) {
+      var sig = CORE.days.length + ':' + (CORE.days[0] && CORE.days[0].id) + ':' + (CORE.days[CORE.days.length-1] && CORE.days[CORE.days.length-1].id);
+      if (sel && sel.getAttribute('data-v22-sig') !== sig) {
+        sel.setAttribute('data-v22-sig', sig);
         sel.innerHTML = CORE.days.map(function (x) { return '<option value="' + x.id + '">' + esc(x.label + ' • ' + x.shortDate + (x.isExamDay ? ' ★ EXAM' : x.isMock ? ' 🎯 ' + x.mockLabel : x.isHoliday ? ' 🎄 ' + x.holidayName : '')) + '</option>'; }).join('');
       }
       if (sel) sel.value = st.selectedDayId;
@@ -1360,7 +1365,7 @@
         TELC.showToast('Schedule Times Reset', 'Restored preset block times and 10m buffers for ' + d.label + '.', false);
       },
       'move-block': function (el) { moveBlock(Number(el.getAttribute('data-idx')), Number(el.getAttribute('data-idx')) + Number(el.getAttribute('data-dir'))); },
-      'toggle-habit': function (el) { var id = curDay().id, hk = el.getAttribute('data-hk'); TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id][hk] = !TELC.state.dayHabits[id][hk]; TELC.saveState(); TELC.renderMain(); },
+      'toggle-habit': function (el) { var id = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id, hk = el.getAttribute('data-hk'); TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id][hk] = !TELC.state.dayHabits[id][hk]; TELC.saveState(); TELC.renderMain(); },
       'start-timer': function (el) { var m = Number(el.getAttribute('data-dur'))||25, t = TELC.activeTimer; t.mode = 'run'; t.label = el.getAttribute('data-lbl'); t.totalSec = Math.round(m*60); t.remainingSec = t.totalSec; t.running = true; TELC.renderMain(); },
       'timer-toggle': function () { TELC.activeTimer.running = !TELC.activeTimer.running; TELC.renderMain(); },
       'timer-add5': function () { TELC.activeTimer.remainingSec += 300; TELC.activeTimer.totalSec += 300; TELC.renderMain(); },
@@ -1463,26 +1468,26 @@
       'faith-ask': function (el) {
         var q = el.getAttribute('data-q') || (document.getElementById('faith-q-in') ? document.getElementById('faith-q-in').value : TELC.state.faithQuestionDraft);
         q = String(q||'').trim(); if (!q) return;
-        var d = curDay(); TELC.state.faithQA[d.id] = TELC.state.faithQA[d.id] || [];
+        var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()); TELC.state.faithQA[d.id] = TELC.state.faithQA[d.id] || [];
         var off = '📖 ' + d.scripture + ' (' + d.devoTheme + ')\n• Context: ' + d.esvCtx + '\n• Summary: ' + d.esvSum + '\n• Fatherhood Application: ' + d.esvMed + '\n• ESV Cross-Refs: ' + d.esvRefs;
         TELC.callAI({ taskId:'faith-qa', maxTokens:550, system:'Warm orthodox Christian ESV Bible study coach for a 42yo husband and dad of 3 sons (12y, 8y, 5m) on German exam sabbatical. Explain context, ESV cross-references, and practical application concisely (<130 words) without reproducing long copyrighted passages.', prompt:'Passage: '+d.scripture+' ('+d.devoTheme+'). Question: '+q }, function (txt, err) {
           TELC.state.faithQA[d.id].unshift({ q:q, a:txt || off, ai:!!txt && !err }); TELC.state.faithQuestionDraft = ''; TELC.saveState(); TELC.renderMain();
         });
       },
-      'faith-clr-qa': function () { TELC.state.faithQA[curDay().id] = []; TELC.saveState(); TELC.renderMain(); },
-      'ex-mode': function (el) { var d = curDay(), c = dayCfg(d), lg = exLog(d, c); c.exerciseMode = lg.mode = el.getAttribute('data-mode'); c.exerciseMin = lg.min = Number(el.getAttribute('data-min'))||45; TELC.saveState(); TELC.renderMain(); },
-      'ex-sleep': function (el) { var d = curDay(); exLog(d, dayCfg(d)).sleep = Number(el.getAttribute('data-v'))||4; delete TELC.state.exerciseAdvice[d.id]; TELC.saveState(); TELC.renderMain(); },
-      'ex-rep': function (el) { var d = curDay(), lg = exLog(d, dayCfg(d)), f = el.getAttribute('data-f'); lg[f] = Math.max(0, (Number(lg[f])||0) + Number(el.getAttribute('data-d'))); TELC.saveState(); TELC.renderMain(); },
-      'ex-done': function () { var d = curDay(), lg = exLog(d, dayCfg(d)); TELC.state.dayHabits[d.id] = TELC.state.dayHabits[d.id]||{}; var nx = !lg.logged; lg.logged = TELC.state.dayHabits[d.id].fitness = nx; TELC.saveState(); TELC.renderMain(); },
+      'faith-clr-qa': function () { TELC.state.faithQA[(TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id] = []; TELC.saveState(); TELC.renderMain(); },
+      'ex-mode': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), c = dayCfg(d), lg = exLog(d, c); c.exerciseMode = lg.mode = el.getAttribute('data-mode'); c.exerciseMin = lg.min = Number(el.getAttribute('data-min'))||45; TELC.saveState(); TELC.renderMain(); },
+      'ex-sleep': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()); exLog(d, dayCfg(d)).sleep = Number(el.getAttribute('data-v'))||4; delete TELC.state.exerciseAdvice[d.id]; TELC.saveState(); TELC.renderMain(); },
+      'ex-rep': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), lg = exLog(d, dayCfg(d)), f = el.getAttribute('data-f'); lg[f] = Math.max(0, (Number(lg[f])||0) + Number(el.getAttribute('data-d'))); TELC.saveState(); TELC.renderMain(); },
+      'ex-done': function () { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), lg = exLog(d, dayCfg(d)); TELC.state.dayHabits[d.id] = TELC.state.dayHabits[d.id]||{}; var nx = !lg.logged; lg.logged = TELC.state.dayHabits[d.id].fitness = nx; TELC.saveState(); TELC.renderMain(); },
       'ex-adapt': function () {
-        var d = curDay(), lg = exLog(d, dayCfg(d));
+        var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), lg = exLog(d, dayCfg(d));
         TELC.callAI({ taskId:'ex-ai', maxTokens:380, system:'Concise 42yo dad fitness coach (Crosstrainer + Power Tower). Give a 4-bullet workout (<95 words) matched to sleep score.', prompt:'Day: '+d.label+', Sleep: '+lg.sleep+'/5, Mode: '+lg.mode+' ('+lg.min+'m).' }, function (txt) {
           TELC.state.exerciseAdvice[d.id] = txt || 'Steady 20m Zone 2 Crosstrainer + 3 clean Power Tower supersets leaving 2 reps in reserve.'; TELC.saveState(); TELC.renderMain();
         });
       },
       'rough-night': function () { var d = curDay(); TELC.state.dayConfigs[d.id] = Object.assign({}, PRESETS.disrupted); if (TELC.state.dayBlockOverrides) delete TELC.state.dayBlockOverrides[d.id]; if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id]; exLog(d, TELC.state.dayConfigs[d.id]).sleep = 2; TELC.state.activeTab = 'command'; TELC.saveState(); TELC.showToast('Disrupted-Night Schedule Active', '+60m morning rest, 25m midday power nap & 150m core output set.', false); TELC.renderMain(); },
       'fam-idea': function () {
-        var d = curDay(), fb = ['🎲 Hot Cocoa & Strategy Game: 30m board game with your 12yo & 8yo while holding your 5m baby so Mom gets quiet rest!','🔦 Winter Dusk Walk: Bundle all 3 boys for a 30m neighborhood walk, then warm soup together.'];
+        var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), fb = ['🎲 Hot Cocoa & Strategy Game: 30m board game with your 12yo & 8yo while holding your 5m baby so Mom gets quiet rest!','🔦 Winter Dusk Walk: Bundle all 3 boys for a 30m neighborhood walk, then warm soup together.'];
         TELC.callAI({ taskId:'fam-ai', maxTokens:300, system:'Practical dad coach in Germany (winter sabbatical) with wife and 3 sons (12y, 8y, 5m). Give ONE 30m unplugged activity (<80 words).', prompt:'Suggest activity for '+d.shortDate+'.' }, function (txt) {
           TELC.state.familyIdea[d.id] = txt || fb[d.idx % fb.length]; TELC.saveState(); TELC.renderMain();
         });
@@ -1550,7 +1555,8 @@
         }
         TELC.saveState(); TELC.renderMain();
       }
-      else if (t.hasAttribute('data-fchk')) { TELC.state.familyChecks[d.id] = TELC.state.familyChecks[d.id]||{}; TELC.state.familyChecks[d.id][t.getAttribute('data-fchk')] = !!t.checked; TELC.saveState(); TELC.renderMain(); }
+      else if (t.hasAttribute('data-fchk')) { var ld = TELC.getActivePillarDay ? TELC.getActivePillarDay() : d; TELC.state.familyChecks[ld.id] = TELC.state.familyChecks[ld.id]||{}; TELC.state.familyChecks[ld.id][t.getAttribute('data-fchk')] = !!t.checked; TELC.saveState(); TELC.renderMain(); }
+      else if (false) { TELC.state.familyChecks[d.id] = TELC.state.familyChecks[d.id]||{}; TELC.state.familyChecks[d.id][t.getAttribute('data-fchk')] = !!t.checked; TELC.saveState(); TELC.renderMain(); }
       else if (t.id === 'imp-json' && t.files && t.files[0]) {
         var r = new FileReader(); r.onload = function (e) { try { TELC.hydrateState(JSON.parse(e.target.result)); TELC.saveState(true); TELC.showToast('Backup Restored', 'All saved sprint & plugin progress hydrated.', false); TELC.renderMain(); } catch (err) { TELC.showToast('Invalid JSON', 'Could not parse backup.', false); } }; r.readAsText(t.files[0]);
       } else if (t.id === 'imp-cart' && t.files && t.files[0]) {
@@ -1570,7 +1576,7 @@
 
     document.addEventListener('input', function (ev) {
       var t = ev.target; if (!t) return;
-      var d = curDay(), st = TELC.state;
+      var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay(), st = TELC.state;
       if (t.hasAttribute('data-de-in')) { var sk = t.getAttribute('data-de-in'); st[sk] = st[sk]||{}; st[sk][t.getAttribute('data-de-id')] = t.value; TELC.saveState(); }
       else if (t.id === 'write-ed') {
         st.writeDrafts[st.activeWritePrompt] = t.value; TELC.saveState();
@@ -1624,7 +1630,12 @@
       if (lc) lc.textContent = '(' + m2hm(getNowMin()) + ')';
       var el = document.getElementById('hdr-countdown');
       if (el) {
-        var df = new Date(2027, 0, 16, 8, 30, 0).getTime() - Date.now();
+        var exIso = (TELC.state && TELC.state.examDate) || '2027-01-16', exHm = (TELC.state && TELC.state.examTime) || '08:30';
+        var ep = exIso.split('-'), tp = exHm.split(':');
+        var exDt = new Date(Number(ep[0])||2027, (Number(ep[1])||1)-1, Number(ep[2])||16, Number(tp[0])||8, Number(tp[1])||30, 0);
+        var lblEl = document.getElementById('hdr-exam-lbl');
+        if (lblEl) lblEl.textContent = 'Exam ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][exDt.getMonth()] + ' ' + exDt.getDate() + ' • ' + exHm;
+        var df = exDt.getTime() - Date.now();
         el.textContent = df <= 0 ? 'EXAM TIME!' : Math.floor(df/86400000)+'d '+Math.floor((df%86400000)/3600000)+'h '+Math.floor((df%3600000)/60000)+'m';
       }
       var tm = TELC.activeTimer;

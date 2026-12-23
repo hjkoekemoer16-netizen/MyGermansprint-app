@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.9.4';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.9.4 — Atomic Schedule Render, Anchor Reflow & Core Controls)';
+  var APP_VERSION = 'v22.0.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v22.0.0 — Dynamic Study/Exam Calendar, 365-Day Life Mode & Faith Prayer/Gratitude Wall)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -71,6 +71,9 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Dynamic Study &amp; Exam Calendar:</strong> Select Study Start &amp; Exam dates in Settings &rarr; Schedule; phases, mocks &amp; AI pacing adapt automatically.</li>' +
+          '<li><strong>365-Day Independent Life Pillars:</strong> Faith, Exercise &amp; Family run daily by calendar date independent of study dates.</li>' +
+          '<li><strong>Faith Prayer &amp; Gratitude Wall:</strong> Log prayers, celebrate answered prayers, search gratitude notes &amp; generate ESV reflections.</li>' +
           '<li><strong>Row 2 Quick-Add Toolbar:</strong> +10m Break, +20m Break, 👩‍🏫 +60m Teacher, 🎯 +60m Drills, 🎨 +30m Vocab &amp; 🔓 Exercise Lock toggle.</li>' +
           '<li><strong>Priority Rippling:</strong> Any added Break, Teacher, Drill, or Vocab card pushes overlapping and later cards down automatically.</li>' +
           '<li><strong>AI Teacher Driver:</strong> Daily 60m Teaching + 60m Drills aligned to your Corrections Vault weaknesses with Accept/Decline suggestions.</li>' +

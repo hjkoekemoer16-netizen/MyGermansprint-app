@@ -215,7 +215,7 @@
   var prevRenderMain = TELC.renderMain;
   TELC.renderMain = function () {
     prevRenderMain();
-    try { injectCoachBanner(); } catch (err) { console.warn('[v20-p3]', err); }
+    try { if (TELC.state && TELC.state.activeTab === 'command') syncDailyAssignments(getDayId()); } catch (err) { console.warn('[v20-p3]', err); }
   };
 
   try { injectCoachBanner(); } catch (e) {}
@@ -281,13 +281,14 @@
       _v20c_raf = null;
       try {
         if (TELC.state && TELC.state.activeTab === 'command' && !document.getElementById('v19-coach-banner')) {
-          injectCoachBanner();
+          renderTimeAwareCoachBanner();
         }
       } catch (e) {}
     }, 120);
   }
-  if (window.MutationObserver && document.body) {
-    new MutationObserver(scheduleV20CoachMount).observe(document.body, { childList: true, subtree: true });
+  var _v20MainTarget = document.getElementById('app-main');
+  if (window.MutationObserver && _v20MainTarget) {
+    new MutationObserver(scheduleV20CoachMount).observe(_v20MainTarget, { childList: true });
   }
   setTimeout(scheduleV20CoachMount, 450);
   setTimeout(scheduleV20CoachMount, 1100);
@@ -462,5 +463,135 @@
   setTimeout(function () {
     try { renderTimeAwareCoachBanner(); } catch (e) {}
   }, 360);
+
+
+  /* v22.0 PART 2: DYNAMIC DATE-RANGE AI PACING & 365-DAY LIFE RHYTHM COACH */
+  TELC.registerDefaults({ v22AiAdaptation: null });
+
+  TELC.v22GetPacingProfile = function () {
+    var core = TELC._coreRef || { days: [] };
+    var sDays = (core.days || []).filter(function (d) { return !d.isLifeOnly; });
+    var span = Math.max(1, sDays.length || 27);
+    var cur = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : (sDays[0] || {});
+    var n = new Date(), todayIso = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    var daysLeft = Math.round((new Date(String(TELC.state.examDate || '2027-01-16') + 'T12:00:00') - new Date(todayIso + 'T12:00:00')) / 86400000);
+    var mode = (span <= 14 || (daysLeft >= 0 && daysLeft <= 10))
+      ? { id: 'crash', label: 'High-Yield Exam Lock', studyMin: 240, teachDur: 45, drillDur: 45, focus: 'Prioritize 60% Written + 60% Oral dual-hurdle tasks (30m Briefe, Oral Teil 1–3 & Sprachbausteine signals).' }
+      : (span <= 35)
+        ? { id: 'standard', label: 'Balanced 4-Phase Sprint', studyMin: 240, teachDur: 60, drillDur: 60, focus: 'Steady 60/25/15 output-repair-input progression across B1 grammar maps, 200 nouns & timed mocks.' }
+        : { id: 'extended', label: 'Sustainable Mastery Pace', studyMin: 180, teachDur: 45, drillDur: 45, focus: 'Spaced deep-learning cadence with low fatigue, Kindle story retells & cumulative Vault mastery.' };
+    return { span: span, daysLeft: daysLeft, isLifeOnly: !!cur.isLifeOnly, phase: cur.phase || 1, cur: cur, studyDays: sDays, mode: mode };
+  };
+
+  TELC.v22GetMockLabels = function () {
+    var sDays = ((TELC._coreRef && TELC._coreRef.days) || []).filter(function (d) { return !d.isLifeOnly; });
+    var findLbl = function (needle, fbIdx, prefix) {
+      var hit = sDays.filter(function (d) { return d.mockLabel === needle; })[0] || sDays[Math.min(Math.max(0, sDays.length - 1), fbIdx)];
+      return prefix + (hit && hit.shortDate ? ' (' + hit.shortDate.split(', ')[1] + ')' : '');
+    };
+    return [['t1', findLbl('Test 1 Diagnostic', 0, 'Test 1')], ['t2', findLbl('Timed Test 2', Math.floor(sDays.length * 0.54), 'Test 2')], ['t3', findLbl('Timed Test 3', Math.floor(sDays.length * 0.81), 'Test 3')]];
+  };
+
+  TELC.v22GetDynamicPhases = function (basePhases) {
+    var sDays = ((TELC._coreRef && TELC._coreRef.days) || []).filter(function (d) { return !d.isLifeOnly; });
+    if (!sDays.length) return basePhases;
+    return (basePhases || []).map(function (ph) {
+      var pNum = ph[0], pDays = sDays.filter(function (d) { return d.phase === pNum; });
+      if (!pDays.length) return ph;
+      var r1 = (pDays[0].shortDate.split(', ')[1] || pDays[0].id), r2 = (pDays[pDays.length - 1].shortDate.split(', ')[1] || pDays[pDays.length - 1].id);
+      return [pNum, String(ph[1]).replace(/\([^)]*\)/, '(' + r1 + '–' + r2 + ')'), pNum === 4 ? ('Exam: ' + (sDays[sDays.length - 1].shortDate || TELC.state.examDate)) : (pDays.length + ' Sprint Days'), ph[3]];
+    });
+  };
+
+  var _prevHint = TELC.v19GetDayThemeHint;
+  TELC.v19GetDayThemeHint = function (dayId) {
+    var prof = TELC.v22GetPacingProfile();
+    return prof.mode.label + ' (Phase ' + prof.phase + ') • ' + (_prevHint ? _prevHint(dayId) : 'B1 Core Focus');
+  };
+
+  TELC.v22RunAiAdaptation = function () {
+    var prof = TELC.v22GetPacingProfile(), st = TELC.state, cur = prof.cur;
+    var lifeDay = TELC.getLifeDayObj ? TELC.getLifeDayObj() : cur;
+    var wk = TELC.v19AnalyzeWeaknesses ? TELC.v19AnalyzeWeaknesses() : { ranked: [] };
+    var topW = (wk.ranked && wk.ranked[0]) ? (wk.ranked[0].cat + ' (' + wk.ranked[0].count + ' items)') : 'Balanced B1 Lock';
+
+    function applyPlan(plan, isAi) {
+      st.v22AiAdaptation = {
+        updatedAt: Date.now(), start: st.studyStartDate, exam: st.examDate, ai: !!isAi,
+        pacingTitle: String(plan.pacingTitle || prof.mode.label),
+        studyFocus: String(plan.studyFocus || prof.mode.focus),
+        lifeRhythmNote: String(plan.lifeRhythmNote || 'Faith (ESV & prayer), Exercise & unplugged Family time stay protected today regardless of study dates.')
+      };
+      if (cur && !cur.isLifeOnly && cur.id) {
+        var cfg = TELC.getDayConfig ? TELC.getDayConfig(cur) : null;
+        if (cfg && !cur.isHoliday) {
+          cfg.studyMin = Math.max(60, Math.min(360, Number(plan.recommendedStudyMin) || prof.mode.studyMin));
+          var ov = st.dayBlockOverrides && st.dayBlockOverrides[cur.id];
+          if (ov) ['study_out1','study_rep','study_out2','study_inp'].forEach(function (k) { if (ov[k]) delete ov[k].dur; });
+        }
+        ((st.v19ExtraBlocks && st.v19ExtraBlocks[cur.id]) || []).forEach(function (b) {
+          if (!b || b.done) return;
+          if (b.kind === 'teach') {
+            b.dur = Math.max(25, Math.min(90, Number(plan.teachDur) || prof.mode.teachDur));
+            b.title = '👩‍🏫 Teacher Training (' + b.dur + 'm)';
+            b.sub = 'AI Date-Adapted (' + st.v22AiAdaptation.pacingTitle + '): ' + st.v22AiAdaptation.studyFocus;
+          } else if (b.kind === 'drill') {
+            b.dur = Math.max(25, Math.min(90, Number(plan.drillDur) || prof.mode.drillDur));
+            b.title = '🎯 Reinforcing Drills (' + b.dur + 'm)';
+            b.sub = 'AI Paced (' + (prof.daysLeft >= 0 ? prof.daysLeft + 'd to Exam' : 'Review') + '): ' + topW;
+          }
+        });
+      }
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast(isAi ? '✨ AI Adapted Schedule & Life Rhythm' : '⚡ Smart Pacing Applied', st.v22AiAdaptation.pacingTitle + ' • Faith, Exercise & Family protected daily.', false);
+    }
+
+    var fb = {
+      pacingTitle: prof.mode.label + ' (' + prof.span + 'd window)', studyFocus: prof.mode.focus + ' Top repair: ' + topW + '.',
+      recommendedStudyMin: prof.mode.studyMin, teachDur: prof.mode.teachDur, drillDur: prof.mode.drillDur,
+      lifeRhythmNote: 'Daily Life Anchor (' + lifeDay.shortDate + '): Keep 30m ESV Scripture & prayer, daily movement, and unplugged Wife & 3 Boys time steady.'
+    };
+    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { applyPlan(fb, false); return; }
+    TELC.callAI({
+      taskId: 'v22-adapt', expectJson: true, maxTokens: 900,
+      system: 'Adaptive telc Deutsch B1/B2 sprint planner & 365-day family life coach for a 42yo dad of 3 sons (12y, 8y, 5m). Return ONLY JSON: {"pacingTitle":"short title","studyFocus":"1-sentence high-ROI telc plan for these dates","recommendedStudyMin":number,"teachDur":number,"drillDur":number,"lifeRhythmNote":"1-sentence daily Faith, Exercise & Family encouragement independent of study dates"}.',
+      prompt: 'Study Start: ' + st.studyStartDate + ', Exam: ' + st.examDate + ' (' + prof.span + ' sprint days, ' + prof.daysLeft + 'd from today). Life-Only Day: ' + prof.isLifeOnly + '. Phase: ' + prof.phase + '. Top Weakness: ' + topW + '. Today Scripture: ' + lifeDay.scripture + '.'
+    }, function (json) { applyPlan((json && typeof json === 'object') ? json : fb, !!(json && typeof json === 'object')); });
+  };
+
+  function renderV22BannerOverlay() {
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    var prof = TELC.v22GetPacingProfile(), ad = TELC.state.v22AiAdaptation, busy = TELC.isBusy && TELC.isBusy('v22-adapt');
+    var existing = document.getElementById('v19-coach-banner');
+    if (prof.isLifeOnly) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      var lCard = document.createElement('section');
+      lCard.id = 'v19-coach-banner';
+      lCard.className = 'cd !border-emerald-400 bg-emerald-50/40 space-y-1.5 my-2.5';
+      lCard.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><div class="space-y-0.5 min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-emerald-600 text-white">🌿 365-DAY DAILY LIFE COACH</span><span class="text-xs font-extrabold text-slate-900">Faith, Exercise &amp; Family Run Daily (Study Paused Today)</span></div><p class="text-[11px] text-slate-700 font-medium">' + esc((ad && ad.lifeRhythmNote) || 'Outside your selected Study Start → Exam window: enjoy ESV Scripture, movement & unplugged family presence with zero study pressure.') + '</p></div><button type="button" data-act="v22-ai-adapt-plan" class="bp !py-1 !px-2.5 !text-[11px] shrink-0">' + (busy ? '⏳ Adapting...' : '✨ AI Refresh Life Focus') + '</button></div>';
+      var anchor = document.getElementById('v21-completed-bar') || document.querySelector('.sched-card');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(lCard, anchor);
+      return;
+    }
+    var matchedAd = ad && ad.start === TELC.state.studyStartDate && ad.exam === TELC.state.examDate;
+    var stripHtml = '<div class="v22-ai-strip flex flex-wrap items-center justify-between gap-2 pt-2 mt-2 border-t border-amber-300/60 text-[11px]"><div class="min-w-0"><span class="tg bg-indigo-100 text-indigo-900 mr-1.5">' + esc(prof.mode.label) + ' • ' + prof.span + 'd</span><span class="text-slate-700 font-semibold">' + esc(matchedAd ? (ad.studyFocus + ' • ' + ad.lifeRhythmNote) : prof.mode.focus) + '</span></div><button type="button" data-act="v22-ai-adapt-plan" class="bd !py-1 !px-2.5 !text-[11px] shrink-0">' + (busy ? '⏳ AI Adapting...' : '✨ AI Adapt to Dates') + '</button></div>';
+    if (existing) {
+      var oldStrip = existing.querySelector('.v22-ai-strip');
+      if (oldStrip && oldStrip.parentNode) oldStrip.parentNode.removeChild(oldStrip);
+      existing.insertAdjacentHTML('beforeend', stripHtml);
+    } else {
+      var pCard = document.createElement('section');
+      pCard.id = 'v19-coach-banner';
+      pCard.className = 'cd !border-indigo-300 bg-indigo-50/35 my-2.5';
+      pCard.innerHTML = stripHtml.replace('pt-2 mt-2 border-t border-amber-300/60 ', '');
+      var anc = document.getElementById('v21-completed-bar') || document.querySelector('.sched-card');
+      if (anc && anc.parentNode) anc.parentNode.insertBefore(pCard, anc);
+    }
+  }
+
+  TELC.registerActions({ 'v22-ai-adapt-plan': function () { TELC.v22RunAiAdaptation(); } });
+  var _v22PrevRender = TELC.renderMain;
+  TELC.renderMain = function () { _v22PrevRender(); try { renderV22BannerOverlay(); } catch (e) { console.warn('[v22-p2]', e); } };
+  setTimeout(function () { try { renderV22BannerOverlay(); } catch (e) {} }, 400);
 
 })();

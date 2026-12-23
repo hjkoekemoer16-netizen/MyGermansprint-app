@@ -388,6 +388,8 @@
 
   function ensureDailyCoreCards(dayId) {
     if (!dayId) return;
+    var _cd = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+    if (_cd && _cd.id === dayId && _cd.isLifeOnly) return;
     if (!TELC.state.v19DailyTeachSeeded || typeof TELC.state.v19DailyTeachSeeded !== 'object') {
       TELC.state.v19DailyTeachSeeded = {};
     }
@@ -766,7 +768,9 @@
       var completedCore = coreCards.filter(isCardCompleted);
       var activeCore = coreCards.filter(function (c) { return !isCardCompleted(c); });
 
-      var extraEls = getDayExtras(dayId).map(buildInlineExtraCardEl);
+      var _cDay = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      var _lifeOnly = Boolean(_cDay && _cDay.id === dayId && _cDay.isLifeOnly);
+      var extraEls = getDayExtras(dayId).filter(function (b) { return !_lifeOnly || (b && b.kind === 'break'); }).map(buildInlineExtraCardEl);
       var completedExtras = extraEls.filter(isCardCompleted);
       var activeExtras = extraEls.filter(function (c) { return !isCardCompleted(c); });
       activeExtras.sort(function (a, b) { return parseCardStartMin(a) - parseCardStartMin(b); });

@@ -46,7 +46,9 @@
       { id: 's_rm',  cat: 'Study Module', label: '🗺️ 27-Day Roadmap, Mind Maps & Mock Log', kw: 'roadmap calendar phases mind maps mock scores', run: function () { navStudy('roadmap'); } },
       { id: 'a_th',  cat: 'Quick Action', label: '🌗 Toggle Light / Dark Theme', kw: 'dark light mode theme appearance contrast', run: function () { toggleQuickTheme(); } },
       { id: 'a_ai',  cat: 'Settings',     label: '✨ Personal Gemini AI Settings', kw: 'settings gemini api key model ai', run: function () { navSettings('ai'); } },
-      { id: 'a_sy',  cat: 'Settings',     label: '☁️ Cross-Device Cloud Sync (GitHub)', kw: 'cloud sync github merge phone pc', run: function () { navSettings('sync'); } }
+      { id: 'a_sy',  cat: 'Settings',     label: '☁️ Cross-Device Cloud Sync (GitHub)', kw: 'cloud sync github merge phone pc', run: function () { navSettings('sync'); } },
+      { id: 'a_cal', cat: 'Settings',     label: '🗓️ Study Start & Exam Date Calendar', kw: 'calendar start date exam date schedule timeline', run: function () { navSettings('schedule'); } },
+      { id: 'a_pw',  cat: 'Faith Wall',   label: '🙏 Prayer & Gratitude Wall (365-Day Faith)', kw: 'prayer gratitude wall answered praise faith', run: function () { navMain('faith'); } }
     ];
 
     function navMain(tab) {
@@ -173,12 +175,6 @@
       var q = paletteQuery.trim().toLowerCase();
       if (!q) return allItems;
       return allItems.filter(function (it) {
-        return (it.label + ' ' + it.cat + ' ' + it.kw).toLowerCase().indexOf(q) !== -1;
-      });
-    }
-    function _unusedOldFiltered() {
-      if (!q) return PALETTE_ITEMS;
-      return PALETTE_ITEMS.filter(function (it) {
         return (it.label + ' ' + it.cat + ' ' + it.kw).toLowerCase().indexOf(q) !== -1;
       });
     }

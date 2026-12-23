@@ -1,0 +1,336 @@
+(function () {
+    'use strict';
+    var TELC = window.TELC;
+    if (!TELC) return;
+    var esc = TELC.kit.esc;
+
+    var THEME_KEY = 'telc_theme_v1';
+    var htmlEl = document.documentElement;
+    var recentSubs = ['roadmap', 'mockexams', 'grammar', 'verbs'];
+    var paletteOpen = false, paletteQuery = '', paletteIdx = 0;
+
+    var STUDY_GROUPS = {
+      'roadmap': '🎯 Exams & Roadmap',
+      'mockexams': '🎯 Exams & Roadmap',
+      'vgm': '🎯 Exams & Roadmap',
+      'grammar': '⚡ Core Builders',
+      'verbs': '⚡ Core Builders',
+      'sentbuilder': '⚡ Core Builders',
+      'vocab': '⚡ Core Builders',
+      'lessons': '✍️ Skills & Repair',
+      'cloze': '✍️ Skills & Repair',
+      'drills': '✍️ Skills & Repair',
+      'write': '✍️ Skills & Repair',
+      'oral': '✍️ Skills & Repair',
+      'corrections': '✍️ Skills & Repair'
+    };
+
+    var PALETTE_ITEMS = [
+      { id: 't_cmd', cat: 'Main Section', label: '📅 Daily Command & Flexible Schedule', kw: 'schedule timer blocks today catch back', run: function () { navMain('command'); } },
+      { id: 't_fth', cat: 'Main Section', label: '✝️ Faith (ESV Devotional & Study Q&A)', kw: 'bible prayer journal esv scripture', run: function () { navMain('faith'); } },
+      { id: 't_std', cat: 'Main Section', label: '🎓 German Study Hub', kw: 'study german hub drills', run: function () { navMain('study'); } },
+      { id: 't_ex',  cat: 'Main Section', label: '💪 Exercise & Longevity Tracker', kw: 'workout crosstrainer power tower sleep', run: function () { navMain('exercise'); } },
+      { id: 't_fam', cat: 'Main Section', label: '👨‍👩‍👦‍👦 Family & Fatherhood Stewardship', kw: 'wife boys baby highlights memories', run: function () { navMain('family'); } },
+      { id: 's_me',  cat: 'Study Module', label: '🏛️ CEFR / telc-Format Mock Exams (A1–B2)', kw: 'mock exam test simulation lesen hoeren schreiben sprechen b1 b2', run: function () { navStudy('mockexams'); } },
+      { id: 's_vgm', cat: 'Study Module', label: '📘 Visual Grammar Maps (120 Maps & Workbook)', kw: 'visual maps 120 rules bonus workbook', run: function () { navStudy('vgm'); } },
+      { id: 's_gr',  cat: 'Study Module', label: '⚡ Daily AI Grammar Drills (Cases, Articles, Verbs)', kw: 'grammar cases akkusativ dativ genitiv articles', run: function () { navStudy('grammar'); } },
+      { id: 's_vb',  cat: 'Study Module', label: '🔥 Verb Mastery & 69 Irregular Verbs', kw: 'verbs conjugation perfekt praeteritum modals irregular 69', run: function () { navStudy('verbs'); } },
+      { id: 's_sb',  cat: 'Study Module', label: '🧱 Sentence Builder (Word-Order Mat & 30 Challenges)', kw: 'sentence builder word order mat tekamolo weil obwohl challenges', run: function () { navStudy('sentbuilder'); } },
+      { id: 's_vc',  cat: 'Study Module', label: '🎨 A1–B2 Color-Coded Vocabulary (200 Nouns)', kw: 'vocab vocabulary words nouns gender plural 200', run: function () { navStudy('vocab'); } },
+      { id: 's_ls',  cat: 'Study Module', label: '🧩 Sprachbausteine Signal Lessons', kw: 'sprachbausteine connectors prepositions signals', run: function () { navStudy('lessons'); } },
+      { id: 's_cl',  cat: 'Study Module', label: '🧪 Exam Cloze Simulator', kw: 'cloze gap fill email sprachbausteine', run: function () { navStudy('cloze'); } },
+      { id: 's_dr',  cat: 'Study Module', label: '🛠️ 7 Core Repair Cards', kw: 'repair cards syntax collocations false friends', run: function () { navStudy('drills'); } },
+      { id: 's_wr',  cat: 'Study Module', label: '✍️ 25-Minute Timed Briefe (Writing)', kw: 'writing briefe letters email leitpunkte complaint', run: function () { navStudy('write'); } },
+      { id: 's_or',  cat: 'Study Module', label: '🎙️ Oral Exam Simulator & 90s Story Retell', kw: 'oral speaking teil 1 2 3 stories redemittel', run: function () { navStudy('oral'); } },
+      { id: 's_cr',  cat: 'Study Module', label: '🔧 Master Corrections & Active Repair Vault', kw: 'corrections mistakes errors vault redrill', run: function () { navStudy('corrections'); } },
+      { id: 's_rm',  cat: 'Study Module', label: '🗺️ 27-Day Roadmap, Mind Maps & Mock Log', kw: 'roadmap calendar phases mind maps mock scores', run: function () { navStudy('roadmap'); } },
+      { id: 'a_th',  cat: 'Quick Action', label: '🌗 Toggle Light / Dark Theme', kw: 'dark light mode theme appearance contrast', run: function () { toggleQuickTheme(); } },
+      { id: 'a_ai',  cat: 'Settings',     label: '✨ Personal Gemini AI Settings', kw: 'settings gemini api key model ai', run: function () { navSettings('ai'); } },
+      { id: 'a_sy',  cat: 'Settings',     label: '☁️ Cross-Device Cloud Sync (GitHub)', kw: 'cloud sync github merge phone pc', run: function () { navSettings('sync'); } }
+    ];
+
+    function navMain(tab) {
+      TELC.state.lastPrimaryTab = tab;
+      TELC.state.activeTab = tab;
+      TELC.saveState();
+      TELC.renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function navStudy(sub) {
+      trackRecentSub(sub);
+      TELC.state.lastPrimaryTab = 'study';
+      TELC.state.activeTab = 'study';
+      TELC.state.studySubTab = sub;
+      TELC.saveState();
+      TELC.renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function navSettings(sub) {
+      if (TELC.state.activeTab !== 'settings') TELC.state.lastPrimaryTab = TELC.state.activeTab;
+      TELC.state.activeTab = 'settings';
+      TELC.state.settingsSubTab = sub;
+      TELC.saveState();
+      TELC.renderMain();
+    }
+    function trackRecentSub(sub) {
+      if (!sub) return;
+      recentSubs = [sub].concat(recentSubs.filter(function (x) { return x !== sub; })).slice(0, 5);
+    }
+
+    function toggleQuickTheme() {
+      var cur = htmlEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      var nxt = cur === 'dark' ? 'light' : 'dark';
+      try { if (window.localStorage) window.localStorage.setItem(THEME_KEY, nxt); } catch (e) {}
+      htmlEl.setAttribute('data-theme', nxt);
+      htmlEl.setAttribute('data-theme-pref', nxt);
+      syncHeaderButtons();
+      if (TELC.state.activeTab === 'settings') TELC.renderMain();
+      TELC.showToast(nxt === 'dark' ? '🌙 Dark View Active' : '☀️ Light View Active', 'High-contrast palette applied. Auto mode remains available in ⚙️ Settings.', false);
+    }
+
+    function ensureHeaderAndFloatingUi() {
+      var ctrls = document.getElementById('hdr-controls');
+      var devBtn = document.getElementById('btn-hdr-device');
+      if (ctrls && !document.getElementById('btn-hdr-jump')) {
+        var jBtn = document.createElement('button');
+        jBtn.id = 'btn-hdr-jump';
+        jBtn.type = 'button';
+        jBtn.setAttribute('data-act', 'v15-open-palette');
+        jBtn.className = 'px-2.5 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/25 hover:bg-indigo-500/40 text-white text-xs font-extrabold transition flex items-center gap-1.5';
+        jBtn.title = 'Quick Jump to any Study Module or Section (Ctrl/⌘ + K)';
+        jBtn.innerHTML = '<span>🔍</span><span id="hdr-jump-lbl">Jump</span>';
+        ctrls.insertBefore(jBtn, devBtn || ctrls.lastElementChild);
+      }
+      if (ctrls && !document.getElementById('btn-hdr-theme')) {
+        var tBtn = document.createElement('button');
+        tBtn.id = 'btn-hdr-theme';
+        tBtn.type = 'button';
+        tBtn.setAttribute('data-act', 'v15-toggle-theme');
+        tBtn.className = 'px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold transition flex items-center gap-1';
+        tBtn.title = '1-Tap Switch Light / Dark View';
+        ctrls.insertBefore(tBtn, devBtn || ctrls.lastElementChild);
+      }
+      if (!document.getElementById('v15-top-fab')) {
+        var fab = document.createElement('button');
+        fab.id = 'v15-top-fab';
+        fab.type = 'button';
+        fab.setAttribute('data-act', 'v15-scroll-top');
+        fab.className = 'bp !rounded-full !py-2 !px-3.5 shadow-xl border border-indigo-400/40';
+        fab.title = 'Back to Top';
+        fab.innerHTML = '↑ Top';
+        document.body.appendChild(fab);
+      }
+      if (!document.getElementById('v15-palette-modal')) {
+        var mod = document.createElement('div');
+        mod.id = 'v15-palette-modal';
+        mod.className = 'hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm p-3 sm:p-6 items-start justify-center pt-12 sm:pt-20';
+        mod.innerHTML =
+          '<div class="cd !p-0 max-w-xl w-full overflow-hidden shadow-2xl !border-indigo-400/50">' +
+            '<div class="p-3 border-b border-slate-200 flex items-center gap-2">' +
+              '<span class="text-base">🔍</span>' +
+              '<input id="v15-palette-in" type="text" placeholder="Jump to Mock Exams, Verbs, Vocab, Corrections, Theme..." autocomplete="off" class="in !border-0 !shadow-none !text-sm !py-1.5 flex-1" />' +
+              '<button type="button" data-act="v15-close-palette" class="bg !py-1 !px-2 !text-[11px]">Esc</button>' +
+            '</div>' +
+            '<div id="v15-palette-list" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>' +
+            '<div class="px-3 py-2 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-[11px] text-slate-500">' +
+              '<span><strong>↑↓</strong> Navigate &bull; <strong>Enter</strong> Open</span>' +
+              '<span>Shortcut: <strong>Ctrl/⌘ + K</strong></span>' +
+            '</div>' +
+          '</div>';
+        mod.addEventListener('click', function (ev) { if (ev.target === mod) closePalette(); });
+        document.body.appendChild(mod);
+      }
+      syncHeaderButtons();
+    }
+
+    function syncHeaderButtons() {
+      var tBtn = document.getElementById('btn-hdr-theme');
+      if (!tBtn) return;
+      var isDark = htmlEl.getAttribute('data-theme') === 'dark';
+      tBtn.innerHTML = isDark
+        ? '<span>☀️</span><span id="hdr-theme-lbl">Light</span>'
+        : '<span>🌙</span><span id="hdr-theme-lbl">Dark</span>';
+    }
+
+    function getAllPaletteItems() {
+      var extras = [];
+      var cat = TELC.pluginCatalog || {};
+      Object.keys(cat).forEach(function (pid) {
+        if (!STUDY_GROUPS[pid]) {
+          extras.push({
+            id: 'plug_' + pid,
+            cat: cat[pid].group || 'Expansion Module',
+            label: cat[pid].label || pid,
+            kw: (cat[pid].keywords || '') + ' ' + pid,
+            run: function () { navStudy(pid); }
+          });
+        }
+      });
+      return PALETTE_ITEMS.concat(extras);
+    }
+    function filteredPaletteItems() {
+      var allItems = getAllPaletteItems();
+      var q = paletteQuery.trim().toLowerCase();
+      if (!q) return allItems;
+      return allItems.filter(function (it) {
+        return (it.label + ' ' + it.cat + ' ' + it.kw).toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    function _unusedOldFiltered() {
+      if (!q) return PALETTE_ITEMS;
+      return PALETTE_ITEMS.filter(function (it) {
+        return (it.label + ' ' + it.cat + ' ' + it.kw).toLowerCase().indexOf(q) !== -1;
+      });
+    }
+
+    function renderPaletteList() {
+      var box = document.getElementById('v15-palette-list');
+      if (!box) return;
+      var list = filteredPaletteItems();
+      if (paletteIdx >= list.length) paletteIdx = 0;
+      if (!list.length) {
+        box.innerHTML = '<div class="text-xs text-slate-500 text-center py-6">No matching module found.</div>';
+        return;
+      }
+      box.innerHTML = list.map(function (it, idx) {
+        var active = idx === paletteIdx;
+        return '<button type="button" data-act="v15-run-palette" data-idx="' + idx + '" class="w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition ' +
+          (active ? 'bg-indigo-600 text-white font-extrabold' : 'hover:bg-slate-100 text-slate-800 font-semibold') + '">' +
+          '<span class="truncate">' + esc(it.label) + '</span>' +
+          '<span class="tg ' + (active ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600') + ' shrink-0">' + esc(it.cat) + '</span></button>';
+      }).join('');
+    }
+
+    function openPalette() {
+      ensureHeaderAndFloatingUi();
+      paletteOpen = true; paletteQuery = ''; paletteIdx = 0;
+      var mod = document.getElementById('v15-palette-modal');
+      var inp = document.getElementById('v15-palette-in');
+      if (mod) { mod.classList.remove('hidden'); mod.classList.add('flex'); }
+      renderPaletteList();
+      if (inp) { inp.value = ''; setTimeout(function () { inp.focus(); }, 20); }
+    }
+
+    function closePalette() {
+      paletteOpen = false;
+      var mod = document.getElementById('v15-palette-modal');
+      if (mod) { mod.classList.add('hidden'); mod.classList.remove('flex'); }
+    }
+
+    /* Decorate Study Hub with Categorized Sidebar Headers & Recent-Modules Breadcrumb Bar */
+    function decorateStudyNavigation() {
+      ensureHeaderAndFloatingUi();
+      if (TELC.state.activeTab !== 'study') return;
+      var curSub = TELC.state.studySubTab || 'roadmap';
+      trackRecentSub(curSub);
+
+      var subbar = document.getElementById('study-subbar');
+      if (subbar) {
+        Array.prototype.slice.call(subbar.querySelectorAll('.v15-nav-grp-hdr')).forEach(function (n) {
+          if (n.parentNode) n.parentNode.removeChild(n);
+        });
+        var lastGrp = '';
+        Array.prototype.slice.call(subbar.querySelectorAll('button[data-act="study-sub"]')).forEach(function (btn) {
+          var sub = btn.getAttribute('data-sub') || '';
+          var grp = STUDY_GROUPS[sub] || (TELC.pluginCatalog && TELC.pluginCatalog[sub] && TELC.pluginCatalog[sub].group) || '🧩 Expansion Modules';
+          if (grp !== lastGrp) {
+            var hdr = document.createElement('div');
+            hdr.className = 'v15-nav-grp-hdr';
+            hdr.textContent = grp;
+            subbar.insertBefore(hdr, btn);
+            lastGrp = grp;
+          }
+        });
+      }
+
+      /* Inject 1-tap Recent Modules & Quick-Jump Breadcrumb Strip above #study-workspace */
+      var ws = document.getElementById('study-workspace') || subbar;
+      if (!ws || !ws.parentNode) return;
+      var oldCrumb = document.getElementById('v15-study-crumb');
+      if (oldCrumb && oldCrumb.parentNode) oldCrumb.parentNode.removeChild(oldCrumb);
+
+      var labelMap = {};
+      if (subbar) {
+        Array.prototype.slice.call(subbar.querySelectorAll('button[data-act="study-sub"]')).forEach(function (b) {
+          labelMap[b.getAttribute('data-sub')] = b.textContent.trim();
+        });
+      }
+      var curLabel = labelMap[curSub] || curSub;
+      var others = recentSubs.filter(function (s) { return s !== curSub && labelMap[s]; }).slice(0, 3);
+
+      var crumb = document.createElement('div');
+      crumb.id = 'v15-study-crumb';
+      crumb.className = 'cd !py-2 !px-3 flex flex-wrap items-center justify-between gap-2 text-xs';
+      crumb.innerHTML =
+        '<div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
+          '<span class="text-[11px] font-bold text-slate-500">🎓 Study Hub</span>' +
+          '<span class="text-slate-400">/</span>' +
+          '<span class="tg bg-indigo-600 text-white !text-xs">' + esc(curLabel) + '</span>' +
+          (others.length ? '<span class="text-[11px] font-bold text-slate-400 ml-1 hidden sm:inline">Recent:</span>' : '') +
+          others.map(function (s) {
+            return '<button type="button" data-act="study-sub" data-sub="' + esc(s) + '" class="bg !py-0.5 !px-2 !text-[11px]">' + esc(labelMap[s]) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<button type="button" data-act="v15-open-palette" class="bg !py-1 !px-2.5 !text-[11px]">🔍 All Modules (Ctrl+K)</button>';
+      ws.parentNode.insertBefore(crumb, ws);
+    }
+
+    TELC.registerActions({
+      'v15-toggle-theme': function () { toggleQuickTheme(); },
+      'v15-open-palette': function () { openPalette(); },
+      'v15-close-palette': function () { closePalette(); },
+      'v15-scroll-top': function () { window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      'v15-run-palette': function (el) {
+        var idx = Number(el.getAttribute('data-idx')) || 0;
+        var item = filteredPaletteItems()[idx];
+        closePalette();
+        if (item && item.run) item.run();
+      }
+    });
+
+    document.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'v15-palette-in') {
+        paletteQuery = ev.target.value;
+        paletteIdx = 0;
+        renderPaletteList();
+      }
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) {
+        ev.preventDefault();
+        if (paletteOpen) closePalette(); else openPalette();
+        return;
+      }
+      if (!paletteOpen) return;
+      var list = filteredPaletteItems();
+      if (ev.key === 'Escape') { ev.preventDefault(); closePalette(); }
+      else if (ev.key === 'ArrowDown' && list.length) { ev.preventDefault(); paletteIdx = (paletteIdx + 1) % list.length; renderPaletteList(); }
+      else if (ev.key === 'ArrowUp' && list.length) { ev.preventDefault(); paletteIdx = (paletteIdx - 1 + list.length) % list.length; renderPaletteList(); }
+      else if (ev.key === 'Enter' && list[paletteIdx]) {
+        ev.preventDefault();
+        var chosen = list[paletteIdx];
+        closePalette();
+        chosen.run();
+      }
+    });
+
+    window.addEventListener('scroll', function () {
+      var fab = document.getElementById('v15-top-fab');
+      if (fab) fab.classList.toggle('is-vis', (window.scrollY || document.documentElement.scrollTop || 0) > 420);
+    }, { passive: true });
+
+    /* Hook renderMain & renderStudyStage non-destructively */
+    var prevRenderMain = TELC.renderMain;
+    TELC.renderMain = function () {
+      prevRenderMain();
+      try { decorateStudyNavigation(); } catch (err) { console.warn('[v15] nav:', err); }
+    };
+    var prevRenderStage = TELC.renderStudyStage;
+    TELC.renderStudyStage = function () {
+      prevRenderStage();
+      try { decorateStudyNavigation(); } catch (err) { console.warn('[v15] stage-nav:', err); }
+    };
+
+    ensureHeaderAndFloatingUi();
+  })();

@@ -134,6 +134,50 @@
           merged[k] = arr;
         });
       });
+
+      /* 5. v22 Merge: 365-Day Life Pillar Maps (per YYYY-MM-DD key without dropping other device's days) */
+      var lTs = (local && local._syncMeta && Number(local._syncMeta.updatedAt)) || 0;
+      var rTs = (remote && remote._syncMeta && Number(remote._syncMeta.updatedAt)) || 0;
+      var pri = rTs >= lTs ? (remote || {}) : (local || {});
+      var sec = rTs >= lTs ? (local || {}) : (remote || {});
+
+      ['faithJournal', 'dayNotes', 'familyPersonNotes', 'exerciseLogs'].forEach(function (k) {
+        var days = Object.assign({}, sec[k] || {}, pri[k] || {});
+        var out = {};
+        Object.keys(days).forEach(function (dId) {
+          var sObj = (sec[k] && sec[k][dId]) || {}, pObj = (pri[k] && pri[k][dId]) || {};
+          var row = Object.assign({}, sObj, pObj);
+          Object.keys(sObj).forEach(function (fk) {
+            if ((row[fk] === '' || row[fk] == null) && sObj[fk]) row[fk] = sObj[fk];
+          });
+          if (k === 'exerciseLogs') row.logged = Boolean(sObj.logged || pObj.logged);
+          out[dId] = row;
+        });
+        merged[k] = out;
+      });
+
+      ['exerciseAdvice', 'familyIdea', 'faithQA'].forEach(function (k) {
+        merged[k] = Object.assign({}, sec[k] || {}, pri[k] || {});
+      });
+
+      /* 6. v22 Merge: Prayer & Gratitude Wall (by id + updatedAt, prune >60d tombstones) */
+      var wallById = {}, cutoff = Date.now() - 60 * 86400000;
+      [].concat((remote && remote.faithWallEntries) || [], (local && local.faithWallEntries) || []).forEach(function (e) {
+        if (!e || !e.id) return;
+        var prev = wallById[e.id];
+        if (!prev || (Number(e.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+          wallById[e.id] = Object.assign({}, prev || {}, e);
+        }
+      });
+      merged.faithWallEntries = Object.keys(wallById).map(function (id) { return wallById[id]; }).filter(function (e) {
+        return !e.deleted || (Number(e.updatedAt) || 0) >= cutoff;
+      }).sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+
+      /* 7. v22 Merge: AI Date-Adaptation Snapshot (newest updatedAt wins) */
+      var lAd = local && local.v22AiAdaptation, rAd = remote && remote.v22AiAdaptation;
+      if (lAd || rAd) {
+        merged.v22AiAdaptation = ((rAd && Number(rAd.updatedAt) || 0) > (lAd && Number(lAd.updatedAt) || 0)) ? rAd : (lAd || rAd);
+      }
       return merged;
     };
   }
