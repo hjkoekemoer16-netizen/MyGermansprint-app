@@ -382,4 +382,31 @@
   };
 
   try { injectRow2AndTimelineCards(); } catch (e) {}
+
+  /* v20.1 Force-Mount Booster: ensure Row 2 & Cards always render on Daily Command */
+  var _v20_raf = null;
+  function scheduleV20Mount() {
+    if (_v20_raf) return;
+    _v20_raf = setTimeout(function () {
+      _v20_raf = null;
+      try {
+        if (TELC.state && TELC.state.activeTab === 'command' && !document.getElementById('v20-timeline-cards')) {
+          injectRow2AndTimelineCards();
+        } else if (TELC.state && TELC.state.activeTab === 'command' && !document.getElementById('v20-flex-row2')) {
+          injectRow2AndTimelineCards();
+        }
+      } catch (e) {}
+    }, 80);
+  }
+  if (window.MutationObserver && document.body) {
+    new MutationObserver(scheduleV20Mount).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleV20Mount);
+  } else {
+    scheduleV20Mount();
+  }
+  setTimeout(scheduleV20Mount, 350);
+  setTimeout(scheduleV20Mount, 1000);
+
 })();

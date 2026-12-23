@@ -263,4 +263,24 @@
     };
   }
 
+
+  /* v20.1 Force-Mount Booster: ensure AI Coach Banner always renders on Daily Command */
+  var _v20c_raf = null;
+  function scheduleV20CoachMount() {
+    if (_v20c_raf) return;
+    _v20c_raf = setTimeout(function () {
+      _v20c_raf = null;
+      try {
+        if (TELC.state && TELC.state.activeTab === 'command' && !document.getElementById('v19-coach-banner')) {
+          injectCoachBanner();
+        }
+      } catch (e) {}
+    }, 120);
+  }
+  if (window.MutationObserver && document.body) {
+    new MutationObserver(scheduleV20CoachMount).observe(document.body, { childList: true, subtree: true });
+  }
+  setTimeout(scheduleV20CoachMount, 450);
+  setTimeout(scheduleV20CoachMount, 1100);
+
 })();
