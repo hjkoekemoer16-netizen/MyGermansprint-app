@@ -252,6 +252,7 @@
       (isSkipped ? 'opacity-55 ' : '') +
       (isSelected ? 'is-selected !border-indigo-500 ring-2 ring-indigo-500/25 ' : '') +
       (isNow ? '!border-indigo-600 ring-2 ring-indigo-500/35 ' : '');
+    el.setAttribute('draggable', 'true');
     el.setAttribute('data-v21-extra', b.id);
     el.setAttribute('data-v21-kind', b.kind || 'break');
     el.setAttribute('data-v21-start', String(bStart));
@@ -271,6 +272,7 @@
 
     el.innerHTML =
       '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
+        '<span class="sched-drag-handle cursor-grab active:cursor-grabbing px-1 py-0.5 rounded text-slate-400 hover:text-indigo-600 font-extrabold select-none shrink-0" title="Drag to reorder">⋮⋮</span>' +
         '<button type="button" data-act="v20-tog-blk" data-id="' + esc(b.id) + '" class="w-6 h-6 rounded-lg border font-extrabold text-xs shrink-0 ' + (isDone ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-slate-400') + '">' + (isDone ? '✓' : '') + '</button>' +
         '<div class="min-w-0">' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -651,55 +653,55 @@
         }
         TELC.saveState(true); TELC.renderMain();
         TELC.showToast('⚡ Caught Back From Card', 'Downstream unpinned items compacted.', false);
-      } else {
-        var cb = document.querySelector('[data-act="v10-catch-here"], [data-act="sched-catch-back"], [data-act="catch-back"]');
-        if (cb) cb.click();
-      }
-    },
-    'v21-skip-card': function (el) {
-      var extraId = el.getAttribute('data-extra') || '', bid = el.getAttribute('data-bid') || '', dayId = getDayId();
-      if (extraId) {
-        getDayExtras(dayId).forEach(function (x) { if (x.id === extraId) x.skipped = !x.skipped; });
-      } else if (bid) {
-        TELC.state.schedOverrides = TELC.state.schedOverrides || {};
-        TELC.state.schedOverrides[dayId] = TELC.state.schedOverrides[dayId] || {};
-        var ov = TELC.state.schedOverrides[dayId][bid] || {};
-        ov.skipped = !ov.skipped;
-        TELC.state.schedOverrides[dayId][bid] = ov;
-      }
-      TELC.saveState(true); TELC.renderMain();
-    },
-    'v21-sel-card': function (el) {
-      var id = el.getAttribute('data-id') || '';
-      TELC.state.v21SelectedCardId = (TELC.state.v21SelectedCardId === id) ? '' : id;
-      TELC.saveState(); TELC.renderMain();
-    },
-    'v21-edit-time': function (el) {
-      var id = el.getAttribute('data-id') || '';
-      TELC.state.v21EditingTimeId = (TELC.state.v21EditingTimeId === id) ? '' : id;
-      TELC.renderMain();
-    },
-    'v21-apply-time': function (el) {
-      var id = el.getAttribute('data-id') || '', dayId = getDayId();
-      var sEl = document.querySelector('[data-v21-time-start="' + id + '"]');
-      var dEl = document.querySelector('[data-v21-time-dur="' + id + '"]');
-      var list = getDayExtras(dayId);
-      var item = list.filter(function (x) { return x.id === id; })[0];
-      if (item && sEl && sEl.value) {
-        var parts = sEl.value.split(':');
-        if (parts.length === 2) {
-          item.startMin = Number(parts[0]) * 60 + Number(parts[1]);
-          item.pinned = true;
-        }
-      }
-      if (item && dEl) {
-        item.dur = Math.max(5, Math.min(240, Number(dEl.value) || item.dur));
-      }
-      list.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
-      TELC.state.v21EditingTimeId = '';
-      TELC.saveState(true); TELC.renderMain();
-      if (item) TELC.showToast('✏️ Time Updated', item.title + ' → ' + m2hm(item.startMin) + '–' + m2hm(item.startMin + item.dur), false);
-    }
+  /* v21.2 Drag-and-Drop Reordering for Teacher / Drill / Vocab / Break cards */
+  var _v21DragId = '';
+  document.addEventListener('dragstart', function (ev) {
+    var card = ev.target && ev.target.closest ? ev.target.closest('.v21-extra-card') : null;
+    if (!card) return;
+    _v21DragId = card.getAttribute('data-v21-extra') || '';
+    if (!_v21DragId) return;
+    try { ev.dataTransfer.setData('text/plain', _v21DragId); ev.dataTransfer.effectAllowed = 'move'; } catch (e) {}
+    card.classList.add('opacity-50');
+  });
+  document.addEventListener('dragend', function () {
+    _v21DragId = '';
+    Array.prototype.forEach.call(document.querySelectorAll('.v21-drag-over'), function (el) {
+      el.classList.remove('v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.v21-extra-card.opacity-50'), function (el) {
+      el.classList.remove('opacity-50');
+    });
+  });
+  document.addEventListener('dragover', function (ev) {
+    if (!_v21DragId) return;
+    var target = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
+    if (!target || target.getAttribute('data-v21-extra') === _v21DragId) return;
+    ev.preventDefault();
+    try { ev.dataTransfer.dropEffect = 'move'; } catch (e) {}
+    Array.prototype.forEach.call(document.querySelectorAll('.v21-drag-over'), function (el) {
+      if (el !== target) el.classList.remove('v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40');
+    });
+    target.classList.add('v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40');
+  });
+  document.addEventListener('drop', function (ev) {
+    if (!_v21DragId) return;
+    var target = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
+    if (!target || target.getAttribute('data-v21-extra') === _v21DragId) return;
+    ev.preventDefault();
+    var dragId = _v21DragId;
+    _v21DragId = '';
+    var dayId = getDayId();
+    var list = getDayExtras(dayId);
+    var dragged = list.filter(function (x) { return x.id === dragId; })[0];
+    if (!dragged) return;
+    var targetStart = parseCardStartMin(target);
+    if (targetStart >= 9999) return;
+    dragged.startMin = targetStart;
+    dragged.pinned = true;
+    list.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
+    TELC.saveState(true);
+    TELC.renderMain();
+    TELC.showToast('↕️ Card Moved', dragged.title + ' → ' + m2hm(dragged.startMin) + '–' + m2hm(dragged.startMin + (Number(dragged.dur) || 15)), false);
   });
 
   var prevRenderMain = TELC.renderMain;

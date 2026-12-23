@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.1';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.1 — Unified Timeline, Family-First Priority & Single NOW Badge)';
+  var APP_VERSION = 'v21.2';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.2 — Drag & Drop Extra Cards, Family-First Priority & Single NOW)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
