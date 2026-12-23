@@ -396,8 +396,45 @@
       if (n.parentNode) n.parentNode.removeChild(n);
     });
 
+    /* 3b. Family-First Priority: push any overlapping extra card after Family / Meal cards */
+    var familyWindows = [];
+    coreCards.forEach(function (cc) {
+      if (isCardCompleted(cc) || cc.classList.contains('opacity-55')) return;
+      var cTxt = cc.textContent || '';
+      if (!/Family|Meal|Breakfast|Lunch|Dinner|Bedtime|Dad Presence/i.test(cTxt)) return;
+      var tm = cTxt.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+      if (tm) {
+        familyWindows.push({
+          s: Number(tm[1]) * 60 + Number(tm[2]),
+          e: Number(tm[3]) * 60 + Number(tm[4])
+        });
+      }
+    });
+    var extrasList = getDayExtras(dayId);
+    var famShifted = false;
+    familyWindows.sort(function (a, b) { return a.s - b.s; });
+    extrasList.forEach(function (b) {
+      if (!b || b.done || b.skipped) return;
+      var bs = Number(b.startMin) || 0;
+      var bd = Number(b.dur) || 15;
+      var be = bs + bd;
+      for (var fi = 0; fi < familyWindows.length; fi++) {
+        var fw = familyWindows[fi];
+        if (bs < fw.e && be > fw.s) {
+          bs = fw.e + 5;
+          be = bs + bd;
+          b.startMin = bs;
+          famShifted = true;
+        }
+      }
+    });
+    if (famShifted) {
+      extrasList.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
+      TELC.saveState();
+    }
+
     var allCards = coreCards.slice();
-    getDayExtras(dayId).forEach(function (b) {
+    extrasList.forEach(function (b) {
       allCards.push(buildInlineExtraCardEl(b));
     });
     allCards.sort(function (a, b) {
@@ -407,7 +444,7 @@
     /* 4. Add Row 2 controls (Pin Time, Move to Now, Catch Back From Here, Skip) to EVERY card */
     allCards.forEach(addCardControlsRow2);
 
-    /* 4b. Highlight any card whose time slot covers the current clock time with a NOW badge */
+    /* 4b. Highlight any card whose time slot covers the current clock time with a SINGLE NOW badge */
     var nowD = new Date();
     var curMin = nowD.getHours() * 60 + nowD.getMinutes();
     allCards.forEach(function (card) {
@@ -420,7 +457,10 @@
         var eMin = Number(tm[3]) * 60 + Number(tm[4]);
         if (curMin >= sMin && curMin < eMin) {
           card.classList.add('is-selected', '!border-indigo-600', 'ring-2', 'ring-indigo-500/35');
-          if (!card.querySelector('.v21-now-badge') && !/\bNOW\b/.test(txt)) {
+          var hasNowBadge = Array.prototype.some.call(card.querySelectorAll('.tg'), function (tg) {
+            return (tg.textContent || '').trim() === 'NOW';
+          });
+          if (!hasNowBadge) {
             var badgeHost = card.querySelector('.sched-time-btn');
             if (badgeHost && badgeHost.parentNode) {
               var nb = document.createElement('span');
