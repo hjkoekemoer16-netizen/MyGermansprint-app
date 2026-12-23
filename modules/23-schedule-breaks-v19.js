@@ -62,6 +62,18 @@
     return 9999;
   }
 
+  function isCardCompleted(card) {
+    if (!card) return false;
+    if (card.getAttribute('data-v21-done') === '1') return true;
+    if (card.classList.contains('is-done') || card.classList.contains('is-completed')) return true;
+    var chk = card.querySelector('input[type="checkbox"]');
+    if (chk && chk.checked) return true;
+    var tog = card.querySelector('[data-act="v20-tog-blk"]');
+    if (tog && (tog.textContent || '').trim() === '✓') return true;
+    if (card.querySelector('.line-through')) return true;
+    return false;
+  }
+
   /* =====================================================================
      CORE FIX: SEQUENTIAL OVERLAP AUTO-REFLOW (ZERO COLLISIONS EVER!)
      Ensures no two active extra cards ever share the same start time
