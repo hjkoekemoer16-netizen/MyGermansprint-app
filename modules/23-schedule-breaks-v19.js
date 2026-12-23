@@ -97,19 +97,16 @@
       return (a.createdAt || 0) - (b.createdAt || 0);
     });
 
-    var anchorIdx = -1;
+    var startIdx = 0;
+    var prevEnd = -1;
     if (anchorId) {
       for (var ai = 0; ai < active.length; ai++) {
-        if (active[ai].id === anchorId) { anchorIdx = ai; break; }
+        if (active[ai].id === anchorId) {
+          prevEnd = (Number(active[ai].startMin) || 0) + Math.max(5, Number(active[ai].dur) || 15);
+          startIdx = ai + 1;
+          break;
+        }
       }
-    }
-
-    var startIdx = (anchorIdx >= 0) ? anchorIdx : 0;
-    var prevEnd = -1;
-    if (startIdx > 0) {
-      var prevItem = active[startIdx];
-      prevEnd = (Number(prevItem.startMin) || 0) + Math.max(5, Number(prevItem.dur) || 15);
-      startIdx = startIdx + 1;
     }
 
     for (var i = startIdx; i < active.length; i++) {
@@ -355,11 +352,11 @@
 
   function renderUnifiedV21() {
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
-    if (_v21IsDragging) return;
-    var dayId = getDayId();
-    if (!dayId) return;
-
-    ensureDailyCoreCards(dayId);
+    if (_v21IsDragging || _v21Busy) return;
+    _v21Busy = true;
+    try {
+      var dayId = getDayId();
+      if (!dayId) return;
     if (reflowExtraBlocks(dayId, null, 10)) {
       TELC.saveState();
     }
@@ -485,6 +482,9 @@
     var aFrag = document.createDocumentFragment();
     activeCards.forEach(function (c) { aFrag.appendChild(c); });
     timelineContainer.appendChild(aFrag);
+    } finally {
+      _v21Busy = false;
+    }
   }
 
   TELC.registerActions({
