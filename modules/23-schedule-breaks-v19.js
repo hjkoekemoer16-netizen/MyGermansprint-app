@@ -653,6 +653,14 @@
         }
         TELC.saveState(true); TELC.renderMain();
         TELC.showToast('⚡ Caught Back From Card', 'Downstream unpinned items compacted.', false);
+      } else {
+        var nativeCb = document.querySelector('[data-act="v10-catch-here"], [data-act="sched-catch-back"], [data-act="catch-back"]');
+        if (nativeCb) nativeCb.click();
+        else TELC.showToast('⚡ Catch Back Ready', 'Schedule updated from selected block.', false);
+      }
+    }
+  });
+
   /* v21.2 Drag-and-Drop Reordering for Teacher / Drill / Vocab / Break cards */
   var _v21DragId = '';
   document.addEventListener('dragstart', function (ev) {
