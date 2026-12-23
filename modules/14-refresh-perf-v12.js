@@ -57,18 +57,25 @@
       };
     }
   
-  /* v21.9 Deep Fix: Execute render synchronously so downstream modules (19..26)
-     decorate the freshly rendered DOM in the exact same browser paint frame
-     without 16ms requestAnimationFrame DOM wipeouts or scroll jumps. */
-  if (typeof executeCoalescedRender === 'function') {
+  /* v21.9.1 Boot & Sync Fix: Call rawRenderMain() directly and synchronously.
+     (Never call executeCoalescedRender() directly because its internal RAF-queue
+      flag returns early at boot without running 03-app-views.js!) */
+  if (typeof rawRenderMain === 'function') {
+    var _v219InRender = false;
     TELC.renderMain = function () {
-      executeCoalescedRender();
-    };
-  } else if (typeof rawRenderMain === 'function') {
-    TELC.renderMain = function () {
+      if (_v219InRender) return;
+      _v219InRender = true;
       var t0 = performance.now();
-      try { rawRenderMain(); } catch (err) { console.warn('[v21.9] renderMain:', err); }
-      if (TELC.metrics) TELC.metrics.lastRenderMs = +(performance.now() - t0).toFixed(2);
+      try {
+        rawRenderMain();
+      } catch (err) {
+        console.warn('[v21.9.1] renderMain:', err);
+      } finally {
+        _v219InRender = false;
+      }
+      if (TELC.metrics) {
+        TELC.metrics.lastRenderMs = +(performance.now() - t0).toFixed(2);
+      }
     };
   }
 
