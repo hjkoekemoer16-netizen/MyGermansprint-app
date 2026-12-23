@@ -435,12 +435,21 @@
       TELC.saveState();
     }
 
+    /* v21.6: Keep core cards in their EXACT native order — never rip a moved card back up by clock time */
     var allCards = coreCards.slice();
-    extrasList.forEach(function (b) {
-      allCards.push(buildInlineExtraCardEl(b));
-    });
-    allCards.sort(function (a, b) {
-      return parseCardStartMin(a) - parseCardStartMin(b);
+    var extraEls = extrasList.map(function (b) { return buildInlineExtraCardEl(b); });
+    extraEls.sort(function (a, b) { return parseCardStartMin(a) - parseCardStartMin(b); });
+    extraEls.forEach(function (el) {
+      var eStart = parseCardStartMin(el);
+      var inserted = false;
+      for (var k = 0; k < allCards.length; k++) {
+        if (!allCards[k].classList.contains('v21-extra-card') && parseCardStartMin(allCards[k]) > eStart) {
+          allCards.splice(k, 0, el);
+          inserted = true;
+          break;
+        }
+      }
+      if (!inserted) allCards.push(el);
     });
 
     /* 4. Add Row 2 controls (Pin Time, Move to Now, Catch Back From Here, Skip) to EVERY card */

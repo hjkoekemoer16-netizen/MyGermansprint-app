@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.5';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.5 — Drag & Drop Fix, Observer Pause & Scroll Lock)';
+  var APP_VERSION = 'v21.6';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.6 — Fixed Core Card Snap-Back & Freeze)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
