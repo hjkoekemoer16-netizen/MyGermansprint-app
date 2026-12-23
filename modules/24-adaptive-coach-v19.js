@@ -1,8 +1,8 @@
 /* =====================================================================
-   MODULE 24: v19 ADAPTIVE B1 COACH, WEAKNESS ANALYZER & SUGGESTIONS
-   (Reads Corrections Vault & Visual Maps to tell you what to drill next,
-    aligns 60m Teaching to the day's theme, and offers Accept/Decline
-    schedule adaptations on Daily Command and Teacher Mode)
+   MODULE 24 (v20 Part 3): AI TEACHER DRILL ASSIGNMENTS & WEAKNESS COACH
+   (Maps Corrections Vault & Visual Grammar Maps to Grammar, Verbs &
+    Sentence Builder drills with clear "Assigned by AI Teacher" reasons
+    and Accept / Decline schedule adaptation suggestions)
    ===================================================================== */
 (function () {
   'use strict';
@@ -14,36 +14,49 @@
     v19DismissedSug: {} // dayId|sugId -> true
   });
 
-  var CAT_TO_UNIT = {
-    'Word Order':     { unitId: 'b1_u1', label: 'B1 #13 Clause-First & Deshalb', sub: 'sentbuilder', mins: 35 },
-    'Prepositions':   { unitId: 'b1_u3', label: 'B1 #15 Verb + Preposition + da(r)-', sub: 'cloze', mins: 35 },
-    'Cases':          { unitId: 'a2_u1', label: 'A2 #7 Dativ & Plural -n', sub: 'grammar', mins: 35 },
-    'Articles':       { unitId: 'b1_u5', label: 'B1 #17 Adjective Endings & K-II', sub: 'grammar', mins: 30 },
-    'Conjugation':    { unitId: 'a2_u4', label: 'A2 #10 Perfekt & Modals', sub: 'verbs', mins: 35 },
-    'Gender & Plural':{ unitId: 'a1_u2', label: 'A1 #2 Gender Suffix Shortcuts', sub: 'vocab', mins: 25 },
-    'Vocabulary':     { unitId: 'b1_u6', label: 'B1 #18 Reading & SB Tactics', sub: 'vocab', mins: 30 }
+  var CAT_TO_TARGET = {
+    'Cases':           { unitId: 'a2_u1', label: 'A2 #7 Dativ & Plural -n',        sub: 'grammar',     subName: 'Grammar Drills',     mins: 35 },
+    'Articles':        { unitId: 'b1_u5', label: 'B1 #17 Adjective Endings & K-II', sub: 'grammar',     subName: 'Grammar Drills',     mins: 30 },
+    'Conjugation':     { unitId: 'a2_u4', label: 'A2 #10 Perfekt & Modals',         sub: 'verbs',       subName: 'Verb Mastery',       mins: 35 },
+    'Word Order':      { unitId: 'b1_u1', label: 'B1 #13 Clause-First & deshalb',   sub: 'sentbuilder', subName: 'Sentence Builder',   mins: 35 },
+    'Prepositions':    { unitId: 'b1_u3', label: 'B1 #15 Verb + Prep + da(r)-',     sub: 'cloze',       subName: 'Exam Cloze Signals', mins: 35 },
+    'Gender & Plural': { unitId: 'a1_u2', label: 'A1 #2 Gender Suffix Shortcuts',   sub: 'vocab',       subName: 'Daily Vocabulary',   mins: 25 },
+    'Vocabulary':      { unitId: 'b1_u6', label: 'B1 #18 Reading & SB Tactics',     sub: 'vocab',       subName: 'Daily Vocabulary',   mins: 30 }
   };
 
   function getDayId() {
     return (TELC.state && TELC.state.selectedDayId) || '';
   }
 
-  /* Analyze active Corrections Vault items to rank #1 and #2 weaknesses */
+  /* Analyze active Corrections Vault & Visual Grammar Map flags */
   TELC.v19AnalyzeWeaknesses = function () {
     var log = (TELC.state.correctionsLog || []).filter(function (c) { return c && !c.mastered; });
     var scores = {};
+    var counts = {};
     log.forEach(function (c) {
       var cat = c.category || 'Word Order';
-      var wt = (Number(c.repeatCount) || 1) >= 2 ? (Number(c.repeatCount) || 2) * 2 : 1;
+      var reps = Number(c.repeatCount) || 1;
+      var wt = reps >= 2 ? reps * 2 : 1;
       scores[cat] = (scores[cat] || 0) + wt;
+      counts[cat] = (counts[cat] || 0) + 1;
     });
     var ranked = Object.keys(scores).map(function (cat) {
-      return { cat: cat, weight: scores[cat], target: CAT_TO_UNIT[cat] || CAT_TO_UNIT['Word Order'] };
+      var tgt = CAT_TO_TARGET[cat] || CAT_TO_TARGET['Word Order'];
+      return {
+        cat: cat,
+        count: counts[cat] || 1,
+        weight: scores[cat],
+        target: tgt,
+        reason: 'Assigned by AI Teacher: ' + (counts[cat] || 1) + ' active ' + cat + ' mistake(s) (' + scores[cat] + '× weight) → ' + tgt.subName
+      };
     }).sort(function (a, b) { return b.weight - a.weight; });
-    return { totalActive: log.length, ranked: ranked };
+
+    var revMaps = Object.keys(TELC.state.vgmMapRevisit || {}).filter(function (k) {
+      return TELC.state.vgmMapRevisit[k];
+    });
+    return { totalActive: log.length, ranked: ranked, revMaps: revMaps };
   };
 
-  /* Return a concise theme hint aligned with the current Sprint Day */
   TELC.v19GetDayThemeHint = function (dayId) {
     var analysis = TELC.v19AnalyzeWeaknesses();
     if (analysis.ranked.length) {
@@ -52,14 +65,44 @@
     }
     var n = Number(String(dayId || '').slice(-2)) || 1;
     var cycle = [
-      'Cases & Prepositions (B1 #15)',
-      'Word Order & Connectors (B1 #13)',
-      'Perfekt, Modals & Verbs (A2 #10)',
-      'Briefe & 4 Leitpunkte (B1 #19)',
-      'Oral Teil 1–3 & Flow (B1 #19)'
+      'Cases & Prepositions → B1 #15',
+      'Word Order & Connectors → B1 #13',
+      'Perfekt, Modals & Verbs → A2 #10',
+      'Briefe & 4 Leitpunkte → B1 #19',
+      'Oral Teil 1–3 & Flow → B1 #19'
     ];
     return cycle[n % cycle.length];
   };
+
+  /* Keep daily Teacher & Drill cards dynamically assigned to current weaknesses */
+  function syncDailyAssignments(dayId) {
+    if (!dayId || !TELC.state.v19ExtraBlocks || !Array.isArray(TELC.state.v19ExtraBlocks[dayId])) return;
+    var analysis = TELC.v19AnalyzeWeaknesses();
+    var top = analysis.ranked.length ? analysis.ranked[0] : null;
+    var list = TELC.state.v19ExtraBlocks[dayId];
+    var changed = false;
+
+    list.forEach(function (b) {
+      if (b.done) return;
+      if (b.kind === 'teach' && top && String(b.id).indexOf('v20_teach_daily_') === 0) {
+        var newSub = 'Assigned by AI Teacher: ' + top.cat + ' weakness → ' + top.target.label;
+        if (b.sub !== newSub || b.targetUnitId !== top.target.unitId) {
+          b.sub = newSub;
+          b.targetTab = 'teachermode';
+          b.targetUnitId = top.target.unitId;
+          changed = true;
+        }
+      }
+      if (b.kind === 'drill' && top && String(b.id).indexOf('v20_drill_daily_') === 0) {
+        if (b.sub !== top.reason || b.targetTab !== top.target.sub) {
+          b.sub = top.reason;
+          b.targetTab = top.target.sub;
+          changed = true;
+        }
+      }
+    });
+    if (changed) TELC.saveState();
+  }
 
   function buildSuggestions() {
     var dayId = getDayId();
@@ -69,19 +112,19 @@
 
     if (analysis.ranked.length) {
       var top = analysis.ranked[0];
-      var sid = dayId + '|weak_' + top.cat;
+      var sid = dayId + '|ai_weak_' + top.cat;
       if (!dismissed[sid]) {
         out.push({
           id: sid,
-          badge: 'WEAKNESS ADAPTATION',
+          badge: 'AI TEACHER ASSIGNMENT',
           title: 'Top Weakness: ' + top.cat + ' (' + top.weight + '× error weight)',
-          desc: 'Add a focused ' + top.target.mins + 'm ' + top.cat + ' Repair Drill & open ' + top.target.label + ' to lock this in for B1?',
-          acceptLabel: '✅ Accept: Add ' + top.target.mins + 'm Drill',
+          desc: 'Add a focused ' + top.target.mins + 'm ' + top.target.subName + ' drill & open ' + top.target.label + ' to lock this in for B1?',
+          acceptLabel: '✅ Accept: Add ' + top.target.mins + 'm ' + top.target.subName,
           kind: 'drill',
           dur: top.target.mins,
-          targetTab: 'teachermode',
+          targetTab: top.target.sub,
           targetUnitId: top.target.unitId,
-          blockTitle: '🎯 Repair Drill: ' + top.cat + ' (' + top.target.mins + 'm)'
+          blockTitle: '🎯 AI-Assigned ' + top.target.subName + ' (' + top.target.mins + 'm)'
         });
       }
     }
@@ -90,9 +133,9 @@
     if (!dismissed[earlyId]) {
       out.push({
         id: earlyId,
-        badge: 'TIME-SAVING BOOST',
+        badge: 'ADAPTIVE B1 BOOST',
         title: 'Have Extra Time Today?',
-        desc: 'Add a bonus +30m Teacher Mode micro-session aligned with "' + TELC.v19GetDayThemeHint(dayId) + '".',
+        desc: 'Add a bonus +30m Teacher Mode lesson aligned with "' + TELC.v19GetDayThemeHint(dayId) + '".',
         acceptLabel: '✅ Accept: +30m Teaching',
         kind: 'teach',
         dur: 30,
@@ -104,11 +147,22 @@
     return out;
   }
 
-  function renderCoachBannerHtml() {
+  function injectCoachBanner() {
+    if (TELC.state.activeTab !== 'command') return;
+    var dayId = getDayId();
+    syncDailyAssignments(dayId);
+
+    var old = document.getElementById('v19-coach-banner');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
     var sugs = buildSuggestions();
-    if (!sugs.length) return '';
+    if (!sugs.length) return;
     var s = sugs[0];
-    return '<section id="v19-coach-banner" class="cd !border-amber-400 bg-amber-50/40 space-y-2 my-2.5">' +
+
+    var wrap = document.createElement('section');
+    wrap.id = 'v19-coach-banner';
+    wrap.className = 'cd !border-amber-400 bg-amber-50/40 space-y-2 my-2.5';
+    wrap.innerHTML =
       '<div class="flex flex-wrap items-start justify-between gap-2">' +
         '<div class="space-y-0.5 min-w-0">' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -121,39 +175,27 @@
           '<button type="button" data-act="v19-coach-accept" data-sid="' + esc(s.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">' + esc(s.acceptLabel) + '</button>' +
           '<button type="button" data-act="v19-coach-decline" data-sid="' + esc(s.id) + '" class="bg !py-1 !px-2 !text-[11px]">✕ Decline</button>' +
         '</div>' +
-      '</div>' +
-    '</section>';
-  }
+      '</div>';
 
-  function injectCoachBanner() {
-    if (TELC.state.activeTab !== 'command') return;
-    var old = document.getElementById('v19-coach-banner');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-
-    var html = renderCoachBannerHtml();
-    if (!html) return;
-    var wrap = document.createElement('div');
-    wrap.innerHTML = html;
-    var node = wrap.firstElementChild;
-    var target = document.getElementById('v19-visible-blocks-box') || document.querySelector('.sched-card');
+    var target = document.getElementById('v20-timeline-cards') || document.querySelector('.sched-card');
     if (target && target.parentNode) {
-      target.parentNode.insertBefore(node, target);
+      target.parentNode.insertBefore(wrap, target);
     }
   }
 
   TELC.registerActions({
     'v19-coach-accept': function (el) {
       var sid = el.getAttribute('data-sid');
-      var sugs = buildSuggestions();
-      var chosen = sugs.filter(function (x) { return x.id === sid; })[0];
+      var chosen = buildSuggestions().filter(function (x) { return x.id === sid; })[0];
       if (!chosen) return;
       TELC.state.v19DismissedSug[sid] = true;
       if (typeof TELC.v19AddScheduleBlock === 'function') {
         TELC.v19AddScheduleBlock({
           kind: chosen.kind,
+          badge: chosen.kind === 'teach' ? 'TEACHER SCHEDULED' : 'TEACHER ASSIGNED DRILL',
           icon: chosen.kind === 'teach' ? '👩‍🏫' : '🎯',
           title: chosen.blockTitle,
-          sub: chosen.desc,
+          sub: 'Assigned by AI Teacher: ' + chosen.desc,
           dur: chosen.dur,
           targetTab: chosen.targetTab,
           targetUnitId: chosen.targetUnitId
@@ -163,8 +205,7 @@
       TELC.renderMain();
     },
     'v19-coach-decline': function (el) {
-      var sid = el.getAttribute('data-sid');
-      TELC.state.v19DismissedSug[sid] = true;
+      TELC.state.v19DismissedSug[el.getAttribute('data-sid')] = true;
       TELC.saveState();
       TELC.renderMain();
       TELC.showToast('Suggestion Dismissed', 'Your schedule stays unchanged for today.', false);
@@ -174,27 +215,48 @@
   var prevRenderMain = TELC.renderMain;
   TELC.renderMain = function () {
     prevRenderMain();
-    try { injectCoachBanner(); } catch (err) { console.warn('[v19-coach]', err); }
+    try { injectCoachBanner(); } catch (err) { console.warn('[v20-p3]', err); }
   };
 
   try { injectCoachBanner(); } catch (e) {}
 
-  /* v19 Part 3: Cross-Device Cloud Sync merge for extra blocks & dismissed suggestions */
+  /* v20 Part 4: Cross-Device Cloud Sync merge for Exercise Lock & v20 Cards */
   if (TELC.sync && typeof TELC.sync.smartMergeStates === 'function') {
-    var prevV19Merge = TELC.sync.smartMergeStates;
+    var prevV20Merge = TELC.sync.smartMergeStates;
     TELC.sync.smartMergeStates = function (local, remote) {
-      var merged = prevV19Merge(local, remote);
+      var merged = prevV20Merge(local, remote);
+
+      /* Preserve user's Exercise Lock choice */
+      if (local && typeof local.exProtected === 'boolean') {
+        merged.exProtected = local.exProtected;
+      } else if (remote && typeof remote.exProtected === 'boolean') {
+        merged.exProtected = remote.exProtected;
+      }
+
+      /* Merge per-day Breaks, Teacher Scheduled, Assigned Drills & Daily Vocab */
       var outBlk = {};
       var allDays = Object.assign({}, (remote && remote.v19ExtraBlocks) || {}, (local && local.v19ExtraBlocks) || {});
       Object.keys(allDays).forEach(function (dayId) {
-        var seen = {}, arr = [];
-        [].concat((local && local.v19ExtraBlocks && local.v19ExtraBlocks[dayId]) || [], (remote && remote.v19ExtraBlocks && remote.v19ExtraBlocks[dayId]) || []).forEach(function (it) {
-          if (it && it.id && !seen[it.id]) { seen[it.id] = true; arr.push(it); }
+        var byId = {};
+        [].concat(
+          (remote && remote.v19ExtraBlocks && remote.v19ExtraBlocks[dayId]) || [],
+          (local && local.v19ExtraBlocks && local.v19ExtraBlocks[dayId]) || []
+        ).forEach(function (it) {
+          if (!it || !it.id) return;
+          var prev = byId[it.id];
+          if (!prev) {
+            byId[it.id] = Object.assign({}, it);
+          } else {
+            /* Keep completed status (union), newest edit/time from local */
+            byId[it.id] = Object.assign({}, prev, it, { done: Boolean(prev.done || it.done) });
+          }
         });
+        var arr = Object.keys(byId).map(function (k) { return byId[k]; });
         arr.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
         outBlk[dayId] = arr;
       });
       merged.v19ExtraBlocks = outBlk;
+
       merged.v19DismissedSug = Object.assign({}, (remote && remote.v19DismissedSug) || {}, (local && local.v19DismissedSug) || {});
       merged.v19DailyTeachSeeded = Object.assign({}, (remote && remote.v19DailyTeachSeeded) || {}, (local && local.v19DailyTeachSeeded) || {});
       return merged;
