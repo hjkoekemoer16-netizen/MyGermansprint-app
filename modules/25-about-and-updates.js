@@ -47,6 +47,13 @@
   function renderAboutPanel() {
     var counts = getLoadedCounts();
     return '<div class="space-y-3 mt-2">' +
+      '<div class="flex flex-wrap items-center gap-1.5 pb-1">' +
+        '<button type="button" data-act="set-sub" data-sub="ai" class="bp !py-1.5 !px-3">← Back to Settings</button>' +
+        '<button type="button" data-act="set-sub" data-sub="sync" class="bg !py-1.5 !px-3">☁️ Cloud Sync</button>' +
+        '<button type="button" data-act="set-sub" data-sub="hosting" class="bg !py-1.5 !px-3">📲 Hosting &amp; Installer</button>' +
+        '<button type="button" data-act="set-sub" data-sub="backup" class="bg !py-1.5 !px-3">💾 Backup</button>' +
+        '<button type="button" data-act="set-sub" data-sub="about" class="bd !py-1.5 !px-3">ℹ️ About (' + esc(APP_VERSION) + ')</button>' +
+      '</div>' +
       '<div class="cd space-y-2.5">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +
@@ -61,7 +68,6 @@
           '<div class="sc"><div class="text-[10px] font-extrabold uppercase text-amber-800">Lazy Data Packs</div><div class="font-extrabold text-sm mt-0.5">' + counts.packs + ' Packs (0 KB idle)</div></div>' +
         '</div>' +
       '</div>' +
-      renderForceUpdateCard(false) +
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
@@ -95,7 +101,7 @@
     }
 
     if (sub === 'about') {
-      return renderForceUpdateCard(true) + renderAboutPanel();
+      return renderForceUpdateCard(false) + renderAboutPanel();
     }
     return renderForceUpdateCard(true) + html;
   };
