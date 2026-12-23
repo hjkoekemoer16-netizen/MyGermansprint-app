@@ -703,7 +703,7 @@
         '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
           '<div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Grammar, Verb Mastery, Sentence Builder &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div>' +
           '<div class="flex flex-wrap gap-1.5">' +
-            [['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) {
+            [['teachermode','👩‍🏫 Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) {
               return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>';
             }).join('') +
           '</div></div>' +
@@ -926,7 +926,7 @@
 
     TELC.studyModules.corrections = { id: 'corrections', label: '🔧 Corrections', render: function () {
       var st = TELC.state, log = st.correctionsLog || [], actList = log.filter(function (x) { return !x.mastered; });
-      var srcs = ['All','Mock Exam','Sentence Builder','Verb Mastery','Grammar Drills','Vocab Builder','Sprachbausteine','7 Repair Cards','Briefe','Oral','Cartridge'];
+      var srcs = ['All','Teacher Mode','Teacher Diagnostic','Mock Exam','Sentence Builder','Verb Mastery','Grammar Drills','Vocab Builder','Sprachbausteine','7 Repair Cards','Briefe','Oral','Cartridge'];
       var cats = ['All','Cases','Articles','Conjugation','Gender & Plural','Word Order','Prepositions','Vocabulary'];
       var filt = log.filter(function (x) {
         return (st.corrFilterSrc === 'All' || String(x.source||'').indexOf(st.corrFilterSrc) !== -1) &&
@@ -959,6 +959,7 @@
       var order = [
         ['roadmap', '🗺️ Roadmap & Maps'],
         ['mockexams', '🏛️ Mock Exams'],
+        ['teachermode', '👩‍🏫 Teacher Mode'],
         ['vgm', '📘 Visual Maps (120)'],
         ['grammar', '⚡ Daily AI Grammar', 'Pass 2'],
         ['verbs', '🔥 Verb Mastery', 'Pass 2'],

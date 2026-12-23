@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self' data:; media-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>TELC General Sprint &amp; Life Command Center</title>
   <meta name="theme-color" content="#0f172a" />
   <meta name="application-name" content="TELC Sprint" />
@@ -942,28 +942,30 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="31.9" src="./modules/01-kernel.js"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.6" src="./modules/02-v17-plugin-bridge.js"></script>
-  <script data-module="app-views" data-kb="154.1" src="./modules/03-app-views.js"></script>
-  <script data-module="pass2-plugins" data-kb="43.8" src="./modules/04-pass2-plugins.js"></script>
-  <script data-module="pass3-sentence-builder" data-kb="49.7" src="./modules/05-pass3-sentence-builder.js"></script>
-  <script data-module="personal-gemini-api" data-kb="31.4" src="./modules/06-personal-gemini-api.js"></script>
-  <script data-module="adaptive-device-ui" data-kb="17.8" src="./modules/07-adaptive-device-ui.js"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js"></script>
-  <script data-module="notifications-and-breaks" data-kb="22.8" src="./modules/10-notifications-and-breaks.js"></script>
-  <script data-module="pass4-visual-maps" data-kb="29.5" src="./modules/11-pass4-visual-maps.js"></script>
-  <script data-module="schedule-anchor-v10" data-kb="12.9" src="./modules/12-schedule-anchor-v10.js"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="13.6" src="./modules/13-completed-top-and-sync-v11.js"></script>
-  <script data-module="refresh-perf-v12" data-kb="2.2" src="./modules/14-refresh-perf-v12.js"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="47.9" src="./modules/16-mock-exams-engine-v14.js"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="17.0" src="./modules/17-mock-exams-ai-grader-v14.js"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js"></script>
-  <script data-module="modern-nav-v15" data-kb="18.2" src="./modules/19-modern-nav-v15.js"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js"></script>
-  <script data-module="v17-security-and-quota" data-kb="6.4" src="./modules/98-v17-security-and-quota.js"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js"></script>
+  <script data-module="01-kernel" data-kb="31.9" src="./modules/01-kernel.js"></script>
+  <script data-module="02-v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js"></script>
+  <script data-module="03-app-views" data-kb="154.3" src="./modules/03-app-views.js"></script>
+  <script data-module="04-pass2-plugins" data-kb="43.8" src="./modules/04-pass2-plugins.js"></script>
+  <script data-module="05-pass3-sentence-builder" data-kb="49.7" src="./modules/05-pass3-sentence-builder.js"></script>
+  <script data-module="06-personal-gemini-api" data-kb="31.4" src="./modules/06-personal-gemini-api.js"></script>
+  <script data-module="07-adaptive-device-ui" data-kb="17.8" src="./modules/07-adaptive-device-ui.js"></script>
+  <script data-module="08-pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js"></script>
+  <script data-module="09-cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js"></script>
+  <script data-module="10-notifications-and-breaks" data-kb="22.8" src="./modules/10-notifications-and-breaks.js"></script>
+  <script data-module="11-pass4-visual-maps" data-kb="29.5" src="./modules/11-pass4-visual-maps.js"></script>
+  <script data-module="12-schedule-anchor-v10" data-kb="12.9" src="./modules/12-schedule-anchor-v10.js"></script>
+  <script data-module="13-completed-top-and-sync-v11" data-kb="13.6" src="./modules/13-completed-top-and-sync-v11.js"></script>
+  <script data-module="14-refresh-perf-v12" data-kb="2.2" src="./modules/14-refresh-perf-v12.js"></script>
+  <script data-module="15-theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js"></script>
+  <script data-module="16-mock-exams-engine-v14" data-kb="47.9" src="./modules/16-mock-exams-engine-v14.js"></script>
+  <script data-module="17-mock-exams-ai-grader-v14" data-kb="17.0" src="./modules/17-mock-exams-ai-grader-v14.js"></script>
+  <script data-module="18-mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js"></script>
+  <script data-module="19-modern-nav-v15" data-kb="18.2" src="./modules/19-modern-nav-v15.js"></script>
+  <script data-module="20-phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js"></script>
+  <script data-module="21-teacher-mode" data-kb="27.7" src="./modules/21-teacher-mode.js"></script>
+  <script data-module="22-teacher-diagnostics-ai" data-kb="42.4" src="./modules/22-teacher-diagnostics-ai.js"></script>
+  <script data-module="98-v17-security-and-quota" data-kb="6.4" src="./modules/98-v17-security-and-quota.js"></script>
+  <script data-module="99-boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>

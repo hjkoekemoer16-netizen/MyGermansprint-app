@@ -9,7 +9,7 @@
   if (!TELC) return;
 
   window.TELC_PACKS = window.TELC_PACKS || {};
-  TELC.packManifest = {"core": 27.2, "grammar-vocab": 12.5, "verbs": 20.7, "sentences": 20.5, "visual-maps-120": 62.4, "cefr-mock-exams": 248.4};
+  TELC.packManifest = {"cefr-mock-exams": 248.4, "core": 27.2, "grammar-vocab": 12.5, "sentences": 20.5, "teacher-curriculum": 75.1, "verbs": 20.7, "visual-maps-120": 62.4};
   TELC.pluginCatalog = TELC.pluginCatalog || {};
 
   var BUILTIN_PLUGIN_PACKS = {
