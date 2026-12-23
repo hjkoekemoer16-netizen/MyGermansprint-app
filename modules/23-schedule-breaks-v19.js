@@ -12,7 +12,9 @@
     exProtected: false,
     v19ExtraBlocks: {},
     v19DailyTeachSeeded: {},
-    v21CompletedExpanded: true
+    v21CompletedExpanded: true,
+    v21SelectedCardId: '',
+    v21EditingTimeId: ''
   });
 
   function getDayId() {
@@ -223,6 +225,14 @@
   function buildInlineExtraCardEl(b) {
     var isDone = Boolean(b.done);
     var isSkipped = Boolean(b.skipped);
+    var isSelected = (TELC.state.v21SelectedCardId === b.id);
+    var isEditingTime = (TELC.state.v21EditingTimeId === b.id);
+    var nowDate = new Date();
+    var nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+    var bStart = Number(b.startMin) || 0;
+    var bDur = Number(b.dur) || 15;
+    var isNow = !isDone && !isSkipped && nowMin >= bStart && nowMin < (bStart + bDur);
+
     var badgeCls = b.kind === 'break'
       ? 'bg-amber-200 text-amber-950'
       : b.kind === 'teach'
@@ -239,33 +249,47 @@
     var el = document.createElement('div');
     el.className = 'sched-card cd !p-3 v21-extra-card flex flex-wrap items-center justify-between gap-2 ' +
       (isDone ? 'opacity-65 !border-emerald-300 ' : '') +
-      (isSkipped ? 'opacity-55 ' : '');
+      (isSkipped ? 'opacity-55 ' : '') +
+      (isSelected ? 'is-selected !border-indigo-500 ring-2 ring-indigo-500/25 ' : '') +
+      (isNow ? '!border-indigo-600 ring-2 ring-indigo-500/35 ' : '');
     el.setAttribute('data-v21-extra', b.id);
     el.setAttribute('data-v21-kind', b.kind || 'break');
-    el.setAttribute('data-v21-start', String(Number(b.startMin) || 0));
+    el.setAttribute('data-v21-start', String(bStart));
     el.setAttribute('data-v21-done', isDone ? '1' : '0');
 
     var openBtn = b.targetTab
       ? '<button type="button" data-act="v20-open-blk" data-tab="' + esc(b.targetTab) + '" data-uid="' + esc(b.targetUnitId || '') + '" class="bp !py-1 !px-2.5 !text-[11px]">Start →</button>'
       : '';
 
+    var timeDrawerHtml = !isEditingTime ? '' :
+      '<div class="w-full flex flex-wrap items-center gap-2 pt-2 mt-1 border-t border-indigo-200 bg-indigo-50/40 rounded-lg px-2.5 py-2 text-xs">' +
+        '<label class="font-bold text-slate-700">Start <input type="time" data-v21-time-start="' + esc(b.id) + '" value="' + m2hm(bStart) + '" class="in !py-1 !px-2 !text-xs !w-28 ml-1" /></label>' +
+        '<label class="font-bold text-slate-700">Duration (m) <input type="number" min="5" max="240" step="5" data-v21-time-dur="' + esc(b.id) + '" value="' + bDur + '" class="in !py-1 !px-2 !text-xs !w-20 ml-1" /></label>' +
+        '<button type="button" data-act="v21-apply-time" data-id="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">✓ Save Time</button>' +
+        '<button type="button" data-act="v21-edit-time" data-id="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px]">Cancel</button>' +
+      '</div>';
+
     el.innerHTML =
       '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
         '<button type="button" data-act="v20-tog-blk" data-id="' + esc(b.id) + '" class="w-6 h-6 rounded-lg border font-extrabold text-xs shrink-0 ' + (isDone ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-slate-400') + '">' + (isDone ? '✓' : '') + '</button>' +
         '<div class="min-w-0">' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
-            '<span class="sched-time-btn px-2 py-0.5 rounded-lg border font-mono text-[11px] font-extrabold text-indigo-700">' + m2hm(b.startMin) + '–' + m2hm(b.startMin + b.dur) + '</span>' +
-            '<span class="tg ' + badgeCls + '">' + esc(badgeTxt) + ' • ' + b.dur + 'm</span>' +
+            '<button type="button" data-act="v21-edit-time" data-id="' + esc(b.id) + '" class="sched-time-btn px-2 py-0.5 rounded-lg border font-mono text-[11px] font-extrabold text-indigo-700" title="Click to edit start time & duration">' + m2hm(bStart) + '–' + m2hm(bStart + bDur) + ' ✎</button>' +
+            '<span class="tg ' + badgeCls + '">' + esc(badgeTxt) + ' • ' + bDur + 'm</span>' +
+            (isNow ? '<span class="tg bg-indigo-600 text-white font-extrabold">NOW</span>' : '') +
           '</div>' +
           '<div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5 ' + (isDone ? 'line-through' : '') + '">' + esc(b.title) + '</div>' +
           '<div class="text-[11px] text-slate-500 truncate">' + esc(b.sub || '') + '</div>' +
         '</div>' +
       '</div>' +
       '<div class="flex flex-wrap items-center gap-1 shrink-0">' +
+        '<button type="button" data-act="v21-sel-card" data-id="' + esc(b.id) + '" class="' + (isSelected ? 'bp' : 'bg') + ' !py-1 !px-2 !text-[10px] font-extrabold">' + (isSelected ? '• Selected' : '○ Select') + '</button>' +
+        '<button type="button" data-act="v21-edit-time" data-id="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[10px] font-extrabold" title="Edit start time & duration">✏️ Time</button>' +
         openBtn +
         '<button type="button" data-act="v20-shift-blk" data-id="' + esc(b.id) + '" data-d="15" class="bg !py-1 !px-2 !text-[10px]" title="Shift +15m">+15m</button>' +
         '<button type="button" data-act="v20-del-blk" data-id="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[10px] text-rose-600" title="Remove">✕</button>' +
-      '</div>';
+      '</div>' +
+      timeDrawerHtml;
     return el;
   }
 
@@ -383,27 +407,27 @@
     /* 4. Add Row 2 controls (Pin Time, Move to Now, Catch Back From Here, Skip) to EVERY card */
     allCards.forEach(addCardControlsRow2);
 
-    /* 5. Split into Completed vs Active & build the "✅ Completed" bar */
-    var completedCards = allCards.filter(isCardCompleted);
-    var activeCards = allCards.filter(function (c) { return !isCardCompleted(c); });
-
-    var oldComp = document.getElementById('v21-completed-bar');
-    if (oldComp && oldComp.parentNode) oldComp.parentNode.removeChild(oldComp);
-
-    var expanded = TELC.state.v21CompletedExpanded !== false;
-    var compBar = document.createElement('section');
-    compBar.id = 'v21-completed-bar';
-    compBar.className = 'cd !p-3 !border-emerald-300 bg-emerald-50/35 space-y-2 my-2.5';
-    compBar.innerHTML =
-      '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div class="flex items-center gap-2">' +
-          '<span class="tg bg-emerald-600 text-white">✅ Completed tasks</span>' +
-          '<span class="text-xs font-extrabold text-slate-900">' +
-            (completedCards.length
-              ? (completedCards.length + ' finished task' + (completedCards.length === 1 ? '' : 's') + ' moved up')
-              : 'No completed tasks yet today') +
-          '</span>' +
-        '</div>' +
+    /* 4b. Highlight any card whose time slot covers the current clock time with a NOW badge */
+    var nowD = new Date();
+    var curMin = nowD.getHours() * 60 + nowD.getMinutes();
+    allCards.forEach(function (card) {
+      if (isCardCompleted(card) || card.classList.contains('opacity-55')) return;
+      var txt = card.textContent || '';
+      var tm = txt.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+      if (!tm) return;
+      var sMin = Number(tm[1]) * 60 + Number(tm[2]);
+      var eMin = Number(tm[3]) * 60 + Number(tm[4]);
+      if (curMin >= sMin && curMin < eMin) {
+        card.classList.add('is-selected', '!border-indigo-600', 'ring-2', 'ring-indigo-500/35');
+        if (!card.querySelector('.v21-now-badge') && !/\bNOW\b/.test(txt)) {
+          var badgeHost = card.querySelector('.flex.flex-wrap.items-center.gap-1\\.5') || card;
+          var nb = document.createElement('span');
+          nb.className = 'tg bg-indigo-600 text-white font-extrabold v21-now-badge';
+          nb.textContent = 'NOW';
+          badgeHost.appendChild(nb);
+        }
+      }
+    });
         (completedCards.length
           ? '<button type="button" data-act="v21-tog-completed" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' +
               (expanded ? '▲ Hide Completed' : '▼ Show Completed (' + completedCards.length + ')') +
@@ -551,6 +575,37 @@
         TELC.state.schedOverrides[dayId][bid] = ov;
       }
       TELC.saveState(true); TELC.renderMain();
+    },
+    'v21-sel-card': function (el) {
+      var id = el.getAttribute('data-id') || '';
+      TELC.state.v21SelectedCardId = (TELC.state.v21SelectedCardId === id) ? '' : id;
+      TELC.saveState(); TELC.renderMain();
+    },
+    'v21-edit-time': function (el) {
+      var id = el.getAttribute('data-id') || '';
+      TELC.state.v21EditingTimeId = (TELC.state.v21EditingTimeId === id) ? '' : id;
+      TELC.renderMain();
+    },
+    'v21-apply-time': function (el) {
+      var id = el.getAttribute('data-id') || '', dayId = getDayId();
+      var sEl = document.querySelector('[data-v21-time-start="' + id + '"]');
+      var dEl = document.querySelector('[data-v21-time-dur="' + id + '"]');
+      var list = getDayExtras(dayId);
+      var item = list.filter(function (x) { return x.id === id; })[0];
+      if (item && sEl && sEl.value) {
+        var parts = sEl.value.split(':');
+        if (parts.length === 2) {
+          item.startMin = Number(parts[0]) * 60 + Number(parts[1]);
+          item.pinned = true;
+        }
+      }
+      if (item && dEl) {
+        item.dur = Math.max(5, Math.min(240, Number(dEl.value) || item.dur));
+      }
+      list.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
+      TELC.state.v21EditingTimeId = '';
+      TELC.saveState(true); TELC.renderMain();
+      if (item) TELC.showToast('✏️ Time Updated', item.title + ' → ' + m2hm(item.startMin) + '–' + m2hm(item.startMin + item.dur), false);
     }
   });
 
