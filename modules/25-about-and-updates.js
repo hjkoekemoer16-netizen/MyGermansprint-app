@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.6';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.6 — Fixed Core Card Snap-Back & Freeze)';
+  var APP_VERSION = 'v21.7';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.7 — Bulletproof Core-Card Order & No Snap-Back)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
