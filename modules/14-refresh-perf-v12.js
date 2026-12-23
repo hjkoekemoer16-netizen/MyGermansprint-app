@@ -56,4 +56,20 @@
         });
       };
     }
-  })();
+  
+  /* v21.9 Deep Fix: Execute render synchronously so downstream modules (19..26)
+     decorate the freshly rendered DOM in the exact same browser paint frame
+     without 16ms requestAnimationFrame DOM wipeouts or scroll jumps. */
+  if (typeof executeCoalescedRender === 'function') {
+    TELC.renderMain = function () {
+      executeCoalescedRender();
+    };
+  } else if (typeof rawRenderMain === 'function') {
+    TELC.renderMain = function () {
+      var t0 = performance.now();
+      try { rawRenderMain(); } catch (err) { console.warn('[v21.9] renderMain:', err); }
+      if (TELC.metrics) TELC.metrics.lastRenderMs = +(performance.now() - t0).toFixed(2);
+    };
+  }
+
+})();
