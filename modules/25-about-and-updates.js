@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.7';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.7 — Bulletproof Core-Card Order & No Snap-Back)';
+  var APP_VERSION = 'v21.8';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.8 — Full Schedule Debug & Overlap Auto-Reflow)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
