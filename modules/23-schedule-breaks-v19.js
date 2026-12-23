@@ -68,7 +68,11 @@
   function sanitizeMidnightDrift(dayId, forcePack) {
     var list = getDayExtras(dayId);
     var active = list.filter(function (b) { return b && !b.done && !b.skipped; });
-    var hasDrift = active.some(function (b) { return (Number(b.startMin) || 0) >= 1440; });
+    var nowH = new Date().getHours();
+    var hasDrift = active.some(function (b) {
+      var sm = Number(b.startMin) || 0;
+      return sm >= 1800 || (nowH >= 5 && nowH < 18 && sm >= 1440);
+    });
     if (!hasDrift && !forcePack) return false;
     var changed = false;
     var ord = getDayOrderArr(dayId);
@@ -511,11 +515,8 @@
     var isSkipped = Boolean(b.skipped);
     var isSelected = (TELC.state.v21SelectedCardId === b.id);
     var isEditingTime = (TELC.state.v21EditingTimeId === b.id);
-    var nowDate = new Date();
-    var nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
     var bStart = Number(b.startMin) || 0;
     var bDur = Math.max(5, Number(b.dur) || 15);
-    var isNow = !isDone && !isSkipped && nowMin >= bStart && nowMin < (bStart + bDur);
 
     var badgeCls = b.kind === 'break'
       ? 'bg-amber-200 text-amber-950'
@@ -535,8 +536,7 @@
     el.className = 'sched-card cd !p-3 v21-extra-card flex flex-wrap items-center justify-between gap-2 ' +
       (isDone ? 'opacity-65 !border-emerald-300 ' : '') +
       (isSkipped ? 'opacity-55 ' : '') +
-      (isSelected ? 'is-selected !border-indigo-500 ring-2 ring-indigo-500/25 ' : '') +
-      (isNow ? '!border-indigo-600 ring-2 ring-indigo-500/35 ' : '');
+      (isSelected ? 'is-selected !border-indigo-500 ring-2 ring-indigo-500/25 ' : '');
     el.setAttribute('draggable', 'true');
     el.setAttribute('data-v21-extra', b.id);
     el.setAttribute('data-v21-kind', b.kind || 'break');
@@ -565,7 +565,6 @@
             '<button type="button" data-act="v21-edit-time" data-id="' + esc(b.id) + '" class="sched-time-btn px-2 py-0.5 rounded-lg border font-mono text-[11px] font-extrabold text-indigo-700" title="Click to edit start time & duration">' + m2range(bStart, bDur) + ' ✎</button>' +
             '<span class="tg ' + badgeCls + '">' + esc(badgeTxt) + ' • ' + bDur + 'm</span>' +
             (isSkipped ? '<span class="tg bg-slate-200 text-slate-700">⏭️ Skipped</span>' : '') +
-            (isNow ? '<span class="tg bg-indigo-600 text-white font-extrabold v21-now-badge">NOW</span>' : '') +
           '</div>' +
           '<div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5 ' + ((isDone || isSkipped) ? 'line-through' : '') + '">' + esc(b.title) + '</div>' +
           '<div class="text-[11px] text-slate-500 truncate">' + esc(b.sub || '') + '</div>' +
@@ -608,7 +607,7 @@
        even when the inline Time drawer is closed! */
     var moveBtnHtml = extraId
       ? '<button type="button" data-act="v21-move-now" data-extra="' + esc(extraId) + '" class="bg !py-1 !px-2 !text-[10px] font-extrabold">📍 Move to Now</button>'
-      : '<button type="button" data-act="sched-shift-now" data-bid="' + esc(bid) + '" class="bg !py-1 !px-2 !text-[10px] font-extrabold">📍 Move to Now</button>';
+      : '<button type="button" data-act="v21-move-now" data-bid="' + esc(bid) + '" class="bg !py-1 !px-2 !text-[10px] font-extrabold">📍 Move to Now</button>';
 
     var row = document.createElement('div');
     row.className = 'v21-card-row2 w-full flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-slate-200/80';
@@ -623,6 +622,59 @@
       '</button>';
     card.appendChild(row);
     if (isSkipped) card.classList.add('opacity-55');
+  }
+
+  function enforceSingleNowCard(activeCards, completedCards) {
+    var all = (completedCards || []).concat(activeCards || []);
+    all.forEach(function (card) {
+      if (!card) return;
+      card.classList.remove('v21-is-now', '!border-indigo-600', 'ring-indigo-500/35');
+      var exId = card.getAttribute('data-v21-extra') || '';
+      if (exId) {
+        var keepSel = (TELC.state && TELC.state.v21SelectedCardId === exId);
+        if (!keepSel) card.classList.remove('is-selected', '!border-indigo-500', 'ring-2', 'ring-indigo-500/25');
+      } else {
+        var isCoreSel = Array.prototype.some.call(card.querySelectorAll('button'), function (b) {
+          return /•\s*Selected/i.test((b.textContent || '').trim());
+        });
+        if (!isCoreSel) card.classList.remove('is-selected', 'ring-2');
+      }
+      Array.prototype.slice.call(card.querySelectorAll('.v21-now-badge, .tg')).forEach(function (tg) {
+        if (tg.classList.contains('v21-now-badge') || (tg.textContent || '').trim() === 'NOW') {
+          if (tg.parentNode) tg.parentNode.removeChild(tg);
+        }
+      });
+    });
+
+    var nowD = new Date();
+    var curMin = nowD.getHours() * 60 + nowD.getMinutes();
+    var winner = null;
+    var bestStart = -1;
+
+    (activeCards || []).forEach(function (card) {
+      if (!card || isCardCompleted(card) || isCardSkippedCoreStub(card) || card.classList.contains('opacity-55')) return;
+      var r = parseCardRange(card);
+      if (!r) return;
+      var match = (curMin >= r.start && curMin < r.end) || (r.end > 1440 && (curMin + 1440) >= r.start && (curMin + 1440) < r.end);
+      if (!match) return;
+      var effStart = (curMin >= r.start) ? r.start : (r.start - 1440);
+      if (!winner || effStart > bestStart) {
+        winner = card;
+        bestStart = effStart;
+      }
+    });
+
+    if (winner) {
+      winner.classList.add('v21-is-now', '!border-indigo-600', 'ring-2', 'ring-indigo-500/35');
+      var host = winner.querySelector('.sched-time-btn');
+      var badgeHost = (host && host.parentNode) || winner.querySelector('.tg') && winner.querySelector('.tg').parentNode;
+      if (badgeHost) {
+        var nb = document.createElement('span');
+        nb.className = 'tg bg-indigo-600 text-white font-extrabold v21-now-badge';
+        nb.textContent = 'NOW';
+        badgeHost.appendChild(nb);
+      }
+    }
   }
 
   function renderUnifiedV21() {
@@ -723,30 +775,9 @@
 
       var completedCards = completedCore.concat(completedExtras);
 
-      /* 6. Add Row 2 controls + single NOW highlight badge */
-      var nowD = new Date();
-      var curMin = nowD.getHours() * 60 + nowD.getMinutes();
-      completedCards.concat(activeCards).forEach(function (card) {
-        addCardControlsRow2(card);
-        if (isCardCompleted(card) || isCardSkippedCoreStub(card) || card.classList.contains('opacity-55')) return;
-        var r = parseCardRange(card);
-        if (!r) return;
-        if (curMin >= r.start && curMin < r.end) {
-          card.classList.add('is-selected', '!border-indigo-600', 'ring-2', 'ring-indigo-500/35');
-          var hasNow = Array.prototype.some.call(card.querySelectorAll('.tg'), function (tg) {
-            return (tg.textContent || '').trim() === 'NOW';
-          });
-          if (!hasNow) {
-            var host = card.querySelector('.sched-time-btn');
-            if (host && host.parentNode) {
-              var nb = document.createElement('span');
-              nb.className = 'tg bg-indigo-600 text-white font-extrabold v21-now-badge';
-              nb.textContent = 'NOW';
-              host.parentNode.appendChild(nb);
-            }
-          }
-        }
-      });
+      /* 6. Add Row 2 controls + enforce at most ONE NOW highlight badge */
+      completedCards.concat(activeCards).forEach(addCardControlsRow2);
+      enforceSingleNowCard(activeCards, completedCards);
 
       /* 7. Build "✅ Completed tasks" bar right below #v19-coach-banner and above timeline */
       var oldBar = document.getElementById('v21-completed-bar');
@@ -939,37 +970,22 @@
       }
     },
     'v21-move-now': function (el) {
-      var extraId = el.getAttribute('data-extra') || '', snap = getSnapNowMin(), dayId = getDayId();
-      if (!extraId) return;
-      var list = getDayExtras(dayId);
-      var tgt = list.filter(function (x) { return x.id === extraId; })[0];
-      if (!tgt) return;
-      tgt.startMin = snap;
-      tgt.pinned = true;
-      tgt.skipped = false;
-      dropOrderTok(dayId, 'extra:' + tgt.id);
-      reflowExtraBlocks(dayId, tgt.id, 10);
-      var rangeLbl = m2hm(tgt.startMin) + '–' + m2hm(tgt.startMin + Math.max(5, Number(tgt.dur) || 15));
-      TELC.saveState(true);
-      TELC.renderMain();
-      TELC.showToast('📍 Moved to ' + rangeLbl, 'Card moved to now & overlapping/later cards shifted forward.', false);
+      var extraId = el.getAttribute('data-extra') || '', bid = el.getAttribute('data-bid') || '';
+      var tok = extraId ? ('extra:' + extraId) : (bid ? ('core:' + bid) : '');
+      var dayId = getDayId(), snap = getSnapNowMin();
+      var res = cascadeUnifiedFromToken(dayId, tok, snap, 10, false);
+      if (!res) return;
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('📍 Moved to ' + m2range(res.newStart, res.dur), 'Card moved to now & overlapping cards below shifted forward.', false);
     },
     'v21-catch-from': function (el) {
-      var extraId = el.getAttribute('data-extra') || '', bid = el.getAttribute('data-bid') || '', dayId = getDayId(), snap = getSnapNowMin();
-      if (extraId) {
-        var list = getDayExtras(dayId), tgt = list.filter(function (x) { return x.id === extraId; })[0];
-        if (tgt) {
-          tgt.startMin = snap;
-          reflowExtraBlocks(dayId, tgt.id, 5);
-        }
-        TELC.saveState(true); TELC.renderMain();
-        TELC.showToast('⚡ Caught Back From Card', 'Moved to ' + m2hm(tgt ? tgt.startMin : snap) + ' & compacted later cards (5m gaps).', false);
-      } else if (bid) {
-        var card = el.closest ? el.closest('.sched-card') : null;
-        selectCoreCardIfNeeded(card);
-        var nativeCb = document.querySelector('[data-act="v10-catch-here"], [data-act="sched-catch-back"], [data-act="catch-back"]');
-        if (nativeCb) nativeCb.click();
-      }
+      var extraId = el.getAttribute('data-extra') || '', bid = el.getAttribute('data-bid') || '';
+      var tok = extraId ? ('extra:' + extraId) : (bid ? ('core:' + bid) : '');
+      var dayId = getDayId(), snap = getSnapNowMin();
+      var res = cascadeUnifiedFromToken(dayId, tok, snap, 5, true);
+      if (!res) return;
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('⚡ Caught Back From Here', 'Anchored at ' + m2range(res.newStart, res.dur) + ' & cascaded all cards below (5m gaps).', false);
     },
     'v21-skip-card': function (el) {
       var extraId = el.getAttribute('data-extra') || '', bid = el.getAttribute('data-bid') || '', dayId = getDayId();
@@ -1004,6 +1020,79 @@
     if (TELC.state.v21CardOrder && Array.isArray(TELC.state.v21CardOrder[dayId])) {
       TELC.state.v21CardOrder[dayId] = TELC.state.v21CardOrder[dayId].filter(function (t) { return t !== tok; });
     }
+  }
+
+  function cascadeUnifiedFromToken(dayId, anchorTok, newStartMin, gapMin, packAllBelow) {
+    if (!dayId || !anchorTok) return null;
+    var gap = (typeof gapMin === 'number') ? gapMin : 5;
+    var list = getDayExtras(dayId), extraMap = {};
+    list.forEach(function (b) { if (b && b.id) extraMap[b.id] = b; });
+
+    var domCards = Array.prototype.slice.call(document.querySelectorAll('.sched-card')).filter(function (c) {
+      return !(c.closest && c.closest('#v21-completed-list')) && !isCardCompleted(c) && !isCardSkippedCoreStub(c) && Boolean(getCardToken(c));
+    });
+    if (!domCards.length) return null;
+
+    var cardByTok = {};
+    domCards.forEach(function (c) { cardByTok[getCardToken(c)] = c; });
+    var saved = getDayOrderArr(dayId).slice(), seen = {}, orderTokens = [];
+    saved.forEach(function (t) { if (cardByTok[t] && !seen[t]) { seen[t] = true; orderTokens.push(t); } });
+    domCards.forEach(function (c) { var t = getCardToken(c); if (t && !seen[t]) { seen[t] = true; orderTokens.push(t); } });
+    TELC.state.v21CardOrder[dayId] = orderTokens;
+
+    var items = [];
+    orderTokens.forEach(function (tok) {
+      var c = cardByTok[tok];
+      if (!c) return;
+      var sep = tok.indexOf(':'), knd = tok.slice(0, sep), cid = tok.slice(sep + 1);
+      if (knd === 'extra' && extraMap[cid] && (extraMap[cid].skipped || extraMap[cid].done)) return;
+      var r = parseCardRange(c);
+      if (r) items.push({ tok: tok, kind: knd, id: cid, card: c, start: r.start, dur: r.dur, newStart: r.start, changed: false });
+    });
+
+    var aIdx = -1;
+    for (var i = 0; i < items.length; i++) { if (items[i].tok === anchorTok) { aIdx = i; break; } }
+    if (aIdx < 0) return null;
+
+    var curStart = Math.max(0, Math.min(1740, Number(newStartMin) || 0));
+    items[aIdx].newStart = curStart;
+    items[aIdx].changed = true;
+    var prevEnd = curStart + items[aIdx].dur;
+
+    for (var k = aIdx + 1; k < items.length; k++) {
+      var it = items[k], targetS = prevEnd + gap;
+      if (packAllBelow || it.start < targetS) {
+        it.newStart = Math.min(1740, targetS);
+        it.changed = true;
+        prevEnd = it.newStart + it.dur;
+      } else {
+        prevEnd = it.start + it.dur;
+      }
+    }
+
+    _v21BatchingRender = true;
+    try {
+      for (var u = aIdx; u < items.length; u++) {
+        if (items[u].changed && items[u].kind === 'core') clearCoreStalePin(dayId, items[u].id);
+      }
+      for (var a = aIdx; a < items.length; a++) {
+        var row = items[a];
+        if (!row.changed) continue;
+        if (row.kind === 'core') {
+          if (!setCoreCardStartTime(row.id, row.newStart)) {
+            TELC.state.schedOverrides = TELC.state.schedOverrides || {};
+            TELC.state.schedOverrides[dayId] = TELC.state.schedOverrides[dayId] || {};
+            TELC.state.schedOverrides[dayId][row.id] = Object.assign(TELC.state.schedOverrides[dayId][row.id] || {}, { startMin: row.newStart, pinned: true });
+          }
+        } else if (extraMap[row.id]) {
+          extraMap[row.id].startMin = row.newStart;
+          extraMap[row.id].pinned = true;
+          extraMap[row.id].skipped = false;
+        }
+      }
+    } finally { _v21BatchingRender = false; }
+
+    return items[aIdx];
   }
 
   function clearCoreStalePin(dayId, bid) {
@@ -1199,6 +1288,18 @@
       setTimeout(function () {
         TELC.v19AddScheduleBlock({ kind: 'break', badge: 'BREAK', icon: '☕', title: nm + ' (' + dur + 'm)', sub: 'Added via Break Composer', dur: dur });
       }, 30);
+    } else if (act === 'sched-catch-back' || act === 'catch-back' || act === 'v10-catch-here') {
+      var dayIdCb = getDayId(), selCard = document.querySelector('.sched-card.is-selected:not(.opacity-65)');
+      var firstActive = Array.prototype.slice.call(document.querySelectorAll('.sched-card')).filter(function (c) {
+        return !(c.closest && c.closest('#v21-completed-list')) && !isCardCompleted(c) && !isCardSkippedCoreStub(c) && Boolean(getCardToken(c));
+      })[0];
+      var cbTok = getCardToken((selCard && !isCardCompleted(selCard)) ? selCard : firstActive);
+      if (dayIdCb && cbTok) {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        var cbRes = cascadeUnifiedFromToken(dayIdCb, cbTok, getSnapNowMin(), 5, true);
+        TELC.saveState(true); TELC.renderMain();
+        if (cbRes) TELC.showToast('⚡ Schedule Caught Back', 'Cascaded from ' + m2range(cbRes.newStart, cbRes.dur) + ' (5m gaps).', false);
+      }
     } else if (act === 'sched-shift-now') {
       var movedBid = btn.getAttribute('data-bid') || '';
       if (movedBid) {
@@ -1226,7 +1327,7 @@
         }, 20);
       }
     }
-  });
+  }, true);
 
   /* Synchronous Global Scroll-Lock wrapper around TELC.renderMain() */
   var _prevRenderMain = TELC.renderMain;

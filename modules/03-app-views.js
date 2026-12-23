@@ -353,7 +353,7 @@
       }
     };
     function setBlockStartTime(d, bid, newStartMin, optionalNewDur) {
-      newStartMin = Math.max(0, Math.min(1435, Math.round(newStartMin)));
+      newStartMin = Math.max(0, Math.min(1800, Math.round(newStartMin)));
       var sch = buildSchedule(d);
       var target = sch.blocks.filter(function (x) { return x.id === bid; })[0];
       if (!target) return;
