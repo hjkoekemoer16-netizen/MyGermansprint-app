@@ -710,9 +710,17 @@
     var _savedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
     TELC.saveState(true);
     TELC.renderMain();
-    requestAnimationFrame(function () {
-      window.scrollTo(0, _savedScrollY);
-    });
+    var restoreScroll = function () {
+      try {
+        window.scrollTo({ top: _savedScrollY, left: 0, behavior: 'instant' });
+      } catch (e) {
+        window.scrollTo(0, _savedScrollY);
+      }
+    };
+    requestAnimationFrame(restoreScroll);
+    setTimeout(restoreScroll, 60);
+    setTimeout(restoreScroll, 180);
+    setTimeout(restoreScroll, 320);
     TELC.showToast('↕️ Card Moved', dragged.title + ' → ' + m2hm(dragged.startMin) + '–' + m2hm(dragged.startMin + (Number(dragged.dur) || 15)), false);
   });
 

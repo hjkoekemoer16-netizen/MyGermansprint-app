@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.3';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.2 — Drag & Drop Extra Cards, Family-First Priority & Single NOW)';
+  var APP_VERSION = 'v21.4';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.4 — Instant Scroll Lock on Drag & Drop)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
