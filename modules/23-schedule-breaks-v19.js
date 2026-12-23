@@ -60,7 +60,9 @@
     var m = (card.textContent || '').match(/(\d{1,2}):(\d{2})\s*[–-]\s*\d{1,2}:\d{2}/);
     if (m) return Number(m[1]) * 60 + Number(m[2]);
     return 9999;
-    /* =====================================================================
+  }
+
+  /* =====================================================================
      CORE FIX: SEQUENTIAL OVERLAP AUTO-REFLOW (ZERO COLLISIONS EVER!)
      Ensures no two active extra cards ever share the same start time
      (e.g. fixes 3 cards stuck at 16:55 or 2 cards stuck at 20:10).
