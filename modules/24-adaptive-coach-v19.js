@@ -259,6 +259,15 @@
 
       merged.v19DismissedSug = Object.assign({}, (remote && remote.v19DismissedSug) || {}, (local && local.v19DismissedSug) || {});
       merged.v19DailyTeachSeeded = Object.assign({}, (remote && remote.v19DailyTeachSeeded) || {}, (local && local.v19DailyTeachSeeded) || {});
+      var outOrd = {}, ordDays = Object.assign({}, (remote && remote.v21CardOrder) || {}, (local && local.v21CardOrder) || {});
+      Object.keys(ordDays).forEach(function (dayId) {
+        var seen = {}, arr = [];
+        [].concat((local && local.v21CardOrder && local.v21CardOrder[dayId]) || [], (remote && remote.v21CardOrder && remote.v21CardOrder[dayId]) || []).forEach(function (tok) {
+          if (typeof tok === 'string' && /^(core|extra):/.test(tok) && !seen[tok]) { seen[tok] = true; arr.push(tok); }
+        });
+        if (arr.length) outOrd[dayId] = arr;
+      });
+      merged.v21CardOrder = outOrd;
       return merged;
     };
   }
