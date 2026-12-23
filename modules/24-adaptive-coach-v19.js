@@ -283,4 +283,175 @@
   setTimeout(scheduleV20CoachMount, 450);
   setTimeout(scheduleV20CoachMount, 1100);
 
+
+  /* =====================================================================
+     v21 PART 4: TIME-AWARE AI TEACHER SUGGESTIONS (Cross-Day Gap Finder)
+     Checks remaining time today before 22:00. If today is too tight,
+     automatically suggests scheduling onto the next upcoming day with an
+     open gap inside #day-select.
+     ===================================================================== */
+  var DAY_CUTOFF_MIN = 22 * 60; // 22:00 cutoff
+
+  function estimateRemainingFreeMin(dayId, isToday) {
+    var nowMin = 9 * 60;
+    if (isToday) {
+      var n = new Date();
+      nowMin = Math.ceil((n.getHours() * 60 + n.getMinutes()) / 5) * 5;
+    }
+    var windowMin = Math.max(0, DAY_CUTOFF_MIN - nowMin);
+    var usedMin = 0;
+    var extras = (TELC.state.v19ExtraBlocks && Array.isArray(TELC.state.v19ExtraBlocks[dayId]))
+      ? TELC.state.v19ExtraBlocks[dayId]
+      : [];
+    extras.forEach(function (b) {
+      if (!b || b.done || b.skipped) return;
+      var end = (Number(b.startMin) || 0) + (Number(b.dur) || 0);
+      if (isToday && end <= nowMin) return;
+      usedMin += Math.max(0, Number(b.dur) || 0);
+    });
+    return Math.max(0, windowMin - usedMin);
+  }
+
+  function findNextOpenDay(neededMin, curDayId) {
+    var sel = document.getElementById('day-select');
+    var days = [];
+    if (sel && sel.options) {
+      for (var i = 0; i < sel.options.length; i++) {
+        days.push({ id: sel.options[i].value, label: (sel.options[i].textContent || sel.options[i].value).trim() });
+      }
+    }
+    var passedCur = false;
+    for (var j = 0; j < days.length; j++) {
+      var d = days[j];
+      if (d.id === curDayId) { passedCur = true; continue; }
+      if (!passedCur) continue;
+      var free = estimateRemainingFreeMin(d.id, false);
+      if (free >= neededMin) {
+        return { id: d.id, label: d.label, freeMin: free };
+      }
+    }
+    return null;
+  }
+
+  function addBlockToSpecificDay(targetDayId, opts) {
+    TELC.state.v19ExtraBlocks = TELC.state.v19ExtraBlocks || {};
+    if (!Array.isArray(TELC.state.v19ExtraBlocks[targetDayId])) {
+      TELC.state.v19ExtraBlocks[targetDayId] = [];
+    }
+    var list = TELC.state.v19ExtraBlocks[targetDayId];
+    var startMin = typeof opts.startMin === 'number' ? opts.startMin : (18 * 60);
+    var dur = Math.max(5, Number(opts.dur) || 35);
+    list.push({
+      id: 'v21_ai_' + (opts.kind || 'drill') + '_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      title: opts.title,
+      sub: opts.sub,
+      kind: opts.kind || 'drill',
+      badge: opts.kind === 'teach' ? 'TEACHER SCHEDULED' : 'TEACHER ASSIGNED DRILL',
+      dur: dur,
+      startMin: startMin,
+      pinned: true,
+      targetTab: opts.targetTab || 'teachermode',
+      targetUnitId: opts.targetUnitId || '',
+      done: false
+    });
+    list.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
+    TELC.saveState(true);
+  }
+
+  function renderTimeAwareCoachBanner() {
+    if (TELC.state.activeTab !== 'command') return;
+    var dayId = getDayId();
+    if (!dayId) return;
+
+    var old = document.getElementById('v19-coach-banner');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var dismissed = TELC.state.v19DismissedSug || {};
+    var analysis = TELC.v19AnalyzeWeaknesses();
+    var top = (analysis.ranked && analysis.ranked.length) ? analysis.ranked[0] : null;
+    if (!top) return;
+
+    var neededMin = Number(top.target.mins) || 35;
+    var sid = dayId + '|v21_timeaware_' + top.cat;
+    if (dismissed[sid]) return;
+
+    var todayFree = estimateRemainingFreeMin(dayId, true);
+    var fitsToday = todayFree >= neededMin;
+    var altDay = !fitsToday ? findNextOpenDay(neededMin, dayId) : null;
+    var targetDayId = fitsToday ? dayId : (altDay ? altDay.id : dayId);
+    var targetDayLabel = fitsToday ? 'Today' : (altDay ? altDay.label : 'Today');
+
+    var msg = fitsToday
+      ? ('You have ~' + todayFree + 'm open before 22:00. Add a ' + neededMin + 'm ' + top.target.subName + ' drill (' + top.cat + ') today?')
+      : (altDay
+          ? ('Today looks tight (~' + todayFree + 'm left before 22:00). Schedule a ' + neededMin + 'm ' + top.target.subName + ' drill on ' + altDay.label + ' (~' + altDay.freeMin + 'm open)?')
+          : ('Only ~' + todayFree + 'm left before 22:00. Squeeze in a ' + neededMin + 'm ' + top.target.subName + ' drill today?'));
+
+    var btnLbl = fitsToday
+      ? ('✅ Accept: Add Today (' + neededMin + 'm)')
+      : (altDay ? ('✅ Accept: Schedule on ' + altDay.id) : ('✅ Accept: Add Today (' + neededMin + 'm)'));
+
+    var wrap = document.createElement('section');
+    wrap.id = 'v19-coach-banner';
+    wrap.className = 'cd !border-amber-400 bg-amber-50/40 space-y-2 my-2.5';
+    wrap.innerHTML =
+      '<div class="flex flex-wrap items-start justify-between gap-2">' +
+        '<div class="space-y-0.5 min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<span class="tg ' + (fitsToday ? 'bg-amber-200 text-amber-950' : 'bg-indigo-600 text-white') + '">' +
+              (fitsToday ? 'TIME-AWARE AI TEACHER' : 'CROSS-DAY GAP SUGGESTION') +
+            '</span>' +
+            '<span class="text-xs font-extrabold text-slate-900">👩‍🏫 Top Weakness: ' + esc(top.cat) + ' (' + top.weight + '× weight)</span>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-700 font-medium">' + esc(msg) + '</p>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+          '<button type="button" data-act="v21-coach-accept" data-sid="' + esc(sid) + '" data-tday="' + esc(targetDayId) + '" data-tlabel="' + esc(targetDayLabel) + '" data-cat="' + esc(top.cat) + '" data-dur="' + neededMin + '" data-sub="' + esc(top.target.sub) + '" data-subname="' + esc(top.target.subName) + '" data-uid="' + esc(top.target.unitId) + '" class="bp !py-1 !px-2.5 !text-[11px]">' + esc(btnLbl) + '</button>' +
+          '<button type="button" data-act="v19-coach-decline" data-sid="' + esc(sid) + '" class="bg !py-1 !px-2 !text-[11px]">✕ Decline</button>' +
+        '</div>' +
+      '</div>';
+
+    /* Place right above the Completed bar if present, else above first schedule card */
+    var completedBar = document.getElementById('v21-completed-bar');
+    var anchor = completedBar || document.querySelector('.sched-card');
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(wrap, anchor);
+    }
+  }
+
+  TELC.registerActions({
+    'v21-coach-accept': function (el) {
+      var sid = el.getAttribute('data-sid');
+      var tday = el.getAttribute('data-tday') || getDayId();
+      var tlabel = el.getAttribute('data-tlabel') || 'Today';
+      var cat = el.getAttribute('data-cat') || 'Word Order';
+      var dur = Number(el.getAttribute('data-dur')) || 35;
+      var sub = el.getAttribute('data-sub') || 'teachermode';
+      var subName = el.getAttribute('data-subname') || 'Drills';
+      var uid = el.getAttribute('data-uid') || 'b1_u1';
+
+      TELC.state.v19DismissedSug[sid] = true;
+      addBlockToSpecificDay(tday, {
+        kind: 'drill',
+        title: '🎯 AI-Assigned ' + subName + ' (' + dur + 'm)',
+        sub: 'Assigned by AI Teacher: ' + cat + ' weakness (' + tlabel + ')',
+        dur: dur,
+        targetTab: sub,
+        targetUnitId: uid
+      });
+      TELC.renderMain();
+      TELC.showToast('✅ Scheduled on ' + tlabel, dur + 'm ' + subName + ' (' + cat + ') added by AI Teacher.', false);
+    }
+  });
+
+  var _v21p4_prevRender = TELC.renderMain;
+  TELC.renderMain = function () {
+    _v21p4_prevRender();
+    try { renderTimeAwareCoachBanner(); } catch (err) { console.warn('[v21-p4]', err); }
+  };
+
+  setTimeout(function () {
+    try { renderTimeAwareCoachBanner(); } catch (e) {}
+  }, 360);
+
 })();
