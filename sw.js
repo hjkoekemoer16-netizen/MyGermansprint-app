@@ -1,31 +1,61 @@
 /* =====================================================================
-   TELC General Sprint & Life Command Center — Offline-First Service Worker
-   Version: v16.1.0 (Dark Mode Contrast, Quick-Jump UI & 10-Exam A1-B2 Bank)
+   TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
+   Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v16-plus';
+const CACHE_NAME = 'telc-sprint-pwa-v17-20261223-083815';
 const APP_SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png'
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icon-180.png",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./vendor/tailwindcss.js",
+  "./packs/cefr-mock-exams.pack.js",
+  "./packs/core.pack.js",
+  "./packs/grammar-vocab.pack.js",
+  "./packs/sentences.pack.js",
+  "./packs/verbs.pack.js",
+  "./packs/visual-maps-120.pack.js",
+  "./modules/01-kernel.js",
+  "./modules/02-v17-plugin-bridge.js",
+  "./modules/03-app-views.js",
+  "./modules/04-pass2-plugins.js",
+  "./modules/05-pass3-sentence-builder.js",
+  "./modules/06-personal-gemini-api.js",
+  "./modules/07-adaptive-device-ui.js",
+  "./modules/08-pwa-installer.js",
+  "./modules/09-cloud-sync.js",
+  "./modules/10-notifications-and-breaks.js",
+  "./modules/11-pass4-visual-maps.js",
+  "./modules/12-schedule-anchor-v10.js",
+  "./modules/13-completed-top-and-sync-v11.js",
+  "./modules/14-refresh-perf-v12.js",
+  "./modules/15-theme-toggle-v13.js",
+  "./modules/16-mock-exams-engine-v14.js",
+  "./modules/17-mock-exams-ai-grader-v14.js",
+  "./modules/18-mock-exams-generator-v14.js",
+  "./modules/19-modern-nav-v15.js",
+  "./modules/20-phone-calendar-bar.js",
+  "./modules/98-v17-security-and-quota.js",
+  "./modules/99-boot-scheduler.js"
 ];
-const RUNTIME_CDN_HOSTS = ['cdn.tailwindcss.com'];
+const RUNTIME_CDN_HOSTS = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      for (const asset of APP_SHELL) {
-        try {
-          await cache.add(new Request(asset, { cache: 'reload' }));
-        } catch (err) {}
-      }
-      try {
-        const twReq = new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' });
-        const twRes = await fetch(twReq);
-        if (twRes) await cache.put('https://cdn.tailwindcss.com', twRes);
-      } catch (err) {}
+      const requiredAssets = APP_SHELL.filter((u) => u !== './');
+      /* Atomic install: ensure every module & pack is cached together so no partial update occurs */
+      await Promise.all(
+        requiredAssets.map((asset) =>
+          fetch(new Request(asset, { cache: 'reload' })).then((res) => {
+            if (!res || !res.ok) throw new Error('Failed to cache ' + asset);
+            return cache.put(asset, res);
+          })
+        )
+      );
+      try { await cache.add(new Request('./', { cache: 'reload' })); } catch (e) {}
     }).then(() => self.skipWaiting())
   );
 });
@@ -33,17 +63,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : Promise.resolve()))
-      )
+      Promise.all(keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : Promise.resolve())))
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -60,9 +86,7 @@ self.addEventListener('notificationclick', (event) => {
           return;
         }
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });
@@ -74,6 +98,7 @@ self.addEventListener('fetch', (event) => {
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
 
+  /* Never intercept live AI or GitHub Sync API requests */
   if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com')) {
     return;
   }
@@ -81,43 +106,19 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached =
-          (await cache.match('./index.html')) ||
-          (await cache.match(req)) ||
-          (await cache.match('./'));
-
-        const scheduleBackgroundUpdate = () => {
-          setTimeout(() => {
-            fetch(req, { cache: 'no-cache' })
-              .then(async (netRes) => {
-                if (netRes && netRes.status === 200) {
-                  const netClone = netRes.clone();
-                  const prevLen = cached ? (cached.headers.get('content-length') || '') : '';
-                  const prevEtag = cached ? (cached.headers.get('etag') || '') : '';
-                  const nextLen = netRes.headers.get('content-length') || '';
-                  const nextEtag = netRes.headers.get('etag') || '';
-                  await cache.put('./index.html', netClone);
-                  const changed = (prevLen && nextLen && prevLen !== nextLen) || (prevEtag && nextEtag && prevEtag !== nextEtag);
-                  if (cached && changed) {
-                    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-                    for (const c of clients) {
-                      c.postMessage({ type: 'APP_UPDATED' });
-                    }
-                  }
-                }
-              })
-              .catch(() => {});
-          }, 1800);
-        };
-
-        if (cached) {
-          event.waitUntil(new Promise((resolve) => {
-            scheduleBackgroundUpdate();
-            resolve();
-          }));
-          return cached;
-        }
-        return fetch(req, { cache: 'no-cache' });
+        const cached = (await cache.match('./index.html')) || (await cache.match(req)) || (await cache.match('./'));
+        fetch(req, { cache: 'no-cache' }).then(async (netRes) => {
+          if (netRes && netRes.status === 200) {
+            const prevEtag = cached ? (cached.headers.get('etag') || '') : '';
+            const nextEtag = netRes.headers.get('etag') || '';
+            await cache.put('./index.html', netRes.clone());
+            if (cached && prevEtag && nextEtag && prevEtag !== nextEtag) {
+              const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+              for (const c of clients) c.postMessage({ type: 'APP_UPDATED' });
+            }
+          }
+        }).catch(() => {});
+        return cached || fetch(req, { cache: 'no-cache' });
       })
     );
     return;
@@ -126,16 +127,13 @@ self.addEventListener('fetch', (event) => {
   if (url.origin === self.location.origin || RUNTIME_CDN_HOSTS.includes(url.hostname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req) || (RUNTIME_CDN_HOSTS.includes(url.hostname) ? await cache.match('https://cdn.tailwindcss.com') : null);
-        const fetchPromise = fetch(req)
-          .then((netRes) => {
-            if (netRes && (netRes.status === 200 || netRes.type === 'opaque')) {
-              cache.put(req, netRes.clone());
-            }
-            return netRes;
-          })
-          .catch(() => cached);
-        return cached || fetchPromise;
+        const cached = await cache.match(req, { ignoreSearch: true });
+        if (cached) return cached;
+        const netRes = await fetch(req);
+        if (netRes && (netRes.status === 200 || netRes.type === 'opaque')) {
+          cache.put(req, netRes.clone());
+        }
+        return netRes;
       })
     );
   }
