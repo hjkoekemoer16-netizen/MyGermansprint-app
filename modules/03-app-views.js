@@ -344,6 +344,14 @@
       });
     }
 
+        /* v21.9.2 Core Schedule Bridge for Unified Cross-Card Drag & Drop */
+    TELC._coreSched = {
+      curDay: function () { return typeof curDay === 'function' ? curDay() : null; },
+      buildSchedule: function (d) { return typeof buildSchedule === 'function' ? buildSchedule(d) : null; },
+      setBlockStartTime: function (d, bid, mins) {
+        if (typeof setBlockStartTime === 'function') return setBlockStartTime(d, bid, mins);
+      }
+    };
     function setBlockStartTime(d, bid, newStartMin, optionalNewDur) {
       newStartMin = Math.max(0, Math.min(1435, Math.round(newStartMin)));
       var sch = buildSchedule(d);

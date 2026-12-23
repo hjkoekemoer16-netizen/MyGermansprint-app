@@ -18,8 +18,8 @@
     v21EditingTimeId: ''
   });
 
-  var _v21IsDragging = false;
-  var _v21DragId = '';
+  var _v21Drag = null;
+  var _v21BatchingRender = false;
   var _v21Busy = false;
   var _v21ObservedMain = null;
 
@@ -98,6 +98,53 @@
     var tags = card.querySelectorAll('.tg');
     for (var i = 0; i < tags.length; i++) {
       if (/✓\s*Frozen/i.test(tags[i].textContent || '')) return true;
+    }
+    return false;
+  }
+
+  function isCoreFamilyCard(card) {
+    return Boolean(card && /Family|Meal|Breakfast|Lunch|Dinner|Bedtime|Dad Presence/i.test(card.textContent || ''));
+  }
+
+  function isCoreCardNativelyPinned(card) {
+    if (!card || card.classList.contains('v21-extra-card')) return false;
+    var tags = card.querySelectorAll('.tg');
+    for (var i = 0; i < tags.length; i++) {
+      if (/Pinned/i.test(tags[i].textContent || '')) return true;
+    }
+    return false;
+  }
+
+  function findCoreNativePinBtn(card) {
+    if (!card) return null;
+    var byAct = card.querySelector('button[data-act="sched-pin"], button[data-act="pin-block"], button[data-act="sched-toggle-pin"]');
+    if (byAct && !byAct.closest('.v21-card-row2')) return byAct;
+    var btns = card.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].closest('.v21-card-row2')) continue;
+      if ((btns[i].textContent || '').trim() === '📌') return btns[i];
+    }
+    return null;
+  }
+
+  function findCoreOrderSelect(card) {
+    if (!card || card.classList.contains('v21-extra-card')) return null;
+    var sels = card.querySelectorAll('select');
+    for (var i = 0; i < sels.length; i++) {
+      var firstOpt = sels[i].options && sels[i].options[0];
+      if (firstOpt && /^#\d+/.test((firstOpt.textContent || '').trim())) return sels[i];
+    }
+    return null;
+  }
+
+  function setCoreCardStartTime(bid, startMin) {
+    if (!bid) return false;
+    if (TELC._coreSched && typeof TELC._coreSched.setBlockStartTime === 'function') {
+      var dObj = TELC._coreSched.curDay ? TELC._coreSched.curDay() : null;
+      if (dObj) {
+        TELC._coreSched.setBlockStartTime(dObj, bid, startMin);
+        return true;
+      }
     }
     return false;
   }
@@ -439,9 +486,8 @@
       isPinned = Boolean(found && found.pinned);
       isSkipped = Boolean(found && found.skipped);
     } else if (bid) {
-      var ov = (TELC.state.schedOverrides && TELC.state.schedOverrides[dayId] && TELC.state.schedOverrides[dayId][bid]) || {};
-      isPinned = Boolean(ov.pinned || Array.prototype.some.call(card.querySelectorAll('.tg'), function (t) { return /Pinned/i.test(t.textContent || ''); }));
-      isSkipped = Boolean(ov.skipped);
+      isPinned = isCoreCardNativelyPinned(card);
+      isSkipped = isCardSkippedCoreStub(card);
     }
 
     /* For core cards, bind Move to Now directly to native `sched-shift-now` so it works
@@ -467,7 +513,7 @@
 
   function renderUnifiedV21() {
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
-    if (_v21IsDragging || _v21Busy) return;
+    if (_v21Busy) return;
     _v21Busy = true;
     try {
       var dayId = getDayId();
@@ -667,7 +713,7 @@
     if (!mainEl || mainEl === _v21ObservedMain) return;
     _v21ObservedMain = mainEl;
     new MutationObserver(function () {
-      if (_v21Busy || _v21IsDragging) return;
+      if (_v21Busy || _v21BatchingRender) return;
       if (!TELC.state || TELC.state.activeTab !== 'command') return;
       if (!document.getElementById('v21-completed-bar') && mainEl.querySelector('.sched-card')) {
         try { renderUnifiedV21(); } catch (e) {}
@@ -782,18 +828,8 @@
         TELC.saveState(true); TELC.renderMain();
       } else if (bid) {
         var card = el.closest ? el.closest('.sched-card') : null;
-        var nativePin = card && card.querySelector('button[data-act="sched-pin"], button[data-act="pin-block"]');
+        var nativePin = findCoreNativePinBtn(card);
         if (nativePin) { nativePin.click(); return; }
-        var curStart = parseCardStartMin(card);
-        TELC.state.schedOverrides = TELC.state.schedOverrides || {};
-        TELC.state.schedOverrides[dayId] = TELC.state.schedOverrides[dayId] || {};
-        var ov = TELC.state.schedOverrides[dayId][bid] || {};
-        ov.pinned = !ov.pinned;
-        if (ov.pinned && typeof ov.startMin !== 'number' && curStart < 9999) {
-          ov.startMin = curStart;
-        }
-        TELC.state.schedOverrides[dayId][bid] = ov;
-        TELC.saveState(true); TELC.renderMain();
       }
     },
     'v21-move-now': function (el) {
@@ -845,71 +881,229 @@
     }
   });
 
-  /* Midpoint-aware Drag-and-Drop for Teacher / Drill / Vocab / Break cards */
-  document.addEventListener('dragstart', function (ev) {
-    var anyCard = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
-    if (anyCard) _v21IsDragging = true;
-    var extraCard = ev.target && ev.target.closest ? ev.target.closest('.v21-extra-card') : null;
-    if (!extraCard) return;
-    _v21DragId = extraCard.getAttribute('data-v21-extra') || '';
-    try { ev.dataTransfer.setData('text/plain', _v21DragId); ev.dataTransfer.effectAllowed = 'move'; } catch (e) {}
-    extraCard.classList.add('opacity-50');
-  });
-
-  document.addEventListener('dragend', function () {
-    _v21DragId = '';
-    setTimeout(function () { _v21IsDragging = false; }, 80);
+  function clearDragHighlights() {
     Array.prototype.forEach.call(document.querySelectorAll('.v21-drag-over'), function (el) {
-      el.classList.remove('v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40');
+      el.classList.remove(
+        'v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40',
+        '!border-t-4', '!border-t-indigo-600', '!border-b-4', '!border-b-indigo-600'
+      );
     });
-    Array.prototype.forEach.call(document.querySelectorAll('.v21-extra-card.opacity-50'), function (el) {
+    Array.prototype.forEach.call(document.querySelectorAll('.sched-card.opacity-50'), function (el) {
       el.classList.remove('opacity-50');
     });
-  });
+  }
+
+  /* Unified Capture-Phase Drag-and-Drop across ALL Schedule Cards:
+     Handles Core->Extra, Core->Core, Extra->Core, and Extra->Extra cleanly
+     and prevents 03-app-views.js from misfiring on .v21-extra-card targets! */
+  document.addEventListener('dragstart', function (ev) {
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    if (ev.target && ev.target.closest && ev.target.closest('input, textarea, select')) return;
+    var card = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
+    if (!card || isCardCompleted(card) || isCardSkippedCoreStub(card)) return;
+
+    var extraId = card.getAttribute('data-v21-extra') || '';
+    var bid = card.getAttribute('data-bid') || '';
+    if (!extraId && !bid) return;
+
+    ev.stopImmediatePropagation();
+    var rng = parseCardRange(card);
+    _v21Drag = {
+      kind: extraId ? 'extra' : 'core',
+      id: extraId || bid,
+      dur: rng ? rng.dur : 30,
+      start: rng ? rng.start : getSnapNowMin(),
+      isFamily: !extraId && isCoreFamilyCard(card),
+      cardEl: card
+    };
+    try {
+      ev.dataTransfer.setData('text/plain', _v21Drag.id);
+      ev.dataTransfer.effectAllowed = 'move';
+    } catch (e) {}
+    card.classList.add('opacity-50');
+  }, true);
+
+  document.addEventListener('dragend', function () {
+    _v21Drag = null;
+    clearDragHighlights();
+  }, true);
 
   document.addEventListener('dragover', function (ev) {
-    if (!_v21DragId) return;
+    if (!_v21Drag || !TELC.state || TELC.state.activeTab !== 'command') return;
     var target = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
-    if (!target || target.getAttribute('data-v21-extra') === _v21DragId || isCardSkippedCoreStub(target)) return;
-    ev.preventDefault();
-    try { ev.dataTransfer.dropEffect = 'move'; } catch (e) {}
-    Array.prototype.forEach.call(document.querySelectorAll('.v21-drag-over'), function (el) {
-      if (el !== target) el.classList.remove('v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40');
-    });
-    target.classList.add('v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40');
-  });
+    if (!target || isCardCompleted(target) || isCardSkippedCoreStub(target)) return;
+    if (target.closest && target.closest('#v21-completed-list')) return;
+    var tId = target.getAttribute('data-v21-extra') || target.getAttribute('data-bid') || '';
+    if (!tId || tId === _v21Drag.id) return;
 
-  document.addEventListener('drop', function (ev) {
-    _v21IsDragging = false;
-    if (!_v21DragId) return;
-    var target = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
-    if (!target || target.getAttribute('data-v21-extra') === _v21DragId) return;
-    var rng = parseCardRange(target);
-    if (!rng) return;
     ev.preventDefault();
-    var dragId = _v21DragId;
-    _v21DragId = '';
-    var dayId = getDayId();
-    var list = getDayExtras(dayId);
-    var dragged = list.filter(function (x) { return x.id === dragId; })[0];
-    if (!dragged) return;
+    ev.stopImmediatePropagation();
+    try { ev.dataTransfer.dropEffect = 'move'; } catch (e) {}
 
     var rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
     var dropAfter = Boolean(rect && ev.clientY > (rect.top + rect.height / 2));
-    dragged.startMin = dropAfter ? (rng.end + 5) : rng.start;
-    dragged.pinned = true;
-    reflowExtraBlocks(dayId, dragged.id, 10);
+
+    Array.prototype.forEach.call(document.querySelectorAll('.v21-drag-over'), function (el) {
+      if (el !== target) {
+        el.classList.remove(
+          'v21-drag-over', '!border-indigo-500', 'ring-2', 'ring-indigo-400/40',
+          '!border-t-4', '!border-t-indigo-600', '!border-b-4', '!border-b-indigo-600'
+        );
+      }
+    });
+    target.classList.add('v21-drag-over', 'ring-2', 'ring-indigo-400/40');
+    target.classList.toggle('!border-b-4', dropAfter);
+    target.classList.toggle('!border-b-indigo-600', dropAfter);
+    target.classList.toggle('!border-t-4', !dropAfter);
+    target.classList.toggle('!border-t-indigo-600', !dropAfter);
+  }, true);
+
+  document.addEventListener('drop', function (ev) {
+    if (!_v21Drag || !TELC.state || TELC.state.activeTab !== 'command') return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+
+    var drag = _v21Drag;
+    _v21Drag = null;
+    clearDragHighlights();
+
+    var target = ev.target && ev.target.closest ? ev.target.closest('.sched-card') : null;
+    if (!target || isCardCompleted(target) || isCardSkippedCoreStub(target)) return;
+    if (target.closest && target.closest('#v21-completed-list')) return;
+
+    var tExtraId = target.getAttribute('data-v21-extra') || '';
+    var tBid = target.getAttribute('data-bid') || '';
+    var tId = tExtraId || tBid;
+    if (!tId || tId === drag.id) return;
+
+    var rng = parseCardRange(target);
+    if (!rng) return;
+
+    var rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+    var dropAfter = Boolean(rect && ev.clientY > (rect.top + rect.height / 2));
+    var dayId = getDayId();
+    var list = getDayExtras(dayId);
+    var toastTitle = '';
+    var toastRange = '';
+
+    if (drag.kind === 'extra') {
+      /* --- CASE 1 & 2: Dragging an Extra card (Teacher / Drill / Vocab / Break) --- */
+      var dragged = list.filter(function (x) { return x.id === drag.id; })[0];
+      if (!dragged) return;
+      var dDur = Math.max(5, Number(dragged.dur) || 15);
+
+      if (tBid && !dropAfter && isCoreFamilyCard(target)) {
+        /* Family-First Guard: place right after the Family block instead of overlapping it */
+        dragged.startMin = rng.end + 5;
+      } else if (dropAfter) {
+        dragged.startMin = rng.end + 10;
+      } else {
+        dragged.startMin = rng.start;
+        if (tExtraId) {
+          var tEx = list.filter(function (x) { return x.id === tExtraId; })[0];
+          if (tEx) tEx.startMin = Math.max(Number(tEx.startMin) || 0, dragged.startMin + dDur + 10);
+        } else if (tBid) {
+          _v21BatchingRender = true;
+          try { setCoreCardStartTime(tBid, dragged.startMin + dDur + 10); }
+          finally { _v21BatchingRender = false; }
+        }
+      }
+      dragged.pinned = true;
+      reflowExtraBlocks(dayId, dragged.id, 10);
+      toastTitle = dragged.title;
+      toastRange = m2hm(dragged.startMin) + '–' + m2hm(dragged.startMin + dDur);
+    } else {
+      /* --- CASE 3 & 4: Dragging a Core card (e.g. Boys Bedtime) onto Extra OR Core --- */
+      var dragCard = drag.cardEl;
+      var dragSel = findCoreOrderSelect(dragCard);
+      var newCoreIdx = -1;
+
+      if (dragSel) {
+        if (tBid) {
+          var tSel = findCoreOrderSelect(target);
+          if (tSel) {
+            var fromIdx = dragSel.selectedIndex;
+            var toIdx = tSel.selectedIndex;
+            if (fromIdx < toIdx) newCoreIdx = dropAfter ? toIdx : Math.max(0, toIdx - 1);
+            else if (fromIdx > toIdx) newCoreIdx = dropAfter ? Math.min(dragSel.options.length - 1, toIdx + 1) : toIdx;
+          }
+        } else if (tExtraId && target.parentNode) {
+          /* Dropping Core onto Extra: find first active Core card BELOW target in timeline */
+          var siblings = Array.prototype.slice.call(target.parentNode.querySelectorAll('.sched-card'));
+          var tDomIdx = siblings.indexOf(target);
+          var nextCoreSel = null;
+          for (var si = tDomIdx + 1; si < siblings.length; si++) {
+            var cand = siblings[si];
+            if (cand === dragCard || cand.classList.contains('v21-extra-card') || isCardSkippedCoreStub(cand)) continue;
+            nextCoreSel = findCoreOrderSelect(cand);
+            if (nextCoreSel) break;
+          }
+          if (nextCoreSel) {
+            var nIdx = nextCoreSel.selectedIndex;
+            newCoreIdx = (dragSel.selectedIndex < nIdx) ? Math.max(0, nIdx - 1) : nIdx;
+          } else {
+            newCoreIdx = dragSel.options.length - 1;
+          }
+        }
+      }
+
+      _v21BatchingRender = true;
+      try {
+        /* On Core -> Core drop, unpin old manual lock first so it flows naturally */
+        if (tBid && isCoreCardNativelyPinned(dragCard)) {
+          var pBtn = findCoreNativePinBtn(dragCard);
+          if (pBtn) pBtn.click();
+        }
+        /* Move Core card to its new #1..#N slot using 03-app-views.js's native select */
+        if (dragSel && newCoreIdx >= 0 && newCoreIdx < dragSel.options.length && newCoreIdx !== dragSel.selectedIndex) {
+          dragSel.selectedIndex = newCoreIdx;
+          dragSel.value = dragSel.options[newCoreIdx].value;
+          dragSel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        /* On Core -> Extra drop, lock Core card to the Extra card's time slot & ripple Extras */
+        if (tExtraId) {
+          var desiredStart = dropAfter ? (rng.end + 10) : rng.start;
+          setCoreCardStartTime(drag.id, desiredStart);
+          var cEnd = desiredStart + drag.dur;
+          if (!dropAfter) {
+            var hitExtra = list.filter(function (x) { return x.id === tExtraId; })[0];
+            if (hitExtra) hitExtra.startMin = Math.max(Number(hitExtra.startMin) || 0, cEnd + 10);
+          }
+          var otherCores = Array.prototype.slice.call(document.querySelectorAll('.sched-card:not(.v21-extra-card)')).filter(function (c) {
+            return c !== dragCard;
+          });
+          var fWins = collectActiveFamilyWindows(otherCores);
+          if (drag.isFamily) fWins.push({ s: desiredStart, e: cEnd });
+          fWins.sort(function (a, b) { return a.s - b.s; });
+          /* Shift any extra card overlapping the newly placed Core card */
+          list.forEach(function (b) {
+            if (!b || b.done || b.skipped) return;
+            var bs = Number(b.startMin) || 0, bd = Math.max(5, Number(b.dur) || 15);
+            if (bs < cEnd && (bs + bd) > desiredStart) {
+              b.startMin = cEnd + 10;
+            }
+          });
+          reflowExtraBlocks(dayId, !dropAfter ? tExtraId : null, 10, fWins);
+          toastRange = m2hm(desiredStart) + '–' + m2hm(cEnd);
+        }
+      } finally {
+        _v21BatchingRender = false;
+      }
+
+      var titleNode = dragCard && dragCard.querySelector('.font-extrabold.text-slate-900, h4, strong');
+      toastTitle = (titleNode && titleNode.textContent.trim()) || 'Schedule Card';
+    }
 
     TELC.saveState(true);
     TELC.renderMain();
     TELC.showToast(
       '↕️ Card Reordered',
-      dragged.title + ' → ' + m2hm(dragged.startMin) + '–' + m2hm(dragged.startMin + (Number(dragged.dur) || 15)),
+      toastRange ? (toastTitle + ' → ' + toastRange) : (toastTitle + ' moved to new position.'),
       false
     );
-  });
+  }, true);
 
-  /* Intercept legacy Break Composer confirmation so breaks ALWAYS appear visibly */
+  /* Intercept legacy Break Composer confirmation & Core Move-to-Now reflow */
   document.addEventListener('click', function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
     if (!btn) return;
@@ -922,12 +1116,38 @@
       setTimeout(function () {
         TELC.v19AddScheduleBlock({ kind: 'break', badge: 'BREAK', icon: '☕', title: nm + ' (' + dur + 'm)', sub: 'Added via Break Composer', dur: dur });
       }, 30);
+    } else if (act === 'sched-shift-now') {
+      var movedBid = btn.getAttribute('data-bid') || '';
+      if (movedBid) {
+        setTimeout(function () {
+          var movedCard = document.querySelector('.sched-card[data-bid="' + movedBid + '"]');
+          var mr = parseCardRange(movedCard);
+          var dayId = getDayId();
+          if (mr && dayId) {
+            var changed = false;
+            getDayExtras(dayId).forEach(function (b) {
+              if (!b || b.done || b.skipped) return;
+              var bs = Number(b.startMin) || 0, bd = Math.max(5, Number(b.dur) || 15);
+              if (bs < mr.end && (bs + bd) > mr.start) {
+                b.startMin = mr.end + 10;
+                changed = true;
+              }
+            });
+            if (changed) {
+              reflowExtraBlocks(dayId, null, 10);
+              TELC.saveState(true);
+              TELC.renderMain();
+            }
+          }
+        }, 20);
+      }
     }
   });
 
   /* Synchronous Global Scroll-Lock wrapper around TELC.renderMain() */
   var _prevRenderMain = TELC.renderMain;
   TELC.renderMain = function () {
+    if (_v21BatchingRender) return;
     var onCommand = Boolean(TELC.state && TELC.state.activeTab === 'command');
     var mainEl = onCommand ? (document.getElementById('app-main') || document.querySelector('main')) : null;
     var prevScrollY = onCommand ? (window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0) : 0;

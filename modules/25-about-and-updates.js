@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.9.1';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.9.1 — Atomic Schedule Render, Anchor Reflow & Core Controls)';
+  var APP_VERSION = 'v21.9.2';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.9.2 — Atomic Schedule Render, Anchor Reflow & Core Controls)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

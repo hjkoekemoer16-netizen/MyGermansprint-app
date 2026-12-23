@@ -177,7 +177,7 @@
         '</div>' +
       '</div>';
 
-    var target = document.getElementById('v21-completed-bar') || document.getElementById('v21-completed-bar') || document.getElementById('v20-timeline-cards') || document.querySelector('.sched-card');
+    var target = document.getElementById('v21-completed-bar') || document.getElementById('v21-completed-bar') || document.getElementById('v21-completed-bar') || document.getElementById('v20-timeline-cards') || document.querySelector('.sched-card');
     if (target && target.parentNode) {
       target.parentNode.insertBefore(wrap, target);
     }
