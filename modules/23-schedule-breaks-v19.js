@@ -355,9 +355,9 @@
     for (var i = 0; i < allBars.length; i++) {
       var el = allBars[i];
       if (el.id === 'v21-completed-bar' || el.id === 'v19-coach-banner') continue;
-      if (el.children && el.children.length > 12) continue;
+      if (el.children && el.children.length > 16) continue;
       var txt = (el.textContent || '').trim();
-      if (/\bANCHOR\b/.test(txt) && /Move to Now|Catch Back From Here|Done at Top/i.test(txt)) {
+      if (/ANCHOR/i.test(txt) && (/Move to Now|Catch Back From Here|Done at Top/i.test(txt))) {
         el.style.display = 'none';
       }
     }
@@ -397,7 +397,7 @@
     compBar.innerHTML =
       '<div class="flex flex-wrap items-center justify-between gap-2">' +
         '<div class="flex items-center gap-2">' +
-          '<span class="tg bg-emerald-600 text-white">✅ Completed</span>' +
+          '<span class="tg bg-emerald-600 text-white">✅ Completed tasks</span>' +
           '<span class="text-xs font-extrabold text-slate-900">' +
             (completedCards.length
               ? (completedCards.length + ' finished task' + (completedCards.length === 1 ? '' : 's') + ' moved up')
@@ -560,6 +560,24 @@
     try { renderUnifiedV21(); } catch (err) { console.warn('[v21.1]', err); }
   };
 
-  setTimeout(function () { try { renderUnifiedV21(); } catch (e) {} }, 250);
-  setTimeout(function () { try { renderUnifiedV21(); } catch (e) {} }, 750);
+  /* v21.2 Persistent Mount Guard: ensures Row 2 toolbar, unified Teacher/Drill/Vocab
+     cards, per-card Row 2 controls & "✅ Completed tasks" bar stay mounted after ANY redraw */
+  var _v21Busy = false;
+  function ensureV21Mounted() {
+    if (_v21Busy) return;
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    var needsMount = !document.getElementById('v20-flex-row2') ||
+                     !document.getElementById('v21-completed-bar') ||
+                     !document.querySelector('.v21-card-row2');
+    if (!needsMount) return;
+    _v21Busy = true;
+    try { renderUnifiedV21(); } catch (err) { console.warn('[v21.2]', err); }
+    setTimeout(function () { _v21Busy = false; }, 120);
+  }
+  if (window.MutationObserver && document.body) {
+    new MutationObserver(ensureV21Mounted).observe(document.body, { childList: true, subtree: true });
+  }
+  setTimeout(ensureV21Mounted, 250);
+  setTimeout(ensureV21Mounted, 750);
+  setInterval(ensureV21Mounted, 1500);
 })();
