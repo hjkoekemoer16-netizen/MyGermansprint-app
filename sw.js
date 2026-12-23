@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v18-20261223-093101';
+const CACHE_NAME = 'telc-sprint-pwa-v19-20261223-121805';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -40,6 +40,8 @@ const APP_SHELL = [
   "./modules/20-phone-calendar-bar.js",
   "./modules/21-teacher-mode.js",
   "./modules/22-teacher-diagnostics-ai.js",
+  "./modules/23-schedule-breaks-v19.js",
+  "./modules/24-adaptive-coach-v19.js",
   "./modules/98-v17-security-and-quota.js",
   "./modules/99-boot-scheduler.js"
 ];
