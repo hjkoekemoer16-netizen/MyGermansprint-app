@@ -707,8 +707,12 @@
     dragged.startMin = targetStart;
     dragged.pinned = true;
     list.sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
+    var _savedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
     TELC.saveState(true);
     TELC.renderMain();
+    requestAnimationFrame(function () {
+      window.scrollTo(0, _savedScrollY);
+    });
     TELC.showToast('↕️ Card Moved', dragged.title + ' → ' + m2hm(dragged.startMin) + '–' + m2hm(dragged.startMin + (Number(dragged.dur) || 15)), false);
   });
 
