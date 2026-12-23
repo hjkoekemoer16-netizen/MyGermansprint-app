@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v21.4';
-  var APP_BUILD_LABEL = 'Modular PWA (v21.4 — Instant Scroll Lock on Drag & Drop)';
+  var APP_VERSION = 'v21.5';
+  var APP_BUILD_LABEL = 'Modular PWA (v21.5 — Drag & Drop Fix, Observer Pause & Scroll Lock)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

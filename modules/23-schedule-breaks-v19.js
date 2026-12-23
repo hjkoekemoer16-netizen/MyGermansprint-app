@@ -734,7 +734,7 @@
      cards, per-card Row 2 controls & "✅ Completed tasks" bar stay mounted after ANY redraw */
   var _v21Busy = false;
   function ensureV21Mounted() {
-    if (_v21Busy) return;
+    if (_v21Busy || (typeof _v21IsDragging !== 'undefined' && _v21IsDragging)) return;
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
     var needsMount = !document.getElementById('v20-flex-row2') ||
                      !document.getElementById('v21-completed-bar') ||
@@ -749,5 +749,62 @@
   }
   setTimeout(ensureV21Mounted, 250);
   setTimeout(ensureV21Mounted, 750);
-  setInterval(ensureV21Mounted, 1500);
+  /* v21.5: removed 1500ms polling loop to prevent drag/scroll disruption */
+
+  /* =====================================================================
+     v21.5: DRAG-AND-DROP SNAP-BACK FIX, OBSERVER PAUSE & SCROLL LOCK
+     ===================================================================== */
+  var _v21IsDragging = false;
+  var _v21LockedScrollY = null;
+
+  /* Pause DOM observer whenever a user is actively dragging a schedule card */
+  document.addEventListener('dragstart', function (ev) {
+    if (ev.target && ev.target.closest && ev.target.closest('.sched-card')) {
+      _v21IsDragging = true;
+    }
+  }, true);
+
+  document.addEventListener('dragend', function () {
+    setTimeout(function () { _v21IsDragging = false; }, 120);
+  }, true);
+
+  document.addEventListener('drop', function () {
+    setTimeout(function () { _v21IsDragging = false; }, 120);
+  }, true);
+
+  /* Global Scroll-Lock wrapper around TELC.renderMain() for the command tab:
+     Prevents document height from collapsing to 0px during innerHTML replacement */
+  var _v21_5_prevRenderMain = TELC.renderMain;
+  TELC.renderMain = function () {
+    var onCommand = Boolean(TELC.state && TELC.state.activeTab === 'command');
+    var mainEl = onCommand ? (document.getElementById('app-main') || document.querySelector('main')) : null;
+    var prevScrollY = onCommand ? (window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0) : 0;
+    var prevMinH = '';
+
+    if (mainEl && prevScrollY > 40) {
+      prevMinH = mainEl.style.minHeight || '';
+      mainEl.style.minHeight = Math.max(mainEl.offsetHeight || 0, prevScrollY + 400) + 'px';
+    }
+
+    _v21_5_prevRenderMain();
+
+    if (onCommand && prevScrollY > 40) {
+      var snapBack = function () {
+        try {
+          window.scrollTo({ top: prevScrollY, left: 0, behavior: 'instant' });
+        } catch (e) {
+          window.scrollTo(0, prevScrollY);
+        }
+      };
+      snapBack();
+      requestAnimationFrame(function () {
+        snapBack();
+        setTimeout(function () {
+          snapBack();
+          if (mainEl) mainEl.style.minHeight = prevMinH;
+        }, 90);
+      });
+    }
+  };
+
 })();
