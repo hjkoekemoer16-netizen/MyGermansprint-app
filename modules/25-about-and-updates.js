@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v20.2';
-  var APP_BUILD_LABEL = 'Modular PWA (v20.2 — Teacher Driver, Priority Breaks & About)';
+  var APP_VERSION = 'v21';
+  var APP_BUILD_LABEL = 'Modular PWA (v21 — Unified Timeline, Card Controls & Time-Aware Coach)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

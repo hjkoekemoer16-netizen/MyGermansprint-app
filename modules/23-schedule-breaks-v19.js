@@ -411,23 +411,126 @@
     var nowD = new Date();
     var curMin = nowD.getHours() * 60 + nowD.getMinutes();
     allCards.forEach(function (card) {
-      if (isCardCompleted(card) || card.classList.contains('opacity-55')) return;
-      var txt = card.textContent || '';
-      var tm = txt.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
-      if (!tm) return;
-      var sMin = Number(tm[1]) * 60 + Number(tm[2]);
-      var eMin = Number(tm[3]) * 60 + Number(tm[4]);
-      if (curMin >= sMin && curMin < eMin) {
-        card.classList.add('is-selected', '!border-indigo-600', 'ring-2', 'ring-indigo-500/35');
-        if (!card.querySelector('.v21-now-badge') && !/\bNOW\b/.test(txt)) {
-          var badgeHost = card.querySelector('.flex.flex-wrap.items-center.gap-1\\.5') || card;
-          var nb = document.createElement('span');
-          nb.className = 'tg bg-indigo-600 text-white font-extrabold v21-now-badge';
-          nb.textContent = 'NOW';
-          badgeHost.appendChild(nb);
+      try {
+        if (isCardCompleted(card) || card.classList.contains('opacity-55')) return;
+        var txt = card.textContent || '';
+        var tm = txt.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+        if (!tm) return;
+        var sMin = Number(tm[1]) * 60 + Number(tm[2]);
+        var eMin = Number(tm[3]) * 60 + Number(tm[4]);
+        if (curMin >= sMin && curMin < eMin) {
+          card.classList.add('is-selected', '!border-indigo-600', 'ring-2', 'ring-indigo-500/35');
+          if (!card.querySelector('.v21-now-badge') && !/\bNOW\b/.test(txt)) {
+            var badgeHost = card.querySelector('.sched-time-btn');
+            if (badgeHost && badgeHost.parentNode) {
+              var nb = document.createElement('span');
+              nb.className = 'tg bg-indigo-600 text-white font-extrabold v21-now-badge';
+              nb.textContent = 'NOW';
+              badgeHost.parentNode.appendChild(nb);
+            }
+          }
         }
+      } catch (e) {}
+    });
+
+    var completedCards = allCards.filter(isCardCompleted);
+    var activeCards = allCards.filter(function (c) { return !isCardCompleted(c); });
+
+    /* 5. Rebuild "✅ Completed tasks" bar directly below the AI Teacher Suggestion banner */
+    var oldBar = document.getElementById('v21-completed-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+
+    var expanded = TELC.state.v21CompletedExpanded !== false;
+    var compBar = document.createElement('section');
+    compBar.id = 'v21-completed-bar';
+    compBar.className = 'cd !p-3 !border-emerald-300 bg-emerald-50/35 space-y-2 my-2.5';
+    compBar.innerHTML =
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="tg bg-emerald-600 text-white">✅ Completed tasks</span>' +
+          '<span class="text-xs font-extrabold text-slate-900">' +
+            (completedCards.length
+              ? (completedCards.length + ' finished task' + (completedCards.length === 1 ? '' : 's'))
+              : 'No completed tasks yet today') +
+          '</span>' +
+        '</div>' +
+        (completedCards.length
+          ? '<button type="button" data-act="v21-tog-completed" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' +
+              (expanded ? '▲ Hide Completed' : '▼ Show Completed (' + completedCards.length + ')') +
+            '</button>'
+          : '') +
+      '</div>' +
+      '<div id="v21-completed-list" class="space-y-1.5 ' + ((completedCards.length && expanded) ? '' : 'hidden') + '"></div>';
+
+    var coachBanner = document.getElementById('v19-coach-banner');
+    if (coachBanner && coachBanner.parentNode) {
+      coachBanner.parentNode.insertBefore(compBar, coachBanner.nextSibling);
+    } else if (timelineContainer.parentNode) {
+      timelineContainer.parentNode.insertBefore(compBar, timelineContainer);
+    }
+
+    var compListEl = compBar.querySelector('#v21-completed-list');
+    if (compListEl && completedCards.length) {
+      var cFrag = document.createDocumentFragment();
+      completedCards.forEach(function (c) { cFrag.appendChild(c); });
+      compListEl.appendChild(cFrag);
+    }
+
+    var aFrag = document.createDocumentFragment();
+    activeCards.forEach(function (c) { aFrag.appendChild(c); });
+    timelineContainer.appendChild(aFrag);
+
+    /* 5b. Guarantee AI Teacher Assignment Suggestion banner sits right above Completed tasks */
+    if (!document.getElementById('v19-coach-banner') && compBar.parentNode) {
+      var weak = getPrimaryWeakness();
+      var sugCat = weak ? weak.cat : 'Word Order & Connectors';
+      var sugLbl = weak ? weak.target.label : 'B1 #13 Clause-First & deshalb';
+      var sugSub = weak ? weak.target.sub : 'sentbuilder';
+      var sugDur = weak ? (Number(weak.target.mins) || 35) : 35;
+      var cBan = document.createElement('section');
+      cBan.id = 'v19-coach-banner';
+      cBan.className = 'cd !border-amber-400 bg-amber-50/40 space-y-2 my-2.5';
+      cBan.innerHTML =
+        '<div class="flex flex-wrap items-start justify-between gap-2">' +
+          '<div class="space-y-0.5 min-w-0">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="tg bg-amber-200 text-amber-950">AI TEACHER ASSIGNMENT</span>' +
+              '<span class="text-xs font-extrabold text-slate-900">👩‍🏫 Recommended Focus: ' + esc(sugCat) + '</span>' +
+            '</div>' +
+            '<p class="text-[11px] text-slate-700 font-medium">Add a focused ' + sugDur + 'm drill aligned with ' + esc(sugLbl) + ' to reinforce this for B1?</p>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+            '<button type="button" data-act="v20-add-drill" data-dur="' + sugDur + '" class="bp !py-1 !px-2.5 !text-[11px]">✅ Accept: +' + sugDur + 'm Drill</button>' +
+            '<button type="button" data-act="v20-open-blk" data-tab="' + esc(sugSub) + '" class="bg !py-1 !px-2 !text-[11px]">Open →</button>' +
+          '</div>' +
+        '</div>';
+      compBar.parentNode.insertBefore(cBan, compBar);
+    }
+  }
       }
     });
+
+    var completedCards = allCards.filter(isCardCompleted);
+    var activeCards = allCards.filter(function (c) { return !isCardCompleted(c); });
+
+    /* 5. Rebuild "✅ Completed tasks" bar directly below the AI Teacher Suggestion banner */
+    var oldBar = document.getElementById('v21-completed-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+
+    var expanded = TELC.state.v21CompletedExpanded !== false;
+    var compBar = document.createElement('section');
+    compBar.id = 'v21-completed-bar';
+    compBar.className = 'cd !p-3 !border-emerald-300 bg-emerald-50/35 space-y-2 my-2.5';
+    compBar.innerHTML =
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="tg bg-emerald-600 text-white">✅ Completed tasks</span>' +
+          '<span class="text-xs font-extrabold text-slate-900">' +
+            (completedCards.length
+              ? (completedCards.length + ' finished task' + (completedCards.length === 1 ? '' : 's'))
+              : 'No completed tasks yet today') +
+          '</span>' +
+        '</div>' +
         (completedCards.length
           ? '<button type="button" data-act="v21-tog-completed" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' +
               (expanded ? '▲ Hide Completed' : '▼ Show Completed (' + completedCards.length + ')') +
