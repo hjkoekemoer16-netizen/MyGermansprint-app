@@ -507,56 +507,6 @@
       compBar.parentNode.insertBefore(cBan, compBar);
     }
   }
-      }
-    });
-
-    var completedCards = allCards.filter(isCardCompleted);
-    var activeCards = allCards.filter(function (c) { return !isCardCompleted(c); });
-
-    /* 5. Rebuild "✅ Completed tasks" bar directly below the AI Teacher Suggestion banner */
-    var oldBar = document.getElementById('v21-completed-bar');
-    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
-
-    var expanded = TELC.state.v21CompletedExpanded !== false;
-    var compBar = document.createElement('section');
-    compBar.id = 'v21-completed-bar';
-    compBar.className = 'cd !p-3 !border-emerald-300 bg-emerald-50/35 space-y-2 my-2.5';
-    compBar.innerHTML =
-      '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div class="flex items-center gap-2">' +
-          '<span class="tg bg-emerald-600 text-white">✅ Completed tasks</span>' +
-          '<span class="text-xs font-extrabold text-slate-900">' +
-            (completedCards.length
-              ? (completedCards.length + ' finished task' + (completedCards.length === 1 ? '' : 's'))
-              : 'No completed tasks yet today') +
-          '</span>' +
-        '</div>' +
-        (completedCards.length
-          ? '<button type="button" data-act="v21-tog-completed" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' +
-              (expanded ? '▲ Hide Completed' : '▼ Show Completed (' + completedCards.length + ')') +
-            '</button>'
-          : '') +
-      '</div>' +
-      '<div id="v21-completed-list" class="space-y-1.5 ' + ((completedCards.length && expanded) ? '' : 'hidden') + '"></div>';
-
-    var coachBanner = document.getElementById('v19-coach-banner');
-    if (coachBanner && coachBanner.parentNode) {
-      coachBanner.parentNode.insertBefore(compBar, coachBanner.nextSibling);
-    } else if (timelineContainer.parentNode) {
-      timelineContainer.parentNode.insertBefore(compBar, timelineContainer);
-    }
-
-    var compListEl = compBar.querySelector('#v21-completed-list');
-    if (compListEl && completedCards.length) {
-      var cFrag = document.createDocumentFragment();
-      completedCards.forEach(function (c) { cFrag.appendChild(c); });
-      compListEl.appendChild(cFrag);
-    }
-
-    var aFrag = document.createDocumentFragment();
-    activeCards.forEach(function (c) { aFrag.appendChild(c); });
-    timelineContainer.appendChild(aFrag);
-  }
 
   TELC.registerActions({
     'v20-toggle-ex-lock': function () {
