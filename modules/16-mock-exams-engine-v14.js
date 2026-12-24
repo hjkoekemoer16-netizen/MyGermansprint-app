@@ -10,7 +10,9 @@
       mockExamStrictMode: true,
       mockExamRun: null,
       mockExamHistory: [],
-      mockExamCustomBank: []
+      mockExamCustomBank: [],
+      mockAudioUrls: {},
+      mockChartSlot: 't1'
     });
 
     TELC.mockExamHooks = TELC.mockExamHooks || {};
@@ -42,282 +44,278 @@
 
     var previewTimer = null, activeSpeechRec = null, confirmSubmitArmed = false;
 
+    /* __V222_HYBRID_AUDIO__ */
+    var aud = { ctx:null, node:null, audioBuf:null, bufKey:'', key:'', pid:'', playing:false, offset:0, t0:0, dur:0, rate:1, tick:null, meta:{}, hydrated:{}, openCfg:{}, busy:'' };
+    function audKey(exId, pid) { return (exId || 'ex') + ':' + pid; }
+    function idbAud(mode, fn) {
+      if (!window.indexedDB) { fn(null); return; }
+      var rq = window.indexedDB.open('telc_mock_audio_v1', 1);
+      rq.onupgradeneeded = function (e) { var db = e.target.result; if (!db.objectStoreNames.contains('clips')) db.createObjectStore('clips'); };
+      rq.onsuccess = function (e) { try { var tx = e.target.result.transaction('clips', mode); fn(tx.objectStore('clips')); } catch (err) { fn(null); } };
+      rq.onerror = function () { fn(null); };
+    }
+    function hydrateAudioMeta(exam) {
+      if (!exam || aud.hydrated[exam.id]) return; aud.hydrated[exam.id] = true;
+      var keys = []; (exam.blocks || []).forEach(function (b) { if (b.kind === 'listening') (b.parts || []).forEach(function (p) { keys.push(audKey(exam.id, p.id)); }); });
+      if (!keys.length) return;
+      idbAud('readonly', function (st) {
+        if (!st) return; var left = keys.length, hit = false;
+        keys.forEach(function (k) { var g = st.get(k); g.onsuccess = g.onerror = function () { if (g.result && g.result.buf) { aud.meta[k] = { src:g.result.src, name:g.result.name }; hit = true; } if (--left === 0 && hit) TELC.renderStudyStage(); }; });
+      });
+    }
+    function pcm2wav(b64, mime) {
+      var bin = atob(String(b64 || '').replace(/\s+/g, '')), len = bin.length, pcm = new Uint8Array(len);
+      for (var i = 0; i < len; i++) pcm[i] = bin.charCodeAt(i);
+      if (/wav|mpeg|mp3|ogg/i.test(mime || '')) return pcm.buffer;
+      var m = /rate=(\d+)/i.exec(mime || ''), sr = m ? Number(m[1]) : 24000, wav = new ArrayBuffer(44 + len), v = new DataView(wav);
+      var wr = function (o, s) { for (var j = 0; j < s.length; j++) v.setUint8(o + j, s.charCodeAt(j)); };
+      wr(0, 'RIFF'); v.setUint32(4, 36 + len, true); wr(8, 'WAVE'); wr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); wr(36, 'data'); v.setUint32(40, len, true);
+      new Uint8Array(wav, 44).set(pcm); return wav;
+    }
+    function hiSig(raw) {
+      var s = String(raw || ''), re = /\b(nicht|kein[a-zäöüß]*|nie|niemals|nur|erst|schon|bereits|leider|aber|jedoch|obwohl|trotzdem|statt|außer|\d{1,2}:\d{2}|\d+)\b/gi, out = '', last = 0;
+      s.replace(re, function (hit, _g, idx) { out += esc(s.slice(last, idx)) + '<mark class="bg-amber-100 text-amber-950 px-1 rounded font-bold">' + esc(hit) + '</mark>'; last = idx + hit.length; });
+      return out + esc(s.slice(last));
+    }
+    function stopBufNode(keepOffset) {
+      if (aud.tick) { clearInterval(aud.tick); aud.tick = null; }
+      if (aud.node) { try { aud.node.onended = null; aud.node.stop(); } catch (e) {} aud.node = null; }
+      if (keepOffset && aud.playing && aud.ctx) aud.offset = Math.min(aud.dur, aud.offset + (aud.ctx.currentTime - aud.t0) * aud.rate);
+      else if (!keepOffset) aud.offset = 0; aud.playing = false;
+    }
     function stopAudioAndMic() {
       if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
+      stopBufNode(false); if (typeof stopMemoRec === 'function') stopMemoRec();
       try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
       try { if (activeSpeechRec) { activeSpeechRec.stop(); activeSpeechRec = null; } } catch (e) {}
     }
-
-    function startBlockClock(run, block) {
-      if (!block) return;
-      if (block.kind === 'oral' && Number(block.prepMinutes) > 0) {
-        run.oralPhase = 'prep';
-        run.remSec = Math.round(Number(block.prepMinutes) * 60);
-        run.totalSec = run.remSec;
-      } else {
-        run.oralPhase = 'exam';
-        run.remSec = Math.round((Number(block.minutes) || 20) * 60);
-        run.totalSec = run.remSec;
-      }
-    }
-
-    function countBlockMissing(block, run) {
-      var miss = 0;
-      if (!block || !run) return 0;
-      if (block.kind === 'objective' || block.kind === 'listening') {
-        (block.parts || []).forEach(function (pt) {
-          (pt.items || []).forEach(function (it) {
-            if (!String((run.answers || {})[it.id] || '').trim()) miss++;
-          });
-        });
-      } else if (block.kind === 'writing') {
-        (block.formFields || []).forEach(function (f) {
-          if (!String((run.formAnswers || {})[f.id] || '').trim()) miss++;
-        });
-        if (!String(run.writeText || '').trim()) miss++;
-      } else if (block.kind === 'oral') {
-        (block.parts || []).forEach(function (pt) {
-          if (!String((run.oralTexts || {})[pt.id] || '').trim()) miss++;
-        });
-      }
-      return miss;
-    }
-
-    /* Deterministic Objective + Heuristic Fallback Grader (Upgraded by Part 3 AI Hook) */
-    function buildDeterministicReport(exam, run) {
-      var secScores = {}, writtenPts = 0, oralPts = 0, corrs = [];
-      (exam.blocks || []).forEach(function (blk) {
-        if (run.scope !== 'full' && blk.id !== run.scope) return;
-        var earned = 0;
-        if (blk.kind === 'objective' || blk.kind === 'listening') {
-          (blk.parts || []).forEach(function (pt) {
-            var optMap = {};
-            (pt.options || []).forEach(function (o) { optMap[o[0]] = o[1]; });
-            (pt.items || []).forEach(function (it) {
-              var u = String((run.answers || {})[it.id] || '').trim();
-              var ok = false;
-              if (pt.type === 'fill' && Array.isArray(it.accepted)) {
-                ok = it.accepted.some(function (a) { return normAns(u) === normAns(a); });
-              } else {
-                ok = normAns(u) === normAns(it.ans);
-              }
-              if (ok) earned += Number(pt.ptsEach) || 0;
-              else {
-                var ansDisp = optMap[it.ans] ? (it.ans + ' (' + optMap[it.ans] + ')') : it.ans;
-                corrs.push({
-                  category: it.cat || 'Grammar',
-                  original: '#' + it.num + ': ' + (u || '(leer)'),
-                  correctedTagged: '#' + it.num + ': {y:' + ansDisp + '}',
-                  correctedPlain: '#' + it.num + ': ' + ansDisp,
-                  quizPrompt: '[' + pt.title + ' #' + it.num + '] ' + (it.context || it.prompt),
-                  quizAnswer: String(it.ans),
-                  explanation: it.why || 'Prüfungsschlüssel beachten.'
-                });
-              }
-            });
-          });
-          writtenPts += earned;
-        } else if (blk.kind === 'writing') {
-          var formPts = 0;
-          (blk.formFields || []).forEach(function (f) {
-            var fv = String((run.formAnswers || {})[f.id] || '').trim();
-            var fOk = Array.isArray(f.accepted) ? f.accepted.some(function (a) { return normAns(fv) === normAns(a); }) : Boolean(fv);
-            if (fOk) formPts += Number(f.pts) || 1;
-            else corrs.push({ category: 'Vocabulary', original: f.label + ': ' + (fv || '(leer)'), correctedTagged: f.label + ': {y:' + ((f.accepted && f.accepted[0]) || 'vollständig ausfüllen') + '}', correctedPlain: (f.accepted && f.accepted[0]) || '', quizPrompt: 'Formularfeld ' + f.label + ' (' + (f.cue || '') + ')', quizAnswer: (f.accepted && f.accepted[0]) || '', explanation: 'Formularangabe laut Aufgabenstellung prüfen.' });
-          });
-          var task = (blk.tasks || [])[run.writeTaskIdx || 0] || { minWords: 80, leitpunkte: [], register: 'Sie' };
-          var txt = String(run.writeText || '').trim();
-          var wc = txt ? txt.split(/\s+/).length : 0;
-          var remMax = Math.max(0, (Number(blk.maxPts) || 45) - ((blk.formFields || []).length));
-          if (!txt) {
-            earned = formPts;
-          } else {
-            var ratio = Math.min(1, wc / Math.max(25, Number(task.minWords) || 80));
-            var hasConn = /\b(weil|obwohl|deshalb|damit|falls|sodass|trotzdem|jedoch)\b/i.test(txt);
-            var regBad = task.register === 'Sie' && /\b(dein|deine|dir|dich|du)\b/i.test(txt);
-            var rawW = remMax * (0.58 * ratio + 0.24 + (hasConn ? 0.14 : 0) - (regBad ? 0.16 : 0));
-            earned = formPts + Math.round(Math.max(0, Math.min(remMax, rawW)) * 2) / 2;
-            if (regBad) corrs.push({ category: 'Grammar', original: 'du/dein im formellen Schreiben', correctedTagged: 'Höfliche {y:Sie/Ihr}-Anrede verwenden', correctedPlain: 'Sie/Ihr verwenden', quizPrompt: 'Formelle Anrede im Brief an Unbekannte: ___ (du / Sie)', quizAnswer: 'Sie', explanation: 'Formelle/halbformelle Prüfungsbriefe verlangen konsequente Sie-Form.' });
-          }
-          writtenPts += earned;
-        } else if (blk.kind === 'oral') {
-          (blk.parts || []).forEach(function (pt) {
-            var sp = String((run.oralTexts || {})[pt.id] || '').trim();
-            var swc = sp ? sp.split(/\s+/).length : 0;
-            if (swc > 0) {
-              var sRatio = Math.min(1, swc / 28);
-              var sConn = /\b(meiner meinung|einerseits|andererseits|vorschlag|halten sie|weil|obwohl|könnten wir)\b/i.test(sp);
-              earned += Math.round(Math.min(pt.maxPts, pt.maxPts * (0.62 * sRatio + 0.22 + (sConn ? 0.14 : 0))) * 2) / 2;
-            }
-          });
-          oralPts += earned;
-        }
-        secScores[blk.id] = { title: blk.title, earned: Math.round(earned * 10) / 10, max: blk.maxPts, kind: blk.kind };
-      });
-
-      var totalEarned = Math.round((writtenPts + oralPts) * 10) / 10;
-      var wNeed = Math.round((exam.writtenMax || 225) * 0.6 * 10) / 10;
-      var oNeed = Math.round((exam.oralMax || 75) * 0.6 * 10) / 10;
-      var passed = false, gradeBand = 'Nicht bestanden';
-      if (exam.level === 'A2·B1') {
-        var pctScaled = (totalEarned / (exam.totalPts || 240)) * 100;
-        passed = pctScaled >= 45;
-        gradeBand = pctScaled >= 65 ? 'Zertifikat B1 erreicht' : pctScaled >= 45 ? 'Zertifikat A2 erreicht' : 'Unter A2 (Nicht bestanden)';
-      } else if (exam.dualHurdle) {
-        var wOk = writtenPts >= wNeed, oOk = oralPts >= oNeed;
-        passed = (run.scope === 'full') ? (wOk && oOk) : (totalEarned >= (secScores[run.scope] ? secScores[run.scope].max * 0.6 : 0));
-        if (passed) {
-          var p300 = (totalEarned / (exam.totalPts || 300)) * 300;
-          gradeBand = p300 >= 270 ? 'Sehr gut (1)' : p300 >= 240 ? 'Gut (2)' : p300 >= 210 ? 'Befriedigend (3)' : 'Ausreichend (4)';
-        } else if (run.scope === 'full') {
-          gradeBand = (!wOk && !oOk) ? 'Nicht bestanden (Schriftlich & Mündlich < 60%)' : !wOk ? 'Nicht bestanden (Schriftliche 60%-Hürde verfehlt)' : 'Nicht bestanden (Mündliche 60%-Hürde verfehlt)';
-        }
-      } else {
-        var effMax = run.scope === 'full' ? (exam.totalPts || 60) : ((secScores[run.scope] && secScores[run.scope].max) || 60);
-        passed = totalEarned >= effMax * 0.6;
-        gradeBand = passed ? 'Bestanden (≥ 60%)' : 'Nicht bestanden (< 60%)';
-      }
-
-      return {
-        examId: exam.id, level: exam.level, examTitle: exam.title, scope: run.scope,
-        date: new Date().toLocaleDateString('de-DE'),
-        writtenPts: Math.round(writtenPts * 10) / 10, writtenMax: exam.writtenMax, writtenNeed: wNeed,
-        oralPts: Math.round(oralPts * 10) / 10, oralMax: exam.oralMax, oralNeed: oNeed,
-        totalPts: totalEarned, totalMax: run.scope === 'full' ? exam.totalPts : ((secScores[run.scope] && secScores[run.scope].max) || exam.totalPts),
-        passed: passed, gradeBand: gradeBand, aiGraded: false,
-        examinerNote: 'Deterministische Auswertung der Lösungsbögen + Regelprüfung. Verbinden Sie Ihren Gemini-Key (und Patch 3) für die strenge Zwei-Prüfer-Rubrik.',
-        sections: secScores, corrections: corrs
+    function startWebAudio(k, pid, rawBuf, seekSec, onDone) {
+      var Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return false;
+      if (!aud.ctx) aud.ctx = new Ctx(); if (aud.ctx.state === 'suspended') aud.ctx.resume();
+      var launch = function (ab) {
+        stopBufNode(false); aud.audioBuf = ab; aud.bufKey = k; aud.key = k; aud.pid = pid; aud.dur = ab.duration;
+        var off = Math.max(0, Math.min(ab.duration - 0.1, Number(seekSec) || 0)), nd = aud.ctx.createBufferSource();
+        nd.buffer = ab; nd.playbackRate.value = aud.rate; nd.connect(aud.ctx.destination);
+        aud.offset = off; aud.t0 = aud.ctx.currentTime; aud.playing = true; aud.node = nd;
+        nd.onended = function () { stopBufNode(false); if (onDone) onDone(); TELC.renderStudyStage(); };
+        nd.start(0, off);
+        aud.tick = setInterval(function () {
+          if (!aud.playing || !aud.ctx) return;
+          var cur = Math.min(aud.dur, aud.offset + (aud.ctx.currentTime - aud.t0) * aud.rate);
+          var tm = document.getElementById('me-aud-tm-' + pid), sc = document.getElementById('me-aud-sc-' + pid), pb = document.getElementById('me-aud-pb-' + pid);
+          if (tm) tm.textContent = fmtClock(cur) + ' / ' + fmtClock(aud.dur);
+          if (sc && document.activeElement !== sc) sc.value = String(Math.round((cur / Math.max(1, aud.dur)) * 1000));
+          if (pb) pb.style.width = Math.min(100, Math.round((cur / Math.max(1, aud.dur)) * 100)) + '%';
+        }, 250);
       };
+      if (aud.audioBuf && aud.bufKey === k && !rawBuf) { launch(aud.audioBuf); return true; }
+      aud.ctx.decodeAudioData(rawBuf.slice(0), launch, function () { TELC.showToast('Audio-Format Hinweis', 'Datei konnte nicht dekodiert werden — MP3 oder WAV empfohlen.', false); });
+      return true;
     }
-
-    function finalizeExam() {
-      stopAudioAndMic();
-      var run = TELC.state.mockExamRun; if (!run || run.finished) return;
-      var exam = findExam(run.examId); if (!exam) return;
-      run.finished = true; confirmSubmitArmed = false;
-      var detReport = buildDeterministicReport(exam, run);
-
-      var completeFinalize = function (finalReport) {
-        var logged = TELC.logCorrections('Mock Exam: ' + exam.title, finalReport.corrections || []);
-        finalReport.loggedCount = logged.length;
-        delete finalReport.corrections; delete finalReport.extraHtml;
-        run.report = finalReport;
-        TELC.state.mockExamHistory = TELC.state.mockExamHistory || [];
-        TELC.state.mockExamHistory.unshift(finalReport);
-        if (TELC.state.mockExamHistory.length > 25) TELC.state.mockExamHistory.length = 25;
-        TELC.saveState(true);
-        TELC.showToast(finalReport.passed ? '🏆 Prüfung Bestanden!' : '📋 Ergebnisübersicht bereit', finalReport.gradeBand + ' • ' + finalReport.loggedCount + ' Fehler im Vault gespeichert.', false);
-        TELC.renderStudyStage();
-      };
-
-      if (typeof TELC.mockExamHooks.gradeAttempt === 'function') {
-        TELC.mockExamHooks.gradeAttempt(exam, run, detReport, completeFinalize);
-      } else {
-        completeFinalize(detReport);
-      }
+    function findListeningPart(exam, pid) {
+      var hit = null; (exam && exam.blocks || []).forEach(function (b) { (b.parts || []).forEach(function (p) { if (p.id === pid) hit = p; }); }); return hit;
     }
-
-    function advanceOrFinishBlock(autoExpired) {
-      stopAudioAndMic();
-      confirmSubmitArmed = false;
-      var run = TELC.state.mockExamRun; if (!run || run.finished) return;
-      var exam = findExam(run.examId); if (!exam) return;
-      var blocks = getActiveBlocks(exam, run);
-      var cur = blocks[run.blockIdx] || blocks[0];
-      if (cur && cur.kind === 'oral' && run.oralPhase === 'prep') {
-        run.oralPhase = 'exam';
-        run.remSec = Math.round((Number(cur.minutes) || 15) * 60);
-        run.totalSec = run.remSec;
-        TELC.saveState();
-        TELC.showToast('🎙️ Mündliche Prüfung startet', 'Vorbereitungszeit beendet — Sie haben jetzt ' + (cur.minutes || 15) + ' Minuten.', false);
-        TELC.renderStudyStage();
-        return;
-      }
-      if (cur) { run.lockedBlocks = run.lockedBlocks || {}; run.lockedBlocks[cur.id] = true; }
-      if (run.blockIdx + 1 < blocks.length) {
-        run.blockIdx++;
-        startBlockClock(run, blocks[run.blockIdx]);
-        TELC.saveState();
-        TELC.showToast(autoExpired ? '⏰ Zeit abgelaufen — Nächster Teil' : '🔒 Teil abgegeben', 'Weiter mit: ' + blocks[run.blockIdx].title, false);
-        TELC.renderStudyStage();
-      } else {
-        finalizeExam();
-      }
+    function speakFallbackTracks(part, run, statusEl) {
+      if (!('speechSynthesis' in window)) { if (statusEl) statusEl.textContent = '⚠️ Keine Sprachausgabe verfügbar.'; return; }
+      var voices = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^de/i.test(v.lang || ''); });
+      var tracks = part.tracks || [], idx = 0;
+      var nextT = function () {
+        if (idx >= tracks.length) { if (statusEl) statusEl.textContent = '✓ Hördurchgang abgeschlossen.'; TELC.renderStudyStage(); return; }
+        var tr = tracks[idx++], u = new SpeechSynthesisUtterance(tr.text);
+        if (statusEl) statusEl.textContent = '🔊 Browser-Stimme: ' + tr.speaker + ' …';
+        u.lang = 'de-DE'; u.rate = (tr.rate || 0.96) * aud.rate; u.pitch = tr.pitch || 1.0;
+        if (voices.length > 1) u.voice = voices[(idx - 1) % voices.length]; else if (voices[0]) u.voice = voices[0];
+        u.onend = function () { setTimeout(nextT, 650); }; u.onerror = nextT; window.speechSynthesis.speak(u);
+      }; nextT();
     }
-
-    /* Non-Thrashing 1s Exam Countdown Ticker */
-    var tickCounter = 0;
-    setInterval(function () {
-      if (document.visibilityState === 'hidden') return;
-      var run = TELC.state.mockExamRun;
-      if (!run || run.finished || run.paused) return;
-      run.remSec = Math.max(0, (Number(run.remSec) || 0) - 1);
-      tickCounter++;
-      if (tickCounter % 10 === 0) TELC.saveState();
-      try {
-        var ro = document.getElementById('me-timer-readout');
-        var bar = document.getElementById('me-timer-bar');
-        if (ro) ro.textContent = fmtClock(run.remSec);
-        if (bar && run.totalSec > 0) {
-          bar.style.width = Math.min(100, Math.round(((run.totalSec - run.remSec) / run.totalSec) * 100)) + '%';
-        }
-      } catch (e) {}
-      if (run.remSec <= 0) advanceOrFinishBlock(true);
-    }, 1000);
-
-    function playListeningPart(part) {
-      var run = TELC.state.mockExamRun; if (!run || run.finished) return;
-      run.audioPlays = run.audioPlays || {};
-      var used = Number(run.audioPlays[part.id]) || 0;
-      if (run.strict && used >= (Number(part.maxPlays) || 1)) {
-        TELC.showToast('Hördurchgang gesperrt', 'Im Prüfungsmodus sind maximal ' + part.maxPlays + ' Durchgänge erlaubt.', false);
-        return;
-      }
-      stopAudioAndMic();
-      run.audioPlays[part.id] = used + 1;
-      TELC.saveState();
-
+    function playListeningPart(part, isReview) {
+      var run = TELC.state.mockExamRun, exam = run && findExam(run.examId); if (!run || !exam) return;
+      var rev = Boolean(isReview || run.finished), k = audKey(exam.id, part.id);
+      run.audioPlays = run.audioPlays || {}; var used = Number(run.audioPlays[part.id]) || 0;
+      if (!rev && run.strict && used >= (Number(part.maxPlays) || 1)) { TELC.showToast('Hördurchgang gesperrt', 'Maximal ' + part.maxPlays + ' Durchgänge im Prüfungsmodus.', false); return; }
+      stopAudioAndMic(); if (!rev) { run.audioPlays[part.id] = used + 1; TELC.saveState(); } else aud.rate = aud.rate || 1;
+      if (run.strict && !rev) aud.rate = 1;
       var statusEl = document.getElementById('me-audio-status-' + part.id);
-      var speakTracks = function () {
-        if (!('speechSynthesis' in window)) {
-          if (statusEl) statusEl.textContent = '⚠️ Browser unterstützt keine Sprachausgabe.';
-          return;
-        }
-        var tracks = part.tracks || [], idx = 0;
-        var nextTrack = function () {
-          if (idx >= tracks.length) {
-            if (statusEl) statusEl.textContent = '✓ Hördurchgang ' + run.audioPlays[part.id] + '/' + part.maxPlays + ' abgeschlossen.';
-            TELC.renderStudyStage();
-            return;
-          }
-          var tr = tracks[idx++];
-          if (statusEl) statusEl.textContent = '🔊 Läuft (' + run.audioPlays[part.id] + '/' + part.maxPlays + '): ' + tr.speaker + ' …';
-          var u = new SpeechSynthesisUtterance(tr.text);
-          u.lang = 'de-DE'; u.rate = tr.rate || 0.96; u.pitch = tr.pitch || 1.0;
-          u.onend = function () { setTimeout(nextTrack, 650); };
-          u.onerror = function () { nextTrack(); };
-          window.speechSynthesis.speak(u);
-        };
-        nextTrack();
+      var playResolved = function () {
+        var urlMap = TELC.state.mockAudioUrls || {}, extUrl = urlMap[k];
+        idbAud('readonly', function (st) {
+          if (!st) { speakFallbackTracks(part, run, statusEl); return; }
+          var g = st.get(k); g.onsuccess = function () {
+            if (g.result && g.result.buf) {
+              if (statusEl) statusEl.textContent = '🔊 Spielt: ' + (g.result.name || 'Offline-Audio') + ' …';
+              startWebAudio(k, part.id, g.result.buf, 0, function () { if (statusEl) statusEl.textContent = '✓ Hördurchgang beendet.'; });
+            } else if (extUrl) {
+              if (statusEl) statusEl.textContent = '⏳ Lade Audio-URL …';
+              fetch(extUrl).then(function (r) { return r.arrayBuffer(); }).then(function (ab) { startWebAudio(k, part.id, ab, 0); }).catch(function () { speakFallbackTracks(part, run, statusEl); });
+            } else speakFallbackTracks(part, run, statusEl);
+          }; g.onerror = function () { speakFallbackTracks(part, run, statusEl); };
+        });
       };
-
       run.previewDone = run.previewDone || {};
-      if (!run.previewDone[part.id] && Number(part.previewSec) > 0) {
-        var left = run.strict ? Number(part.previewSec) : 8;
-        run.previewDone[part.id] = true;
+      if (!rev && !run.previewDone[part.id] && Number(part.previewSec) > 0) {
+        var left = run.strict ? Number(part.previewSec) : 6; run.previewDone[part.id] = true;
         if (statusEl) statusEl.textContent = '⏳ Lesepause vor Hörbeginn: ' + left + 's (Aufgaben lesen!) …';
-        previewTimer = setInterval(function () {
-          left--;
-          if (left <= 0) {
-            clearInterval(previewTimer); previewTimer = null;
-            speakTracks();
-          } else if (statusEl) {
-            statusEl.textContent = '⏳ Lesepause vor Hörbeginn: ' + left + 's (Aufgaben lesen!) …';
-          }
-        }, 1000);
-      } else {
-        speakTracks();
-      }
+        previewTimer = setInterval(function () { if (--left <= 0) { clearInterval(previewTimer); previewTimer = null; playResolved(); } else if (statusEl) statusEl.textContent = '⏳ Lesepause: ' + left + 's …'; }, 1000);
+      } else playResolved();
+    }
+    function generateGeminiPartAudio(part) {
+      var run = TELC.state.mockExamRun, exam = run && findExam(run.examId), key = (TELC.state.geminiKey || '').trim();
+      if (!exam) return; if (!key) { TELC.openAiModal(); return; }
+      var k = audKey(exam.id, part.id); if (aud.busy) return; aud.busy = k; TELC.renderStudyStage();
+      var trs = part.tracks || [], isFem = function (s) { return /frau|moderatorin|kundin|ärztin|mutter|anna|lisa|maria|sprecherin|ansage/i.test(s || ''); };
+      var body = trs.length <= 1 ? { contents:[{ parts:[{ text:'Lies diesen deutschen telc-Hörtext in natürlichem Studiotempo vor:\n' + ((trs[0] && trs[0].text) || '') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:isFem(trs[0] && trs[0].speaker) ? 'Kore' : 'Charon' } } } } }
+        : { contents:[{ parts:[{ text:'Sprecht diesen deutschen telc-Hörtext natürlich mit kurzen Pausen:\n' + trs.map(function (t, i) { var role = isFem(t.speaker) ? 'SprecherB' : (i % 2 === 1 && !trs.some(function (x) { return isFem(x.speaker); }) ? 'SprecherB' : 'SprecherA'); return role + ': ' + t.text; }).join('\n\n') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ multiSpeakerVoiceConfig:{ speakerVoiceConfigs:[{ speaker:'SprecherA', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } }, { speaker:'SprecherB', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Kore' } } }] } } } };
+      fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(key), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
+          if (!inl || !inl.data) throw new Error((d && d.error && d.error.message) || 'Keine Audiodaten erhalten');
+          var wav = pcm2wav(inl.data, inl.mimeType || '');
+          idbAud('readwrite', function (st) { if (st) st.put({ buf:wav, src:'ai', name:'Gemini Studio-Stimmen (Offline WAV)' }, k); aud.meta[k] = { src:'ai', name:'Gemini Studio-Stimmen' }; aud.bufKey = ''; aud.busy = ''; TELC.showToast('✨ Studio-Audio bereit', 'In IndexedDB gespeichert — spielt ab sofort sofort offline!', false); TELC.renderStudyStage(); });
+        }).catch(function (e) { aud.busy = ''; TELC.showToast('KI-Audio Hinweis', e.message || 'TTS fehlgeschlagen', false); TELC.renderStudyStage(); });
+    }
+    function renderHybridAudioBar(pt, run, isReview) {
+      if (!Array.isArray(pt.tracks) || !pt.tracks.length) return '';
+      var exam = findExam(run.examId); hydrateAudioMeta(exam);
+      var k = audKey(exam && exam.id, pt.id), m = aud.meta[k], extUrl = (TELC.state.mockAudioUrls || {})[k] || '';
+      var used = Number((run.audioPlays || {})[pt.id]) || 0, maxP = Number(pt.maxPlays) || 1, strictLock = Boolean(run.strict && !isReview && !run.finished);
+      var lockedPlay = strictLock && used >= maxP, canScrub = !strictLock && (Boolean(m) || Boolean(extUrl) || aud.bufKey === k);
+      var srcBadge = m ? (m.src === 'official' ? '💿 Offizielles telc-Audio (' + m.name + ')' : '✨ Studio-KI-Stimmen (Offline WAV)') : (extUrl ? '🔗 Offizielle Audio-URL' : '🗣️ Browser-Stimme (Offizielle MP3 oder KI-Audio wählbar)');
+      var cfgOpen = Boolean(aud.openCfg[pt.id]), busy = (aud.busy === k);
+      return '<div class="sc !bg-slate-900 text-white space-y-2" data-me-aud-drop="' + esc(pt.id) + '">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="text-xs"><div class="flex flex-wrap items-center gap-1.5"><span class="font-extrabold text-amber-300">🎧 ' + (isReview ? 'Review-Player' : ('Hörtext (' + used + '/' + maxP + '×)')) + '</span><span class="tg bg-slate-800 text-indigo-200 border border-slate-700">' + esc(srcBadge) + '</span></div>' +
+          '<div id="me-audio-status-' + esc(pt.id) + '" class="text-[11px] text-slate-300 mt-0.5">' + (strictLock ? 'Prüfungsmodus: Spulen gesperrt — Aufgaben zuerst lesen.' : 'Bereit • Offizielle MP3 anhängen oder KI-Stimmen nutzen.') + '</div></div>' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            (!m && !extUrl ? '<button type="button" data-act="me-gen-tts" data-pid="' + esc(pt.id) + '" class="ba !py-1 !px-2.5 !text-[11px]" ' + (busy ? 'disabled' : '') + '>' + (busy ? '⏳ Generiere Studio-Audio…' : '✨ KI-Studio-Audio') + '</button>' : '') +
+            '<button type="button" data-act="me-play-audio" data-pid="' + esc(pt.id) + '" data-rev="' + (isReview ? '1' : '') + '" class="bp !py-1 !px-2.5" ' + (lockedPlay ? 'disabled style="opacity:.45"' : '') + '>▶ ' + (isReview ? 'Anhören' : 'Start') + '</button>' +
+            '<button type="button" data-act="me-stop-audio" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2">⏹</button>' +
+            '<button type="button" data-act="me-aud-cfg" data-pid="' + esc(pt.id) + '" class="bg !bg-slate-800 !text-slate-200 !border-slate-700 !py-1 !px-2 !text-[11px]" title="Offizielle MP3 oder KI-Stimmen verwalten">⚙️ Quelle</button></div></div>' +
+        (canScrub ? '<div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800 text-[11px]"><button type="button" data-act="me-aud-skip" data-pid="' + esc(pt.id) + '" data-d="-10" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700">⏪ -10s</button><input id="me-aud-sc-' + esc(pt.id) + '" data-me-aud-scrub="' + esc(pt.id) + '" type="range" min="0" max="1000" value="0" class="flex-1 accent-amber-400" /><button type="button" data-act="me-aud-skip" data-pid="' + esc(pt.id) + '" data-d="10" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700">+10s ⏩</button><button type="button" data-act="me-aud-rate" class="px-2 py-0.5 rounded bg-slate-800 font-mono">' + aud.rate + '×</button><span id="me-aud-tm-' + esc(pt.id) + '" class="font-mono text-slate-300">00:00</span></div>' : '<div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden"><div id="me-aud-pb-' + esc(pt.id) + '" class="bg-amber-400 h-full" style="width:0%"></div></div>') +
+        (!cfgOpen ? '' : '<div class="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><label class="bp !bg-emerald-600 cursor-pointer !py-1 !px-2.5 !text-[11px]">💿 Offizielle telc-MP3/WAV wählen (Offline IndexedDB)<input type="file" accept="audio/*" data-me-aud-file="' + esc(pt.id) + '" class="hidden" /></label><button type="button" data-act="me-gen-tts" data-pid="' + esc(pt.id) + '" class="ba !py-1 !px-2.5 !text-[11px]">' + (busy ? '⏳ Generiere…' : '✨ KI-Dialogstimmen neu erzeugen') + '</button>' + ((m || extUrl) ? '<button type="button" data-act="me-del-aud" data-pid="' + esc(pt.id) + '" class="br !py-1 !px-2 !text-[11px]">🗑️ Quelle lösen</button>' : '') + '</div><div class="flex gap-1.5"><input id="me-aud-url-' + esc(pt.id) + '" type="text" value="' + esc(extUrl) + '" placeholder="Oder direkte MP3-URL (z. B. ./audio/b1_hv1.mp3) …" class="in !bg-slate-900 !text-white !border-slate-700 flex-1" /><button type="button" data-act="me-save-aud-url" data-pid="' + esc(pt.id) + '" class="bd !py-1 !px-2.5">URL speichern</button></div><div class="text-[11px] text-slate-400">Offizielle telc-Übungstest-Audios (telc.net) können per Datei oder Drag &amp; Drop hier lokal gespeichert werden (0 KB Cloud-Sync).</div></div>') +
+      '</div>';
+    }
+    function buildReviewTranscripts(exam, run) {
+      var out = []; (exam.blocks || []).forEach(function (b) { if (b.kind === 'listening') (b.parts || []).forEach(function (pt) {
+        out.push('<div class="sc space-y-2 text-xs">' + renderHybridAudioBar(pt, run, true) + '<div class="font-extrabold text-indigo-900">🎧 Transkript &amp; Signalwörter: ' + esc(pt.title) + '</div>' + (pt.tracks || []).map(function (tr) { return '<div class="leading-relaxed"><strong>' + esc(tr.speaker) + ':</strong> ' + hiSig(tr.text) + '</div>'; }).join('') + '</div>');
+      }); }); return out;
+    }
+    function saveUploadedAudioFile(pid, file) {
+      var run = TELC.state.mockExamRun, exam = run && findExam(run.examId); if (!exam || !file) return;
+      var k = audKey(exam.id, pid), r = new FileReader();
+      r.onload = function (e) { idbAud('readwrite', function (st) { if (st) st.put({ buf:e.target.result, src:'official', name:file.name }, k); aud.meta[k] = { src:'official', name:file.name }; aud.bufKey = ''; TELC.showToast('💿 Offizielles Audio gespeichert', file.name + ' ist jetzt offline für diesen Teil verknüpft.', false); TELC.renderStudyStage(); }); };
+      r.readAsArrayBuffer(file);
+    }
+    document.addEventListener('change', function (ev) {
+      var t = ev.target; if (!t) return;
+      if (t.hasAttribute('data-me-aud-file') && t.files && t.files[0]) saveUploadedAudioFile(t.getAttribute('data-me-aud-file'), t.files[0]);
+      else if (t.hasAttribute('data-me-aud-scrub')) { var pid = t.getAttribute('data-me-aud-scrub'); if (aud.audioBuf && aud.pid === pid) startWebAudio(aud.bufKey, pid, null, (Number(t.value) / 1000) * aud.dur); }
+    });
+    document.addEventListener('dragover', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('[data-me-aud-drop]')) ev.preventDefault(); });
+    document.addEventListener('drop', function (ev) { var z = ev.target && ev.target.closest ? ev.target.closest('[data-me-aud-drop]') : null; if (z && ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) { ev.preventDefault(); saveUploadedAudioFile(z.getAttribute('data-me-aud-drop'), ev.dataTransfer.files[0]); } });
+
+    /* __V222_LANGUA_ORAL__ */
+    var oralUi = { rec:null, stream:null, chunks:[], memos:{}, recPid:'', showPrompt:false, pScope:'full', showRm:{}, impOpen:false, slot:'t1' };
+    var ORAL_RM = [
+      ['Ich lebe mit meiner Frau und unseren drei Söhnen in Deutschland.','Zurzeit bereite ich mich intensiv auf die telc-Prüfung vor, weil…','Und wie sieht Ihr Alltag aus? Was machen Sie beruflich oder in Ihrer Freizeit?'],
+      ['In dem Beitrag geht es um die Frage, ob…','Aus meiner Erfahrung als Vater von drei Jungen sehe ich das so: …','Einerseits bietet das große Vorteile, andererseits muss man bedenken, dass…'],
+      ['Hätten Sie Lust, das gemeinsam am Wochenende zu organisieren?','Was halten Sie davon, wenn ich mich um … kümmere?','Falls das Wetter schlecht ist, könnten wir stattdessen…']
+    ];
+    function snap05(v, mx) { return Math.max(0, Math.min(Number(mx) || 0, Math.round((Number(v) || 0) * 2) / 2)); }
+    function stopMemoRec() {
+      if (oralUi.rec && oralUi.rec.state === 'recording') { try { oralUi.rec.stop(); } catch (e) {} }
+      if (oralUi.stream) { try { oralUi.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} oralUi.stream = null; }
+      oralUi.rec = null; oralUi.recPid = '';
+    }
+    function toggleVoiceMemo(pid) {
+      if (oralUi.recPid === pid) { stopMemoRec(); TELC.renderStudyStage(); return; }
+      stopAudioAndMic(); stopMemoRec();
+      if (!navigator.mediaDevices || !window.MediaRecorder) { TELC.showToast('Sprachnotiz Hinweis', 'Browser unterstützt keine lokale Audioaufnahme.', false); return; }
+      navigator.mediaDevices.getUserMedia({ audio:true }).then(function (st) {
+        oralUi.stream = st; oralUi.chunks = []; oralUi.recPid = pid;
+        var mr = new window.MediaRecorder(st); oralUi.rec = mr;
+        mr.ondataavailable = function (e) { if (e.data && e.data.size > 0) oralUi.chunks.push(e.data); };
+        mr.onstop = function () {
+          var blob = new Blob(oralUi.chunks, { type: mr.mimeType || 'audio/webm' }), rd = new FileReader();
+          rd.onload = function (ev) { oralUi.memos[pid] = ev.target.result; aud.bufKey = ''; TELC.showToast('🎤 Sprachnotiz bereit', 'Klicken Sie auf „▶ Selbst-Check“, um Ihre Aufnahme anzuhören.', false); TELC.renderStudyStage(); };
+          rd.readAsArrayBuffer(blob); stopMemoRec();
+        };
+        mr.start(); TELC.renderStudyStage();
+      }).catch(function () { stopMemoRec(); TELC.showToast('Mikrofon gesperrt', 'Bitte Mikrofonzugriff im Browser erlauben.', false); });
+    }
+    function buildLanguaMockPrompt(exam, block, scope) {
+      var pts = block.parts || [], chosen = scope === 'full' ? pts : pts.filter(function (p) { return p.id === scope; });
+      if (!chosen.length) chosen = pts;
+      var tasks = chosen.map(function (p, i) {
+        return (i + 1) + ') ' + p.title + ' (' + p.maxPts + ' P.): ' + p.prompt +
+          (p.quotes && p.quotes.length ? '\n   Zitate/Impulse: ' + p.quotes.join(' | ') : '') +
+          (p.cues && p.cues.length ? '\n   Leitpunkte: ' + p.cues.join(' • ') : '') +
+          (p.followUp ? '\n   Prüfer-Nachfrage: ' + p.followUp : '');
+      }).join('\n\n');
+      return 'Du bist mein offizieller telc-Prüfer und Gesprächspartner für die mündliche Prüfung „' + exam.title + '“ (Niveau ' + exam.level + ', Max. ' + (scope === 'full' ? block.maxPts : chosen[0].maxPts) + ' Punkte).\n' +
+        'Mein Hintergrund: Ich bin 42 Jahre alt, verheiratet, Vater von drei Söhnen (12 Jahre, 8 Jahre, 5 Monate) und lebe in Deutschland.\n\n' +
+        'PRÜFUNGSAUFGABEN:\n' + tasks + '\n\n' +
+        'REGELN FÜR UNSER GESPRÄCH:\n' +
+        '1. Sprich während der Simulation AUSSCHLIESSLICH natürlich auf Deutsch (' + exam.level + '-Niveau). Keine englischen Erklärungen zwischendurch!\n' +
+        '2. Reagiere authentisch als Gesprächspartner: Stelle Rückfragen und bringe beim Planen (Teil 3) 1–2 freundliche Hindernisse ein (z. B. Uhrzeit, Regenplan, Kinder/Transport), damit wir echt verhandeln.\n' +
+        '3. Führe mich Schritt für Schritt durch die Aufgabe(n). Beginne jetzt direkt mit einer kurzen Begrüßung als Prüfer.\n' +
+        '4. WICHTIG — BEWERTUNG AM ENDE: Sobald ich „Prüfung beenden und bewerten“ sage, gib mir eine strenge offizielle telc-Bewertung nach den 4 Kriterien (1. Aufgabenbewältigung, 2. Aussprache/Intonation, 3. Flüssigkeit & Redemittel, 4. Formale Richtigkeit) mit Punktzahl (aus ' + (scope === 'full' ? block.maxPts : chosen[0].maxPts) + ' P.) sowie meine 5 wichtigsten gesprochenen Fehler im Format „Falsch -> Richtig (kurze Regel)“.';
+    }
+    function gradeLanguaTranscript(exam, block, run) {
+      var raw = String(run.languaRaw || '').trim();
+      if (!raw) { TELC.showToast('Transkript fehlt', 'Bitte fügen Sie zuerst Ihr Langua-Transkript oder Feedback ein.', false); return; }
+      var pts = block.parts || [], curIdx = Math.min(pts.length - 1, Number(run.oralStageIdx) || 0);
+      run.oralTexts = run.oralTexts || {};
+      if (oralUi.pScope === 'full') { pts.forEach(function (p, i) { if (!String(run.oralTexts[p.id] || '').trim()) run.oralTexts[p.id] = i === 0 ? raw : '[Im Langua-Vollprüfungs-Transkript (Teil 1) enthalten]'; }); }
+      else if (pts[curIdx]) { run.oralTexts[pts[curIdx].id] = raw; }
+      var oMax = Number(block.maxPts) || 75, qMax = oMax / 4;
+      var applyEval = function (evObj, corrs, isAi) {
+        run.languaEval = evObj; var logged = TELC.logCorrections('Langua Oral: ' + exam.title, corrs || []);
+        TELC.state.mockScores = TELC.state.mockScores || {}; var sl = oralUi.slot || 't1';
+        TELC.state.mockScores[sl] = TELC.state.mockScores[sl] || { lesen:'', sb:'', hoeren:'', brief:'', oral:'', notes:'' };
+        TELC.state.mockScores[sl].oral = evObj.total + '/' + oMax;
+        TELC.saveState(true); TELC.renderStudyStage();
+        TELC.showToast((isAi ? '✨ Langua KI-Bewertung: ' : '📘 Offline-Wertung: ') + evObj.total + '/' + oMax + ' P.', 'In Roadmap (' + sl.toUpperCase() + ') gespeichert • ' + logged.length + ' Fehler im Vault.', false);
+      };
+      var sys = 'Strenger telc-Prüfer (' + exam.level + '). Werte das eingefügte Langua-Gesprächstranskript/Feedback nach den 4 telc-Kriterien aus (je Kriterium c1..c4 max ' + qMax + ' P. in 0.5-Schritten, Summe max ' + oMax + ' P.). Antworte NUR mit JSON: {"c1":number,"c2":number,"c3":number,"c4":number,"note":"2 Sätze Prüfer-Feedback","upgradeTagged":"Musterformulierung mit {m:..}{f:..}{n:..}{p:..}{y:..}","corrections":[{"category":"Word Order|Cases|Conjugation|Prepositions|Vocabulary|Articles","original":"gesprochener Fehler des Kandidaten","correctedTagged":"5-Farben-Korrektur","correctedPlain":"Korrektur","quizPrompt":"Lückensatz mit ___","quizAnswer":"Lösung","explanation":"kurze Regel"}]}';
+      TELC.callAI({ taskId:'me-langua-eval', expectJson:true, temp:0.2, maxTokens:2200, system:sys, prompt:'Aufgaben: ' + pts.map(function (p) { return p.title + ': ' + p.prompt; }).join(' | ') + '\n\nLangua-Transkript/Feedback:\n' + raw }, function (js, err) {
+        if (err || !js || typeof js !== 'object') {
+          var wc = raw.split(/\s+/).length, est = snap05(oMax * Math.min(0.82, 0.35 + wc / 260), oMax), q = snap05(est / 4, qMax);
+          applyEval({ c1:q, c2:q, c3:q, c4:snap05(est - 3 * q, qMax), total:est, max:oMax, note:'Offline-Schätzung anhand Transkriptumfang (Gemini-Key für exakte Fehlerextraktion verbinden).', upgradeTagged:'' }, [], false); return;
+        }
+        var c1 = snap05(js.c1, qMax), c2 = snap05(js.c2, qMax), c3 = snap05(js.c3, qMax), c4 = snap05(js.c4, qMax);
+        applyEval({ c1:c1, c2:c2, c3:c3, c4:c4, total:snap05(c1 + c2 + c3 + c4, oMax), max:oMax, note:js.note || '', upgradeTagged:js.upgradeTagged || '' }, js.corrections, true);
+      });
+    }
+    function renderOralExamStage(exam, block, run) {
+      var pts = block.parts || [], sIdx = Math.max(0, Math.min(pts.length - 1, Number(run.oralStageIdx) || 0)), pt = pts[sIdx] || pts[0];
+      var pTxt = buildLanguaMockPrompt(exam, block, oralUi.pScope === 'part' ? pt.id : 'full');
+      var rmList = ORAL_RM[Math.min(2, sIdx)] || ORAL_RM[0], showFu = (run.oralShowFollowUp || {})[pt.id], hasMemo = Boolean(oralUi.memos[pt.id]), isRec = (oralUi.recPid === pt.id), ev = run.languaEval;
+      var stepper = '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200"><div class="flex flex-wrap gap-1.5">' + pts.map(function (p, i) {
+        var done = Boolean(String((run.oralTexts || {})[p.id] || '').trim()), on = (i === sIdx);
+        return '<button type="button" data-act="me-oral-step" data-i="' + i + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ' + (on ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : done ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-white text-slate-700 border-slate-200') + '">' + (done ? '✓ ' : (i + 1) + '. ') + esc(p.title.split(':')[0]) + ' (' + p.maxPts + 'P)</button>';
+      }).join('') + '</div><div class="flex gap-1">' + (sIdx > 0 ? '<button type="button" data-act="me-oral-step" data-i="' + (sIdx - 1) + '" class="bg !py-1 !px-2">← Zurück</button>' : '') + (sIdx + 1 < pts.length ? '<button type="button" data-act="me-oral-step" data-i="' + (sIdx + 1) + '" class="bd !py-1 !px-2.5">Nächster Teil →</button>' : '') + '</div></div>';
+      var languaBox = '<div class="sc !bg-gradient-to-r from-indigo-950 to-slate-900 text-white space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div><span class="tg bg-amber-400 text-slate-950">🗣️ LANGUA APP SPEAKING BRIDGE</span><div class="text-xs font-extrabold mt-1">Echtes Prüfungsgespräch in Langua führen &amp; Transkript hier auswerten</div></div><div class="flex flex-wrap gap-1.5">' +
+        '<button type="button" data-act="me-langua-copy" data-sc="full" class="ba !py-1 !px-2.5 !text-[11px]">📋 Prompt: Ganze Prüfung (' + block.maxPts + 'P)</button>' +
+        '<button type="button" data-act="me-langua-copy" data-sc="part" class="bp !py-1 !px-2.5 !text-[11px]">📋 Nur ' + esc(pt.title.split(':')[0]) + '</button>' +
+        '<button type="button" data-act="me-langua-prev" class="bg !bg-slate-800 !text-slate-100 !border-slate-700 !py-1 !px-2 !text-[11px]">' + (oralUi.showPrompt ? '▲ Prompt' : '👁️ Anleitung') + '</button>' +
+        '<button type="button" data-act="me-langua-imp-tog" class="bg !bg-emerald-700 !text-white !border-emerald-500 !py-1 !px-2.5 !text-[11px]">📥 Transkript &amp; Score</button></div></div>' +
+        (!oralUi.showPrompt ? '' : '<div class="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 space-y-1.5 text-[11px]"><div class="font-bold text-amber-300">So nutzen Sie den Prompt in Langua (30 Sek.):</div><div>1. Öffnen Sie <strong>Langua → Communicate → Roleplay / Custom Prompt</strong> und fügen Sie den kopierten Text ein. 2. Sprechen Sie frei auf Deutsch. 3. Sagen Sie am Ende <strong>„Prüfung beenden und bewerten“</strong> und kopieren Sie Languas Transkript/Feedback unten hinein.</div><pre class="whitespace-pre-wrap bg-slate-950 p-2 rounded-lg text-[10px] text-slate-200 max-h-40 overflow-y-auto">' + esc(pTxt) + '</pre></div>') +
+        (!(oralUi.impOpen || ev) ? '' : '<div class="p-2.5 rounded-xl bg-slate-800/95 border border-emerald-500/40 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-emerald-300">📥 Langua-Transkript oder Feedback einfügen</span><div class="flex items-center gap-1.5"><span class="text-[11px] text-slate-300">Roadmap-Slot:</span><select data-me-langua-slot="1" class="sl !bg-slate-900 !text-white !border-slate-700 !py-0.5 !px-2 !text-[11px]">' + [['t1','Test 1'],['t2','Test 2'],['t3','Test 3']].map(function (s) { return '<option value="' + s[0] + '" ' + (oralUi.slot === s[0] ? 'selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select><button type="button" data-act="me-langua-grade" class="bp !bg-emerald-600 !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('me-langua-eval') ? '⏳ Bewerte…' : '✨ Bewerten &amp; Vault-Sync') + '</button></div></div><textarea id="me-langua-ta" rows="3" placeholder="Fügen Sie hier das Gesprächstranskript oder die Bewertung aus Langua ein…" class="ta !bg-slate-950 !text-slate-100 !border-slate-700">' + esc(run.languaRaw || '') + '</textarea>' + (ev ? '<div class="p-2 rounded-lg bg-emerald-950/80 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-[11px]"><div><strong class="text-emerald-300">✓ Mündliches Ergebnis: ' + ev.total + ' / ' + ev.max + ' P.</strong> <span class="text-slate-300">(C1: ' + ev.c1 + ' • C2: ' + ev.c2 + ' • C3: ' + ev.c3 + ' • C4: ' + ev.c4 + ')</span><div class="text-slate-200 mt-0.5">' + esc(ev.note) + '</div></div></div>' : '') + '</div>') + '</div>';
+      return '<div class="me-booklet space-y-3">' + (run.oralPrepNotes ? '<div class="sc !bg-amber-50/70 !border-amber-200 text-xs"><div class="font-extrabold text-amber-950">📌 Ihr Notizzettel aus der Vorbereitung:</div><div class="whitespace-pre-wrap mt-1">' + esc(run.oralPrepNotes) + '</div></div>' : '') + languaBox + stepper +
+        '<div class="sc space-y-2.5 text-xs"><div class="flex flex-wrap justify-between items-center gap-2"><span class="text-sm font-extrabold text-indigo-950">' + esc(pt.title) + ' (' + pt.maxPts + ' Punkte)</span><div class="flex flex-wrap gap-1.5">' +
+          '<button type="button" data-act="me-memo-rec" data-pid="' + esc(pt.id) + '" class="' + (isRec ? 'br' : 'bg') + ' !py-1 !px-2.5">' + (isRec ? '⏹ Aufnahme stoppen' : '🎤 Sprachnotiz') + '</button>' +
+          (hasMemo ? '<button type="button" data-act="me-memo-play" data-pid="' + esc(pt.id) + '" class="ba !py-1 !px-2.5">▶ Selbst-Check</button>' : '') +
+          '<button type="button" data-act="me-oral-mic" data-pid="' + esc(pt.id) + '" class="bd !py-1 !px-2.5">🎙️ Diktat</button>' +
+          '<button type="button" data-act="me-oral-rm-tog" data-pid="' + esc(pt.id) + '" class="bg !py-1 !px-2">💡 Redemittel</button>' +
+          (pt.followUp ? '<button type="button" data-act="me-oral-fu" data-pid="' + esc(pt.id) + '" class="bg !py-1 !px-2">💬 Prüfer-Impuls</button>' : '') + '</div></div>' +
+        '<p class="text-slate-800 font-medium leading-relaxed">' + esc(pt.prompt) + '</p>' +
+        (pt.quotes && pt.quotes.length ? '<div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1 italic">' + pt.quotes.map(function (q) { return '<div>' + esc(q) + '</div>'; }).join('') + '</div>' : '') +
+        (pt.cues && pt.cues.length ? '<div class="flex flex-wrap gap-1.5">' + pt.cues.map(function (c) { return '<span class="tg bg-slate-100 text-slate-800 border border-slate-200">• ' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
+        (showFu && pt.followUp ? '<div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 font-semibold text-indigo-950">🧐 Prüfer-Nachfrage: ' + esc(pt.followUp) + '</div>' : '') +
+        (!oralUi.showRm[pt.id] ? '' : '<div class="space-y-1 pt-1">' + rmList.map(function (r) { return '<button type="button" data-act="me-oral-rm-ins" data-pid="' + esc(pt.id) + '" data-rm="' + esc(r) + '" class="w-full text-left p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold text-emerald-950">+ „' + esc(r) + '“</button>'; }).join('') + '</div>') +
+        '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' +
+        '<textarea id="me-oral-ta-' + esc(pt.id) + '" data-me-oral="' + esc(pt.id) + '" rows="5" placeholder="Sprechen Sie in Langua (oben) oder per Diktat-Mikrofon / Notizen für ' + esc(pt.title.split(':')[0]) + '…" class="ta">' + esc((run.oralTexts || {})[pt.id] || '') + '</textarea></div></div>';
     }
 
     function toggleOralMic(partId) {
@@ -358,15 +356,7 @@
         '<span class="tg bg-slate-100 text-slate-700">' + pt.ptsEach + ' P. pro Aufgabe</span></div>' +
         '<p class="text-xs text-slate-600 italic">' + esc(pt.instructions) + '</p></div>';
 
-      var hasAudio = Array.isArray(pt.tracks) && pt.tracks.length > 0;
-      var used = Number((run.audioPlays || {})[pt.id]) || 0;
-      var maxP = Number(pt.maxPlays) || 1;
-      var lockedPlay = run.strict && used >= maxP;
-      var audioBar = !hasAudio ? '' : '<div class="sc !bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">' +
-        '<div class="text-xs"><div class="font-extrabold text-amber-300">🎧 Hörtext-Steuerung (' + used + '/' + maxP + ' Durchgänge)</div>' +
-        '<div id="me-audio-status-' + esc(pt.id) + '" class="text-[11px] text-slate-300 mt-0.5">Bereit — lesen Sie zuerst die Aufgaben.</div></div>' +
-        '<div class="flex gap-1.5"><button type="button" data-act="me-play-audio" data-pid="' + esc(pt.id) + '" class="bp" ' + (lockedPlay ? 'disabled style="opacity:.45"' : '') + '>▶ Hörtext starten</button>' +
-        '<button type="button" data-act="me-stop-audio" class="bg !bg-slate-800 !text-white !border-slate-700">⏹ Stop</button></div></div>';
+      var audioBar = renderHybridAudioBar(pt, run, false);
 
       if (pt.type === 'tf') {
         var passTf = pt.passage ? '<div class="sc space-y-1">' + (pt.passageTitle ? '<div class="text-xs font-extrabold text-indigo-900">' + esc(pt.passageTitle) + '</div>' : '') + '<div class="text-xs leading-relaxed whitespace-pre-wrap">' + esc(pt.passage) + '</div></div>' : '';
@@ -513,19 +503,7 @@
             '<div><label class="text-xs font-extrabold block mb-1">Mein Notizzettel (Stichpunkte für das Prüfungsgespräch):</label>' +
             '<textarea id="me-prep-ta" rows="6" placeholder="Stichpunkte notieren..." class="ta">' + esc(run.oralPrepNotes || '') + '</textarea></div></div>';
         } else {
-          leftCol = '<div class="me-booklet space-y-3">' +
-            (run.oralPrepNotes ? '<div class="sc !bg-amber-50/70 !border-amber-200 text-xs"><div class="font-extrabold text-amber-950">📌 Ihre Vorbereitungsnotizen (Nur Stichpunkte):</div><div class="whitespace-pre-wrap mt-1">' + esc(run.oralPrepNotes) + '</div></div>' : '') +
-            '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' +
-            (block.parts || []).map(function (pt) {
-              var showFu = (run.oralShowFollowUp || {})[pt.id];
-              return '<div class="sc space-y-2 text-xs"><div class="flex flex-wrap justify-between items-center gap-2"><span class="font-extrabold text-indigo-950">' + esc(pt.title) + '</span>' +
-                '<div class="flex gap-1.5"><button type="button" data-act="me-oral-mic" data-pid="' + esc(pt.id) + '" class="bd !py-1 !px-2.5">🎙️ Mikrofon (de-DE)</button>' +
-                '<button type="button" data-act="me-oral-fu" data-pid="' + esc(pt.id) + '" class="bg !py-1 !px-2">💬 Prüfer-Impuls</button></div></div>' +
-                '<p class="text-slate-700">' + esc(pt.prompt) + '</p>' +
-                (pt.quotes ? '<div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1">' + pt.quotes.map(function (q) { return '<div>' + esc(q) + '</div>'; }).join('') + '</div>' : '') +
-                (showFu && pt.followUp ? '<div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200 font-semibold text-indigo-950">' + esc(pt.followUp) + '</div>' : '') +
-                '<textarea id="me-oral-ta-' + esc(pt.id) + '" data-me-oral="' + esc(pt.id) + '" rows="4" placeholder="Sprechen Sie per Mikrofon oder tippen Sie Ihre Antwort für die Prüfer-Bewertung..." class="ta">' + esc((run.oralTexts || {})[pt.id] || '') + '</textarea></div>';
-            }).join('') + '</div>';
+          leftCol = renderOralExamStage(exam, block, run);
         }
       }
 
@@ -540,14 +518,7 @@
         return '<div class="sc flex justify-between items-center text-xs"><span class="font-bold">' + esc(s.title) + '</span><span class="font-mono font-extrabold">' + s.earned + ' / ' + s.max + ' P.</span></div>';
       }).join('');
       var transcripts = [];
-      (exam.blocks || []).forEach(function (b) {
-        if (b.kind === 'listening') {
-          (b.parts || []).forEach(function (pt) {
-            transcripts.push('<div class="sc space-y-1 text-xs"><div class="font-extrabold text-indigo-900">🎧 Transkript: ' + esc(pt.title) + '</div>' +
-              (pt.tracks || []).map(function (tr) { return '<div><strong>' + esc(tr.speaker) + ':</strong> ' + esc(tr.text) + '</div>'; }).join('') + '</div>');
-          });
-        }
-      });
+      transcripts = buildReviewTranscripts(exam, run);
 
       return '<div class="space-y-3"><div class="cd !border-2 ' + (rep.passed ? '!border-emerald-400 bg-emerald-50/30' : '!border-rose-300 bg-rose-50/30') + ' space-y-3">' +
         '<div class="flex flex-wrap items-center justify-between gap-2"><div><span class="tg ' + (rep.passed ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + ' !text-xs">' + (rep.passed ? '✓ BESTANDEN' : '✗ NICHT BESTANDEN') + '</span>' +
@@ -595,15 +566,25 @@
             confirmSubmitArmed = false; TELC.saveState(); TELC.renderStudyStage();
           },
           'me-pick-wtask': function (el) { var r = TELC.state.mockExamRun; if (!r) return; r.writeTaskIdx = Number(el.getAttribute('data-i')) || 0; TELC.saveState(); TELC.renderStudyStage(); },
-          'me-play-audio': function (el) {
-            var r = TELC.state.mockExamRun, ex = r && findExam(r.examId); if (!ex) return;
-            var blk = getActiveBlocks(ex, r)[r.blockIdx];
-            var pt = (blk && blk.parts || []).filter(function (p) { return p.id === el.getAttribute('data-pid'); })[0];
-            if (pt) playListeningPart(pt);
-          },
-          'me-stop-audio': function () { stopAudioAndMic(); },
+          'me-play-audio': function (el) { var r = TELC.state.mockExamRun, ex = r && findExam(r.examId), pt = findListeningPart(ex, el.getAttribute('data-pid')); if (pt) playListeningPart(pt, el.getAttribute('data-rev') === '1'); },
+          'me-stop-audio': function () { stopAudioAndMic(); TELC.renderStudyStage(); },
+          'me-aud-cfg': function (el) { var p = el.getAttribute('data-pid'); aud.openCfg[p] = !aud.openCfg[p]; TELC.renderStudyStage(); },
+          'me-gen-tts': function (el) { var r = TELC.state.mockExamRun, pt = findListeningPart(r && findExam(r.examId), el.getAttribute('data-pid')); if (pt) generateGeminiPartAudio(pt); },
+          'me-save-aud-url': function (el) { var p = el.getAttribute('data-pid'), r = TELC.state.mockExamRun, ex = r && findExam(r.examId), inp = document.getElementById('me-aud-url-' + p); if (!ex || !inp) return; TELC.state.mockAudioUrls = TELC.state.mockAudioUrls || {}; var v = inp.value.trim(), k = audKey(ex.id, p); if (v) TELC.state.mockAudioUrls[k] = v; else delete TELC.state.mockAudioUrls[k]; TELC.saveState(); TELC.showToast('🔗 Audio-URL aktualisiert', v ? 'Direkte Audio-URL gespeichert.' : 'Audio-URL entfernt.', false); TELC.renderStudyStage(); },
+          'me-del-aud': function (el) { var p = el.getAttribute('data-pid'), r = TELC.state.mockExamRun, ex = r && findExam(r.examId); if (!ex) return; var k = audKey(ex.id, p); stopAudioAndMic(); delete aud.meta[k]; aud.bufKey = ''; if (TELC.state.mockAudioUrls) delete TELC.state.mockAudioUrls[k]; idbAud('readwrite', function (st) { if (st) st.delete(k); TELC.saveState(); TELC.renderStudyStage(); }); },
+          'me-aud-skip': function (el) { var p = el.getAttribute('data-pid'), d = Number(el.getAttribute('data-d')) || 0; if (aud.audioBuf && aud.pid === p && aud.ctx) { var cur = aud.playing ? (aud.offset + (aud.ctx.currentTime - aud.t0) * aud.rate) : aud.offset; startWebAudio(aud.bufKey, p, null, cur + d); } },
+          'me-aud-rate': function () { aud.rate = aud.rate === 1 ? 0.85 : 1; if (aud.node) aud.node.playbackRate.value = aud.rate; TELC.renderStudyStage(); },
           'me-oral-mic': function (el) { toggleOralMic(el.getAttribute('data-pid')); },
           'me-oral-fu': function (el) { var r = TELC.state.mockExamRun; if (!r) return; var p = el.getAttribute('data-pid'); r.oralShowFollowUp[p] = !r.oralShowFollowUp[p]; TELC.saveState(); TELC.renderStudyStage(); },
+          'me-oral-step': function (el) { var r = TELC.state.mockExamRun; if (!r) return; r.oralStageIdx = Number(el.getAttribute('data-i')) || 0; TELC.saveState(); TELC.renderStudyStage(); },
+          'me-oral-rm-tog': function (el) { var p = el.getAttribute('data-pid'); oralUi.showRm[p] = !oralUi.showRm[p]; TELC.renderStudyStage(); },
+          'me-oral-rm-ins': function (el) { var r = TELC.state.mockExamRun, p = el.getAttribute('data-pid'); if (!r) return; r.oralTexts = r.oralTexts || {}; r.oralTexts[p] = ((r.oralTexts[p] || '').trim() + ' ' + el.getAttribute('data-rm')).trim() + ' '; TELC.saveState(); TELC.renderStudyStage(); },
+          'me-memo-rec': function (el) { toggleVoiceMemo(el.getAttribute('data-pid')); },
+          'me-memo-play': function (el) { var p = el.getAttribute('data-pid'); if (oralUi.memos[p]) startWebAudio('memo:' + p, p, oralUi.memos[p], 0); },
+          'me-langua-copy': function (el) { var r = TELC.state.mockExamRun, ex = r && findExam(r.examId), blk = ex && getActiveBlocks(ex, r)[r.blockIdx]; if (!blk) return; var sc = el.getAttribute('data-sc') || 'full'; oralUi.pScope = sc; var pt = (blk.parts || [])[r.oralStageIdx || 0]; TELC.copyTextSafe(buildLanguaMockPrompt(ex, blk, sc === 'part' && pt ? pt.id : 'full')); oralUi.showPrompt = true; TELC.showToast('📋 Langua-Prompt kopiert!', 'In Langua (Custom Roleplay) einfügen & auf Deutsch sprechen.', false); TELC.renderStudyStage(); },
+          'me-langua-prev': function () { oralUi.showPrompt = !oralUi.showPrompt; TELC.renderStudyStage(); },
+          'me-langua-imp-tog': function () { oralUi.impOpen = !oralUi.impOpen; TELC.renderStudyStage(); },
+          'me-langua-grade': function () { var r = TELC.state.mockExamRun, ex = r && findExam(r.examId), blk = ex && getActiveBlocks(ex, r)[r.blockIdx]; if (ex && blk) gradeLanguaTranscript(ex, blk, r); },
           'me-submit-block': function () {
             var r = TELC.state.mockExamRun, ex = r && findExam(r.examId); if (!ex) return;
             var blk = getActiveBlocks(ex, r)[r.blockIdx];
@@ -619,7 +600,7 @@
         document.addEventListener('change', function (ev) {
           var t = ev.target, r = TELC.state.mockExamRun;
           if (!t || !r || r.finished) return;
-          if (t.hasAttribute('data-me-sel')) {
+          if (t.hasAttribute('data-me-langua-slot')) { oralUi.slot = t.value || 't1'; } else if (t.hasAttribute('data-me-sel')) {
             r.answers[t.getAttribute('data-me-sel')] = t.value;
             confirmSubmitArmed = false; TELC.saveState(); TELC.renderStudyStage();
           }
@@ -633,7 +614,7 @@
             var wc = t.value.trim() ? t.value.trim().split(/\s+/).length : 0;
             var b = document.getElementById('me-write-wc'); if (b) b.textContent = wc + ' Wörter';
           } else if (t.id === 'me-prep-ta') { r.oralPrepNotes = t.value; TELC.saveState(); }
-          else if (t.hasAttribute('data-me-oral')) { r.oralTexts[t.getAttribute('data-me-oral')] = t.value; TELC.saveState(); }
+          else if (t.id === 'me-langua-ta') { r.languaRaw = t.value; TELC.saveState(); } else if (t.hasAttribute('data-me-oral')) { r.oralTexts[t.getAttribute('data-me-oral')] = t.value; TELC.saveState(); }
           else if (t.hasAttribute('data-me-fill')) { r.answers[t.getAttribute('data-me-fill')] = t.value; TELC.saveState(); }
           else if (t.hasAttribute('data-me-form')) { r.formAnswers[t.getAttribute('data-me-form')] = t.value; TELC.saveState(); }
         });
@@ -663,7 +644,7 @@
                     return '<button type="button" data-act="me-lvl-filt" data-lvl="' + lv + '" class="px-3 py-1 rounded-xl text-xs font-extrabold ' + (filt === lv ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700') + '">' + (lv === 'ALL' ? 'Alle Stufen (' + exams.length + ')' : lv) + '</button>';
                   }).join('') +
                 '</div></div>' +
-              extraLobby +
+              /* __V222_SVG_ANALYTICS__ */ (TELC.mockAnalytics ? TELC.mockAnalytics.renderLobbyDashboard() : '') + extraLobby +
               '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + shown.map(function (ex) {
                 var sel = cur && ex.id === cur.id;
                 return '<div class="cd space-y-2.5 ' + (sel ? '!border-indigo-600 ring-2 ring-indigo-500/20' : '') + '">' +

@@ -109,8 +109,121 @@
       '</div>';
     }
 
+    /* __V222_SVG_ANALYTICS__ */
+    var B1_SPEC = [['lesen','Lesen',75],['sb','Sprachb.',30],['hoeren','Hören',75],['brief','Brief',45],['oral','Mündlich',75]];
+    function parseSc(raw, defMax) {
+      var s = String(raw === undefined || raw === null ? '' : raw).trim();
+      var m = /^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+(?:[.,]\d+)?))?/.exec(s);
+      if (!m) return { val:0, max:defMax, has:false };
+      var mx = m[2] ? Math.max(1, parseFloat(m[2].replace(',','.'))) : defMax;
+      return { val:Math.max(0, Math.min(mx, parseFloat(m[1].replace(',','.')))), max:mx, has:true };
+    }
+    function modelFromSlot(slotKey, label) {
+      var sc = ((TELC.state && TELC.state.mockScores) || {})[slotKey] || {}, rows = [], wP = 0, wM = 0, oP = 0, oM = 0, any = false;
+      B1_SPEC.forEach(function (sp) {
+        var p = parseSc(sc[sp[0]], sp[2]); if (p.has) any = true;
+        rows.push({ id:sp[0], label:sp[1], earned:Math.round(p.val*10)/10, max:p.max });
+        if (sp[0] === 'oral') { oP += p.val; oM += p.max; } else { wP += p.val; wM += p.max; }
+      });
+      wP = Math.round(wP*10)/10; oP = Math.round(oP*10)/10; var tot = Math.round((wP+oP)*10)/10, tM = wM + oM;
+      var wN = Math.round(wM*0.6*10)/10, oN = Math.round(oM*0.6*10)/10, tN = Math.round(tM*0.6*10)/10;
+      var wOk = wP >= wN, oOk = oP >= oN, ok = any && wOk && oOk, pct = tM ? (tot/tM)*100 : 0;
+      var band = !any ? 'Noch keine Punkte eingetragen' : ok ? (pct>=90?'Sehr gut (Note 1)':pct>=80?'Gut (Note 2)':pct>=70?'Befriedigend (Note 3)':'Ausreichend (Note 4)') : (!wOk && !oOk ? 'Schriftl. & Mündl. < 60%' : !wOk ? 'Schriftl. Hürde < 60%' : 'Mündl. Hürde < 60%');
+      return { title:label, passPct:60, dual:true, hasData:any, rows:rows, wP:wP, wM:wM, wN:wN, oP:oP, oM:oM, oN:oN, tot:tot, tM:tM, tN:tN, passed:ok, band:band };
+    }
+    function modelFromReport(exam, rep) {
+      var sb = rep.subBreak || {}, sec = rep.sections || {}, lvl = rep.level || (exam && exam.level) || 'B1', rows = [];
+      var isA12 = (rep.totalMax || 300) <= 60, isScaled = (lvl === 'A2·B1'), passPct = isScaled ? 65 : 60;
+      var defs = isA12 ? [['lesen','Lesen',15,sec.lesen],['hoeren','Hören',15,sec.hoeren],['brief','Schreiben',15,sec.schreiben],['oral','Sprechen',15,sec.sprechen]]
+        : isScaled ? [['lesen','Lesen',60,null],['sb','Sprachb.',30,null],['hoeren','Hören',60,sec.hoeren],['brief','Brief',30,sec.schreiben],['oral','Mündlich',60,sec.sprechen]]
+        : [['lesen','Lesen',75,null],['sb','Sprachb.',30,null],['hoeren','Hören',75,sec.hoeren],['brief','Brief',45,sec.schreiben],['oral','Mündlich',75,sec.sprechen]];
+      defs.forEach(function (d) {
+        if (d[3]) rows.push({ id:d[0], label:d[1], earned:Number(d[3].earned)||0, max:Number(d[3].max)||d[2] });
+        else if (sb[d[0]]) { var p = parseSc(sb[d[0]], d[2]); rows.push({ id:d[0], label:d[1], earned:p.val, max:p.max }); }
+        else if (d[0]==='lesen' && sec.lesen_sb && !sb.lesen) rows.push({ id:'lesen_sb', label:'Lesen+SB', earned:Number(sec.lesen_sb.earned)||0, max:Number(sec.lesen_sb.max)||105 });
+      });
+      var wM = Number(rep.writtenMax)||(isA12?45:isScaled?180:225), oM = Number(rep.oralMax)||(isA12?15:isScaled?60:75), tM = Number(rep.totalMax)||(wM+oM);
+      var wN = Number(rep.writtenNeed)||Math.round(wM*(passPct/100)*10)/10, oN = Number(rep.oralNeed)||Math.round(oM*0.6*10)/10, tN = Math.round(tM*(passPct/100)*10)/10;
+      return { title:rep.examTitle||'Prüfung', passPct:passPct, dual:Boolean(rep.scope==='full' && (exam?exam.dualHurdle:tM>=240)), hasData:true, rows:rows, wP:Number(rep.writtenPts)||0, wM:wM, wN:wN, oP:Number(rep.oralPts)||0, oM:oM, oN:oN, tot:Number(rep.totalPts)||0, tM:tM, tN:tN, passed:Boolean(rep.passed), band:rep.gradeBand||'' };
+    }
+    function svgSectionBars(m) {
+      var bw = 270, x0 = 92, pX = (x0 + bw * (m.passPct / 100)).toFixed(1), sX = (x0 + bw * 0.8).toFixed(1), h = 30 + m.rows.length * 32;
+      var bars = m.rows.map(function (r, i) {
+        var y = 26 + i * 32, pct = r.max > 0 ? Math.min(100, (r.earned / r.max) * 100) : 0, w = ((pct / 100) * bw).toFixed(1);
+        var need = Math.round(r.max * (m.passPct / 100) * 10) / 10, diff = Math.round((r.earned - need) * 10) / 10;
+        var col = pct >= 75 ? '#059669' : pct >= m.passPct ? '#d97706' : '#e11d48';
+        var tag = diff >= 0 ? ('+' + diff + 'P Polster') : (diff + 'P (min ' + need + ')');
+        return '<text x="4" y="' + (y + 13) + '" font-size="11" font-weight="700" fill="#1e293b">' + esc(r.label) + '</text>' +
+          '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="18" rx="6" fill="#e2e8f0"/>' +
+          '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="18" rx="6" fill="' + col + '"/>' +
+          '<text x="' + (x0 + bw + 8) + '" y="' + (y + 13) + '" font-size="10.5" font-weight="800" fill="#0f172a">' + r.earned + '/' + r.max + ' (' + Math.round(pct) + '%) • <tspan fill="' + col + '">' + esc(tag) + '</tspan></text>';
+      }).join('');
+      return '<svg viewBox="0 0 535 ' + h + '" class="w-full h-auto" role="img" aria-label="Sektionswerte und Bestehensgrenze">' +
+        '<text x="' + pX + '" y="14" text-anchor="middle" font-size="9.5" font-weight="800" fill="#be123c">▼ Min. ' + m.passPct + '%</text>' +
+        '<text x="' + sX + '" y="14" text-anchor="middle" font-size="9" font-weight="700" fill="#4f46e5">80% B2+</text>' + bars +
+        '<line x1="' + pX + '" y1="18" x2="' + pX + '" y2="' + (h - 4) + '" stroke="#be123c" stroke-width="1.8" stroke-dasharray="4,3"/>' +
+        '<line x1="' + sX + '" y1="18" x2="' + sX + '" y2="' + (h - 4) + '" stroke="#6366f1" stroke-width="1.2" stroke-dasharray="2,3"/>' +
+      '</svg>';
+    }
+    function svgArcCard(lbl, val, max, need, sub) {
+      var f = max > 0 ? Math.max(0, Math.min(1, val / max)) : 0, nf = max > 0 ? Math.min(1, need / max) : 0.6, pct = Math.round(f * 100);
+      var col = f >= 0.8 ? '#4f46e5' : val >= need ? '#059669' : '#e11d48', off = (157.1 * (1 - f)).toFixed(1);
+      var ang = Math.PI * (1 - nf), tx1 = (70 + 41 * Math.cos(ang)).toFixed(1), ty1 = (68 - 41 * Math.sin(ang)).toFixed(1), tx2 = (70 + 58 * Math.cos(ang)).toFixed(1), ty2 = (68 - 58 * Math.sin(ang)).toFixed(1);
+      var diff = Math.round((val - need) * 10) / 10;
+      return '<div class="sc !bg-white flex flex-col items-center text-center p-2.5">' +
+        '<div class="text-[11px] font-extrabold text-slate-800">' + esc(lbl) + '</div>' +
+        '<svg viewBox="0 0 140 80" class="w-36 h-auto"><path d="M 20 68 A 50 50 0 0 1 120 68" fill="none" stroke="#e2e8f0" stroke-width="11" stroke-linecap="round"/>' +
+        '<path d="M 20 68 A 50 50 0 0 1 120 68" fill="none" stroke="' + col + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="157.1" stroke-dashoffset="' + off + '"/>' +
+        '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#be123c" stroke-width="2.2"/>' +
+        '<text x="70" y="53" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + pct + '%</text>' +
+        '<text x="70" y="68" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748b">' + val + ' / ' + max + ' P.</text></svg>' +
+        '<div class="text-[10px] font-extrabold" style="color:' + col + '">Min. ' + need + ' P. (' + (diff >= 0 ? '+' + diff + 'P' : diff + 'P') + ')</div>' +
+        (sub ? '<div class="text-[10px] text-slate-500 mt-0.5 truncate max-w-full">' + esc(sub) + '</div>' : '') + '</div>';
+    }
+    function svgTrendChart() {
+      var lbls = TELC.v22GetMockLabels ? TELC.v22GetMockLabels() : [['t1','Test 1'],['t2','Test 2'],['t3','Test 3']];
+      var ms = lbls.map(function (l) { return modelFromSlot(l[0], l[1]); }), xs = [85, 235, 385], yOf = function (p) { return (122 - Math.max(0, Math.min(100, p)) * 1.0).toFixed(1); };
+      var mkLine = function (fn, col, dash) {
+        var pts = [], dots = ''; ms.forEach(function (m, i) { if (!m.hasData) return; var p = fn(m), x = xs[i], y = yOf(p); pts.push(x + ',' + y); dots += '<circle cx="' + x + '" cy="' + y + '" r="4" fill="' + col + '"/><text x="' + x + '" y="' + (Number(y) - 6) + '" text-anchor="middle" font-size="9" font-weight="800" fill="' + col + '">' + Math.round(p) + '%</text>'; });
+        return (pts.length > 1 ? '<polyline fill="none" stroke="' + col + '" stroke-width="2.4" ' + (dash ? 'stroke-dasharray="4,2"' : '') + ' points="' + pts.join(' ') + '"/>' : '') + dots;
+      };
+      return '<svg viewBox="0 0 450 146" class="w-full h-auto" role="img" aria-label="Test 1 bis Test 3 Verlauf">' +
+        '<rect x="45" y="22" width="380" height="100" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>' +
+        '<line x1="45" y1="' + yOf(60) + '" x2="425" y2="' + yOf(60) + '" stroke="#be123c" stroke-width="1.6" stroke-dasharray="5,3"/>' +
+        '<text x="48" y="' + (Number(yOf(60)) - 4) + '" font-size="8.5" font-weight="800" fill="#be123c">60% Bestehensgrenze</text>' +
+        '<line x1="45" y1="' + yOf(80) + '" x2="425" y2="' + yOf(80) + '" stroke="#6366f1" stroke-width="1.1" stroke-dasharray="2,3"/>' +
+        '<text x="375" y="' + (Number(yOf(80)) - 4) + '" font-size="8.5" font-weight="700" fill="#6366f1">80% B2+</text>' +
+        mkLine(function (m) { return (m.wP / Math.max(1, m.wM)) * 100; }, '#4f46e5', true) +
+        mkLine(function (m) { return (m.oP / Math.max(1, m.oM)) * 100; }, '#0d9488', true) +
+        mkLine(function (m) { return (m.tot / Math.max(1, m.tM)) * 100; }, '#d97706', false) +
+        lbls.map(function (l, i) { return '<text x="' + xs[i] + '" y="138" text-anchor="middle" font-size="10" font-weight="800" fill="#334155">' + esc(l[1]) + '</text>'; }).join('') +
+      '</svg>';
+    }
+    TELC.mockAnalytics = {
+      renderExamReportCharts: function (exam, rep) {
+        if (!rep) return ''; var m = modelFromReport(exam, rep);
+        return '<div class="sc !bg-slate-50 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-slate-900">📊 Visuelle Sektions- &amp; Bestehensanalyse (' + esc(m.band) + ')</span><span class="tg ' + (m.passed ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900') + '">Min. ' + m.passPct + '% Hürde</span></div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' + svgArcCard('✍️ Schriftlich', m.wP, m.wM, m.wN, m.wP >= m.wN ? '✓ Hürde erreicht' : 'Unter 60%-Hürde') + svgArcCard('🎙️ Mündlich', m.oP, m.oM, m.oN, m.oP >= m.oN ? '✓ Hürde erreicht' : 'Unter 60%-Hürde') + svgArcCard('🏆 Gesamtscore', m.tot, m.tM, m.tN, m.band) + '</div>' +
+          '<div class="p-2.5 rounded-xl bg-white border border-slate-200">' + svgSectionBars(m) + '</div></div>';
+      },
+      renderLobbyDashboard: function () {
+        var st = TELC.state, hist = st.mockExamHistory || [], lbls = TELC.v22GetMockLabels ? TELC.v22GetMockLabels() : [['t1','Test 1'],['t2','Test 2'],['t3','Test 3']];
+        var curSlot = st.mockChartSlot || (hist.length ? 'latest' : 't1'); if (curSlot === 'latest' && !hist.length) curSlot = 't1';
+        var tabs = (hist.length ? [['latest','🏆 Letzte Prüfung']] : []).concat(lbls);
+        var m = (curSlot === 'latest' && hist[0]) ? modelFromReport(null, hist[0]) : modelFromSlot(curSlot, (lbls.filter(function (x) { return x[0] === curSlot; })[0] || lbls[0])[1]);
+        return '<div class="cd !border-indigo-200 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><div><span class="tg bg-indigo-100 text-indigo-900">📊 SCORE &amp; 60%-HÜRDEN DASHBOARD</span><h4 class="text-sm font-extrabold mt-0.5">' + esc(m.title) + ' — ' + esc(m.band) + '</h4></div>' +
+          '<div class="flex flex-wrap gap-1">' + tabs.map(function (tb) { return '<button type="button" data-act="me-chart-slot" data-slot="' + tb[0] + '" class="' + (curSlot === tb[0] ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + esc(tb[1]) + '</button>'; }).join('') + '</div></div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' + svgArcCard('✍️ Schriftlich (75%)', m.wP, m.wM, m.wN, 'Lesen + SB + Hören + Brief') + svgArcCard('🎙️ Mündlich (25%)', m.oP, m.oM, m.oN, 'Teil 1 + Teil 2 + Teil 3') + svgArcCard('🏆 Gesamtergebnis', m.tot, m.tM, m.tN, m.band) + '</div>' +
+          '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3"><div class="sc !bg-white space-y-1"><div class="text-[11px] font-extrabold text-slate-700">Sektionen vs. 60%-Mindestpunktzahl</div>' + svgSectionBars(m) + '</div>' +
+          '<div class="sc !bg-white space-y-1"><div class="flex flex-wrap justify-between text-[11px] font-extrabold text-slate-700"><span>Verlauf Test 1 → Test 3</span><span class="space-x-2"><span class="text-indigo-600">● Schriftl.</span><span class="text-teal-600">● Mündl.</span><span class="text-amber-600">● Gesamt</span></span></div>' + svgTrendChart() + '</div></div></div>';
+      },
+      renderRoadmapCard: function () { return '<div class="sc !bg-white mb-2"><div class="flex justify-between text-[10px] font-extrabold text-slate-600 mb-1"><span>60%-Bestehenslinie (180/300P)</span><span class="space-x-1.5"><span class="text-indigo-600">● Schr.</span><span class="text-teal-600">● Mdl.</span><span class="text-amber-600">● Ges.</span></span></div>' + svgTrendChart() + '</div>'; }
+    };
+    TELC.registerActions({ 'me-chart-slot': function (el) { TELC.state.mockChartSlot = el.getAttribute('data-slot') || 't1'; TELC.saveState(); TELC.renderStudyStage(); } });
     TELC.mockExamHooks.renderReportExtra = function (exam, rep) {
-      return (rep && rep.rubricDetail) ? buildExtraHtml(exam, rep, rep.rubricDetail) : '';
+      return (TELC.mockAnalytics ? TELC.mockAnalytics.renderExamReportCharts(exam, rep) : '') + ((rep && rep.rubricDetail) ? buildExtraHtml(exam, rep, rep.rubricDetail) : '');
     };
     function buildExtraHtml(exam, rep, detail) {
       if (rep && detail) rep.rubricDetail = detail;
@@ -202,8 +315,8 @@
         detReport.extraHtml = buildExtraHtml(exam, detReport, {
           wRub: wBlk ? mkQ(wEarned, freeWMax, wWc ? ('Wortanzahl: ' + wWc + ' Wörter (Regelprüfung).') : 'Kein Text eingereicht (0 P.).') : null,
           wMax: freeWMax, wUp: '',
-          oRub: oBlk ? mkQ(oEarned, oMax, attemptedOralMax ? 'Offline-Schätzung anhand Redemittel & Umfang.' : 'Keine mündlichen Antworten eingereicht (0 P.).') : null,
-          oMax: oMax, oUp: ''
+          /* __V222_LANGUA_ORAL__ */ oRub: (oBlk && run.languaEval) ? run.languaEval : (oBlk ? mkQ(oEarned, oMax, attemptedOralMax ? 'Offline-Schätzung anhand Redemittel & Umfang.' : 'Keine mündlichen Antworten eingereicht (0 P.).') : null),
+          oMax: oMax, oUp: (run.languaEval && run.languaEval.upgradeTagged) || ''
         });
         onDone(detReport);
       }
@@ -241,7 +354,7 @@
           wRub = { c1: wc1, c2: wc2, c3: wc3, c4: wc4, total: snapHalf(wSum, freeWMax), note: jw.note || '' };
           if (detReport.sections[wBlk.id]) detReport.sections[wBlk.id].earned = Math.round((formPts + wRub.total) * 10) / 10;
         }
-        if (oBlk) {
+        if (oBlk && run.languaEval) { oRub = run.languaEval; if (detReport.sections[oBlk.id]) detReport.sections[oBlk.id].earned = run.languaEval.total; } else if (oBlk) {
           var jo = json.oral || {};
           var oc1 = attemptedOralMax ? snapHalf(jo.c1, oQMax) : 0, oc2 = attemptedOralMax ? snapHalf(jo.c2, oQMax) : 0;
           var oc3 = attemptedOralMax ? snapHalf(jo.c3, oQMax) : 0, oc4 = attemptedOralMax ? snapHalf(jo.c4, oQMax) : 0;
