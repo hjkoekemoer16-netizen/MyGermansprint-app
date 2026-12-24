@@ -78,6 +78,63 @@
     return floors.map(function (f, idx) { return f + add[idx]; });
   }
 
+  /* __V221_MULTI_LINKS__ */
+  var SUB_LBLS = {
+    teachermode:'👩‍🏫 Teacher →', mockexams:'🏛️ Mock Exam →', vgm:'📘 Visual Maps →',
+    grammar:'⚡ Grammar →', verbs:'🔥 Verbs →', sentbuilder:'🧱 Sentences →',
+    vocab:'🎨 Vocab →', lessons:'🧩 SB Lessons →', cloze:'🧪 Cloze →',
+    drills:'🛠️ 7 Cards →', write:'✍️ Briefe →', oral:'🎙️ Oral →',
+    corrections:'🔧 Vault →', roadmap:'🗺️ Roadmap →'
+  };
+  function buildCardLinks(b, d, wk) {
+    if (!b || !b.jTab || b.jTab === 'command') return [];
+    var out = [], seen = {};
+    function add(tab, sub, lbl, ex) {
+      ex = ex || {};
+      var k = tab + ':' + (sub||'') + ':' + (ex.oral||'') + ':' + (ex.diag||'');
+      if (seen[k]) return;
+      seen[k] = true;
+      out.push({ tab:tab, sub:sub||'', lbl:lbl, uid:ex.uid||'', oral:ex.oral||'', diag:ex.diag||'' });
+    }
+    if (!b.isStudy && !b.isKindleEve) {
+      add(b.jTab, b.jSub, b.jLbl, { uid:b.targetUnitId });
+      if (b.id === 'exercise' && /Family/i.test(b.title||'')) add('family', '', 'Family →');
+      return out;
+    }
+    var topW = (wk && wk.ranked && wk.ranked[0]) || null;
+    var secW = (wk && wk.ranked && wk.ranked[1]) || null;
+    var txt = (b.title||'') + ' | ' + (b.detail||'') + (b.id === 'study_out1' && d ? (' | ' + (d.mockLabel||'') + ' | ' + (d.note||'')) : '');
+    if (/Diagnostic/i.test(txt)) add('study', 'teachermode', '🩺 Diagnostic →', { diag:'1' });
+    if (/Diagnostic|Mock|Test\s*[123]|WRITTEN EXAM|Bonus\s*0\d/i.test(txt)) add('study', 'mockexams', '🏛️ Mock Exam →');
+    if (b.id === 'study_teach') {
+      add('study', 'teachermode', '👩‍🏫 Teacher →', { uid:b.targetUnitId || (topW && topW.target.unitId) || 'b1_u1' });
+      if (topW && topW.target && topW.target.sub) add('study', topW.target.sub, SUB_LBLS[topW.target.sub] || '🎯 Weakness →');
+    } else if (b.id === 'study_drill') {
+      if (topW && topW.target && topW.target.sub) add('study', topW.target.sub, SUB_LBLS[topW.target.sub] || '🎯 Top Drill →');
+      if (secW && secW.target && secW.target.sub) add('study', secW.target.sub, SUB_LBLS[secW.target.sub] || '🎯 2nd Drill →');
+    } else if (b.isKindleEve) {
+      add('study', 'oral', '📖 Stories →', { oral:'stories' });
+      add('study', 'roadmap', '🗺️ Story Log →');
+    } else if (b.jSub) {
+      add(b.jTab, b.jSub, SUB_LBLS[b.jSub] || b.jLbl, { uid:b.targetUnitId });
+    }
+    if (/Brief|Written|Write|Leitpunkte/i.test(txt)) add('study', 'write', '✍️ Briefe →');
+    if (/\bOral\b|Speaking|Teil\s*1|Redemittel/i.test(txt)) add('study', 'oral', '🎙️ Oral →');
+    if (/Story|Stories|Kindle|Retell/i.test(txt)) add('study', 'oral', '📖 Story Retell →', { oral:'stories' });
+    if (/Teacher/i.test(txt) && !seen['study:teachermode::'] && !seen['study:teachermode::1']) {
+      add('study', 'teachermode', '👩‍🏫 Teacher →', { uid:b.targetUnitId || (topW && topW.target.unitId) || 'b1_u1' });
+    }
+    if (/Grammar|Cases|Akkusativ|Accusative|Dativ|Dative|Adjective|Konjunktiv|Passive/i.test(txt)) add('study', 'grammar', '⚡ Grammar →');
+    if (/Verb|Perfekt|Präteritum|Modal|Conjugat|Separable|Reflexive/i.test(txt)) add('study', 'verbs', '🔥 Verbs →');
+    if (/Sentence|Word Order|Inversion|Nebensatz|Connector|Subordinate|obwohl|trotzdem|&\s*Flow/i.test(txt)) add('study', 'sentbuilder', '🧱 Sentences →');
+    if (/Sprachbausteine|Signal|\b110\b/i.test(txt)) add('study', 'lessons', '🧩 SB Lessons →');
+    if (/Cloze|Preposition|Wechselpräposition|Nomen-Verb/i.test(txt)) add('study', 'cloze', '🧪 Cloze →');
+    if (/7 Repair|Repair Cards|Mixed Challenge|active repairs/i.test(txt)) add('study', 'drills', '🛠️ 7 Cards →');
+    if (/Visual Map|Mind Map|\bMaps?\b|#\d+/i.test(txt)) add('study', 'vgm', '📘 Visual Maps →');
+    if (/Vocab|5-Color|Gender|Noun/i.test(txt)) add('study', 'vocab', '🎨 Vocab →');
+    if (/Vault|Correction|active repairs|Weakness|mistake|Flagged/i.test(txt)) add('study', 'corrections', '🔧 Vault →');
+    return out;
+  }
   var _cache = {};
   function solve(d) {
     var st = TELC.state;
@@ -161,6 +218,7 @@
     var all = pre.concat(eve), completed = [], skipped = [], deferred = [];
     all.forEach(function (b) {
       var ov = ovMap[b.id] || {};
+      b.links = buildCardLinks(b, d, wk);
       b.baseDur = b.dur; b.isDone = Boolean(doneM[b.id]); b.completedAtMin = ov.completedAtMin;
       b.skipped = !b.isDone && Boolean(ov.skipped); b.deferred = !b.isDone && !b.skipped && Boolean(ov.deferred);
       b.hardPin = !b.isDone && !b.skipped && !b.deferred && Boolean(ov.hardPin && typeof ov.pinStartMin === 'number');
