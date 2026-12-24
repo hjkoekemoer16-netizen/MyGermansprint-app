@@ -49,6 +49,7 @@
       id: toIso(dt), idx: 0, dayNum: 0, isLifeOnly: true,
       label: statusLbl || 'Life Mode',
       shortDate: WD[dt.getDay()] + ', ' + MO[dt.getMonth()] + ' ' + dt.getDate(),
+      /* __V221_COACH_CAL__ */ isSunday: dt.getDay() === 0, isWeekend: (dt.getDay() === 0 || dt.getDay() === 6),
       phase: 1, isHoliday: !!hol, holidayName: hol, isMock: false, mockLabel: '', isExamDay: false,
       note: statusLbl ? (statusLbl + ' — Faith, Exercise & Family Active Daily') : 'Daily Faith, Exercise & Family Stewardship',
       scripture: tpl.scripture, devoTheme: tpl.devoTheme, esvSum: tpl.esvSum, esvMed: tpl.esvMed, esvRefs: tpl.esvRefs, esvCtx: tpl.esvCtx
@@ -81,6 +82,7 @@
         id: id, idx: i, dayNum: i + 1, isLifeOnly: false,
         label: isExam ? 'Exam Day' : ('Day ' + (i + 1) + '/' + span),
         shortDate: WD[dt.getDay()] + ', ' + MO[dt.getMonth()] + ' ' + dt.getDate(),
+        isSunday: dt.getDay() === 0, isWeekend: (dt.getDay() === 0 || dt.getDay() === 6),
         phase: phase, isHoliday: !!hol, holidayName: hol,
         isMock: !!mockLbl, mockLabel: mockLbl, isExamDay: isExam,
         daysToExam: (span - 1) - i,
@@ -188,7 +190,7 @@
         : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200';
       cells += '<button type="button" data-act="v22-cal-day" data-iso="' + iso + '" class="h-9 rounded-xl text-xs flex flex-col items-center justify-center transition ' + cls + '">' +
         '<span>' + day + '</span>' +
-        (isS ? '<span class="text-[8px] leading-none">START</span>' : isE ? '<span class="text-[8px] leading-none">EXAM</span>' : isT ? '<span class="text-[8px] leading-none text-emerald-600 font-extrabold">TODAY</span>' : '') +
+        (isS ? '<span class="text-[8px] leading-none">START</span>' : isE ? '<span class="text-[8px] leading-none">EXAM</span>' : isT ? '<span class="text-[8px] leading-none text-emerald-600 font-extrabold">TODAY</span>' : (new Date(yr, mo, day).getDay() === 0 ? '<span class="text-[8px] leading-none text-amber-700 font-bold">⛪ SUN</span>' : (holidayFor(iso) ? '<span class="text-[8px] leading-none text-emerald-700 font-bold">🎄 HOL</span>' : ''))) +
       '</button>';
     }
 

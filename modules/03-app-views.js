@@ -103,6 +103,7 @@
 
     function curDay() { return CORE.days.filter(function (d) { return d.id === TELC.state.selectedDayId; })[0] || CORE.days[0]; }
     function dayCfg(d) {
+      if (TELC.DaySolver && TELC.DaySolver.ensureDayCfg) return TELC.DaySolver.ensureDayCfg(d);
       if (!TELC.state.dayConfigs[d.id]) TELC.state.dayConfigs[d.id] = Object.assign({}, PRESETS[d.isHoliday ? 'holiday' : 'standard']);
       return TELC.state.dayConfigs[d.id];
     }
@@ -134,6 +135,7 @@
     }
 
     function buildSchedule(d) {
+      if (TELC.DaySolver && TELC.DaySolver.solve) return TELC.DaySolver.solve(d);
       var c = dayCfg(d), stMin = Math.max(30, Number(c.studyMin)||240);
       var baseOut = Math.round(stMin*0.6), baseRep = Math.round(stMin*0.25), baseInp = Math.max(15, stMin-baseOut-baseRep);
       var out1 = stMin >= 180 ? Math.round(baseOut*0.55) : baseOut, out2 = stMin >= 180 ? baseOut-out1 : 0;
@@ -356,6 +358,7 @@
       }
     };
     function setBlockStartTime(d, bid, newStartMin, optionalNewDur) {
+      if (TELC.DaySolver && TELC.DaySolver.setStartTime) { TELC.DaySolver.setStartTime(d, bid, newStartMin, optionalNewDur); return; }
       newStartMin = Math.max(0, Math.min(1800, Math.round(newStartMin)));
       var sch = buildSchedule(d);
       var target = sch.blocks.filter(function (x) { return x.id === bid; })[0];
@@ -420,6 +423,7 @@
     }
 
     function setBlockEndTime(d, bid, newEndMin) {
+      if (TELC.DaySolver && TELC.DaySolver.setEndTime) { TELC.DaySolver.setEndTime(d, bid, newEndMin); return; }
       var sch = buildSchedule(d);
       var target = sch.blocks.filter(function (x) { return x.id === bid; })[0];
       if (!target) return;
@@ -480,6 +484,7 @@
     }
 
     function nudgeBlockDur(d, bid, delta) {
+      if (TELC.DaySolver && TELC.DaySolver.nudgeDur) { TELC.DaySolver.nudgeDur(d, bid, delta); return; }
       var sch = buildSchedule(d);
       var target = sch.blocks.filter(function (x) { return x.id === bid; })[0];
       if (!target) return;
@@ -654,191 +659,199 @@
     }
 
     /* ---------------- TAB 1: DAILY COMMAND ---------------- */
+    /* __V221_CMD_VIEW__ */
     TELC.views.command = function () {
       var st = TELC.state, d = curDay(), cfg = dayCfg(d), sch = buildSchedule(d), meta = sch.meta;
-      var doneM = st.dayBlocksDone[d.id] || {}, hab = st.dayHabits[d.id] || {};
-      var doneCnt = sch.blocks.filter(function (b) { return doneM[b.id]; }).length;
+      var doneM = st.dayBlocksDone[d.id] || {}, hab = st.dayHabits[d.id] || {}, pMap = TELC.PRESETS_V221 || PRESETS;
       var actCorrs = (st.correctionsLog || []).filter(function (x) { return !x.mastered; }).length;
       var vMast = Object.keys(st.vocabMastered || {}).filter(function (k) { return st.vocabMastered[k]; }).length;
       var bCols = { indigo:'bg-indigo-100 text-indigo-800', violet:'bg-violet-100 text-violet-800', cyan:'bg-cyan-100 text-cyan-800', emerald:'bg-emerald-100 text-emerald-800', amber:'bg-amber-100 text-amber-900', rose:'bg-rose-100 text-rose-800', teal:'bg-teal-100 text-teal-900', sky:'bg-sky-100 text-sky-900' };
+      var activeList = sch.activeBlocks || [], compList = sch.completedBlocks || [], skipList = sch.skippedBlocks || [], defList = sch.deferredBlocks || [];
 
-      /* Live Drift & Bedtime Recovery Status Badges */
-      var driftBadge = '';
-      if (!meta.firstPending) {
-        driftBadge = '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ All Active Blocks Complete</span>';
-      } else if (meta.isToday) {
-        if (meta.driftMin > 10) {
-          driftBadge = '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ ' + meta.driftMin + 'm Behind &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>';
-        } else if (meta.driftMin < -15) {
-          driftBadge = '<span class="tg bg-indigo-100 text-indigo-800 border border-indigo-200">⚡ ' + Math.abs(meta.driftMin) + 'm Ahead &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>';
-        } else {
-          driftBadge = '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>';
-        }
-      } else {
-        driftBadge = '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Starts ' + esc(meta.firstPending.startHm) + '</span>';
-      }
+      var lateBanner = !meta.lateStartPromptNeeded ? '' :
+        '<div class="cd !p-3 !border-amber-300 bg-amber-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+          '<div><span class="tg bg-amber-200 text-amber-950 mr-1.5">🌅 LATE START DETECTED</span><strong>Morning Faith &amp; Breakfast stay protected.</strong> Shift today&rsquo;s flow to now or activate Disrupted Baby-Night Mode?</div>' +
+          '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="v221-late-shift" class="bp !py-1 !px-2.5">⏩ Shift Morning to Now</button><button type="button" data-act="v221-late-disrupted" class="ba !py-1 !px-2.5">🌙 Disrupted Baby-Night Mode</button><button type="button" data-act="v221-late-dismiss" class="bg !py-1 !px-2">&times;</button></div></div>';
 
+      var driftBadge = !meta.firstPending ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ All Active Blocks Complete</span>'
+        : meta.isToday ? (meta.driftMin > 10 ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ ' + meta.driftMin + 'm Behind &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>'
+          : meta.driftMin < -15 ? '<span class="tg bg-indigo-100 text-indigo-800 border border-indigo-200">⚡ ' + Math.abs(meta.driftMin) + 'm Ahead &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>'
+          : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>')
+        : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Starts ' + esc(meta.firstPending.startHm) + '</span>';
       var spillBadge = meta.spillMin > 0
-        ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ Spills +' + meta.spillMin + 'm past ' + esc(meta.bedHm) + ' (Ends ' + esc(meta.endOfDayLabel) + ')</span>'
-        : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🌙 Ends ' + esc(meta.endOfDayLabel) + ' (' + Math.abs(meta.spillMin) + 'm buffer before ' + esc(meta.bedHm) + ')</span>';
+        ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm past ' + esc(meta.bedHm) + ' (Ends ' + esc(meta.endOfDayLabel) + ')</span>'
+        : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ Study Cutoff ' + esc(meta.studyCutoffHm) + ' &bull; 🌙 Ends ' + esc(meta.endOfDayLabel) + '</span>';
 
-      var recBorder = meta.spillMin > 0 ? '!border-rose-300 bg-rose-50/30' : (meta.isToday && meta.driftMin > 15) ? '!border-amber-300 bg-amber-50/30' : '!border-slate-200';
-      var catchBtnCls = (meta.spillMin > 0 || (meta.isToday && meta.driftMin > 15)) ? 'ba' : 'bp';
+      var rhythmPills = '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-[11px]">' +
+        (d.isHoliday ? '<button type="button" data-act="v221-tog-holiday-study" class="px-2.5 py-1 rounded-xl border font-extrabold ' + (meta.holidayOverridden ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-emerald-50 border-emerald-300 text-emerald-900') + '">' + (meta.holidayOverridden ? '📚 Holiday Override: Regular Study ON (Tap for Family Mode)' : '🎄 Holiday Family Mode (1-Click Regular Study)') + '</button>' : '') +
+        (meta.isSunday && !d.isExamDay ? '<div class="inline-flex items-center rounded-xl border border-amber-300 bg-amber-50/70 p-0.5 gap-0.5"><span class="px-2 font-extrabold text-amber-950">⛪ Church:</span>' +
+          [['early','07:30–11:00'],['late','10:30–13:00']].map(function (s) { return '<button type="button" data-act="v221-church-slot" data-slot="' + s[0] + '" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.churchSlot === s[0] ? 'bg-amber-600 text-white' : 'text-amber-900 hover:bg-amber-100') + '">' + s[1] + '</button>'; }).join('') + '</div>' : '') +
+        '<div class="inline-flex items-center rounded-xl border border-teal-200 bg-teal-50/60 p-0.5 gap-0.5">' +
+          '<button type="button" data-act="v221-tog-postlunch" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.postLunchOn ? 'bg-teal-600 text-white' : 'text-teal-900') + '">👦👶 Post-Lunch Boys: ' + (meta.postLunchOn ? 'ON' : 'OFF') + '</button>' +
+          [20,30,45].map(function (m) { return '<button type="button" data-act="v221-postlunch-dur" data-dur="' + m + '" class="px-1.5 py-0.5 rounded-lg font-bold ' + (meta.postLunchOn && meta.postLunchMin === m ? 'bg-teal-100 text-teal-950 border border-teal-300' : 'text-slate-600 hover:bg-white') + '">' + m + 'm</button>'; }).join('') + '</div>' +
+        '<div class="inline-flex items-center rounded-xl border border-cyan-200 bg-cyan-50/60 p-0.5 gap-0.5">' +
+          '<button type="button" data-act="v221-tog-kindle" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.kindleEveOn ? 'bg-cyan-700 text-white' : 'text-cyan-950') + '">📖 Eve Kindle: ' + (meta.kindleEveOn ? 'ON' : 'OFF') + '</button>' +
+          [15,20,30].map(function (m) { return '<button type="button" data-act="v221-kindle-dur" data-dur="' + m + '" class="px-1.5 py-0.5 rounded-lg font-bold ' + (meta.kindleEveOn && meta.kindleEveMin === m ? 'bg-cyan-100 text-cyan-950 border border-cyan-300' : 'text-slate-600 hover:bg-white') + '">' + m + 'm</button>'; }).join('') + '</div>' +
+        '<button type="button" data-act="v20-toggle-ex-lock" class="' + (st.exProtected ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px] ml-auto">' + (st.exProtected ? '🛡️ Exercise Lock: ON' : '🔓 Exercise Flexible') + '</button></div>';
 
-      var recoveryBar = '<section class="cd !p-3 ' + recBorder + ' flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">' +
-        '<div class="space-y-1 min-w-0">' +
-          '<div class="flex flex-wrap items-center gap-1.5">' +
-            '<span class="text-xs font-extrabold text-slate-900">⏱️ Flexible Schedule &amp; Catch Back</span>' +
-            '<span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + m2hm(getNowMin()) + ')</span>' +
-            driftBadge + spillBadge +
-            '<span class="tg bg-teal-50 text-teal-800 border border-teal-200" title="Catch Back compresses only transition gaps and Study blocks — Family, Exercise, Faith &amp; Meals keep their full durations">🛡️ Family &amp; Ex Protected</span>' +
-            (meta.skippedCount ? '<span class="tg bg-slate-200 text-slate-700">' + meta.skippedCount + ' Skipped</span>' : '') +
-          '</div>' +
-          '<p class="text-[11px] text-slate-500">Tap any card&rsquo;s <strong>time pill</strong> or <strong>✏️ Time</strong> to adjust Start/End, <strong>📌</strong> to pin, or <strong>⚡ Catch Back</strong> (compresses Study &amp; gaps only — Family &amp; Exercise stay untouched).</p>' +
-        '</div>' +
-        '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
-          '<button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 hover:!bg-indigo-50 !font-extrabold" title="Shift next unfinished block to right now &amp; cascade remaining blocks">⏩ Resume Now</button>' +
-          '<button type="button" data-act="sched-catch-back" class="' + catchBtnCls + '" title="Shrink transition gaps (10m→5m→0m) &amp; proportionally compress remaining 60/25/15 Study blocks to fit before ' + esc(meta.bedHm) + ' while keeping Family &amp; Exercise durations untouched">⚡ Catch Back (Fit ' + esc(meta.bedHm) + ')</button>' +
-          '<label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1" title="Transition buffer between blocks">' +
-            '<span>Gap</span>' +
-            '<select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900 focus:outline-none cursor-pointer">' +
-              [0, 5, 10, 15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') +
-            '</select>' +
-          '</label>' +
-          (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg !text-rose-700 !border-rose-200 hover:!bg-rose-50" title="Reset all custom card times, durations, pins &amp; gaps for today">↺ Reset Times</button>' : '') +
-        '</div>' +
-      '</section>';
+      var renderCard = function (b, idx, isDoneList) {
+        var dn = !!b.isDone, editOpen = !!openSchedEditors[b.id];
+        var durNote = (b.dur !== b.baseDur) ? ' (base ' + b.baseDur + 'm)' : '';
+        var cls = dn ? 'opacity-70 bg-emerald-50/30 !border-emerald-200' : b.isNow ? '!border-indigo-600 ring-2 ring-indigo-500/25' : (b.hardPin ? 'is-pinned !border-amber-300' : '');
+        var scaleChoices = b.scalable ? [15,20,30,45,60] : b.isKindleEve ? [15,20,25,30] : b.isFinalCard ? [10,15] : null;
+        var scaleRow = (!dn && scaleChoices) ? '<div class="flex flex-wrap items-center gap-1">' +
+          '<span class="text-[10px] font-extrabold uppercase text-slate-400">Scale:</span>' +
+          scaleChoices.map(function (m) { return '<button type="button" data-act="v221-scale-dur" data-bid="' + b.id + '" data-dur="' + m + '" class="px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold ' + (b.dur === m ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50') + '">' + m + 'm</button>'; }).join('') + '</div>' : '';
+        var editDrawer = !editOpen ? '' :
+          '<div data-no-drag="1" class="sched-edit-drawer sc !p-2.5 !border-indigo-200/80 !bg-indigo-50/35 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs">' +
+            '<div class="grid grid-cols-2 sm:flex sm:items-center gap-2">' +
+              '<label class="flex items-center gap-1 font-bold text-slate-700"><span class="text-[10px] uppercase text-slate-500">Start</span><input type="time" value="' + b.startHm + '" data-orig="' + b.startHm + '" data-sched-start="' + b.id + '" class="in !w-auto font-mono !py-1 !px-2" /></label>' +
+              '<label class="flex items-center gap-1 font-bold text-slate-700"><span class="text-[10px] uppercase text-slate-500">End</span><input type="time" value="' + b.endHm + '" data-orig="' + b.endHm + '" data-sched-end="' + b.id + '" class="in !w-auto font-mono !py-1 !px-2" /></label>' +
+              '<button type="button" data-act="sched-apply-time" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px] col-span-2 sm:col-span-1">✓ Apply</button></div>' +
+            '<div class="flex flex-wrap items-center gap-1">' + [-15,-5,5,15].map(function (dl) { return '<button type="button" data-act="sched-nudge" data-bid="' + b.id + '" data-d="' + dl + '" class="bg !py-1 !px-2 !text-[11px] font-mono">' + (dl>0?'+':'') + dl + 'm</button>'; }).join('') + '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" data-act="sched-start-now" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px]">▶ Start Now</button>' +
+              (b.hasOverride ? '<button type="button" data-act="sched-reset-card" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px]">↺ Reset Card</button>' : '') + '</div></div>';
 
-      return renderTimerBanner() +
-        /* Quick-Launch Core Study Bar */
-        '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
-          '<div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Grammar, Verb Mastery, Sentence Builder &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div>' +
-          '<div class="flex flex-wrap gap-1.5">' +
-            [['teachermode','👩‍🏫 Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) {
-              return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>';
-            }).join('') +
-          '</div></div>' +
+        return '<div draggable="' + (!dn && !b.isFinalCard ? 'true' : 'false') + '" data-done="' + (dn?'1':'0') + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
+          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+            '<div class="flex items-start gap-2.5 min-w-0">' +
+              '<button type="button" data-act="toggle-block" data-bid="' + esc(b.id) + '" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold shrink-0 ' + (dn ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent') + '">&check;</button>' +
+              '<div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="sched-time-btn font-mono text-xs font-extrabold ' + (editOpen ? 'active' : '') + '"><span>' + b.startHm + '–' + b.endLabel + '</span><span class="text-[10px] opacity-70 ml-1">✎</span></button>' +
+                '<span class="tg ' + (bCols[b.col]||'bg-slate-100') + '">' + esc(b.cat) + ' • ' + b.dur + 'm' + esc(durNote) + '</span>' +
+                (b.isNow ? '<span class="tg bg-indigo-600 text-white">NOW</span>' : '') +
+                (b.hardPin && !dn ? '<span class="tg bg-amber-100 text-amber-900 border border-amber-300">📌 Pinned</span>' : '') +
+                ((b.softAnchored || b.isChurch) && !b.hardPin && !dn ? '<span class="tg bg-emerald-50 text-emerald-900 border border-emerald-200">⚓ Anchored</span>' : '') +
+                (b.isFinalCard ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">🙏 Final Day Anchor</span>' : '') +
+                (dn ? '<span class="tg bg-emerald-100 text-emerald-800">✓ Completed</span>' : '') +
+              '</div><div class="text-sm font-bold mt-0.5 ' + (dn ? 'line-through text-slate-400' : '') + '">' + esc(b.title) + '</div><div class="text-xs text-slate-500">' + esc(b.detail) + '</div></div></div>' +
+            '<div class="flex flex-wrap items-center gap-1 self-end sm:self-center shrink-0">' +
+              '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] ' + (editOpen ? '!bg-indigo-600 !text-white' : '') + '">✏️ Time</button>' +
+              (b.jTab && b.jTab !== 'command' ? '<button type="button" data-act="jump-dest" data-jtab="' + esc(b.jTab) + '" data-jsub="' + esc(b.jSub||'') + '" data-juid="' + esc(b.targetUnitId||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700">' + esc(b.jLbl) + '</button>' : '') +
+              (!isDoneList && !b.isFinalCard ? '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="-1" class="bg !px-2 !py-1">&uarr;</button><button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="1" class="bg !px-2 !py-1">&darr;</button>' : '') +
+              '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1.5 !px-2.5">▶ ' + b.dur + 'm</button>' +
+              (b.isBonus ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-rose-700" title="Delete bonus card">🗑️</button>' : '') +
+            '</div></div>' +
+          (!dn ? '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" data-act="sched-pin" data-bid="' + esc(b.id) + '" class="' + (b.hardPin ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[10px] font-extrabold">' + (b.hardPin ? '📌 Pinned (Tap to Unpin)' : '📌 Pin Time') + '</button>' +
+              '<button type="button" data-act="sched-shift-now" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] font-extrabold">📍 Move to Now</button>' +
+              '<button type="button" data-act="v221-catch-from" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] font-extrabold">⚡ Catch Back From Here</button>' +
+              scaleRow + '</div>' +
+            (!b.isFinalCard ? '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-rose-700">⏭️ Skip</button>' : '') + '</div>' : '') +
+          editDrawer + '</div>';
+      };
+
+      var deferredTray = !defList.length ? '' :
+        '<div id="v221-deferred-tray" class="cd !p-3 !border-amber-300 bg-amber-50/55 space-y-2">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="tg bg-amber-200 text-amber-950 mr-1.5">📦 PRE-DINNER OVERFLOW TRAY</span><strong>' + defList.length + ' study block(s) parked</strong> so active study stops cleanly by ' + esc(meta.studyCutoffHm) + '.</div></div>' +
+          '<div class="space-y-1.5">' + defList.map(function (b) {
+            return '<div class="sc !bg-white flex flex-wrap items-center justify-between gap-2 text-xs"><div><strong>' + esc(b.title) + '</strong> <span class="text-slate-500">(' + b.dur + 'm)</span></div>' +
+              '<div class="flex gap-1.5"><button type="button" data-act="v221-defer-tomorrow" data-bid="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">📅 Roll to Next Sprint Day</button>' +
+              '<button type="button" data-act="v221-defer-restore" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px]">⚡ Compress &amp; Fit Today</button>' +
+              '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">Skip</button></div></div>';
+          }).join('') + '</div></div>';
+
+      var activeHtml = '', eveHeaderShown = false;
+      activeList.forEach(function (b, idx) {
+        if (b.zone === 'eve' && !eveHeaderShown) {
+          eveHeaderShown = true;
+          activeHtml += deferredTray + '<div class="px-3 py-1.5 rounded-xl bg-teal-950 text-teal-100 text-[11px] font-extrabold flex flex-wrap items-center justify-between gap-2"><span>🏡 EVENING FAMILY &amp; FAITH SANCTUARY (Active German Study Stopped)</span><span class="text-teal-300">20:00 Family Devo &bull; Optional Kindle &bull; Final Evening Prayer</span></div>';
+        }
+        activeHtml += renderCard(b, idx, false);
+      });
+      if (!eveHeaderShown) activeHtml += deferredTray;
+
+      var skippedHtml = skipList.map(function (b) {
+        return '<div class="sched-card is-skipped cd !py-2 !px-3 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="tg bg-slate-200 text-slate-600">' + (b.kindleAutoTrimmed ? '🌙 Auto-Trimmed for Sleep' : '⏭️ Skipped Today') + '</span><span class="text-xs font-bold text-slate-500 line-through truncate">' + esc(b.title) + '</span></div><button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700">↺ Restore (' + b.baseDur + 'm)</button></div>';
+      }).join('');
+
+      var compDrawer = '<section id="v21-completed-bar" class="cd !p-3 !border-emerald-300 bg-emerald-50/35 space-y-2">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="tg bg-emerald-600 text-white">✅ Completed Tasks</span><span class="text-xs font-extrabold text-slate-900">' + (compList.length ? (compList.length + ' finished today') : 'No completed tasks yet today') + '</span></div>' +
+        (compList.length ? '<button type="button" data-act="v21-tog-completed" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + (st.v21CompletedExpanded !== false ? '▲ Hide' : '▼ Show (' + compList.length + ')') + '</button>' : '') + '</div>' +
+        (compList.length && st.v21CompletedExpanded !== false ? '<div id="v21-completed-list" class="space-y-1.5">' + compList.map(function (b, i) { return renderCard(b, i, true); }).join('') + '</div>' : '') + '</section>';
+
+      return renderTimerBanner() + lateBanner +
+        '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Teacher, Grammar, Verbs, Sentences &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div><div class="flex flex-wrap gap-1.5">' +
+          [['teachermode','👩‍🏫 Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) { return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>'; }).join('') + '</div></div>' +
         (actCorrs ? '<div class="bg-violet-950 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span><strong class="text-amber-300">🔧 25% Repair Radar:</strong> ' + actCorrs + ' active correction(s) ready for Re-Drill.</span><button type="button" data-act="open-corrections" class="ba !py-1 !px-3">🔄 Re-Drill Now &rarr;</button></div>' : '') +
         '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd flex flex-col justify-between gap-3"><div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
-          (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
-          '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">60% Output (' + sch.split.out + 'm) &bull; 25% Repair (' + sch.split.rep + 'm) &bull; 15% Input (' + sch.split.inp + 'm)' + (sch.split.total !== sch.split.baseTotal ? ' <span class="text-indigo-700 font-bold">(Adapted from ' + sch.split.baseTotal + 'm)</span>' : '') + '</p></div>' +
-          '<div class="flex flex-wrap gap-1.5">' + [['faith','✝️ ESV Devotional'],['study','🎓 German Sprint'],['fitness','💪 Exercise'],['family','👨‍👩‍👦‍👦 Wife & Boys'],['sleep','😴 Wind-Down ('+(cfg.bedTime||'22:15')+')']].map(function (p) {
-            var on = !!hab[p[0]];
-            return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[1]) + '</button>';
-          }).join('') + '</div></div>' +
-          '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ESV Anchor</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Blocks: ' + doneCnt + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Open ESV Study &rarr;</button></div></div></section>' +
-        '<section class="cd space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs"><strong class="text-sm text-slate-900">Adaptive Day Architecture</strong> <span class="text-slate-500">• 1-tap presets, inline time edits, or drag blocks below</span></div><div class="flex gap-1.5"><button type="button" data-act="toggle-finetune" class="bg">' + (showFineTune ? 'Hide Sliders' : '⚙️ Fine-Tune') + '</button><button type="button" data-act="reset-order" class="bg">Reset Order</button></div></div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">' + ['standard','holiday','disrupted','allin'].map(function (k) {
-            var p = PRESETS[k], on = cfg.id === p.id;
-            return '<button type="button" data-act="apply-preset" data-preset="' + k + '" class="text-left p-2.5 rounded-xl border ' + (on ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : 'border-slate-200 bg-white') + '"><div class="text-xs font-extrabold flex justify-between"><span>' + esc(p.name) + '</span>' + (on ? '<span class="tg bg-indigo-600 text-white">Active</span>' : '') + '</div><div class="text-[11px] text-slate-500 mt-0.5">' + esc(p.desc) + '</div></button>';
-          }).join('') + '</div>' +
+          (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
+          '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">Integrated Pre-Dinner Budget: ' + sch.split.out + 'm Output &bull; ' + sch.split.rep + 'm AI Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab (' + sch.split.total + 'm active)</p></div>' +
+          '<div class="flex flex-wrap gap-1.5">' + [['faith','✝️ ESV Devotional'],['study','🎓 German Sprint'],['fitness','💪 Exercise'],['family','👨‍👩‍👦‍👦 Wife & Boys'],['sleep','🙏 Eve Prayer & Sleep ('+(cfg.bedTime||'22:15')+')']].map(function (p) { var on = !!hab[p[0]]; return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[1]) + '</button>'; }).join('') + '</div></div>' +
+          '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ESV &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>' +
+        '<section class="cd space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs"><strong class="text-sm text-slate-900">Adaptive Day Architecture</strong> <span class="text-slate-500">• Single-pass non-overlapping solver (zero auto-pins)</span></div><div class="flex gap-1.5"><button type="button" data-act="toggle-finetune" class="bg">' + (showFineTune ? 'Hide Sliders' : '⚙️ Fine-Tune') + '</button><button type="button" data-act="reset-order" class="bg">↺ Full Clean Slate</button></div></div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">' + ['standard','holiday','sunday','disrupted','allin'].map(function (k) { var p = pMap[k]; if (!p) return ''; var on = cfg.id === p.id; return '<button type="button" data-act="apply-preset" data-preset="' + k + '" class="text-left p-2.5 rounded-xl border ' + (on ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : 'border-slate-200 bg-white') + '"><div class="text-xs font-extrabold flex justify-between"><span>' + esc(p.name) + '</span>' + (on ? '<span class="tg bg-indigo-600 text-white">Active</span>' : '') + '</div><div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">' + esc(p.desc) + '</div></button>'; }).join('') + '</div>' +
+          rhythmPills +
           (!showFineTune ? '' : '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 text-xs">' +
-            '<div class="sc"><div class="font-bold flex justify-between"><span>Study</span><span class="text-indigo-700">' + cfg.studyMin + 'm</span></div><input type="range" min="45" max="390" step="15" value="' + cfg.studyMin + '" data-cfg="studyMin" class="w-full mt-1" /></div>' +
+            '<div class="sc"><div class="font-bold flex justify-between"><span>Pre-Dinner Study</span><span class="text-indigo-700">' + cfg.studyMin + 'm</span></div><input type="range" min="45" max="390" step="15" value="' + cfg.studyMin + '" data-cfg="studyMin" class="w-full mt-1" /></div>' +
             '<div class="sc"><div class="font-bold flex justify-between"><span>Family</span><span class="text-teal-700">' + cfg.familyMin + 'm</span></div><input type="range" min="60" max="360" step="15" value="' + cfg.familyMin + '" data-cfg="familyMin" class="w-full mt-1" /></div>' +
             '<div class="sc"><div class="font-bold">Ex / Nap (min)</div><div class="flex gap-1.5 mt-1"><input type="number" value="' + cfg.exerciseMin + '" data-cfg="exerciseMin" class="in" /><input type="number" value="' + cfg.napMin + '" data-cfg="napMin" class="in" /></div></div>' +
-            '<div class="sc"><div class="font-bold flex justify-between"><span>Wake/Bed</span><label class="text-[11px]"><input type="checkbox" data-cfg-bool="anchorMeals" ' + (cfg.anchorMeals ? 'checked' : '') + '/> Anchor</label></div><div class="flex gap-1 mt-1"><input type="time" value="' + esc(cfg.wakeTime) + '" data-cfg="wakeTime" class="in !px-1.5" /><input type="time" value="' + esc(cfg.bedTime) + '" data-cfg="bedTime" class="in !px-1.5" /></div></div></div>') +
+            '<div class="sc"><div class="font-bold flex justify-between"><span>Wake/Bed</span><label class="text-[11px]"><input type="checkbox" data-cfg-bool="anchorMeals" ' + (cfg.anchorMeals ? 'checked' : '') + '/> Soft Anchors</label></div><div class="flex gap-1 mt-1"><input type="time" value="' + esc(cfg.wakeTime) + '" data-cfg="wakeTime" class="in !px-1.5" /><input type="time" value="' + esc(cfg.bedTime) + '" data-cfg="bedTime" class="in !px-1.5" /></div></div></div>') +
         '</section>' +
-        recoveryBar +
-        '<section class="space-y-2">' + sch.blocks.map(function (b, idx) {
-          var dn = !!doneM[b.id];
-          if (b.skipped) {
-            return '<div draggable="false" data-bidx="' + idx + '" data-bid="' + b.id + '" class="sched-card is-skipped cd !py-2 !px-3 flex flex-wrap items-center justify-between gap-2">' +
-              '<div class="flex items-center gap-2 min-w-0">' +
-                '<span class="tg bg-slate-200 text-slate-600">⏭️ Skipped Today</span>' +
-                '<span class="text-xs font-bold text-slate-500 line-through truncate">' + esc(b.title) + '</span>' +
-                '<span class="text-[11px] text-slate-400">(' + b.baseDur + 'm reclaimed)</span>' +
-              '</div>' +
-              '<button type="button" data-act="sched-skip" data-bid="' + b.id + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200 hover:!bg-indigo-50">↺ Restore (' + b.baseDur + 'm)</button>' +
-            '</div>';
-          }
-
-          var editOpen = !!openSchedEditors[b.id];
-          var durNote = (b.dur !== b.baseDur) ? ' (base ' + b.baseDur + 'm)' : '';
-          var cardStateCls = dn ? 'opacity-65 bg-slate-50' : b.isNow ? '!border-indigo-500 ring-2 ring-indigo-500/20' : (b.pinned ? 'is-pinned' : '');
-
-          var editDrawer = !editOpen ? '' :
-            '<div data-no-drag="1" class="sched-edit-drawer sc !p-2.5 !border-indigo-200/80 !bg-indigo-50/35 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs">' +
-              '<div class="grid grid-cols-2 sm:flex sm:items-center gap-2">' +
-                '<label class="flex flex-col sm:flex-row sm:items-center gap-1 font-bold text-slate-700">' +
-                  '<span class="text-[10px] uppercase tracking-wider text-slate-500">Start</span>' +
-                  '<input type="time" value="' + b.startHm + '" data-orig="' + b.startHm + '" data-sched-start="' + b.id + '" class="in !w-auto font-mono !py-1 !px-2" />' +
-                '</label>' +
-                '<label class="flex flex-col sm:flex-row sm:items-center gap-1 font-bold text-slate-700">' +
-                  '<span class="text-[10px] uppercase tracking-wider text-slate-500">End</span>' +
-                  '<input type="time" value="' + b.endHm + '" data-orig="' + b.endHm + '" data-sched-end="' + b.id + '" class="in !w-auto font-mono !py-1 !px-2" />' +
-                '</label>' +
-                '<button type="button" data-act="sched-apply-time" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px] col-span-2 sm:col-span-1">✓ Apply</button>' +
-              '</div>' +
-              '<div class="flex flex-wrap items-center gap-1">' +
-                '<span class="text-[11px] font-extrabold text-slate-600 mr-1">' + b.dur + 'm:</span>' +
-                [-15, -5, 5, 15].map(function (delta) {
-                  var lbl = (delta > 0 ? '+' : '') + delta + 'm';
-                  return '<button type="button" data-act="sched-nudge" data-bid="' + b.id + '" data-d="' + delta + '" class="bg !py-1 !px-2 !text-[11px] font-mono">' + lbl + '</button>';
-                }).join('') +
-              '</div>' +
-              '<div class="flex flex-wrap items-center gap-1.5">' +
-                '<button type="button" data-act="sched-shift-now" data-bid="' + b.id + '" class="bg !py-1 !px-2.5 !text-[11px]" title="Move this block&rsquo;s start time to right now &amp; ripple remaining blocks">📍 Move to Now</button>' +
-                '<button type="button" data-act="sched-start-now" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px]" title="Move start time to right now, ripple remaining blocks &amp; start Focus Clock">▶ Start Now</button>' +
-                '<button type="button" data-act="sched-pin" data-bid="' + b.id + '" class="bg !py-1 !px-2.5 !text-[11px] ' + (b.pinned ? '!bg-amber-100 !border-amber-300 !text-amber-950' : '') + '">' + (b.pinned ? '📌 Pinned' : '📌 Pin Time') + '</button>' +
-                (!dn ? '<button type="button" data-act="sched-skip" data-bid="' + b.id + '" class="bg !py-1 !px-2.5 !text-[11px] !text-rose-700 !border-rose-200 hover:!bg-rose-50" title="Skip today to reclaim ' + b.dur + 'm">⏭️ Skip</button>' : '') +
-                (b.hasOverride ? '<button type="button" data-act="sched-reset-card" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px]" title="Reset this card to preset defaults">↺ Reset</button>' : '') +
-              '</div>' +
-            '</div>';
-
-          return '<div draggable="true" data-bidx="' + idx + '" data-bid="' + b.id + '" class="sched-card cd !p-3 space-y-2.5 ' + cardStateCls + '">' +
-            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-              '<div class="flex items-start gap-2.5 min-w-0">' +
-                '<button type="button" data-act="toggle-block" data-bid="' + b.id + '" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold shrink-0 ' + (dn ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent') + '" title="' + (dn ? 'Completed (times frozen — tap to uncheck)' : 'Mark Complete (freezes block times)') + '">&check;</button>' +
-                '<div class="min-w-0">' +
-                  '<div class="flex flex-wrap items-center gap-1.5">' +
-                    '<button type="button" data-act="sched-tog-edit" data-bid="' + b.id + '" class="sched-time-btn font-mono text-xs font-extrabold ' + (editOpen ? 'active' : '') + '" title="Tap to edit Start &amp; End times">' +
-                      '<span>' + b.startHm + '–' + b.endLabel + '</span><span class="text-[10px] opacity-70">✎</span>' +
-                    '</button>' +
-                    '<span class="tg ' + (bCols[b.col]||'bg-slate-100') + '">' + esc(b.cat) + ' • ' + b.dur + 'm' + esc(durNote) + '</span>' +
-                    (b.isNow ? '<span class="tg bg-indigo-600 text-white">NOW</span>' : '') +
-                    (b.pinned && !dn ? '<span class="tg bg-amber-100 text-amber-900 border border-amber-300">📌 Pinned</span>' : '') +
-                    (dn ? '<span class="tg bg-emerald-100 text-emerald-800">✓ Frozen</span>' : '') +
-                  '</div>' +
-                  '<div class="text-sm font-bold mt-0.5 ' + (dn ? 'line-through text-slate-400' : '') + '">' + esc(b.title) + '</div>' +
-                  '<div class="text-xs text-slate-500">' + esc(b.detail) + '</div>' +
-                '</div>' +
-              '</div>' +
-              '<div class="flex flex-wrap items-center gap-1 self-end sm:self-center shrink-0">' +
-                (!dn ? '<button type="button" data-act="sched-pin" data-bid="' + b.id + '" class="px-2 py-1 rounded-lg border text-xs font-bold transition ' + (b.pinned ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700') + '" title="' + (b.pinned ? 'Pinned at ' + b.startHm + ' (tap to unpin)' : 'Pin block at ' + b.startHm) + '">📌</button>' : '') +
-                '<button type="button" data-act="sched-tog-edit" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px] ' + (editOpen ? '!bg-indigo-600 !border-indigo-600 !text-white' : '') + '" title="Adjust Start, End, Duration or Skip">✏️ Time</button>' +
-                '<button type="button" data-act="jump-dest" data-jtab="' + b.jTab + '" data-jsub="' + (b.jSub||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700">' + esc(b.jLbl) + '</button>' +
-                '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="-1" class="bg !px-2 !py-1" title="Move Up">&uarr;</button>' +
-                '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="1" class="bg !px-2 !py-1" title="Move Down">&darr;</button>' +
-                '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1.5 !px-2.5">▶ ' + b.dur + 'm</button>' +
-              '</div>' +
-            '</div>' +
-            editDrawer +
-          '</div>';
-        }).join('') + '</section>';
+        '<section class="cd !p-3 space-y-2 ' + (meta.spillMin > 0 ? '!border-rose-300 bg-rose-50/30' : '!border-slate-200') + '"><div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"><div class="space-y-1"><div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span><span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + m2hm(getNowMin()) + ')</span>' + driftBadge + spillBadge + '</div><p class="text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p></div>' +
+          '<div class="flex flex-wrap items-center gap-1.5 shrink-0"><button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume Now</button><button type="button" data-act="sched-catch-back" class="ba">⚡ Catch Back (Fit ' + esc(meta.studyCutoffHm) + ')</button><label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' + [0,5,10,15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') + '</select></label>' +
+          (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') + '</div></div>' +
+          '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70"><span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">+ Quick Add Bonus:</span><button type="button" data-act="v20-add-break" data-dur="10" class="bg !py-1 !px-2.5 !text-[11px]">☕ +10m Break</button><button type="button" data-act="v20-add-break" data-dur="20" class="bg !py-1 !px-2.5 !text-[11px]">🌿 +20m Break</button><button type="button" data-act="v20-add-teach" data-dur="30" class="bp !py-1 !px-2.5 !text-[11px]">👩‍🏫 +30m Teacher</button><button type="button" data-act="v20-add-drill" data-dur="30" class="ba !py-1 !px-2.5 !text-[11px]">🎯 +30m Drills</button><button type="button" data-act="v20-add-vocab" data-dur="20" class="bd !py-1 !px-2.5 !text-[11px]">🎨 +20m Vocab</button></div></section>' +
+        compDrawer +
+        '<section class="space-y-2">' + activeHtml + skippedHtml + '</section>';
     };
 
     /* ---------------- TAB 2: FAITH (ESV Study, Journal & Q&A) ---------------- */
+    /* __V221_FAITH_HUB__ */
     var FAITH_CHIPS = ['What is the historical & literary context of today\'s passage?','Which ESV cross-references deepen today\'s theme?','How can I live this out today with my wife & three boys (12y, 8y, 5m)?','How does today\'s passage guard my mind against exam pressure?'];
     TELC.views.faith = function () {
-      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].faith);
+      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d);
+      var bDone = (st.dayBlocksDone && st.dayBlocksDone[d.id]) || {};
+      var doneMorn = Boolean((st.dayHabits[d.id] && st.dayHabits[d.id].faith) || bDone.faith);
+      var doneFam = Boolean(bDone.faith_fam_devo), doneEve = Boolean(bDone.faith_eve_devo || (st.dayHabits[d.id] && st.dayHabits[d.id].sleep));
       var jrn = st.faithJournal[d.id] || { obs: '', app: '', prayer: (st.dayNotes[d.id] && st.dayNotes[d.id].prayer) || '' };
-      var qa = st.faithQA[d.id] || [], streak = CORE.days.filter(function (x) { return st.dayHabits[x.id] && st.dayHabits[x.id].faith; }).length;
+      var famD = (st.faithFamilyDevo && st.faithFamilyDevo[d.id]) || { notes: '', prayer: '', aiPrompt: '' };
+      var eveD = (st.faithEveningDevo && st.faithEveningDevo[d.id]) || { gratitude: '', surrender: '', prayer: '' };
+      var qa = st.faithQA[d.id] || [];
+      var streak = Object.keys(st.dayHabits || {}).filter(function (k) { return st.dayHabits[k] && st.dayHabits[k].faith; }).length;
+      var famMin = Number(cfg.famDevoMin) || 20, eveMin = Number(cfg.eveDevoMin) || 15;
+      var defFamPrompt = 'Read 2–4 key verses from ' + d.scripture + ' aloud. Ask your 12yo & 8yo: "What stands out about God\'s character here, and how can our family practice "' + d.devoTheme + '" tomorrow?" Then pray briefly by name over your wife and all three boys (12y, 8y, 5m).';
+
       return renderTimerBanner() +
         '<section class="cd bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/40 !border-amber-200 space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ ESV Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + Object.keys(st.dayHabits||{}).filter(function(k){return st.dayHabits[k]&&st.dayHabits[k].faith;}).length + ' Days</span></div>' +
-          '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="ESV Devotional (' + esc(d.scripture) + ')" class="bd">▶ ' + (cfg.bibleMin||30) + 'm Timer</button><button type="button" data-act="toggle-habit" data-hk="faith" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Faith Complete' : 'Mark Complete') + '</button></div></div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ 1. Morning ESV Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + streak + ' Days</span></div>' +
+          '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="ESV Devotional (' + esc(d.scripture) + ')" class="bd">▶ ' + (cfg.bibleMin||30) + 'm Timer</button><button type="button" data-act="toggle-habit" data-hk="faith" class="' + (doneMorn ? 'bp !bg-emerald-600' : 'bg') + '">' + (doneMorn ? '✓ Morning Faith Complete' : 'Mark Morning Complete') + '</button></div></div>' +
           '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 space-y-2"><h2 class="text-lg font-extrabold">' + esc(d.scripture) + ' (ESV) — ' + esc(d.devoTheme) + '</h2>' +
             '<div class="sc !bg-white"><div class="text-[10px] font-extrabold uppercase text-slate-500">Passage Core Truth</div><p class="text-xs sm:text-sm font-medium mt-0.5">' + esc(d.esvSum) + '</p></div>' +
             '<div class="p-3 rounded-xl bg-indigo-950 text-white text-xs leading-relaxed"><div class="text-[10px] font-extrabold uppercase text-amber-300 mb-0.5">Husband &amp; Fatherhood Meditation</div>' + esc(d.esvMed) + '</div></div>' +
             '<div class="sc !bg-white flex flex-col justify-between gap-2"><div><div class="text-[10px] font-extrabold uppercase text-slate-500">Historical Setting</div><p class="text-xs text-slate-700 mt-1">' + esc(d.esvCtx) + '</p></div><div class="pt-2 border-t border-slate-100"><div class="text-[10px] font-extrabold uppercase text-amber-800 mb-1">ESV Cross-References</div><div class="flex flex-wrap gap-1">' + d.esvRefs.split('; ').map(function (r) { return '<span class="tg bg-amber-100 text-amber-950">📖 ' + esc(r) + '</span>'; }).join('') + '</div></div></div></div></section>' +
-        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2.5"><h3 class="text-sm font-extrabold">✍️ Guided ESV Reflection Journal</h3>' +
+        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2.5"><h3 class="text-sm font-extrabold">✍️ Guided Morning ESV Reflection Journal</h3>' +
           [['obs','1. Observation & God\'s Character'],['app','2. Marriage & Fatherhood Application (Wife + 12y, 8y, 5m)'],['prayer','3. Written Prayer & Sabbatical Surrender']].map(function (f) {
             return '<div><label class="block text-xs font-bold text-slate-700 mb-1">' + f[1] + '</label><textarea rows="2" data-fjrn="' + f[0] + '" class="ta">' + esc(jrn[f[0]] || '') + '</textarea></div>';
           }).join('') + '</div>' +
           '<div class="cd space-y-2.5"><div class="flex justify-between items-center"><h3 class="text-sm font-extrabold">💬 Interactive ESV Bible Study Q&amp;A</h3>' + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + FAITH_CHIPS.map(function (q) { return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-950">+ ' + esc(q) + '</button>'; }).join('') + '</div>' +
           '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(d.scripture) + '..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
-          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) { return '<div class="sc space-y-1"><div class="flex justify-between text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? '✨ AI' : '📘 Guide') + '</span></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>'; }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ESV study question.</div>') + '</div></div></section>';
+          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) { return '<div class="sc space-y-1"><div class="flex justify-between text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? '✨ AI' : '📘 Guide') + '</span></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>'; }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ESV study question.</div>') + '</div></div></section>' +
+        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mt-3.5">' +
+          '<div class="cd !border-teal-300 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/40 space-y-2.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-600 text-white">👨‍👩‍👦‍👦 2. 20:00 FAMILY DEVOTIONAL</span><span class="tg bg-amber-100 text-amber-950">⚓ ' + esc(cfg.famDevoTime||'20:00') + ' • ' + famMin + 'm</span></div>' +
+              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="start-timer" data-dur="' + famMin + '" data-lbl="20:00 Family Devotional & Prayer" class="bd !py-1 !px-2.5">▶ ' + famMin + 'm</button>' +
+              '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_fam_devo" class="' + (doneFam ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneFam ? '✓ 20:00 Complete' : 'Mark Complete') + '</button></div></div>' +
+            '<div class="sc !bg-white space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase text-teal-800">Wife &amp; Boys (12y, 8y, 5m) Table Guide — ' + esc(d.scripture) + '</span>' +
+              '<button type="button" data-act="v221-faith-fam-ai" class="bg !py-0.5 !px-2 !text-[11px]">' + (TELC.isBusy('faith-fam-ai') ? '⏳...' : '✨ AI Table Question') + '</button></div>' +
+              '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">' + esc(famD.aiPrompt || defFamPrompt) + '</p></div>' +
+            '<div><label class="block text-xs font-bold text-slate-700 mb-1">Boys&rsquo; Questions &amp; Family Takeaway</label><textarea rows="2" data-ffam="notes" placeholder="Insights from your wife, 12yo &amp; 8yo tonight..." class="ta">' + esc(famD.notes || '') + '</textarea></div>' +
+            '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700">Family Prayer Requests</label><button type="button" data-act="v221-wall-push" data-src="fam" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-800">+ Send to Faith Wall</button></div>' +
+              '<textarea rows="2" data-ffam="prayer" placeholder="Prayers lifted together as a family at 20:00..." class="ta">' + esc(famD.prayer || '') + '</textarea></div></div>' +
+          '<div class="cd !border-indigo-300 bg-gradient-to-br from-indigo-50/70 via-white to-amber-50/40 space-y-2.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-900 text-white">🙏 3. EVENING BIBLE DEVOTIONAL &amp; PRAYER</span><span class="tg bg-amber-100 text-amber-950">' + eveMin + 'm • Final Day Anchor</span></div>' +
+              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="start-timer" data-dur="' + eveMin + '" data-lbl="Evening Bible Devotional & Prayer" class="bd !py-1 !px-2.5">▶ ' + eveMin + 'm</button>' +
+              '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_eve_devo" class="' + (doneEve ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneEve ? '✓ Evening Complete' : 'Mark Complete') + '</button></div></div>' +
+            '<div class="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-amber-300">🌙 Peaceful Close (' + esc(cfg.bedTime||'22:15') + '):</strong> After optional light Kindle German reading, close screens in stillness with ' + esc(d.scripture) + ' — entrusting your marriage, boys, and exam preparation to the Lord before sleep (Psalm 4:8).</div>' +
+            '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700">1. Evening Gratitude &amp; Mercies Seen Today</label><button type="button" data-act="v221-wall-push" data-src="eve" class="bg !py-0.5 !px-2 !text-[11px] !text-amber-900">+ Send to Faith Wall</button></div>' +
+              '<textarea rows="2" data-feve="gratitude" placeholder="Three quiet mercies from God today..." class="ta">' + esc(eveD.gratitude || '') + '</textarea></div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+              '<div><label class="block text-xs font-bold text-slate-700 mb-1">2. Surrender &amp; Rest</label><textarea rows="2" data-feve="surrender" placeholder="Burdens or exam pressure handed over tonight..." class="ta">' + esc(eveD.surrender || '') + '</textarea></div>' +
+              '<div><label class="block text-xs font-bold text-slate-700 mb-1">3. Closing Night Prayer</label><textarea rows="2" data-feve="prayer" placeholder="Brief closing prayer before sleep..." class="ta">' + esc(eveD.prayer || '') + '</textarea></div></div></div>' +
+        '</section>';
     };
 
     /* ---------------- TAB 3: UNIFIED GERMAN STUDY HUB ---------------- */
@@ -1170,6 +1183,7 @@
     };
 
     function moveBlock(from, to) {
+      if (TELC.DaySolver && TELC.DaySolver.reorderCard) { var d0 = curDay(), act = (TELC.DaySolver.solve(d0).activeBlocks || []); if (from >= 0 && to >= 0 && from < act.length && to < act.length && from !== to) TELC.DaySolver.reorderCard(d0, act[from].id, act[to].id, to > from); return; }
       var d = curDay(), sch = buildSchedule(d);
       if (to < 0 || to >= sch.blocks.length || from === to) return;
       var movedBlk = sch.blocks[from], crossedBlk = sch.blocks[to];
@@ -1240,7 +1254,7 @@
       'req-notif': function () { try { if (window.Notification) window.Notification.requestPermission().then(TELC.renderMain); } catch (e) {} },
       'study-sub': function (el) { TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderStudyStage(); },
       'jump-study': function (el) { TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderMain(); },
-      'jump-dest': function (el) { var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'); TELC.state.activeTab = t; TELC.state.lastPrimaryTab = t; if (s) TELC.state.studySubTab = s; TELC.saveState(); TELC.renderMain(); },
+      'jump-dest': function (el) { var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'), u = el.getAttribute('data-juid'); TELC.state.activeTab = t; TELC.state.lastPrimaryTab = t; if (s) TELC.state.studySubTab = s; if (u && s === 'teachermode') { TELC.state.tmActiveUnitId = u; TELC.state.tmActiveView = 'lesson'; } TELC.saveState(); TELC.renderMain(); },
       'open-corrections': function () { TELC.state.activeTab = 'study'; TELC.state.studySubTab = 'corrections'; TELC.saveState(); TELC.renderMain(); },
       'apply-preset': function (el) {
         var p = PRESETS[el.getAttribute('data-preset')], d = curDay();
@@ -1266,18 +1280,14 @@
       },
       'toggle-block': function (el) {
         var d = curDay(), id = d.id, b = el.getAttribute('data-bid');
-        var sch = buildSchedule(d), blk = sch.blocks.filter(function (x) { return x.id === b; })[0];
+        var sch = buildSchedule(d), blk = (sch.allBlocks || sch.blocks).filter(function (x) { return x.id === b; })[0];
         TELC.state.dayBlocksDone[id] = TELC.state.dayBlocksDone[id] || {};
         var nextDone = !TELC.state.dayBlocksDone[id][b];
         TELC.state.dayBlocksDone[id][b] = nextDone;
         var ov = getBlockOv(id, b, true);
-        if (nextDone && blk && !blk.skipped) {
-          ov.frozenStartMin = blk.startMin;
-          ov.frozenDur = blk.dur;
-        } else {
-          delete ov.frozenStartMin;
-          delete ov.frozenDur;
-        }
+        if (nextDone && blk && !blk.skipped) { ov.frozenStartMin = blk.startMin; ov.frozenDur = blk.dur; ov.completedAtMin = getSnapNowMin(); } else { delete ov.frozenStartMin; delete ov.frozenDur; delete ov.completedAtMin; }
+        if (b === 'faith') { TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id].faith = nextDone; }
+        if (b === 'faith_eve_devo') { TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id].sleep = nextDone; }
         TELC.saveState(); TELC.renderMain();
       },
       'sched-tog-edit': function (el) {
@@ -1365,7 +1375,7 @@
         TELC.showToast('Schedule Times Reset', 'Restored preset block times and 10m buffers for ' + d.label + '.', false);
       },
       'move-block': function (el) { moveBlock(Number(el.getAttribute('data-idx')), Number(el.getAttribute('data-idx')) + Number(el.getAttribute('data-dir'))); },
-      'toggle-habit': function (el) { var id = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id, hk = el.getAttribute('data-hk'); TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id][hk] = !TELC.state.dayHabits[id][hk]; TELC.saveState(); TELC.renderMain(); },
+      'toggle-habit': function (el) { var id = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id, hk = el.getAttribute('data-hk'); TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; var nx = !TELC.state.dayHabits[id][hk]; TELC.state.dayHabits[id][hk] = nx; if (hk === 'faith' || hk === 'sleep') { var bid = hk === 'faith' ? 'faith' : 'faith_eve_devo'; TELC.state.dayBlocksDone[id] = TELC.state.dayBlocksDone[id] || {}; TELC.state.dayBlocksDone[id][bid] = nx; } TELC.saveState(); TELC.renderMain(); },
       'start-timer': function (el) { var m = Number(el.getAttribute('data-dur'))||25, t = TELC.activeTimer; t.mode = 'run'; t.label = el.getAttribute('data-lbl'); t.totalSec = Math.round(m*60); t.remainingSec = t.totalSec; t.running = true; TELC.renderMain(); },
       'timer-toggle': function () { TELC.activeTimer.running = !TELC.activeTimer.running; TELC.renderMain(); },
       'timer-add5': function () { TELC.activeTimer.remainingSec += 300; TELC.activeTimer.totalSec += 300; TELC.renderMain(); },
@@ -1475,6 +1485,35 @@
         });
       },
       'faith-clr-qa': function () { TELC.state.faithQA[(TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id] = []; TELC.saveState(); TELC.renderMain(); },
+      'v221-tog-faith-blk': function (el) {
+        var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay(), bid = el.getAttribute('data-bid');
+        TELC.state.dayBlocksDone[d.id] = TELC.state.dayBlocksDone[d.id] || {};
+        var nx = !TELC.state.dayBlocksDone[d.id][bid]; TELC.state.dayBlocksDone[d.id][bid] = nx;
+        var ov = getBlockOv(d.id, bid, true), sch = buildSchedule(d), blk = (sch.allBlocks || sch.blocks).filter(function (x) { return x.id === bid; })[0];
+        if (nx && blk) { ov.frozenStartMin = blk.startMin; ov.frozenDur = blk.dur; ov.completedAtMin = getSnapNowMin(); } else { delete ov.frozenStartMin; delete ov.frozenDur; delete ov.completedAtMin; }
+        if (bid === 'faith_eve_devo') { TELC.state.dayHabits[d.id] = TELC.state.dayHabits[d.id] || {}; TELC.state.dayHabits[d.id].sleep = nx; }
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'v221-faith-fam-ai': function () {
+        var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay();
+        TELC.state.faithFamilyDevo = TELC.state.faithFamilyDevo || {};
+        var rec = TELC.state.faithFamilyDevo[d.id] = TELC.state.faithFamilyDevo[d.id] || { notes:'', prayer:'', aiPrompt:'' };
+        var fb = 'Ask your 12yo & 8yo on ' + d.scripture + ': "Where do we see God's faithfulness in this passage, and what is one way we can encourage Mom tomorrow?" Close by praying together over your wife and 5m baby.';
+        TELC.callAI({ taskId:'faith-fam-ai', maxTokens:320, system:'Warm Christian dad coach for a 20:00 family devotional with wife and 3 sons (12y, 8y, 5m). Give 1 engaging question for the 12yo & 8yo + 1 short family prayer focus (<75 words) on today's ESV passage.', prompt:'Passage: '+d.scripture+' ('+d.devoTheme+').' }, function (txt) {
+          rec.aiPrompt = (txt && txt.trim()) ? txt.trim() : fb; TELC.saveState(true); TELC.renderMain();
+        });
+      },
+      'v221-wall-push': function (el) {
+        var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay(), srcK = el.getAttribute('data-src');
+        var isFam = (srcK === 'fam');
+        var txt = isFam ? (((TELC.state.faithFamilyDevo||{})[d.id]||{}).prayer||'') : (((TELC.state.faithEveningDevo||{})[d.id]||{}).gratitude||'');
+        txt = String(txt).trim();
+        if (!txt) { TELC.showToast('Write Note First', isFam ? 'Write a family prayer request first.' : 'Write an evening gratitude note first.', false); return; }
+        TELC.state.faithWallEntries = TELC.state.faithWallEntries || [];
+        TELC.state.faithWallEntries.unshift({ id:'fw_'+Date.now()+'_'+Math.floor(Math.random()*999), dateId:d.id, kind:isFam?'prayer':'gratitude', tag:isFam?'3 Boys (12y, 8y, 5m)':'Praise & Mercy', title:isFam?'20:00 Family Devotional Prayer':'Evening Devotional Gratitude', body:txt, answered:false, answeredDate:'', answerNote:'', updatedAt:Date.now(), deleted:false });
+        TELC.saveState(true); TELC.renderMain();
+        TELC.showToast(isFam ? '🙏 Sent to Prayer Wall' : '🌿 Sent to Gratitude Wall', 'Saved to your 365-day Faith Wall below.', false);
+      },
       'ex-mode': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), c = dayCfg(d), lg = exLog(d, c); c.exerciseMode = lg.mode = el.getAttribute('data-mode'); c.exerciseMin = lg.min = Number(el.getAttribute('data-min'))||45; TELC.saveState(); TELC.renderMain(); },
       'ex-sleep': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()); exLog(d, dayCfg(d)).sleep = Number(el.getAttribute('data-v'))||4; delete TELC.state.exerciseAdvice[d.id]; TELC.saveState(); TELC.renderMain(); },
       'ex-rep': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), lg = exLog(d, dayCfg(d)), f = el.getAttribute('data-f'); lg[f] = Math.max(0, (Number(lg[f])||0) + Number(el.getAttribute('data-d'))); TELC.saveState(); TELC.renderMain(); },
@@ -1537,10 +1576,10 @@
         c[k] = (t.type==='range'||t.type==='number') ? Number(t.value) : t.value;
         c.id = 'custom';
         var ovMap = getDayOvMap(d.id, false);
-        if (k === 'breakfastTime' && ovMap.breakfast) delete ovMap.breakfast.startMin;
-        if (k === 'lunchTime' && ovMap.lunch) delete ovMap.lunch.startMin;
-        if (k === 'dinnerTime' && ovMap.dinner) delete ovMap.dinner.startMin;
-        if (k === 'studyMin') ['study_out1','study_rep','study_out2','study_inp'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
+        if (k === 'breakfastTime' && ovMap.breakfast) { delete ovMap.breakfast.startMin; delete ovMap.breakfast.customAnchorMin; }
+        if (k === 'lunchTime' && ovMap.lunch) { delete ovMap.lunch.startMin; delete ovMap.lunch.customAnchorMin; }
+        if (k === 'dinnerTime' && ovMap.dinner) { delete ovMap.dinner.startMin; delete ovMap.dinner.customAnchorMin; }
+        if (k === 'studyMin') ['study_out1','study_rep','study_teach','study_out2','study_drill','study_inp','study_vocab'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
         if (k === 'familyMin') ['fam_aft','fam_eve'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
         if (k === 'exerciseMin' && ovMap.exercise) delete ovMap.exercise.dur;
         if (k === 'napMin' && ovMap.nap) delete ovMap.nap.dur;
@@ -1587,6 +1626,8 @@
       else if (t.hasAttribute('data-rd-id')) { redrill.answers[t.getAttribute('data-rd-id')] = t.value; }
       else if (t.hasAttribute('data-mock')) { var m = t.getAttribute('data-mock'); st.mockScores[m] = st.mockScores[m]||{}; st.mockScores[m][t.getAttribute('data-mf')] = t.value; TELC.saveState(); }
       else if (t.hasAttribute('data-fjrn')) { var fk = t.getAttribute('data-fjrn'); st.faithJournal[d.id] = st.faithJournal[d.id]||{obs:'',app:'',prayer:''}; st.faithJournal[d.id][fk] = t.value; TELC.saveState(); }
+      else if (t.hasAttribute('data-ffam')) { st.faithFamilyDevo = st.faithFamilyDevo||{}; st.faithFamilyDevo[d.id] = st.faithFamilyDevo[d.id]||{notes:'',prayer:'',aiPrompt:''}; st.faithFamilyDevo[d.id][t.getAttribute('data-ffam')] = t.value; TELC.saveState(); }
+      else if (t.hasAttribute('data-feve')) { st.faithEveningDevo = st.faithEveningDevo||{}; st.faithEveningDevo[d.id] = st.faithEveningDevo[d.id]||{gratitude:'',surrender:'',prayer:''}; st.faithEveningDevo[d.id][t.getAttribute('data-feve')] = t.value; TELC.saveState(); }
       else if (t.id === 'faith-q-in') { st.faithQuestionDraft = t.value; TELC.saveState(); }
       else if (t.hasAttribute('data-ex-in')) { var ef = t.getAttribute('data-ex-in'), lg = exLog(d, dayCfg(d)); lg[ef] = ef==='notes' ? t.value : Math.max(0, Number(t.value)||0); TELC.saveState(); }
       else if (t.hasAttribute('data-fpnote')) { st.familyPersonNotes[d.id] = st.familyPersonNotes[d.id]||{}; st.familyPersonNotes[d.id][t.getAttribute('data-fpnote')] = t.value; TELC.saveState(); }

@@ -198,7 +198,25 @@
     }
 
     function checkScheduleAlerts() {
+      /* __V221_DECONFLICT__ */
       if (document.visibilityState === 'hidden') return;
+      if (TELC.DaySolver) {
+        if (!TELC.state.chimeEnabled || (!TELC.state.alertOnStart && !TELC.state.alertOnEnd)) return;
+        var d0 = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null, tId = getTodayId();
+        if (!d0 || d0.id !== tId) return;
+        var solved = TELC.DaySolver.getLastSolved(tId) || TELC.DaySolver.solve(d0), nowExact = getNowMinExact();
+        (solved.activeBlocks || []).forEach(function (b) {
+          if (TELC.state.alertOnStart && nowExact >= b.startMin && nowExact < b.startMin + 1.5) {
+            var sk0 = tId + ':' + b.id + ':start:' + b.startMin;
+            if (!notifState.firedKeys[sk0]) { notifState.firedKeys[sk0] = true; TELC.showToast('Block Starting: ' + b.title, 'Scheduled at ' + b.startHm + '.', true); }
+          }
+          if (TELC.state.alertOnEnd && nowExact >= b.endMin && nowExact < b.endMin + 1.5) {
+            var ek0 = tId + ':' + b.id + ':end:' + b.endMin;
+            if (!notifState.firedKeys[ek0]) { notifState.firedKeys[ek0] = true; TELC.showToast('Block Complete: ' + b.title, 'Finished at ' + b.endHm + '. Time for transition or rest.', true); }
+          }
+        });
+        return;
+      }
       if (TELC.state.activeTab !== 'command') return;
       if (!TELC.state.chimeEnabled) return;
       if (!TELC.state.alertOnStart && !TELC.state.alertOnEnd) return;
@@ -383,6 +401,16 @@
         var title = (ti && ti.value.trim()) || notifState.breakDraft.title || 'Break';
         var dur = Math.max(5, Math.min(120, Number(di && di.value) || 10));
         var anchor = (ai && ai.value) ? ai.value : '';
+        if (TELC.DaySolver) {
+          var item = TELC.DaySolver.addBonusBlock(dayObj.id, { kind: 'break', title: '☕ ' + title, sub: 'Custom scheduled break', dur: dur });
+          if (anchor && item) {
+            var ap = anchor.split(':'), ov0 = TELC.DaySolver.getOv(dayObj.id, item.id, true);
+            ov0.hardPin = true; ov0.pinStartMin = (parseInt(ap[0], 10) || 0) * 60 + (parseInt(ap[1], 10) || 0);
+          }
+          notifState.breakComposerOpen = false;
+          TELC.saveState(true); TELC.showToast('Break Added', title + ' (' + dur + 'm) added to ' + dayObj.label + '.', false);
+          TELC.renderMain(); return;
+        }
         var brkId = 'brk_' + Date.now() + '_' + Math.floor(Math.random() * 999);
         var list = getDayBreaks(dayObj.id, true);
         list.push({ id: brkId, title: title, detail: 'Custom scheduled break (protected in Catch Back)', dur: dur, col: notifState.breakDraft.col || 'sky', anchor: anchor, pinned: Boolean(anchor) });
@@ -401,6 +429,7 @@
         var dayObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
         if (!dayObj) return;
         var bid = el.getAttribute('data-bid');
+        if (TELC.DaySolver) { TELC.DaySolver.removeBonusBlock(dayObj.id, bid); TELC.showToast('Break Removed', 'Break removed from ' + dayObj.label + '.', false); TELC.renderMain(); return; }
         var list = getDayBreaks(dayObj.id, false);
         TELC.state.dayCustomBreaks[dayObj.id] = list.filter(function (x) { return x.id !== bid; });
         if (TELC.state.dayBlockOverrides && TELC.state.dayBlockOverrides[dayObj.id]) {

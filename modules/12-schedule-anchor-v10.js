@@ -157,7 +157,8 @@
     }
 
     function decorateCommandSchedule() {
-      if (TELC.state.activeTab !== 'command') return;
+      /* __V221_DECONFLICT__ */
+      if (TELC.DaySolver || TELC.state.activeTab !== 'command') return;
       var d = curDayObj();
       var cards = getVisibleCards();
       if (!cards.length) return;
@@ -263,7 +264,7 @@
 
     /* Allow tapping card body (excluding controls) to select it */
     document.addEventListener('click', function (ev) {
-      if (TELC.state.activeTab !== 'command') return;
+      if (TELC.DaySolver || TELC.state.activeTab !== 'command') return;
       var card = ev.target && ev.target.closest ? ev.target.closest('#app-main .sched-card[data-bid]') : null;
       if (!card || card.classList.contains('is-skipped')) return;
       if (ev.target.closest('button, input, select, textarea, label, [data-no-drag]')) return;

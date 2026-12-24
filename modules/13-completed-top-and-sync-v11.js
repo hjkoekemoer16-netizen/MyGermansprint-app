@@ -35,7 +35,8 @@
 
     /* 1. Completed-at-Top Ordering + Early Completion Audit Badge */
     function applyDoneAtTopLayout() {
-      if (TELC.state.activeTab !== 'command') return;
+      /* __V221_DECONFLICT__ */
+      if (TELC.DaySolver || TELC.state.activeTab !== 'command') return;
       var d = curDayObj();
       var listSec = document.querySelectorAll('#app-main section.space-y-2');
       var cardsSec = listSec.length ? listSec[listSec.length - 1] : null;
@@ -89,6 +90,7 @@
 
     /* Record completedAtMin when a block is checked off */
     document.addEventListener('click', function (ev) {
+      if (TELC.DaySolver) return;
       var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act="toggle-block"]') : null;
       if (!btn) return;
       var d = curDayObj();
@@ -162,6 +164,36 @@
             Object.keys(lm).forEach(function (id) { if (lm[id]) m[id] = true; });
             merged[k] = m;
           });
+          ['holidayStudyOverride', 'dayFlowCursor', 'dayCardOrder', 'dayCatchCompress'].forEach(function (k) {
+            merged[k] = Object.assign({}, (remote && remote[k]) || {}, (local && local[k]) || {});
+          });
+          ['faithFamilyDevo', 'faithEveningDevo'].forEach(function (k) {
+            var outD = {}, daysD = Object.assign({}, (remote && remote[k]) || {}, (local && local[k]) || {});
+            Object.keys(daysD).forEach(function (dId) {
+              var rO = (remote && remote[k] && remote[k][dId]) || {}, lO = (local && local[k] && local[k][dId]) || {}, mO = Object.assign({}, rO, lO);
+              Object.keys(rO).forEach(function (f) { if (!mO[f] && rO[f]) mO[f] = rO[f]; });
+              outD[dId] = mO;
+            });
+            merged[k] = outD;
+          });
+          var outBon = {}, bonDays = Object.assign({}, (remote && remote.dayBonusBlocks) || {}, (local && local.dayBonusBlocks) || {});
+          Object.keys(bonDays).forEach(function (dId) {
+            var byId = {};
+            [].concat((remote && remote.dayBonusBlocks && remote.dayBonusBlocks[dId]) || [], (local && local.dayBonusBlocks && local.dayBonusBlocks[dId]) || []).forEach(function (b) {
+              if (b && b.id) byId[b.id] = Object.assign({}, byId[b.id] || {}, b);
+            });
+            outBon[dId] = Object.keys(byId).map(function (id) { return byId[id]; });
+          });
+          merged.dayBonusBlocks = outBon;
+          var wallMap = {};
+          [].concat((remote && remote.faithWallEntries) || [], (local && local.faithWallEntries) || []).forEach(function (e) {
+            if (!e || !e.id) return;
+            var prev = wallMap[e.id];
+            if (!prev || (Number(e.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) wallMap[e.id] = Object.assign({}, prev || {}, e);
+          });
+          var wallArr = Object.keys(wallMap).map(function (id) { return wallMap[id]; });
+          wallArr.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+          if (wallArr.length) merged.faithWallEntries = wallArr;
           return merged;
         };
       }
@@ -199,7 +231,7 @@
               for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
               var remoteState = JSON.parse(new TextDecoder().decode(bytes));
               savePreMergeBackup(JSON.parse(JSON.stringify(TELC.state || {})));
-              var merged = sync.sync.smartMergeStates(TELC.state, remoteState);
+              var merged = sync.smartMergeStates(TELC.state, remoteState);
               TELC.hydrateState(merged);
               TELC.saveState(true, true);
               c.lastSha = gData.sha || c.lastSha;

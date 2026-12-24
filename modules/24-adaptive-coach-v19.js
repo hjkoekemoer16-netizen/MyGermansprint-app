@@ -154,6 +154,9 @@
 
     var old = document.getElementById('v19-coach-banner');
     if (old && old.parentNode) old.parentNode.removeChild(old);
+    var curSolved = (TELC.DaySolver && TELC.getCurrentDayObj) ? TELC.DaySolver.solve(TELC.getCurrentDayObj()) : null;
+    if (curSolved && curSolved.meta.coachQuiet) return;
+    var cutoffHm = (curSolved && curSolved.meta.studyCutoffHm) || '18:15';
 
     var sugs = buildSuggestions();
     if (!sugs.length) return;
@@ -303,6 +306,15 @@
   var DAY_CUTOFF_MIN = 22 * 60; // 22:00 cutoff
 
   function estimateRemainingFreeMin(dayId, isToday) {
+    /* __V221_COACH_CAL__ */
+    if (TELC.DaySolver) {
+      var days = (TELC._coreRef && TELC._coreRef.days) || [];
+      var dObj = days.filter(function (x) { return x.id === dayId; })[0] || (isToday && TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null);
+      if (dObj) {
+        var solved = TELC.DaySolver.solve(dObj);
+        return solved.meta.coachQuiet ? 0 : solved.meta.preDinnerFreeMin;
+      }
+    }
     var nowMin = 9 * 60;
     if (isToday) {
       var n = new Date();
@@ -344,6 +356,13 @@
   }
 
   function addBlockToSpecificDay(targetDayId, opts) {
+    if (TELC.DaySolver) {
+      TELC.DaySolver.addBonusBlock(targetDayId, {
+        kind: opts.kind || 'drill', title: opts.title, sub: opts.sub,
+        dur: Math.max(5, Number(opts.dur) || 35), targetTab: opts.targetTab || 'teachermode', targetUnitId: opts.targetUnitId || ''
+      });
+      return;
+    }
     TELC.state.v19ExtraBlocks = TELC.state.v19ExtraBlocks || {};
     if (!Array.isArray(TELC.state.v19ExtraBlocks[targetDayId])) {
       TELC.state.v19ExtraBlocks[targetDayId] = [];
@@ -392,10 +411,10 @@
     var targetDayLabel = fitsToday ? 'Today' : (altDay ? altDay.label : 'Today');
 
     var msg = fitsToday
-      ? ('You have ~' + todayFree + 'm open before 22:00. Add a ' + neededMin + 'm ' + top.target.subName + ' drill (' + top.cat + ') today?')
+      ? ('You have ~' + todayFree + 'm open before Dinner (' + cutoffHm + '). Slot an unpinned ' + neededMin + 'm ' + top.target.subName + ' drill (' + top.cat + ') before Dinner?')
       : (altDay
-          ? ('Today looks tight (~' + todayFree + 'm left before 22:00). Schedule a ' + neededMin + 'm ' + top.target.subName + ' drill on ' + altDay.label + ' (~' + altDay.freeMin + 'm open)?')
-          : ('Only ~' + todayFree + 'm left before 22:00. Squeeze in a ' + neededMin + 'm ' + top.target.subName + ' drill today?'));
+          ? ('Pre-Dinner budget is full (~' + todayFree + 'm left before ' + cutoffHm + '). Swap today\'s drill focus in-place (0m added) or queue on ' + altDay.label + '?')
+          : ('Pre-Dinner window is full (~' + todayFree + 'm left before ' + cutoffHm + '). Swap today\'s drill focus in-place without touching your Evening Sanctuary?'));
 
     var btnLbl = fitsToday
       ? ('✅ Accept: Add Today (' + neededMin + 'm)')
@@ -416,7 +435,8 @@
           '<p class="text-[11px] text-slate-700 font-medium">' + esc(msg) + '</p>' +
         '</div>' +
         '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
-          '<button type="button" data-act="v21-coach-accept" data-sid="' + esc(sid) + '" data-tday="' + esc(targetDayId) + '" data-tlabel="' + esc(targetDayLabel) + '" data-cat="' + esc(top.cat) + '" data-dur="' + neededMin + '" data-sub="' + esc(top.target.sub) + '" data-subname="' + esc(top.target.subName) + '" data-uid="' + esc(top.target.unitId) + '" class="bp !py-1 !px-2.5 !text-[11px]">' + esc(btnLbl) + '</button>' +
+          (!fitsToday ? '<button type="button" data-act="v221-coach-swap" data-sid="' + esc(sid) + '" data-sub="' + esc(top.target.sub) + '" data-uid="' + esc(top.target.unitId) + '" data-cat="' + esc(top.cat) + '" class="ba !py-1 !px-2.5 !text-[11px]">🔄 Swap Focus In-Place (0m)</button>' : '') +
+          (fitsToday || altDay ? '<button type="button" data-act="v21-coach-accept" data-sid="' + esc(sid) + '" data-tday="' + esc(targetDayId) + '" data-tlabel="' + esc(targetDayLabel) + '" data-cat="' + esc(top.cat) + '" data-dur="' + neededMin + '" data-sub="' + esc(top.target.sub) + '" data-subname="' + esc(top.target.subName) + '" data-uid="' + esc(top.target.unitId) + '" class="bp !py-1 !px-2.5 !text-[11px]">' + esc(btnLbl) + '</button>' : '') +
           '<button type="button" data-act="v19-coach-decline" data-sid="' + esc(sid) + '" class="bg !py-1 !px-2 !text-[11px]">✕ Decline</button>' +
         '</div>' +
       '</div>';
@@ -430,6 +450,14 @@
   }
 
   TELC.registerActions({
+    'v221-coach-swap': function (el) {
+      var sid = el.getAttribute('data-sid'), sub = el.getAttribute('data-sub') || 'corrections', uid = el.getAttribute('data-uid') || 'b1_u1', cat = el.getAttribute('data-cat') || 'Repair';
+      TELC.state.v19DismissedSug[sid] = true;
+      TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = sub;
+      if (uid && sub === 'teachermode') { TELC.state.tmActiveUnitId = uid; TELC.state.tmActiveView = 'lesson'; }
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('🔄 Swapped Pre-Dinner Focus', 'Focused on ' + cat + ' inside your existing budget — Evening Sanctuary untouched.', false);
+    },
     'v21-coach-accept': function (el) {
       var sid = el.getAttribute('data-sid');
       var tday = el.getAttribute('data-tday') || getDayId();
@@ -524,10 +552,10 @@
       };
       if (cur && !cur.isLifeOnly && cur.id) {
         var cfg = TELC.getDayConfig ? TELC.getDayConfig(cur) : null;
-        if (cfg && !cur.isHoliday) {
+        if (cfg && (!cur.isHoliday || (st.holidayStudyOverride && st.holidayStudyOverride[cur.id]))) {
           cfg.studyMin = Math.max(60, Math.min(360, Number(plan.recommendedStudyMin) || prof.mode.studyMin));
           var ov = st.dayBlockOverrides && st.dayBlockOverrides[cur.id];
-          if (ov) ['study_out1','study_rep','study_out2','study_inp'].forEach(function (k) { if (ov[k]) delete ov[k].dur; });
+          if (ov) ['study_out1','study_rep','study_teach','study_out2','study_drill','study_inp','study_vocab'].forEach(function (k) { if (ov[k]) delete ov[k].dur; });
         }
         ((st.v19ExtraBlocks && st.v19ExtraBlocks[cur.id]) || []).forEach(function (b) {
           if (!b || b.done) return;
