@@ -726,9 +726,9 @@
                 (b.isFinalCard ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">🙏 Final Day Anchor</span>' : '') +
                 (dn ? '<span class="tg bg-emerald-100 text-emerald-800">✓ Completed</span>' : '') +
               '</div><div class="text-sm font-bold mt-0.5 ' + (dn ? 'line-through text-slate-400' : '') + '">' + esc(b.title) + '</div><div class="text-xs text-slate-500">' + esc(b.detail) + '</div></div></div>' +
-            '<div class="flex flex-wrap items-center gap-1 self-end sm:self-center shrink-0">' +
+            '<div class="flex flex-wrap items-center justify-end gap-1 self-end sm:self-center sm:max-w-[60%]">' +
               '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] ' + (editOpen ? '!bg-indigo-600 !text-white' : '') + '">✏️ Time</button>' +
-              (b.jTab && b.jTab !== 'command' ? '<button type="button" data-act="jump-dest" data-jtab="' + esc(b.jTab) + '" data-jsub="' + esc(b.jSub||'') + '" data-juid="' + esc(b.targetUnitId||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700">' + esc(b.jLbl) + '</button>' : '') +
+              /* __V221_MULTI_LINKS__ */ ((b.links && b.links.length) ? b.links : (b.jTab && b.jTab !== 'command' ? [{ tab:b.jTab, sub:b.jSub||'', lbl:b.jLbl, uid:b.targetUnitId||'' }] : [])).map(function (lk) { return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200 hover:!bg-indigo-50">' + esc(lk.lbl) + '</button>'; }).join('') +
               (!isDoneList && !b.isFinalCard ? '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="-1" class="bg !px-2 !py-1">&uarr;</button><button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="1" class="bg !px-2 !py-1">&darr;</button>' : '') +
               '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1.5 !px-2.5">▶ ' + b.dur + 'm</button>' +
               (b.isBonus ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-rose-700" title="Delete bonus card">🗑️</button>' : '') +
@@ -1254,7 +1254,30 @@
       'req-notif': function () { try { if (window.Notification) window.Notification.requestPermission().then(TELC.renderMain); } catch (e) {} },
       'study-sub': function (el) { TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderStudyStage(); },
       'jump-study': function (el) { TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderMain(); },
-      'jump-dest': function (el) { var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'), u = el.getAttribute('data-juid'); TELC.state.activeTab = t; TELC.state.lastPrimaryTab = t; if (s) TELC.state.studySubTab = s; if (u && s === 'teachermode') { TELC.state.tmActiveUnitId = u; TELC.state.tmActiveView = 'lesson'; } TELC.saveState(); TELC.renderMain(); },
+      'jump-dest': function (el) {
+        var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'), u = el.getAttribute('data-juid'), o = el.getAttribute('data-joral'), dg = el.getAttribute('data-jdiag');
+        TELC.state.activeTab = t; TELC.state.lastPrimaryTab = t;
+        if (s) TELC.state.studySubTab = s;
+        if (o && s === 'oral') { TELC.state.activeOralCat = o; TELC.state.activeOralIdx = 0; }
+        if (s === 'teachermode') {
+          if (dg === '1') { TELC.state.tmActiveView = 'diagnostic'; }
+          else if (u) { TELC.state.tmActiveUnitId = u; TELC.state.tmActiveView = 'lesson'; }
+        }
+        TELC.saveState(); TELC.renderMain();
+        if (dg === '1' && s === 'teachermode') {
+          var stg = document.getElementById('study-stage');
+          if (stg && (stg.textContent || '').trim().length < 40) { TELC.state.tmActiveView = 'overview'; TELC.renderStudyStage(); stg = document.getElementById('study-stage'); }
+          var dBtn = stg && stg.querySelector('[data-view="diagnostic"], [data-view="diag"], [data-tab="diagnostic"], [data-act="tm-diag"], [data-act="tm-diagnostic"], [data-act="tm-open-diag"]');
+          if (!dBtn && stg) {
+            var bs = stg.querySelectorAll('button[data-act]');
+            for (var i = 0; i < bs.length; i++) {
+              var bt = (bs[i].textContent || '').trim(), ba = bs[i].getAttribute('data-act') || '';
+              if (/diagnostic/i.test(bt) && !/grade|submit|reset|clear|retake|finish/i.test(bt + ' ' + ba)) { dBtn = bs[i]; break; }
+            }
+          }
+          if (dBtn) dBtn.click();
+        }
+      },
       'open-corrections': function () { TELC.state.activeTab = 'study'; TELC.state.studySubTab = 'corrections'; TELC.saveState(); TELC.renderMain(); },
       'apply-preset': function (el) {
         var p = PRESETS[el.getAttribute('data-preset')], d = curDay();
