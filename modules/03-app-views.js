@@ -1498,8 +1498,8 @@
         var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay();
         TELC.state.faithFamilyDevo = TELC.state.faithFamilyDevo || {};
         var rec = TELC.state.faithFamilyDevo[d.id] = TELC.state.faithFamilyDevo[d.id] || { notes:'', prayer:'', aiPrompt:'' };
-        var fb = 'Ask your 12yo & 8yo on ' + d.scripture + ': "Where do we see God's faithfulness in this passage, and what is one way we can encourage Mom tomorrow?" Close by praying together over your wife and 5m baby.';
-        TELC.callAI({ taskId:'faith-fam-ai', maxTokens:320, system:'Warm Christian dad coach for a 20:00 family devotional with wife and 3 sons (12y, 8y, 5m). Give 1 engaging question for the 12yo & 8yo + 1 short family prayer focus (<75 words) on today's ESV passage.', prompt:'Passage: '+d.scripture+' ('+d.devoTheme+').' }, function (txt) {
+        var fb = 'Ask your 12yo & 8yo on ' + d.scripture + ': "Where do we see God\'s faithfulness in this passage, and what is one way we can encourage Mom tomorrow?" Close by praying together over your wife and 5m baby.';
+        TELC.callAI({ taskId:'faith-fam-ai', maxTokens:320, system:'Warm Christian dad coach for a 20:00 family devotional with wife and 3 sons (12y, 8y, 5m). Give 1 engaging question for the 12yo & 8yo + 1 short family prayer focus (<75 words) on today\'s ESV passage.', prompt:'Passage: '+d.scripture+' ('+d.devoTheme+').' }, function (txt) {
           rec.aiPrompt = (txt && txt.trim()) ? txt.trim() : fb; TELC.saveState(true); TELC.renderMain();
         });
       },
