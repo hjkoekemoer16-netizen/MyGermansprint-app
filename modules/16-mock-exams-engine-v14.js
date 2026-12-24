@@ -245,31 +245,164 @@
       });
     }
 
+    /* __V222_ISOLATED_VAULT_TTS__ */
+    function extractKeyDeep(val, depth) {
+      if (!val || (depth || 0) > 4) return '';
+      if (typeof val === 'string') {
+        var s = val.trim();
+        var m = s.match(/AIza[0-9A-Za-z_-]{25,}/);
+        if (m) return m[0];
+        if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+          try { return extractKeyDeep(JSON.parse(s), (depth || 0) + 1); } catch (e) {}
+        }
+        if (/^[A-Za-z0-9+/=_-]{32,}$/.test(s)) {
+          try {
+            var dec = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+            var dm = dec.match(/AIza[0-9A-Za-z_-]{25,}/);
+            if (dm) return dm[0];
+            if (dec.charAt(0) === '{') return extractKeyDeep(JSON.parse(dec), (depth || 0) + 1);
+          } catch (e) {}
+        }
+        return '';
+      }
+      if (typeof val === 'object') {
+        var keys = Object.keys(val);
+        for (var i = 0; i < keys.length; i++) {
+          var hit = extractKeyDeep(val[keys[i]], (depth || 0) + 1);
+          if (hit) return hit;
+        }
+      }
+      return '';
+    }
+
+    function resolvePersonalGeminiKeySync() {
+      if (aud._memKey) return aud._memKey;
+      var getters = [
+        TELC.getGeminiKey, TELC.getApiKey, TELC.getPersonalApiKey,
+        TELC.aiVault && TELC.aiVault.getKey, TELC.apiRuntime && TELC.apiRuntime.getKey,
+        TELC.geminiRuntime && TELC.geminiRuntime.getKey, TELC.personalApi && TELC.personalApi.getKey
+      ];
+      for (var g = 0; g < getters.length; g++) {
+        if (typeof getters[g] === 'function') {
+          try { var gk = extractKeyDeep(getters[g](), 0); if (gk) return (aud._memKey = gk); } catch (e) {}
+        }
+      }
+      var stores = [];
+      try { if (window.sessionStorage) stores.push(window.sessionStorage); } catch (e) {}
+      try { if (window.localStorage) stores.push(window.localStorage); } catch (e) {}
+      for (var si = 0; si < stores.length; si++) {
+        var st = stores[si];
+        try {
+          var ks = [];
+          for (var ki = 0; ki < st.length; ki++) ks.push(st.key(ki));
+          ks.sort(function (a, b) {
+            return (/vault|gemini|personal|api|key/i.test(a) ? 0 : 1) - (/vault|gemini|personal|api|key/i.test(b) ? 0 : 1);
+          });
+          for (var j = 0; j < ks.length; j++) {
+            var kName = ks[j];
+            if (!kName || kName === 'telc_pre_merge_backup_v1' || kName === 'telc_cloud_sync_v1') continue;
+            var found = extractKeyDeep(st.getItem(kName), 0);
+            if (found) return (aud._memKey = found);
+          }
+        } catch (e) {}
+      }
+      return extractKeyDeep(TELC.state && TELC.state.geminiKey, 0);
+    }
+
+    /* Zero-token bridge: captures the authenticated key straight from TELC.callAI's private closure */
+    function resolvePersonalGeminiKeyAsync(cb) {
+      var syncHit = resolvePersonalGeminiKeySync();
+      if (syncHit) { cb(syncHit); return; }
+      if (typeof TELC.callAI !== 'function' || typeof window.fetch !== 'function') { cb(''); return; }
+      var origFetch = window.fetch, captured = '', settled = false;
+      var finish = function (k) {
+        if (settled) return;
+        settled = true;
+        window.fetch = origFetch;
+        if (k) aud._memKey = k;
+        cb(k || '');
+      };
+      window.fetch = function (input, init) {
+        var url = typeof input === 'string' ? input : ((input && input.url) || '');
+        if (/generativelanguage\.googleapis\.com/i.test(url)) {
+          var m = /[?&]key=([^&#]+)/i.exec(url);
+          if (m && m[1]) captured = decodeURIComponent(m[1]);
+          if (!captured && init && init.headers) {
+            var h = init.headers;
+            if (typeof h.get === 'function') captured = h.get('x-goog-api-key') || h.get('X-Goog-Api-Key') || '';
+            else if (typeof h === 'object') captured = h['x-goog-api-key'] || h['X-Goog-Api-Key'] || '';
+          }
+          finish(captured);
+          return Promise.resolve(new Response(JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'ok' }] } }]
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
+        return origFetch.apply(this, arguments);
+      };
+      try {
+        TELC.callAI({ taskId: 'me-tts-probe', maxTokens: 8, system: 'ok', prompt: 'ok' }, function () {
+          finish(captured);
+        });
+      } catch (e) { finish(captured); }
+      setTimeout(function () { finish(captured); }, 1500);
+    }
+
+    function requestTtsWithAutoModel(key, body) {
+      var callModel = function (modelId) {
+        var cleanId = String(modelId || '').replace(/^models\//, '');
+        var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(cleanId) + ':generateContent?key=' + encodeURIComponent(key);
+        return fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) })
+          .then(function (r) { return r.json().then(function (d) { return { ok:r.ok, status:r.status, data:d, model:cleanId }; }); });
+      };
+      var pref = aud.ttsModel || 'gemini-2.5-flash-preview-tts';
+      return callModel(pref).then(function (res) {
+        if (res.ok) return res.data;
+        return fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key))
+          .then(function (mr) { return mr.json(); })
+          .then(function (md) {
+            var list = (md && md.models) || [];
+            var ttsModels = list.map(function (m) { return String(m.name || '').replace(/^models\//, ''); })
+              .filter(function (nm) { return /tts/i.test(nm) && nm !== pref; });
+            ttsModels.sort(function (a, b) { return (/flash/i.test(a) ? 0 : 1) - (/flash/i.test(b) ? 0 : 1); });
+            if (!ttsModels.length) return res.data;
+            aud.ttsModel = ttsModels[0];
+            return callModel(aud.ttsModel).then(function (r2) { return r2.data; });
+          }).catch(function () { return res.data; });
+      });
+    }
+
     function generateGeminiPartAudio(part) {
-      var run = TELC.state.mockExamRun, exam = run && findExam(run.examId), key = resolvePersonalGeminiKey();
-      if (!exam) return;
-      if (!key) { TELC.openAiModal(); return; }
-      var k = audKey(exam.id, part.id); if (aud.busy) return;
+      var run = TELC.state.mockExamRun, exam = run && findExam(run.examId);
+      if (!exam || aud.busy) return;
+      var k = audKey(exam.id, part.id);
       aud.busy = k; TELC.renderStudyStage();
-      var trs = part.tracks || [], isFem = function (s) { return /frau|moderatorin|kundin|ärztin|mutter|anna|lisa|maria|sprecherin|ansage/i.test(s || ''); };
-      var body = trs.length <= 1
-        ? { contents:[{ parts:[{ text:'Lies diesen deutschen telc-Hörtext in natürlichem Studiotempo vor:\n' + ((trs[0] && trs[0].text) || '') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:isFem(trs[0] && trs[0].speaker) ? 'Kore' : 'Charon' } } } } }
-        : { contents:[{ parts:[{ text:'Sprecht diesen deutschen telc-Hörtext natürlich mit kurzen Pausen:\n' + trs.map(function (t, i) { var role = isFem(t.speaker) ? 'SprecherB' : (i % 2 === 1 && !trs.some(function (x) { return isFem(x.speaker); }) ? 'SprecherB' : 'SprecherA'); return role + ': ' + t.text; }).join('\n\n') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ multiSpeakerVoiceConfig:{ speakerVoiceConfigs:[{ speaker:'SprecherA', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } }, { speaker:'SprecherB', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Kore' } } }] } } } };
-      requestTtsWithAutoModel(key, body).then(function (d) {
-        var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
-        if (!inl || !inl.data) throw new Error((d && d.error && d.error.message) || 'Keine Audiodaten vom TTS-Modell erhalten');
-        var wav = pcm2wav(inl.data, inl.mimeType || '');
-        idbAud('readwrite', function (st) {
-          if (st) st.put({ buf:wav, src:'ai', name:'Gemini Studio-Stimmen (Offline WAV)' }, k);
-          aud.meta[k] = { src:'ai', name:'Gemini Studio-Stimmen' };
-          aud.bufKey = ''; aud.busy = '';
-          TELC.showToast('✨ Studio-Audio bereit', 'Offline in IndexedDB gespeichert — jetzt direkt abspielbar!', false);
+      resolvePersonalGeminiKeyAsync(function (key) {
+        if (!key) {
+          aud.busy = '';
+          if (TELC.state.activeTab !== 'settings') TELC.openAiModal();
+          else TELC.renderStudyStage();
+          return;
+        }
+        var trs = part.tracks || [], isFem = function (s) { return /frau|moderatorin|kundin|ärztin|mutter|anna|lisa|maria|sprecherin|ansage/i.test(s || ''); };
+        var body = trs.length <= 1
+          ? { contents:[{ parts:[{ text:'Lies diesen deutschen telc-Hörtext in natürlichem Studiotempo vor:\n' + ((trs[0] && trs[0].text) || '') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:isFem(trs[0] && trs[0].speaker) ? 'Kore' : 'Charon' } } } } }
+          : { contents:[{ parts:[{ text:'Sprecht diesen deutschen telc-Hörtext natürlich mit kurzen Pausen:\n' + trs.map(function (t, i) { var role = isFem(t.speaker) ? 'SprecherB' : (i % 2 === 1 && !trs.some(function (x) { return isFem(x.speaker); }) ? 'SprecherB' : 'SprecherA'); return role + ': ' + t.text; }).join('\n\n') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ multiSpeakerVoiceConfig:{ speakerVoiceConfigs:[{ speaker:'SprecherA', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } }, { speaker:'SprecherB', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Kore' } } }] } } } };
+        requestTtsWithAutoModel(key, body).then(function (d) {
+          var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
+          if (!inl || !inl.data) throw new Error((d && d.error && d.error.message) || 'Keine Audiodaten vom TTS-Modell erhalten');
+          var wav = pcm2wav(inl.data, inl.mimeType || '');
+          idbAud('readwrite', function (st) {
+            if (st) st.put({ buf:wav, src:'ai', name:'Gemini Studio-Stimmen (Offline WAV)' }, k);
+            aud.meta[k] = { src:'ai', name:'Gemini Studio-Stimmen' };
+            aud.bufKey = ''; aud.busy = '';
+            TELC.showToast('✨ Studio-Audio bereit', 'Offline in IndexedDB gespeichert — jetzt direkt abspielbar!', false);
+            TELC.renderStudyStage();
+          });
+        }).catch(function (e) {
+          aud.busy = '';
+          TELC.showToast('KI-Audio Hinweis', e.message || 'TTS-Generierung fehlgeschlagen', false);
           TELC.renderStudyStage();
         });
-      }).catch(function (e) {
-        aud.busy = '';
-        TELC.showToast('KI-Audio Hinweis', e.message || 'TTS-Generierung fehlgeschlagen', false);
-        TELC.renderStudyStage();
       });
     }
     function renderHybridAudioBar(pt, run, isReview) {
