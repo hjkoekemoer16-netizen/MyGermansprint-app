@@ -193,7 +193,18 @@
     var lunchBase = hm2m(lunchHm), flowStartEst = flowCur ? flowCur.startMin : wakeMin;
     var studyCutoffMin = (isHolMode && flowStartEst < lunchBase - 30) ? lunchBase : dinnerAnchorMin;
 
-    var flowPre = pre.filter(function (b) { return !b.isDone && !b.skipped && !b.deferred && !b.hardPin && !b.isChurch; });
+    /* __V221_DONE_CURSOR_FIX__ */
+    var seqPre = pre.filter(function (b) { return !b.skipped && !b.deferred; });
+    if (isHolMode && studyCutoffMin < dinnerAnchorMin) {
+      var lPos = seqPre.findIndex(function (b) { return b.id === 'lunch'; });
+      if (lPos !== -1) {
+        seqPre.slice(lPos + 1).forEach(function (b) {
+          if (b.isStudy && !b.isDone) { b.deferred = true; b.autoDeferred = true; deferred.push(b); }
+        });
+        seqPre = seqPre.filter(function (b) { return !b.deferred; });
+      }
+    }
+    var flowPre = seqPre.filter(function (b) { return !b.isDone && !b.hardPin && !b.isChurch; });
     function placePre(list, gap) {
       var occ = fixedOcc.slice(), q = list.slice(), cur = (flowCur && !flowCur.fromBlockId) ? Math.max(wakeMin, flowCur.startMin) : wakeMin;
       q.forEach(function (b) { if (b.isMeal) { var o = ovMap[b.id]||{}; b._anc = typeof o.customAnchorMin === 'number' ? o.customAnchorMin : hm2m(b.softAnchorHm); } });
@@ -201,13 +212,20 @@
       while (q.length && guard++ < 60) {
         var b = q[0];
         if (flowCur && flowCur.fromBlockId === b.id) cur = Math.max(wakeMin, flowCur.startMin);
+        if (b.isDone || b.hardPin || b.isChurch) {
+          var nxtM = q.slice(1).filter(function (x) { return !x.isDone && !x.hardPin && x.isMeal && c.anchorMeals !== false; })[0];
+          if (!nxtM || b.startMin <= nxtM._anc + 30) cur = Math.max(cur, b.endMin + gap);
+          q.shift();
+          if (b.id === 'lunch') { var pi0 = q.findIndex(function (x) { return x.id === 'fam_post_lunch'; }); if (pi0 > 0) q.unshift(q.splice(pi0, 1)[0]); }
+          continue;
+        }
         if (b.isMeal && c.anchorMeals !== false) {
           var stM = bump(cur <= b._anc ? b._anc : cur, b.workDur, occ, 0);
           b.startMin = stM; b.endMin = stM + b.workDur; occ.push({ s:b.startMin, e:b.endMin }); cur = b.endMin + gap; q.shift();
           if (b.id === 'lunch') { var pi = q.findIndex(function (x) { return x.id === 'fam_post_lunch'; }); if (pi > 0) q.unshift(q.splice(pi, 1)[0]); }
           continue;
         }
-        var cand = bump(cur, b.workDur, occ, 0), nmIdx = q.findIndex(function (x) { return x.isMeal && c.anchorMeals !== false; });
+        var cand = bump(cur, b.workDur, occ, gap), nmIdx = q.findIndex(function (x) { return !x.isDone && !x.hardPin && x.isMeal && c.anchorMeals !== false; });
         if (nmIdx > 0) {
           var nm = q[nmIdx];
           if (cur <= nm._anc + 30 && cand + b.workDur > nm._anc + 30) { q.unshift(q.splice(nmIdx, 1)[0]); continue; }
@@ -215,17 +233,18 @@
         b.startMin = cand; b.endMin = cand + b.workDur; occ.push({ s:b.startMin, e:b.endMin }); cur = b.endMin + gap; q.shift();
       }
       var maxPre = wakeMin, maxSt = 0;
-      list.forEach(function (x) { if (x.endMin > maxPre) maxPre = x.endMin; if (x.isStudy && x.endMin > maxSt) maxSt = x.endMin; });
+      list.forEach(function (x) { if (x.isDone) return; if (x.endMin > maxPre) maxPre = x.endMin; if (x.isStudy && x.endMin > maxSt) maxSt = x.endMin; });
       return { maxPre:maxPre, maxSt:maxSt, occ:occ };
     }
-
     var effGap = baseGap, catchMode = Boolean(st.dayCatchCompress && st.dayCatchCompress[d.id]);
-    var res = placePre(flowPre, effGap);
-    if ((res.maxPre > dinnerAnchorMin || res.maxSt > studyCutoffMin) && effGap > 5) { effGap = 5; res = placePre(flowPre, effGap); }
-    if ((res.maxPre > dinnerAnchorMin || res.maxSt > studyCutoffMin) && catchMode && effGap > 0) { effGap = 0; res = placePre(flowPre, effGap); }
-
+    var res = placePre(seqPre, effGap);
+    if ((res.maxPre > dinnerAnchorMin || res.maxSt > studyCutoffMin) && effGap > 5) { effGap = 5; res = placePre(seqPre, effGap); }
+    if ((res.maxPre > dinnerAnchorMin || res.maxSt > studyCutoffMin) && catchMode && effGap > 0) { effGap = 0; res = placePre(seqPre, effGap); }
     if (res.maxPre > dinnerAnchorMin || res.maxSt > studyCutoffMin) {
-      var comp = flowPre.filter(function (b) { return b.isStudy && b.scalable; });
+      var lBlk = seqPre.filter(function (b) { return b.id === 'lunch'; })[0], preLMax = 0;
+      if (lBlk) seqPre.forEach(function (b) { if (b !== lBlk && b.endMin <= lBlk.startMin && b.endMin > preLMax) preLMax = b.endMin; });
+      var skipPreL = Boolean(lBlk && lBlk.softAnchored && preLMax + effGap < lBlk.startMin && res.maxSt > lBlk.startMin);
+      var comp = flowPre.filter(function (b) { return b.isStudy && b.scalable && (!skipPreL || b.startMin >= lBlk.endMin); });
       if (comp.length) {
         var origD = comp.map(function (b) { return b.workDur; }), flrs = comp.map(function (b) { return Math.min(b.workDur, b.floorDur || 15); });
         var curSum = origD.reduce(function (a, b) { return a + b; }, 0), minSum = flrs.reduce(function (a, b) { return a + b; }, 0);
@@ -233,7 +252,7 @@
         if (curSum > minSum && needCut > 0) {
           var alloc = allocateWithFloors(origD, flrs, Math.max(minSum, curSum - needCut));
           comp.forEach(function (b, idx) { b.workDur = alloc[idx]; });
-          res = placePre(flowPre, effGap);
+          res = placePre(seqPre, effGap);
         }
       }
       var defGuard = 0;
@@ -242,13 +261,14 @@
         if (!candList.length) break;
         var drop = candList.filter(function (b) { return b.isBonus; }).pop() || candList[candList.length - 1];
         drop.deferred = true; drop.autoDeferred = true; deferred.push(drop);
+        seqPre = seqPre.filter(function (b) { return b !== drop; });
         flowPre = flowPre.filter(function (b) { return b !== drop; });
-        res = placePre(flowPre, effGap);
+        res = placePre(seqPre, effGap);
       }
       var fa = flowPre.filter(function (b) { return b.id === 'fam_aft'; })[0];
       if (fa && res.maxPre > dinnerAnchorMin && fa.workDur > 20) {
         fa.workDur = Math.max(20, fa.workDur - (res.maxPre - dinnerAnchorMin));
-        res = placePre(flowPre, effGap);
+        res = placePre(seqPre, effGap);
       }
     }
     flowPre.forEach(function (b) { b.dur = b.workDur; });
@@ -257,9 +277,9 @@
     var eveOcc = res.occ.slice(), eveCur = Math.max(dinnerAnchorMin, res.maxPre > dinnerAnchorMin ? res.maxPre : dinnerAnchorMin);
     var famDevoAnchor = typeof (ovMap.faith_fam_devo||{}).customAnchorMin === 'number' ? ovMap.faith_fam_devo.customAnchorMin : hm2m(c.famDevoTime||'20:00');
     eve.forEach(function (b) {
-      if (b.isDone || b.skipped || b.deferred) return;
+      if (b.skipped || b.deferred) return;
       if (flowCur && flowCur.fromBlockId === b.id) eveCur = Math.max(eveCur, flowCur.startMin);
-      if (b.hardPin) { eveCur = Math.max(eveCur, b.endMin + 5); return; }
+      if (b.isDone || b.hardPin) { eveCur = Math.max(eveCur, b.endMin + 5); return; }
       if (b.id === 'dinner') { b.startMin = bump(eveCur <= dinnerAnchorMin ? dinnerAnchorMin : eveCur, b.dur, eveOcc, 0); b.endMin = b.startMin + b.dur; eveCur = b.endMin + 5; }
       else if (b.id === 'fam_eve_play') {
         var avail = famDevoAnchor - eveCur - 5;
