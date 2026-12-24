@@ -214,6 +214,213 @@
     document.addEventListener('dragover', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('[data-me-aud-drop]')) ev.preventDefault(); });
     document.addEventListener('drop', function (ev) { var z = ev.target && ev.target.closest ? ev.target.closest('[data-me-aud-drop]') : null; if (z && ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) { ev.preventDefault(); saveUploadedAudioFile(z.getAttribute('data-me-aud-drop'), ev.dataTransfer.files[0]); } });
 
+    /* __V222_RESTORED_EXAM_CORE__ */
+    function startBlockClock(run, block) {
+      if (!block) return;
+      if (block.kind === 'oral' && Number(block.prepMinutes) > 0) {
+        run.oralPhase = 'prep';
+        run.remSec = Math.round(Number(block.prepMinutes) * 60);
+        run.totalSec = run.remSec;
+      } else {
+        run.oralPhase = 'exam';
+        run.remSec = Math.round((Number(block.minutes) || 20) * 60);
+        run.totalSec = run.remSec;
+      }
+    }
+
+    function countBlockMissing(block, run) {
+      var miss = 0;
+      if (!block || !run) return 0;
+      if (block.kind === 'objective' || block.kind === 'listening') {
+        (block.parts || []).forEach(function (pt) {
+          (pt.items || []).forEach(function (it) {
+            if (!String((run.answers || {})[it.id] || '').trim()) miss++;
+          });
+        });
+      } else if (block.kind === 'writing') {
+        (block.formFields || []).forEach(function (f) {
+          if (!String((run.formAnswers || {})[f.id] || '').trim()) miss++;
+        });
+        if (!String(run.writeText || '').trim()) miss++;
+      } else if (block.kind === 'oral') {
+        if (run.languaEval && typeof run.languaEval.total === 'number') return 0;
+        (block.parts || []).forEach(function (pt) {
+          if (!String((run.oralTexts || {})[pt.id] || '').trim()) miss++;
+        });
+      }
+      return miss;
+    }
+
+    function buildDeterministicReport(exam, run) {
+      var secScores = {}, writtenPts = 0, oralPts = 0, corrs = [];
+      (exam.blocks || []).forEach(function (blk) {
+        if (run.scope !== 'full' && blk.id !== run.scope) return;
+        var earned = 0;
+        if (blk.kind === 'objective' || blk.kind === 'listening') {
+          (blk.parts || []).forEach(function (pt) {
+            var optMap = {};
+            (pt.options || []).forEach(function (o) { optMap[o[0]] = o[1]; });
+            (pt.items || []).forEach(function (it) {
+              var u = String((run.answers || {})[it.id] || '').trim();
+              var ok = (pt.type === 'fill' && Array.isArray(it.accepted))
+                ? it.accepted.some(function (a) { return normAns(u) === normAns(a); })
+                : (normAns(u) === normAns(it.ans));
+              if (ok) earned += Number(pt.ptsEach) || 0;
+              else {
+                var ansDisp = optMap[it.ans] ? (it.ans + ' (' + optMap[it.ans] + ')') : it.ans;
+                corrs.push({
+                  category: it.cat || 'Grammar',
+                  original: '#' + it.num + ': ' + (u || '(leer)'),
+                  correctedTagged: '#' + it.num + ': {y:' + ansDisp + '}',
+                  correctedPlain: '#' + it.num + ': ' + ansDisp,
+                  quizPrompt: '[' + pt.title + ' #' + it.num + '] ' + (it.context || it.prompt),
+                  quizAnswer: String(it.ans),
+                  explanation: it.why || 'Prüfungsschlüssel beachten.'
+                });
+              }
+            });
+          });
+          writtenPts += earned;
+        } else if (blk.kind === 'writing') {
+          var formPts = 0;
+          (blk.formFields || []).forEach(function (f) {
+            var fv = String((run.formAnswers || {})[f.id] || '').trim();
+            var fOk = Array.isArray(f.accepted) ? f.accepted.some(function (a) { return normAns(fv) === normAns(a); }) : Boolean(fv);
+            if (fOk) formPts += Number(f.pts) || 1;
+            else corrs.push({ category:'Vocabulary', original:f.label + ': ' + (fv || '(leer)'), correctedTagged:f.label + ': {y:' + ((f.accepted && f.accepted[0]) || 'vollständig ausfüllen') + '}', correctedPlain:(f.accepted && f.accepted[0]) || '', quizPrompt:'Formularfeld ' + f.label + ' (' + (f.cue || '') + ')', quizAnswer:(f.accepted && f.accepted[0]) || '', explanation:'Formularangabe laut Aufgabenstellung prüfen.' });
+          });
+          var task = (blk.tasks || [])[run.writeTaskIdx || 0] || { minWords:80, leitpunkte:[], register:'Sie' };
+          var txt = String(run.writeText || '').trim(), wc = txt ? txt.split(/\s+/).length : 0;
+          var remMax = Math.max(0, (Number(blk.maxPts) || 45) - ((blk.formFields || []).length));
+          if (!txt) earned = formPts;
+          else {
+            var ratio = Math.min(1, wc / Math.max(25, Number(task.minWords) || 80));
+            var hasConn = /\b(weil|obwohl|deshalb|damit|falls|sodass|trotzdem|jedoch)\b/i.test(txt);
+            var regBad = task.register === 'Sie' && /\b(dein|deine|dir|dich|du)\b/i.test(txt);
+            var rawW = remMax * (0.58 * ratio + 0.24 + (hasConn ? 0.14 : 0) - (regBad ? 0.16 : 0));
+            earned = formPts + Math.round(Math.max(0, Math.min(remMax, rawW)) * 2) / 2;
+            if (regBad) corrs.push({ category:'Grammar', original:'du/dein im formellen Schreiben', correctedTagged:'Höfliche {y:Sie/Ihr}-Anrede verwenden', correctedPlain:'Sie/Ihr verwenden', quizPrompt:'Formelle Anrede im Brief an Unbekannte: ___ (du / Sie)', quizAnswer:'Sie', explanation:'Formelle/halbformelle Prüfungsbriefe verlangen konsequente Sie-Form.' });
+          }
+          writtenPts += earned;
+        } else if (blk.kind === 'oral') {
+          if (run.languaEval && typeof run.languaEval.total === 'number') {
+            earned = run.languaEval.total;
+          } else {
+            (blk.parts || []).forEach(function (pt) {
+              var sp = String((run.oralTexts || {})[pt.id] || '').trim(), swc = sp ? sp.split(/\s+/).length : 0;
+              if (swc > 0) {
+                var sRatio = Math.min(1, swc / 28);
+                var sConn = /\b(meiner meinung|einerseits|andererseits|vorschlag|halten sie|weil|obwohl|könnten wir)\b/i.test(sp);
+                earned += Math.round(Math.min(pt.maxPts, pt.maxPts * (0.62 * sRatio + 0.22 + (sConn ? 0.14 : 0))) * 2) / 2;
+              }
+            });
+          }
+          oralPts += earned;
+        }
+        secScores[blk.id] = { title:blk.title, earned:Math.round(earned * 10) / 10, max:blk.maxPts, kind:blk.kind };
+      });
+
+      var totalEarned = Math.round((writtenPts + oralPts) * 10) / 10;
+      var wNeed = Math.round((exam.writtenMax || 225) * 0.6 * 10) / 10, oNeed = Math.round((exam.oralMax || 75) * 0.6 * 10) / 10;
+      var passed = false, gradeBand = 'Nicht bestanden';
+      if (exam.level === 'A2·B1') {
+        var pctScaled = (totalEarned / (exam.totalPts || 240)) * 100;
+        passed = pctScaled >= 45;
+        gradeBand = pctScaled >= 65 ? 'Zertifikat B1 erreicht' : pctScaled >= 45 ? 'Zertifikat A2 erreicht' : 'Unter A2 (Nicht bestanden)';
+      } else if (exam.dualHurdle) {
+        var wOk = writtenPts >= wNeed, oOk = oralPts >= oNeed;
+        passed = (run.scope === 'full') ? (wOk && oOk) : (totalEarned >= (secScores[run.scope] ? secScores[run.scope].max * 0.6 : 0));
+        if (passed) {
+          var p300 = (totalEarned / (exam.totalPts || 300)) * 300;
+          gradeBand = p300 >= 270 ? 'Sehr gut (1)' : p300 >= 240 ? 'Gut (2)' : p300 >= 210 ? 'Befriedigend (3)' : 'Ausreichend (4)';
+        } else if (run.scope === 'full') {
+          gradeBand = (!wOk && !oOk) ? 'Nicht bestanden (Schriftlich & Mündlich < 60%)' : !wOk ? 'Nicht bestanden (Schriftliche 60%-Hürde verfehlt)' : 'Nicht bestanden (Mündliche 60%-Hürde verfehlt)';
+        }
+      } else {
+        var effMax = run.scope === 'full' ? (exam.totalPts || 60) : ((secScores[run.scope] && secScores[run.scope].max) || 60);
+        passed = totalEarned >= effMax * 0.6;
+        gradeBand = passed ? 'Bestanden (≥ 60%)' : 'Nicht bestanden (< 60%)';
+      }
+
+      return {
+        examId:exam.id, level:exam.level, examTitle:exam.title, scope:run.scope,
+        date:new Date().toLocaleDateString('de-DE'),
+        writtenPts:Math.round(writtenPts * 10) / 10, writtenMax:exam.writtenMax, writtenNeed:wNeed,
+        oralPts:Math.round(oralPts * 10) / 10, oralMax:exam.oralMax, oralNeed:oNeed,
+        totalPts:totalEarned, totalMax:run.scope === 'full' ? exam.totalPts : ((secScores[run.scope] && secScores[run.scope].max) || exam.totalPts),
+        passed:passed, gradeBand:gradeBand, aiGraded:false,
+        examinerNote:'Deterministische Auswertung der Lösungsbögen + Regelprüfung. Verbinden Sie Ihren Gemini-Key für die strenge Zwei-Prüfer-Rubrik.',
+        sections:secScores, corrections:corrs
+      };
+    }
+
+    function finalizeExam() {
+      stopAudioAndMic();
+      var run = TELC.state.mockExamRun; if (!run || run.finished) return;
+      var exam = findExam(run.examId); if (!exam) return;
+      run.finished = true; confirmSubmitArmed = false;
+      var detReport = buildDeterministicReport(exam, run);
+      var completeFinalize = function (finalReport) {
+        var logged = TELC.logCorrections('Mock Exam: ' + exam.title, finalReport.corrections || []);
+        finalReport.loggedCount = logged.length;
+        delete finalReport.corrections; delete finalReport.extraHtml;
+        run.report = finalReport;
+        TELC.state.mockExamHistory = TELC.state.mockExamHistory || [];
+        TELC.state.mockExamHistory.unshift(finalReport);
+        if (TELC.state.mockExamHistory.length > 25) TELC.state.mockExamHistory.length = 25;
+        TELC.saveState(true);
+        TELC.showToast(finalReport.passed ? '🏆 Prüfung Bestanden!' : '📋 Ergebnisübersicht bereit', finalReport.gradeBand + ' • ' + finalReport.loggedCount + ' Fehler im Vault gespeichert.', false);
+        TELC.renderStudyStage();
+      };
+      if (typeof TELC.mockExamHooks.gradeAttempt === 'function') {
+        TELC.mockExamHooks.gradeAttempt(exam, run, detReport, completeFinalize);
+      } else {
+        completeFinalize(detReport);
+      }
+    }
+
+    function advanceOrFinishBlock(autoExpired) {
+      stopAudioAndMic(); confirmSubmitArmed = false;
+      var run = TELC.state.mockExamRun; if (!run || run.finished) return;
+      var exam = findExam(run.examId); if (!exam) return;
+      var blocks = getActiveBlocks(exam, run), cur = blocks[run.blockIdx] || blocks[0];
+      if (cur && cur.kind === 'oral' && run.oralPhase === 'prep') {
+        run.oralPhase = 'exam';
+        run.remSec = Math.round((Number(cur.minutes) || 15) * 60);
+        run.totalSec = run.remSec;
+        TELC.saveState();
+        TELC.showToast('🎙️ Mündliche Prüfung startet', 'Vorbereitungszeit beendet — Sie haben jetzt ' + (cur.minutes || 15) + ' Minuten.', false);
+        TELC.renderStudyStage();
+        return;
+      }
+      if (cur) { run.lockedBlocks = run.lockedBlocks || {}; run.lockedBlocks[cur.id] = true; }
+      if (run.blockIdx + 1 < blocks.length) {
+        run.blockIdx++;
+        startBlockClock(run, blocks[run.blockIdx]);
+        TELC.saveState();
+        TELC.showToast(autoExpired ? '⏰ Zeit abgelaufen — Nächster Teil' : '🔒 Teil abgegeben', 'Weiter mit: ' + blocks[run.blockIdx].title, false);
+        TELC.renderStudyStage();
+      } else {
+        finalizeExam();
+      }
+    }
+
+    var tickCounter = 0;
+    setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      var run = TELC.state.mockExamRun;
+      if (!run || run.finished || run.paused) return;
+      run.remSec = Math.max(0, (Number(run.remSec) || 0) - 1);
+      tickCounter++;
+      if (tickCounter % 10 === 0) TELC.saveState();
+      try {
+        var ro = document.getElementById('me-timer-readout'), bar = document.getElementById('me-timer-bar');
+        if (ro) ro.textContent = fmtClock(run.remSec);
+        if (bar && run.totalSec > 0) bar.style.width = Math.min(100, Math.round(((run.totalSec - run.remSec) / run.totalSec) * 100)) + '%';
+      } catch (e) {}
+      if (run.remSec <= 0) advanceOrFinishBlock(true);
+    }, 1000);
+
     /* __V222_LANGUA_ORAL__ */
     var oralUi = { rec:null, stream:null, chunks:[], memos:{}, recPid:'', showPrompt:false, pScope:'full', showRm:{}, impOpen:false, slot:'t1' };
     var ORAL_RM = [
