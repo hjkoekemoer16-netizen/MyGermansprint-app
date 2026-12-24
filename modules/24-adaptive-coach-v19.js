@@ -76,6 +76,8 @@
 
   /* Keep daily Teacher & Drill cards dynamically assigned to current weaknesses */
   function syncDailyAssignments(dayId) {
+    /* __V221_LATEST_WINS_SYNC__ */
+    if (TELC.DaySolver) return;
     if (!dayId || !TELC.state.v19ExtraBlocks || !Array.isArray(TELC.state.v19ExtraBlocks[dayId])) return;
     var analysis = TELC.v19AnalyzeWeaknesses();
     var top = analysis.ranked.length ? analysis.ranked[0] : null;
@@ -227,6 +229,7 @@
   if (TELC.sync && typeof TELC.sync.smartMergeStates === 'function') {
     var prevV20Merge = TELC.sync.smartMergeStates;
     TELC.sync.smartMergeStates = function (local, remote) {
+      if (TELC.sync && TELC.sync._v221TimestampMergeActive) return prevV20Merge(local, remote);
       var merged = prevV20Merge(local, remote);
 
       /* Preserve user's Exercise Lock choice */
