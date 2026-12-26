@@ -51,6 +51,7 @@
         storageMode: saved.storageMode === 'session' ? 'session' : 'local',
         autoMode: firstV223 ? true : (typeof saved.autoMode === 'boolean' ? saved.autoMode : true),
         faithAiDepth: saved.faithAiDepth === 'deep' ? 'deep' : 'fast',
+        famAutoAi: Boolean(saved.famAutoAi),
         model: saved.model || TELC.state.geminiModel || 'gemini-2.5-flash',
         customModel: firstV223 ? '' : (saved.customModel || ''),
         fastMode: typeof saved.fastMode === 'boolean' ? saved.fastMode : true,
@@ -66,7 +67,7 @@
     if (!readJsonLS(CAT_STORAGE_KEY, null)) catalog.syncedAt = 0;
 
     function persistPersonalAiConfig(cfg) {
-      writeJsonLS(CFG_STORAGE_KEY, { key: cfg.storageMode === 'local' ? (cfg.key || '') : '', storageMode: cfg.storageMode, autoMode: !!cfg.autoMode, autoRouterV223: true, faithAiDepth: cfg.faithAiDepth || 'fast', model: cfg.model || 'gemini-2.5-flash', customModel: cfg.customModel || '', fastMode: !!cfg.fastMode, availableModels: cfg.availableModels || DEFAULT_MODELS.slice() });
+      writeJsonLS(CFG_STORAGE_KEY, { key: cfg.storageMode === 'local' ? (cfg.key || '') : '', storageMode: cfg.storageMode, autoMode: !!cfg.autoMode, autoRouterV223: true, faithAiDepth: cfg.faithAiDepth || 'fast', famAutoAi: Boolean(cfg.famAutoAi), model: cfg.model || 'gemini-2.5-flash', customModel: cfg.customModel || '', fastMode: !!cfg.fastMode, availableModels: cfg.availableModels || DEFAULT_MODELS.slice() });
       try { if (window.sessionStorage) { if (cfg.storageMode === 'session' && cfg.key) window.sessionStorage.setItem(SESSION_KEY_NAME, cfg.key); else window.sessionStorage.removeItem(SESSION_KEY_NAME); } } catch (e) {}
       if (TELC.state.geminiKey) { TELC.state.geminiKey = ''; TELC.saveState(true, true); }
     }
@@ -96,7 +97,10 @@
         return { pillar: 'Faith', tier: fDeep ? (deepQ ? 'DEEP' : 'BALANCED') : (deepQ ? 'DEEP' : medQ ? 'BALANCED' : 'FAST'), label: 'ESV Bible Study Q&A' };
       }
       if (tid === 'ex-ai') return { pillar: 'Exercise', tier: pLen > 220 ? 'BALANCED' : 'FAST', label: 'Dad Workout Coach' };
-      if (tid === 'fam-ai') return { pillar: 'Family', tier: pLen > 180 ? 'BALANCED' : 'FAST', label: 'Boys & Mom-Break Idea' };
+      /* __V225_FAMILY_ROUTER_SYNC__ */
+      if (tid === 'fam-daily-plan') return { pillar: 'Family', tier: 'BALANCED', label: '4-Person Daily Plan' };
+      if (/^fam-mem-/.test(tid)) return { pillar: 'Family', tier: 'FAST', label: 'Personalised Member Activity' };
+      if (tid === 'fam-ai') return { pillar: 'Family', tier: (pLen > 280 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', label: 'Combined Family Activity' };
       if (/^(me-gen-exam|me-ai-examiner|tm-diag-ai|tm-vault-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'DEEP', label: tid };
       if (/^(brief|oral|me-langua-eval)$/.test(tid)) return { pillar: 'German Study', tier: wc > 175 ? 'DEEP' : 'BALANCED', label: tid };
       if (/^(card-|sb-mat-g|sb-rep-g|verb-jrn|gram-ai|voc-ai12|verb-ai-|sb-arch-ai|vgm-ai|tm-shape-ai)/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', label: tid };

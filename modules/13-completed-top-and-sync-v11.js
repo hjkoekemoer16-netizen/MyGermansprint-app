@@ -285,6 +285,68 @@
       merged.faithWallEntries = wallList;
     }
 
+    /* __V225_FAMILY_ROUTER_SYNC__ */
+    /* 4. Non-destructive merge for Pinned Family Routines, Per-Day Extra Tasks, Daily AI Plans & Combo Ideas */
+    if (local.familyPinnedTasks || remote.familyPinnedTasks) {
+      var pinOut = {};
+      ['wife', 'son12', 'son8', 'baby5m'].forEach(function (mk) {
+        var byId = {};
+        [].concat((otherState.familyPinnedTasks && otherState.familyPinnedTasks[mk]) || [],
+                  (mainState.familyPinnedTasks && mainState.familyPinnedTasks[mk]) || []).forEach(function (it) {
+          if (!it || !it.id) return;
+          var prev = byId[it.id];
+          if (!prev || (Number(it.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) byId[it.id] = deepClone(it);
+        });
+        var arr = Object.keys(byId).map(function (id) { return byId[id]; }).filter(function (x) { return !x.deleted; });
+        if (arr.length) pinOut[mk] = arr;
+      });
+      merged.familyPinnedTasks = pinOut;
+    }
+
+    if (local.familyExtraTasks || remote.familyExtraTasks) {
+      var extDays = Object.assign({}, remote.familyExtraTasks || {}, local.familyExtraTasks || {}), extOut = {};
+      Object.keys(extDays).forEach(function (dId) {
+        var oDay = (otherState.familyExtraTasks && otherState.familyExtraTasks[dId]) || {};
+        var mDay = (mainState.familyExtraTasks && mainState.familyExtraTasks[dId]) || {};
+        var dObj = { hiddenBase: Object.assign({}, oDay.hiddenBase || {}, mDay.hiddenBase || {}) };
+        ['wife', 'son12', 'son8', 'baby5m'].forEach(function (mk) {
+          var byId = {};
+          [].concat(oDay[mk] || [], mDay[mk] || []).forEach(function (it) {
+            if (!it || !it.id) return;
+            var prev = byId[it.id];
+            if (!prev || (Number(it.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) byId[it.id] = deepClone(it);
+          });
+          var list = Object.keys(byId).map(function (id) { return byId[id]; }).filter(function (x) { return !x.deleted; });
+          if (list.length) dObj[mk] = list;
+        });
+        extOut[dId] = dObj;
+      });
+      merged.familyExtraTasks = extOut;
+    }
+
+    if (local.familyDailyPlans || remote.familyDailyPlans) {
+      var pDays = Object.assign({}, remote.familyDailyPlans || {}, local.familyDailyPlans || {}), pOut = {};
+      Object.keys(pDays).forEach(function (dId) {
+        var lp = local.familyDailyPlans && local.familyDailyPlans[dId], rp = remote.familyDailyPlans && remote.familyDailyPlans[dId];
+        pOut[dId] = (!lp ? rp : !rp ? lp : ((Number(rp.updatedAt) || 0) > (Number(lp.updatedAt) || 0) ? rp : lp));
+        pOut[dId] = deepClone(pOut[dId]);
+      });
+      merged.familyDailyPlans = pOut;
+    }
+
+    if (local.familyComboHistory || remote.familyComboHistory) {
+      var cDays = Object.assign({}, remote.familyComboHistory || {}, local.familyComboHistory || {}), cOut = {};
+      Object.keys(cDays).forEach(function (dId) {
+        var byId = {};
+        [].concat((otherState.familyComboHistory && otherState.familyComboHistory[dId]) || [],
+                  (mainState.familyComboHistory && mainState.familyComboHistory[dId]) || []).forEach(function (it) {
+          if (it && it.id) byId[it.id] = deepClone(it);
+        });
+        cOut[dId] = Object.keys(byId).map(function (id) { return byId[id]; }).slice(0, 6);
+      });
+      merged.familyComboHistory = cOut;
+    }
+
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();
     merged._lastModifiedDevice = remoteIsNewer
       ? (remote._lastModifiedDevice || 'Cloud')

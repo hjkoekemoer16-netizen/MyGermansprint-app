@@ -1226,30 +1226,150 @@
     };
 
     /* ---------------- TAB 5: FAMILY ---------------- */
-    var FAM = [
-      ['wife','💍 Wife — Marriage & Relief','First Ministry',['Warm morning check-in & prayer','Give her a 30–45m uninterrupted break (take all 3 boys)','Unhurried evening catch-up (phones away)'],'Ask her: "What is one thing I can take completely off your plate before dinner?"'],
-      ['son12','👦 12-Year-Old Son','12 Years',['1-on-1 eye-level conversation','Strategy game, walk, or Power Tower set together','Specific affirmation of his character & maturity'],'Invite him for 10m on the Power Tower or a walk and ask his opinion on weekend plans.'],
-      ['son8','👦 8-Year-Old Son','8 Years',['Active play, Lego/building, or park adventure','Storytelling or curious Q&A together','Big hug, laughter & bedtime blessing'],'Give undivided enthusiasm for 20 focused minutes of hands-on play right after afternoon study.'],
-      ['baby5m','👶 5-Month-Old Baby Boy','5 Months',['Carrier/stroller fresh-air walk','Tummy-time floor play, smiles & songs','Hands-on diaper / feeding relief for Mom'],'Pop him in the carrier/stroller for a 25m walk so Mom gets quiet rest while you get fresh air.']
+    /* __V225_FAMILY_HUB_VIEW__ */
+    TELC.registerDefaults({ familyDailyPlans: {}, familyExtraTasks: {}, familyPinnedTasks: {}, familyComboHistory: {} });
+
+    var FAM_META = [
+      { key:'wife', short:'Wife', title:'💍 Wife — Marriage & Relief', badge:'First Ministry', role:'Wife & mother of 3 boys (needs practical load-lifting, uninterrupted rest break, and warm marriage connection)',
+        sets:[
+          [['Warm morning check-in & prayer together','Give her a 30–45m uninterrupted break (take all 3 boys)','Unhurried evening catch-up (phones away)'],'Ask her: "What is one thing I can take completely off your plate before dinner?"'],
+          [['Bring her a warm coffee/tea & specific word of gratitude','Handle kitchen reset + afternoon boys pickup/play solo','15m couch debrief listening without problem-solving'],'Send her a midday encouraging message thanking her for one unseen sacrifice today.'],
+          [['Pray specifically for her energy & peace this morning','Take the 5m baby + older boys out for 35m fresh air so she rests','Plan a cozy post-bedtime tea or dessert together'],'Ask: "How can I protect 30 quiet minutes just for you this afternoon?"'],
+          [['Morning hug & check how she slept with the baby','Own bedtime prep & teeth/pajamas for the 12yo & 8yo','Share 3 things you admire about her motherhood tonight'],'Leave a handwritten sticky note of encouragement where she will spot it.'],
+          [['Check schedule together over breakfast so there are zero surprises','Run a 40m Mom-Relief block (all 3 boys with Dad)','Close the evening with a calm 5-minute marriage prayer'],'Ask her what would make tomorrow feel lighter for her.']
+        ] },
+      { key:'son12', short:'12yo Son', title:'👦 12-Year-Old Son', badge:'12 Years', role:'12-year-old pre-teen son (thrives on respect, strategy games, fitness/Power Tower challenges, real conversation, and character affirmation)',
+        sets:[
+          [['1-on-1 eye-level conversation about his current interests','Strategy game, walk, or Power Tower set together','Specific affirmation of his character & maturity'],'Invite him for 10m on the Power Tower or a brisk walk and ask his opinion on weekend plans.'],
+          [['Ask what he is building, reading, or figuring out today','Friendly pull-up / push-up or logic challenge together','Thank him specifically for setting a strong example for his brothers'],'Let him teach or explain a tactic/topic he knows well while you listen with full attention.'],
+          [['15m 1-on-1 hot drink or evening chat without little-brother interruptions','Collaborate on a practical household/tech mini-project','Speak blessing over his growing wisdom & leadership at bedtime'],'Ask him: "What was the best or funniest part of your day?"'],
+          [['Quick chess/card round or outdoor ball/bike session','Ask his advice on a family outing or meal idea','Affirm his patience and kindness around the 5-month-old'],'Challenge him to a 2-round Power Tower + plank finisher together after your workout.'],
+          [['Check in on his friendships, goals, or questions eye-to-eye','Team up together to build or cook something fun','Remind him how proud you are to be his dad'],'Give him real ownership in choosing tonight\'s family game or walk route.']
+        ] },
+      { key:'son8', short:'8yo Son', title:'👦 8-Year-Old Son', badge:'8 Years', role:'8-year-old son (high imagination, active hands-on play, Lego/building, park adventure, curious questions, humor, and big warmth)',
+        sets:[
+          [['20m undivided active play, Lego/building, or park adventure','Storytelling, riddle, or curious Q&A together','Big hug, laughter & bedtime blessing'],'Give undivided enthusiasm for 20 focused minutes of hands-on play right after afternoon study.'],
+          [['Build a custom Lego/craft challenge or indoor obstacle course','Ask him 2 curious "would you rather" or adventure questions','Read or invent a 5-minute cliffhanger story at bedtime'],'Let him lead the game rules for 20 minutes while you play wholeheartedly on his level.'],
+          [['Outdoor sprint, ball game, or nature/neighborhood treasure walk','Draw, build, or experiment with something hands-on together','Affirm his creativity, joy & big heart before sleep'],'Start a 15-minute speed-build challenge where you each build a creation and swap stories.'],
+          [['Play his favorite board/card game or floor game together','Listen eagerly to his latest story, joke, or discovery','Warm shoulder squeeze, wrestle/laugh & nighttime prayer'],'Ask him to invent a fun challenge for the whole family before dinner.'],
+          [['Team up as "assistant chef" or helper on a fun task','20m energetic outdoor or living-room movement game','Tell him one specific moment today when he made you smile'],'Hide a small clue/riddle leading to a 20-minute Dad-and-8yo play mission.']
+        ] },
+      { key:'baby5m', short:'5m Baby', title:'👶 5-Month-Old Baby Boy', badge:'5 Months', role:'5-month-old baby boy (sensory bonding, tummy time, carrier/stroller fresh air, songs/smiles, and hands-on diaper/soothing relief for Mom)',
+        sets:[
+          [['Carrier or stroller fresh-air walk so Mom rests','Tummy-time floor play with smiles, voices & songs','Hands-on diaper / burping / soothing relief shift'],'Pop him in the carrier/stroller for a 25m walk so Mom gets quiet rest while you get fresh air.'],
+          [['15m unhurried floor play: eye contact, gentle songs & grasping toys','Take the post-feed burping, diaper & cuddle shift solo','Evening calm carry & gentle lullaby/blessing before crib'],'Get down at eye level on the playmat for 10 slow minutes of smiles and baby chatter.'],
+          [['Front-carrier house tour or outdoor walk talking calmly to him','Sensory play with soft textures, mirror, or gentle rhythm','Handle evening bath/pajama/diaper prep to free up Mom'],'Hold him close in the carrier while doing a calm walk so Mom enjoys total quiet.'],
+          [['Morning cuddles & cheerful songs right after wake/feed','Supervised older-brothers + baby giggle moment on the rug','Own two full diaper & soothing transitions proactively today'],'Sing a simple German or English song softly while walking him around the room.'],
+          [['Stroller or carrier fresh-air loop in daylight','Supported sitting / tummy-time reach game on the mat','Quiet evening rock & prayer of gratitude over his life'],'Take him right after afternoon study so your wife gets an immediate exhale.']
+        ] }
     ];
+
+    var COMBO_TYPES = [
+      ['mom_relief', '☕ Mom-Relief (Dad + 3 Boys)', 'Dad takes 12y, 8y & 5m baby so Wife gets uninterrupted quiet rest'],
+      ['surprise',   '🎲 Surprise Mix',              'Creative whole-family or multi-boy connection'],
+      ['indoor',     '🏠 Cozy Indoor / Game',        'Warm indoor game, fort, or living-room challenge'],
+      ['outdoor',    '🌲 Outdoor / Fresh Air',       'Walk, park adventure, or outdoor explore with stroller/carrier'],
+      ['build',      '🛠️ Build & Creative',          'Lego, engineering challenge, craft, or kitchen project'],
+      ['faith_story','📖 Faith & Story',             'Gratitude game, character story, or family encouragement']
+    ];
+    var COMBO_DURS = [[20,'⚡ 15–20m'],[35,'⏱️ 30–45m'],[60,'🌟 60m+ Outing']];
+    var famUi = { cType:'mom_relief', cDur:35, cIdx:{}, drafts:{}, autoTried:{} };
+
+    function dayHash(iso) { var s = String(iso || ''), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+    function getMemberPlan(d, mObj, mIdx) {
+      var dp = TELC.state.familyDailyPlans && TELC.state.familyDailyPlans[d.id];
+      var aiM = dp && dp.members && dp.members[mObj.key];
+      var rot = mObj.sets[(dayHash(d.id) + mIdx) % mObj.sets.length];
+      return {
+        tasks: (aiM && Array.isArray(aiM.tasks) && aiM.tasks.length >= 3) ? aiM.tasks.slice(0, 3) : rot[0],
+        idea: (aiM && aiM.idea) ? aiM.idea : rot[1],
+        isAi: Boolean(aiM && Array.isArray(aiM.tasks) && aiM.tasks.length)
+      };
+    }
+    function getComboList(d) {
+      var list = (TELC.state.familyComboHistory && TELC.state.familyComboHistory[d.id]) || [];
+      if (!list.length && TELC.state.familyIdea && TELC.state.familyIdea[d.id]) {
+        return [{ id:'legacy_' + d.id, type:'mom_relief', dur:30, text:TELC.state.familyIdea[d.id], meta:'' }];
+      }
+      return list;
+    }
+    TELC._famHub = { FAM_META:FAM_META, COMBO_TYPES:COMBO_TYPES, COMBO_DURS:COMBO_DURS, ui:famUi, dayHash:dayHash, getMemberPlan:getMemberPlan, getComboList:getComboList };
+
     TELC.views.family = function () {
-      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {};
+      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d);
+      var fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {};
       var done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].family);
+      var dayPlan = st.familyDailyPlans && st.familyDailyPlans[d.id];
+      var extDay = (st.familyExtraTasks && st.familyExtraTasks[d.id]) || {}, hid = extDay.hiddenBase || {};
+      var pinnedAll = st.familyPinnedTasks || {};
+      var autoOn = Boolean(TELC.aiCfg && TELC.aiCfg.famAutoAi);
+
+      if (autoOn && TELC.hasPersonalKey && TELC.hasPersonalKey() && !dayPlan && !famUi.autoTried[d.id] && !TELC.isBusy('fam-daily-plan')) {
+        famUi.autoTried[d.id] = true;
+        setTimeout(function () { if (TELC.actions['fam-ai-daily']) TELC.actions['fam-ai-daily'](null, null, true); }, 90);
+      }
+
+      var totTasks = 0, doneTasks = 0;
+      var cardsHtml = FAM_META.map(function (m, mIdx) {
+        var mk = m.key, plan = getMemberPlan(d, m, mIdx), pins = pinnedAll[mk] || [], extras = extDay[mk] || [];
+        var rows = [];
+        pins.forEach(function (p) {
+          if (!p || p.deleted) return;
+          var on = !!fChk[p.id]; totTasks++; if (on) doneTasks++;
+          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(p.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(p.text) + ' <span class="tg bg-amber-100 text-amber-950 !text-[9px]">📌 Daily</span></span></label><button type="button" data-act="fam-unpin" data-m="' + mk + '" data-id="' + esc(p.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Remove recurring daily pin">&times;</button></div>');
+        });
+        plan.tasks.forEach(function (c, i) {
+          var ck = mk + '_' + i; if (hid[ck]) return;
+          var on = !!fChk[ck]; totTasks++; if (on) doneTasks++;
+          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + ck + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : '') + '">' + esc(c) + (plan.isAi ? ' <span class="text-[10px] text-indigo-600 font-bold">✨</span>' : '') + '</span></label>' +
+            '<div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(c) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin as recurring daily routine">📌</button>' +
+            (!on ? '<button type="button" data-act="fam-hide-base" data-ck="' + ck + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Dismiss for today">&times;</button>' : '') + '</div></div>');
+        });
+        extras.forEach(function (it) {
+          if (!it || it.deleted) return;
+          var on = !!fChk[it.id]; totTasks++; if (on) doneTasks++;
+          var bdg = it.src === 'ai' ? '<span class="tg bg-indigo-100 text-indigo-800 !text-[9px]">✨ AI</span>' : '<span class="tg bg-teal-100 text-teal-900 !text-[9px]">✍️ Custom</span>';
+          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(it.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(it.text) + ' ' + bdg + '</span></label>' +
+            '<div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(it.text) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin as recurring daily routine">📌</button><button type="button" data-act="fam-del-task" data-m="' + mk + '" data-id="' + esc(it.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Remove">&times;</button></div></div>');
+        });
+        var busyMem = TELC.isBusy('fam-mem-' + mk);
+        return '<div class="cd space-y-2"><div class="flex flex-wrap justify-between items-center gap-1.5"><div class="flex items-center gap-1.5"><h3 class="text-sm font-extrabold">' + m.title + '</h3><span class="tg bg-teal-50 text-teal-900 border border-teal-200">' + m.badge + '</span></div>' +
+          '<button type="button" data-act="fam-mem-ai" data-m="' + mk + '" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-200 !text-indigo-800">' + (busyMem ? '⏳ Adding...' : '✨ + AI Activity') + '</button></div>' +
+          '<div class="sc space-y-0.5">' + (rows.length ? rows.join('') : '<div class="text-xs text-slate-400 py-1">No tasks active — tap ✨ + AI Activity or add your own below.</div>') + '</div>' +
+          '<div class="flex gap-1.5"><input type="text" data-fam-draft="' + mk + '" value="' + esc(famUi.drafts[mk] || '') + '" placeholder="Add own activity/task for ' + esc(m.short) + '..." class="in flex-1" /><button type="button" data-act="fam-add-task" data-m="' + mk + '" class="bp !py-1 !px-2.5 shrink-0">+ Add</button></div>' +
+          '<div class="text-[11px] text-teal-950 bg-teal-50/70 p-2 rounded-xl"><strong>💡 Spotlight:</strong> ' + esc(plan.idea) + '</div>' +
+          '<input type="text" data-fpnote="' + mk + '" value="' + esc(pNotes[mk]||'') + '" placeholder="Personal note, interest, or prayer for ' + esc(m.short) + ' (guides AI)..." class="in" /></div>';
+      }).join('');
+
+      var combos = getComboList(d), cPos = Math.max(0, Math.min(combos.length - 1, Number(famUi.cIdx[d.id]) || 0)), curCombo = combos[cPos] || null;
+      var cTypeMeta = COMBO_TYPES.filter(function (t) { return t[0] === (curCombo ? curCombo.type : famUi.cType); })[0] || COMBO_TYPES[0];
       var mems = CORE.days.map(function (x) { var t = st.dayNotes[x.id] && st.dayNotes[x.id].familyWin; return t ? { d: x, t: t } : null; }).filter(Boolean);
+
       return renderTimerBanner() +
-        '<section class="cd bg-gradient-to-br from-teal-50/80 via-white to-amber-50/40 !border-teal-200 space-y-2.5">' +
-          '<div class="flex flex-wrap justify-between items-start gap-2"><div><span class="tg bg-teal-100 text-teal-900">👨‍👩‍👦‍👦 Wife &amp; 3 Sons (12y, 8y, 5m) • ' + (cfg.familyMin||150) + 'm Planned</span><h2 class="text-lg font-extrabold mt-1">Intentional Marriage &amp; Fatherhood Stewardship</h2></div>' +
-          '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="rough-night" class="ba">🌙 Rough Baby Night &rarr; Disrupted Mode</button><button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m Unplugged</button><button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div></div>' +
-          '<div class="flex justify-between items-center pt-1.5 border-t border-teal-200/60 text-xs"><span class="text-slate-600">Need a 30m winter activity for all 3 boys + break for Mom?</span><button type="button" data-act="fam-idea" class="bg">' + (TELC.isBusy('fam-ai') ? '⏳...' : '✨ Generate Activity') + '</button></div>' +
-          (st.familyIdea[d.id] ? '<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">' + esc(st.familyIdea[d.id]) + '</div>' : '') + '</section>' +
-        '<section class="grid grid-cols-1 md:grid-cols-2 gap-3">' + FAM.map(function (f) {
-          return '<div class="cd space-y-2"><div class="flex justify-between items-center"><h3 class="text-sm font-extrabold">' + f[1] + '</h3><span class="tg bg-teal-50 text-teal-900 border border-teal-200">' + f[2] + '</span></div>' +
-            '<div class="sc">' + f[3].map(function (c, i) { var ck = f[0]+'_'+i, on = !!fChk[ck]; return '<label class="flex items-start gap-2 text-xs py-0.5 cursor-pointer"><input type="checkbox" data-fchk="' + ck + '" ' + (on ? 'checked' : '') + ' /><span class="' + (on ? 'line-through text-slate-400' : '') + '">' + esc(c) + '</span></label>'; }).join('') + '</div>' +
-            '<div class="text-[11px] text-teal-950 bg-teal-50/70 p-2 rounded-xl"><strong>💡 Idea:</strong> ' + esc(f[4]) + '</div>' +
-            '<input type="text" data-fpnote="' + f[0] + '" value="' + esc(pNotes[f[0]]||'') + '" placeholder="Personal note or prayer..." class="in" /></div>';
-        }).join('') + '</section>' +
+        '<section class="cd bg-gradient-to-br from-teal-50/80 via-white to-amber-50/40 !border-teal-200 space-y-3">' +
+          '<div class="flex flex-wrap justify-between items-start gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-100 text-teal-900">👨‍👩‍👦‍👦 Wife &amp; 3 Sons (12y, 8y, 5m) • ' + (cfg.familyMin||150) + 'm Planned</span><span class="tg bg-emerald-100 text-emerald-900">✓ ' + doneTasks + '/' + totTasks + ' Tasks</span>' +
+            (dayPlan ? '<span class="tg bg-indigo-100 text-indigo-900">✨ AI Daily Plan' + (dayPlan.aiMeta ? ' • ' + esc(dayPlan.aiMeta) : '') + '</span>' : '<span class="tg bg-amber-100 text-amber-950">🗓️ Daily Rotated Plan</span>') + '</div>' +
+            '<h2 class="text-lg font-extrabold mt-1">Intentional Marriage &amp; Fatherhood Stewardship</h2></div>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              '<button type="button" data-act="fam-ai-daily" class="bp">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising 4 Cards...' : '✨ AI Refresh Today\'s 4 Cards') + '</button>' +
+              '<button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]" title="Auto-personalise today\'s 4 cards on first visit when Gemini key is connected">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button>' +
+              '<button type="button" data-act="rough-night" class="ba">🌙 Rough Baby Night</button>' +
+              '<button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m</button>' +
+              '<button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div></div>' +
+          '<div class="sc !bg-white/90 !border-teal-200 space-y-2">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-slate-800">🎯 Combined Family &amp; Multi-Boy Activity Generator</span>' +
+              '<div class="flex flex-wrap items-center gap-1">' + COMBO_DURS.map(function (dr) { return '<button type="button" data-act="fam-combo-dur" data-dur="' + dr[0] + '" class="' + (famUi.cDur === dr[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + dr[1] + '</button>'; }).join('') +
+              '<button type="button" data-act="fam-idea" class="bp !py-1 !px-3">' + (TELC.isBusy('fam-ai') ? '⏳ Generating...' : '✨ Generate Combined Activity') + '</button></div></div>' +
+            '<div class="flex flex-wrap gap-1 m-rail">' + COMBO_TYPES.map(function (tp) { return '<button type="button" data-act="fam-combo-type" data-t="' + tp[0] + '" class="' + (famUi.cType === tp[0] ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + tp[1] + '</button>'; }).join('') + '</div>' +
+            (!curCombo ? '' : '<div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-amber-200 text-amber-950">' + esc(cTypeMeta[1]) + ' • ' + (curCombo.dur || 35) + 'm</span>' + (curCombo.meta ? '<span class="tg bg-indigo-100 text-indigo-800">✨ ' + esc(curCombo.meta) + '</span>' : '') + '</div>' +
+              '<div class="flex flex-wrap items-center gap-1">' + (combos.length > 1 ? '<button type="button" data-act="fam-combo-nav" data-d="-1" class="bg !py-0.5 !px-2 !text-[11px]">◀</button><span class="text-[11px] font-bold px-1">' + (cPos + 1) + '/' + combos.length + '</span><button type="button" data-act="fam-combo-nav" data-d="1" class="bg !py-0.5 !px-2 !text-[11px]">▶</button>' : '') +
+              '<button type="button" data-act="start-timer" data-dur="' + (curCombo.dur || 35) + '" data-lbl="' + esc(cTypeMeta[1]) + '" class="bd !py-0.5 !px-2.5 !text-[11px]">▶ Start ' + (curCombo.dur || 35) + 'm Timer</button>' +
+              '<button type="button" data-act="fam-combo-push" data-idx="' + cPos + '" class="bp !py-0.5 !px-2.5 !text-[11px]">➕ Add to Card Checklists</button></div></div>' +
+              '<div class="text-slate-800 leading-relaxed whitespace-pre-wrap">' + esc(curCombo.text) + '</div></div>') +
+          '</div></section>' +
+        '<section class="grid grid-cols-1 md:grid-cols-2 gap-3">' + cardsHtml + '</section>' +
         '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2"><h3 class="text-sm font-extrabold">📸 Today\'s Family Highlight (' + esc(d.shortDate) + ')</h3><textarea rows="3" data-fwin="1" placeholder="Favorite laugh, walk, or moment with your wife & boys today..." class="ta">' + esc((st.dayNotes[d.id]&&st.dayNotes[d.id].familyWin)||'') + '</textarea></div>' +
-          '<div class="cd space-y-2"><h3 class="text-sm font-extrabold">🗓️ Sabbatical Memories Timeline (' + mems.length + ')</h3><div class="space-y-1.5 max-h-48 overflow-y-auto">' + (mems.length ? mems.map(function (m) { return '<div class="sc text-xs"><strong>' + esc(m.d.label + ' • ' + m.d.shortDate) + ':</strong> ' + esc(m.t) + '</div>'; }).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Highlights logged on the left build your 27-day timeline here.</div>') + '</div></div></section>';
+          '<div class="cd space-y-2"><h3 class="text-sm font-extrabold">🗓️ Sabbatical Memories Timeline (' + mems.length + ')</h3><div class="space-y-1.5 max-h-48 overflow-y-auto">' + (mems.length ? mems.map(function (m) { return '<div class="sc text-xs"><strong>' + esc(m.d.label + ' • ' + m.d.shortDate) + ':</strong> ' + esc(m.t) + '</div>'; }).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Highlights logged on the left build your timeline here.</div>') + '</div></div></section>';
     };
 
     /* ---------------- SEPARATE SETTINGS MENU (AI, Audio, Schedule, Backup & Telemetry) ---------------- */
@@ -1744,10 +1864,184 @@
         });
       },
       'rough-night': function () { var d = curDay(); TELC.state.dayConfigs[d.id] = Object.assign({}, PRESETS.disrupted); if (TELC.state.dayBlockOverrides) delete TELC.state.dayBlockOverrides[d.id]; if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id]; exLog(d, TELC.state.dayConfigs[d.id]).sleep = 2; TELC.state.activeTab = 'command'; TELC.saveState(); TELC.showToast('Disrupted-Night Schedule Active', '+60m morning rest, 25m midday power nap & 150m core output set.', false); TELC.renderMain(); },
+      /* __V225_FAMILY_ACTIONS__ */
+      'fam-tog-auto-ai': function () {
+        var next = !(TELC.aiCfg && TELC.aiCfg.famAutoAi);
+        if (TELC.aiCfg) TELC.aiCfg.famAutoAi = next;
+        try {
+          var cur = JSON.parse(window.localStorage.getItem('telc_personal_ai_v1') || '{}');
+          cur.famAutoAi = next; window.localStorage.setItem('telc_personal_ai_v1', JSON.stringify(cur));
+        } catch (e) {}
+        TELC.showToast(next ? '⚡ Family Auto-AI: ON' : '⚡ Family Auto-AI: OFF', next ? 'Auto-personalises your 4 cards on first visit each day.' : 'Uses instant daily rotation until you tap AI Refresh.', false);
+        TELC.renderMain();
+      },
+      'fam-ai-daily': function (_el, _ev, isSilentAuto) {
+        if (TELC.isBusy('fam-daily-plan')) return;
+        var FH = TELC._famHub, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), st = TELC.state;
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { if (!isSilentAuto) TELC.openAiModal(); return; }
+        var pNotes = st.familyPersonNotes[d.id] || {}, fChk = st.familyChecks[d.id] || {};
+        var sleepSc = (st.exerciseLogs && st.exerciseLogs[d.id] && st.exerciseLogs[d.id].sleep) || 4;
+        var prevIds = Object.keys(st.familyDailyPlans || {}).sort().slice(-2);
+        var recentTxt = prevIds.map(function (pid) {
+          var mp = (st.familyDailyPlans[pid] && st.familyDailyPlans[pid].members) || {};
+          return Object.keys(mp).map(function (k) { return k + ': ' + ((mp[k].tasks || []).join('; ')); }).join(' | ');
+        }).join('\n');
+        var sys = 'Warm, practical Christian marriage & fatherhood coach for a 42yo dad in Germany with his wife and 3 sons (12y, 8y, 5m baby). Return ONLY valid JSON: {"wife":{"tasks":["task1","task2","task3"],"idea":"1-line spotlight tip"},"son12":{"tasks":["...3"],"idea":"..."},"son8":{"tasks":["...3"],"idea":"..."},"baby5m":{"tasks":["...3"],"idea":"..."}}. Keep each task concise (<13 words), specific, unplugged, and age-appropriate. Avoid repeating recent tasks.';
+        var pr = 'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | Planned Family Time: ' + (cfg.familyMin || 150) + 'm | Baby-Night Sleep: ' + sleepSc + '/5.\nPersonal Notes: ' + JSON.stringify(pNotes) + (recentTxt ? '\nAvoid repeating recent: ' + recentTxt : '');
+        TELC.callAI({ taskId:'fam-daily-plan', expectJson:true, temp:0.55, maxTokens:2200, system:sys, prompt:pr }, function (js, err) {
+          if (!js || typeof js !== 'object' || !js.wife) {
+            if (!isSilentAuto) TELC.showToast('Family AI Notice', err || 'Kept curated daily rotation.', false);
+            return;
+          }
+          var members = {};
+          FH.FAM_META.forEach(function (m, idx) {
+            var curP = FH.getMemberPlan(d, m, idx), inc = js[m.key] || {};
+            var incT = Array.isArray(inc.tasks) ? inc.tasks : [];
+            var mergedTasks = [0, 1, 2].map(function (slot) {
+              return fChk[m.key + '_' + slot] ? curP.tasks[slot] : String(incT[slot] || curP.tasks[slot]).trim();
+            });
+            members[m.key] = { tasks:mergedTasks, idea:String(inc.idea || curP.idea).trim() };
+          });
+          st.familyDailyPlans = st.familyDailyPlans || {};
+          var meta = (TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
+          st.familyDailyPlans[d.id] = { updatedAt:Date.now(), aiMeta:meta, members:members };
+          if (st.familyExtraTasks && st.familyExtraTasks[d.id]) st.familyExtraTasks[d.id].hiddenBase = {};
+          var pKeys = Object.keys(st.familyDailyPlans).sort();
+          while (pKeys.length > 21) delete st.familyDailyPlans[pKeys.shift()];
+          TELC.saveState(true); TELC.renderMain();
+          if (!isSilentAuto) TELC.showToast('✨ 4 Family Cards Personalised', 'Checked items, custom tasks & pinned routines preserved.', false);
+        });
+      },
+      'fam-mem-ai': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', tid = 'fam-mem-' + mk;
+        if (TELC.isBusy(tid)) return;
+        var FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var mIdx = 0, mObj = FH.FAM_META.filter(function (x, i) { if (x.key === mk) mIdx = i; return x.key === mk; })[0] || FH.FAM_META[0];
+        var plan = FH.getMemberPlan(d, mObj, mIdx), extDay = (st.familyExtraTasks && st.familyExtraTasks[d.id]) || {};
+        var existing = [].concat(plan.tasks, ((st.familyPinnedTasks && st.familyPinnedTasks[mk]) || []).map(function (x) { return x.text; }), (extDay[mk] || []).map(function (x) { return x.text; }));
+        var note = (st.familyPersonNotes[d.id] && st.familyPersonNotes[d.id][mk]) || '';
+        var addExtra = function (txt, isAi) {
+          st.familyExtraTasks = st.familyExtraTasks || {};
+          st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
+          st.familyExtraTasks[d.id][mk] = st.familyExtraTasks[d.id][mk] || [];
+          st.familyExtraTasks[d.id][mk].push({ id:'ft_' + Date.now() + '_' + Math.floor(Math.random() * 999), text:txt, src:isAi ? 'ai' : 'user', updatedAt:Date.now() });
+          TELC.saveState(true); TELC.renderMain();
+        };
+        var pickOffline = function () {
+          var pool = []; mObj.sets.forEach(function (s) { pool = pool.concat(s[0], [s[1]]); });
+          var fresh = pool.filter(function (t) { return existing.indexOf(t) === -1; });
+          return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : pool[0];
+        };
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { addExtra(pickOffline(), false); return; }
+        TELC.callAI({
+          taskId:tid, temp:0.65, maxTokens:180,
+          system:'Practical Christian husband & dad coach in Germany. Suggest ONE specific, actionable micro-activity or task (<16 words, plain text, no quotes or bullets) tailored strictly to: ' + mObj.role + '.',
+          prompt:'Date: ' + d.shortDate + (note ? ' | Dad Note: ' + note : '') + ' | Already on card (do NOT duplicate): ' + existing.join(' ; ')
+        }, function (txt, err) {
+          var clean = String(txt || '').replace(/^[\s\-*•"']+|["'\s]+$/g, '').trim();
+          addExtra((clean && !err) ? clean : pickOffline(), Boolean(clean && !err));
+        });
+      },
+      'fam-add-task': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var inp = document.querySelector('[data-fam-draft="' + mk + '"]');
+        var txt = String((inp ? inp.value : FH.ui.drafts[mk]) || '').trim();
+        if (!txt) { TELC.showToast('Enter Activity First', 'Type a custom task or activity before clicking + Add.', false); return; }
+        st.familyExtraTasks = st.familyExtraTasks || {};
+        st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
+        st.familyExtraTasks[d.id][mk] = st.familyExtraTasks[d.id][mk] || [];
+        st.familyExtraTasks[d.id][mk].push({ id:'ft_' + Date.now() + '_' + Math.floor(Math.random() * 999), text:txt, src:'user', updatedAt:Date.now() });
+        FH.ui.drafts[mk] = ''; TELC.saveState(true); TELC.renderMain();
+        var nextIn = document.querySelector('[data-fam-draft="' + mk + '"]'); if (nextIn) nextIn.focus();
+      },
+      'fam-del-task': function (el) {
+        var mk = el.getAttribute('data-m'), id = el.getAttribute('data-id'), st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        if (st.familyExtraTasks && st.familyExtraTasks[d.id] && Array.isArray(st.familyExtraTasks[d.id][mk])) {
+          st.familyExtraTasks[d.id][mk] = st.familyExtraTasks[d.id][mk].filter(function (x) { return x && x.id !== id; });
+        }
+        if (st.familyChecks && st.familyChecks[d.id]) delete st.familyChecks[d.id][id];
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'fam-hide-base': function (el) {
+        var ck = el.getAttribute('data-ck'), st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        st.familyExtraTasks = st.familyExtraTasks || {};
+        st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
+        st.familyExtraTasks[d.id].hiddenBase = st.familyExtraTasks[d.id].hiddenBase || {};
+        st.familyExtraTasks[d.id].hiddenBase[ck] = true;
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'fam-pin-text': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', txt = String(el.getAttribute('data-txt') || '').trim(), st = TELC.state;
+        if (!txt) return;
+        st.familyPinnedTasks = st.familyPinnedTasks || {};
+        var list = st.familyPinnedTasks[mk] = st.familyPinnedTasks[mk] || [];
+        if (list.some(function (x) { return !x.deleted && String(x.text || '').toLowerCase() === txt.toLowerCase(); })) {
+          TELC.showToast('Already Pinned', 'This task is already in your daily routine for this card.', false); return;
+        }
+        list.push({ id:'fp_' + Date.now() + '_' + Math.floor(Math.random() * 999), text:txt, updatedAt:Date.now() });
+        TELC.saveState(true); TELC.renderMain();
+        TELC.showToast('📌 Pinned to Daily Routine', 'Appears fresh every day until unpinned.', false);
+      },
+      'fam-unpin': function (el) {
+        var mk = el.getAttribute('data-m'), id = el.getAttribute('data-id'), st = TELC.state;
+        if (st.familyPinnedTasks && Array.isArray(st.familyPinnedTasks[mk])) {
+          st.familyPinnedTasks[mk] = st.familyPinnedTasks[mk].filter(function (x) { return x && x.id !== id; });
+          TELC.saveState(true); TELC.renderMain();
+        }
+      },
+      'fam-combo-type': function (el) { TELC._famHub.ui.cType = el.getAttribute('data-t') || 'mom_relief'; TELC.renderMain(); },
+      'fam-combo-dur': function (el) { TELC._famHub.ui.cDur = Number(el.getAttribute('data-dur')) || 35; TELC.renderMain(); },
+      'fam-combo-nav': function (el) {
+        var FH = TELC._famHub, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), list = FH.getComboList(d);
+        if (!list.length) return;
+        var cur = Number(FH.ui.cIdx[d.id]) || 0;
+        FH.ui.cIdx[d.id] = (cur + (Number(el.getAttribute('data-d')) || 1) + list.length) % list.length;
+        TELC.renderMain();
+      },
+      'fam-combo-push': function (el) {
+        var FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var item = FH.getComboList(d)[Number(el.getAttribute('data-idx')) || 0]; if (!item) return;
+        var shortTxt = String(item.text || '').split('\n')[0].slice(0, 96) + (String(item.text || '').length > 96 ? '…' : '');
+        st.familyExtraTasks = st.familyExtraTasks || {};
+        var dayMap = st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
+        var targets = item.type === 'mom_relief' ? [['wife','☕ Enjoy ' + (item.dur||35) + 'm uninterrupted quiet rest (Dad has all 3 boys)'],['son12',shortTxt],['son8',shortTxt],['baby5m',shortTxt]]
+          : [['wife',shortTxt],['son12',shortTxt],['son8',shortTxt],['baby5m',shortTxt]];
+        targets.forEach(function ( pair, idx) {
+          dayMap[pair[0]] = dayMap[pair[0]] || [];
+          dayMap[pair[0]].push({ id:'ft_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 99), text:pair[1], src:'ai', updatedAt:Date.now() });
+        });
+        TELC.saveState(true); TELC.renderMain();
+        TELC.showToast('➕ Added to All 4 Cards', 'Check off as you enjoy the activity together!', false);
+      },
       'fam-idea': function () {
-        var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), fb = ['🎲 Hot Cocoa & Strategy Game: 30m board game with your 12yo & 8yo while holding your 5m baby so Mom gets quiet rest!','🔦 Winter Dusk Walk: Bundle all 3 boys for a 30m neighborhood walk, then warm soup together.'];
-        TELC.callAI({ taskId:'fam-ai', maxTokens:300, system:'Practical dad coach in Germany (winter sabbatical) with wife and 3 sons (12y, 8y, 5m). Give ONE 30m unplugged activity (<80 words).', prompt:'Suggest activity for '+d.shortDate+'.' }, function (txt) {
-          TELC.state.familyIdea[d.id] = txt || fb[d.idx % fb.length]; TELC.saveState(); TELC.renderMain();
+        if (TELC.isBusy('fam-ai')) return;
+        var FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var tp = FH.COMBO_TYPES.filter(function (x) { return x[0] === FH.ui.cType; })[0] || FH.COMBO_TYPES[0], dur = FH.ui.cDur || 35;
+        var offMap = {
+          mom_relief: '☕ Mom-Relief Mission (' + dur + 'm): Pop your 5m baby in the front carrier and challenge your 12yo & 8yo to a strategy card tournament or neighborhood scout walk so Mom gets total quiet!',
+          surprise: '🎲 Family Surprise (' + dur + 'm): Living-room Campout & Hot Drinks — 12yo & 8yo design the blanket fort while 5m baby enjoys tummy-time in the center with Wife & Dad.',
+          indoor: '🏠 Cozy Indoor Game (' + dur + 'm): Team charades or table game where 12yo & 8yo team up vs. Parents while baby relaxes on the playmat beside you.',
+          outdoor: '🌲 Fresh-Air Loop (' + dur + 'm): Stroller/carrier brisk walk in Bremen — let the 12yo pick the route and the 8yo spot 5 nature landmarks along the way.',
+          build: '🛠️ Build Challenge (' + dur + 'm): 20-minute Lego/craft bridge challenge for the 12yo & 8yo (judged by Mom & Dad) while holding the 5m baby.',
+          faith_story: '📖 Gratitude & Story Circle (' + dur + 'm): Each person shares one highlight from today, invent a 3-brother adventure story together, and close with a 1-minute family blessing.'
+        };
+        var prev = FH.getComboList(d).map(function (x) { return x.text; }).slice(0, 3).join(' | ');
+        var saveCombo = function (txt, meta) {
+          st.familyComboHistory = st.familyComboHistory || {};
+          var arr = st.familyComboHistory[d.id] = FH.getComboList(d).slice();
+          var entry = { id:'fc_' + Date.now(), type:tp[0], dur:dur, text:txt, meta:meta || '' };
+          arr.unshift(entry); if (arr.length > 6) arr.length = 6;
+          st.familyIdea[d.id] = txt; FH.ui.cIdx[d.id] = 0;
+          TELC.saveState(true); TELC.renderMain();
+        };
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { saveCombo(offMap[tp[0]] || offMap.mom_relief, ''); return; }
+        TELC.callAI({
+          taskId:'fam-ai', temp:0.65, maxTokens:dur >= 60 ? 420 : 300,
+          system:'Practical Christian dad coach in Germany with wife and 3 sons (12y, 8y, 5m baby). Suggest ONE unplugged ' + dur + '-minute activity (<85 words) matching "' + tp[1] + ' (' + tp[2] + ')". Explain clearly how the 12yo, 8yo, and 5m baby (carrier/stroller/playmat) participate.',
+          prompt:'Date: ' + d.shortDate + ' | Mode: ' + tp[1] + ' | Duration: ' + dur + (dur >= 60 ? 'm+ outing' : 'm') + (prev ? ' | Do not repeat: ' + prev : '')
+        }, function (txt, err) {
+          var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
+          saveCombo((txt && !err) ? txt.trim() : (offMap[tp[0]] || offMap.mom_relief), meta);
         });
       },
       'export-json': function () {
@@ -1850,6 +2144,7 @@
       else if (t.hasAttribute('data-feve')) { st.faithEveningDevo = st.faithEveningDevo||{}; st.faithEveningDevo[d.id] = st.faithEveningDevo[d.id]||{gratitude:'',surrender:'',prayer:''}; st.faithEveningDevo[d.id][t.getAttribute('data-feve')] = t.value; TELC.saveState(); }
       else if (t.id === 'faith-q-in') { st.faithQuestionDraft = t.value; TELC.saveState(); }
       else if (t.hasAttribute('data-ex-in')) { var ef = t.getAttribute('data-ex-in'), lg = exLog(d, dayCfg(d)); lg[ef] = ef==='notes' ? t.value : Math.max(0, Number(t.value)||0); TELC.saveState(); }
+      else if (t.hasAttribute('data-fam-draft')) { if (TELC._famHub) TELC._famHub.ui.drafts[t.getAttribute('data-fam-draft')] = t.value; }
       else if (t.hasAttribute('data-fpnote')) { st.familyPersonNotes[d.id] = st.familyPersonNotes[d.id]||{}; st.familyPersonNotes[d.id][t.getAttribute('data-fpnote')] = t.value; TELC.saveState(); }
       else if (t.hasAttribute('data-fwin')) { st.dayNotes[d.id] = st.dayNotes[d.id]||{}; st.dayNotes[d.id].familyWin = t.value; TELC.saveState(); }
     });
@@ -1877,6 +2172,7 @@
     });
     document.addEventListener('keydown', function (ev) {
       var t = ev.target;
+      if (ev.key === 'Enter' && t && t.hasAttribute('data-fam-draft')) { ev.preventDefault(); if (TELC.actions['fam-add-task']) TELC.actions['fam-add-task']({ getAttribute: function () { return t.getAttribute('data-fam-draft'); } }); return; }
       if (ev.key === 'Enter' && t && t.value && (t.hasAttribute('data-sched-start') || t.hasAttribute('data-sched-end'))) {
         ev.preventDefault();
         if (schedBlurTimer) { clearTimeout(schedBlurTimer); schedBlurTimer = null; }
