@@ -1809,6 +1809,47 @@
       var timerActive = Boolean(TELC.activeTimer && TELC.activeTimer.mode && TELC.activeTimer.running);
       if (timerActive || TELC.snoozedAlerts.length > 0 || (_tickCount % 30 === 1)) tickClock();
     }
+    /* __V222_AI_TOKEN_HEADROOM__ */
+    (function installAiTokenHeadroom() {
+      /* 1. Ensure TELC.callAI requests always allocate generous token headroom for reasoning models */
+      if (typeof TELC.callAI === 'function' && !TELC.callAI._v222Boosted) {
+        var origCallAI = TELC.callAI;
+        var wrappedCallAI = function (opts, cb) {
+          if (opts && typeof opts === 'object') {
+            var minOut = opts.expectJson ? 16384 : 4096;
+            if (!opts.maxTokens || Number(opts.maxTokens) < minOut) opts.maxTokens = minOut;
+          }
+          return origCallAI.call(TELC, opts, cb);
+        };
+        wrappedCallAI._v222Boosted = true;
+        TELC.callAI = wrappedCallAI;
+      }
+
+      /* 2. Ensure outgoing Gemini REST generateContent calls never starve JSON output on thinking models */
+      if (typeof window.fetch === 'function' && !window._v222GeminiTokenFetch) {
+        window._v222GeminiTokenFetch = true;
+        var origFetch = window.fetch;
+        window.fetch = function (input, init) {
+          try {
+            var url = typeof input === 'string' ? input : ((input && input.url) || '');
+            if (/generativelanguage\.googleapis\.com\/.*:generateContent/i.test(url) && init && typeof init.body === 'string') {
+              var bodyObj = JSON.parse(init.body);
+              var gc = bodyObj.generationConfig = bodyObj.generationConfig || {};
+              var isAudio = Array.isArray(gc.responseModalities) && gc.responseModalities.indexOf('AUDIO') !== -1;
+              var isPing = Number(gc.maxOutputTokens) > 0 && Number(gc.maxOutputTokens) <= 128;
+              if (!isAudio && !isPing) {
+                var floorTokens = (gc.responseMimeType === 'application/json') ? 16384 : 8192;
+                if (!gc.maxOutputTokens || Number(gc.maxOutputTokens) < floorTokens) {
+                  gc.maxOutputTokens = floorTokens;
+                  init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
+                }
+              }
+            }
+          } catch (e) {}
+          return origFetch.call(this, input, init);
+        };
+      }
+    })();
     TELC.boot = function () { tickClock(); setInterval(smartTick, 1000); };
     TELC.boot();
   })();
