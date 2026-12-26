@@ -93,7 +93,7 @@
 
     var NAV = [
       { id: 'command', icon: '📅', short: 'Command', label: 'Daily Command' },
-      { id: 'faith', icon: '✝️', short: 'Faith', label: 'Faith (ESV & Q&A)' },
+      { id: 'faith', icon: '✝️', short: 'Faith', label: 'Faith' },
       { id: 'study', icon: '🎓', short: 'Study', label: 'German Study Hub' },
       { id: 'exercise', icon: '💪', short: 'Exercise', label: 'Exercise' },
       { id: 'family', icon: '👨‍👩‍👦‍👦', short: 'Family', label: 'Family' }
@@ -728,7 +728,7 @@
               '</div><div class="text-sm font-bold mt-0.5 ' + (dn ? 'line-through text-slate-400' : '') + '">' + esc(b.title) + '</div><div class="text-xs text-slate-500">' + esc(b.detail) + '</div></div></div>' +
             '<div class="flex flex-wrap items-center justify-end gap-1 self-end sm:self-center sm:max-w-[60%]">' +
               '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] ' + (editOpen ? '!bg-indigo-600 !text-white' : '') + '">✏️ Time</button>' +
-              /* __V221_MULTI_LINKS__ */ ((b.links && b.links.length) ? b.links : (b.jTab && b.jTab !== 'command' ? [{ tab:b.jTab, sub:b.jSub||'', lbl:b.jLbl, uid:b.targetUnitId||'' }] : [])).map(function (lk) { return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200 hover:!bg-indigo-50">' + esc(lk.lbl) + '</button>'; }).join('') +
+              /* __V221_MULTI_LINKS__ */ ((b.links && b.links.length) ? b.links : (b.jTab && b.jTab !== 'command' ? [{ tab:b.jTab, sub:b.jSub||'', lbl:b.jLbl, uid:b.targetUnitId||'' }] : [])).map(function (lk) { return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200 hover:!bg-indigo-50">' + esc(lk.lbl) + '</button>'; }).join('') +
               (!isDoneList && !b.isFinalCard ? '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="-1" class="bg !px-2 !py-1">&uarr;</button><button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="1" class="bg !px-2 !py-1">&darr;</button>' : '') +
               '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1.5 !px-2.5">▶ ' + b.dur + 'm</button>' +
               (b.isBonus ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-rose-700" title="Delete bonus card">🗑️</button>' : '') +
@@ -779,8 +779,8 @@
         '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd flex flex-col justify-between gap-3"><div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
           (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
           '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">Integrated Pre-Dinner Budget: ' + sch.split.out + 'm Output &bull; ' + sch.split.rep + 'm AI Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab (' + sch.split.total + 'm active)</p></div>' +
-          '<div class="flex flex-wrap gap-1.5">' + [['faith','✝️ ESV Devotional'],['study','🎓 German Sprint'],['fitness','💪 Exercise'],['family','👨‍👩‍👦‍👦 Wife & Boys'],['sleep','🙏 Eve Prayer & Sleep ('+(cfg.bedTime||'22:15')+')']].map(function (p) { var on = !!hab[p[0]]; return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[1]) + '</button>'; }).join('') + '</div></div>' +
-          '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ESV &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>' +
+          '<div class="flex flex-wrap gap-1.5">' + [['faith','✝️ ' + (st.bibleTranslation||'ESV') + ' Devotional'],['study','🎓 German Sprint'],['fitness','💪 Exercise'],['family','👨‍👩‍👦‍👦 Wife & Boys'],['sleep','🙏 Eve Prayer & Sleep ('+(cfg.bedTime||'22:15')+')']].map(function (p) { var on = !!hab[p[0]]; return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[1]) + '</button>'; }).join('') + '</div></div>' +
+          '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ' + esc(st.bibleTranslation||'ESV') + ' &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>' +
         '<section class="cd space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs"><strong class="text-sm text-slate-900">Adaptive Day Architecture</strong> <span class="text-slate-500">• Single-pass non-overlapping solver (zero auto-pins)</span></div><div class="flex gap-1.5"><button type="button" data-act="toggle-finetune" class="bg">' + (showFineTune ? 'Hide Sliders' : '⚙️ Fine-Tune') + '</button><button type="button" data-act="reset-order" class="bg">↺ Full Clean Slate</button></div></div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">' + ['standard','holiday','sunday','disrupted','allin'].map(function (k) { var p = pMap[k]; if (!p) return ''; var on = cfg.id === p.id; return '<button type="button" data-act="apply-preset" data-preset="' + k + '" class="text-left p-2.5 rounded-xl border ' + (on ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : 'border-slate-200 bg-white') + '"><div class="text-xs font-extrabold flex justify-between"><span>' + esc(p.name) + '</span>' + (on ? '<span class="tg bg-indigo-600 text-white">Active</span>' : '') + '</div><div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">' + esc(p.desc) + '</div></button>'; }).join('') + '</div>' +
           rhythmPills +
@@ -800,52 +800,116 @@
 
     /* ---------------- TAB 2: FAITH (ESV Study, Journal & Q&A) ---------------- */
     /* __V221_FAITH_HUB__ */
-    var FAITH_CHIPS = ['What is the historical & literary context of today\'s passage?','Which ESV cross-references deepen today\'s theme?','How can I live this out today with my wife & three boys (12y, 8y, 5m)?','How does today\'s passage guard my mind against exam pressure?'];
+    /* __V224_FAITH_VIEW_DEDUPE__ */
+    var _hiQaNorm = '';
+    function normFaithQ(q) {
+      return String(q || '').toLowerCase()
+        .replace(/^which\s+(?:esv|niv|csb|nkjv|nrsvue|nasb)\s+cross-references/, 'which cross-references')
+        .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    function getCleanFaithQA(dayId) {
+      var raw = (TELC.state.faithQA && TELC.state.faithQA[dayId]) || [], seen = {}, out = [];
+      raw.forEach(function (it) {
+        if (!it || !it.q) return;
+        var k = normFaithQ(it.q); if (!k) return;
+        if (!seen[k]) { seen[k] = it; out.push(it); }
+        else if (!seen[k].ai && it.ai) { Object.assign(seen[k], it); }
+      });
+      if (out.length !== raw.length && TELC.state.faithQA) TELC.state.faithQA[dayId] = out;
+      return out;
+    }
+    TELC.scrollToFaithSection = function (secId) {
+      var targetId = secId || 'faith-sec-morning';
+      if (targetId === 'top' || targetId === 'faith-sec-morning') {
+        var mEl = document.getElementById('faith-sec-morning');
+        if (!secId || targetId === 'top') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        if (mEl) {
+          var hdr0 = document.querySelector('header.sticky'), off0 = (hdr0 ? hdr0.offsetHeight : 96) + 12;
+          window.scrollTo({ top: Math.max(0, mEl.getBoundingClientRect().top + window.pageYOffset - off0), behavior: 'smooth' });
+          return;
+        }
+      }
+      var el = document.getElementById(targetId);
+      if (!el) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      var hdr = document.querySelector('header.sticky'), off = (hdr ? hdr.offsetHeight : 96) + 12;
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - off), behavior: 'smooth' });
+      el.classList.add('ring-2', 'ring-amber-400');
+      setTimeout(function () { el.classList.remove('ring-2', 'ring-amber-400'); }, 1800);
+    };
+
     TELC.views.faith = function () {
       var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d);
+      var BR = TELC.BibleReader, tr = (BR && BR.getTr) ? BR.getTr() : (st.bibleTranslation || 'ESV');
+      var chips = [
+        'What is the historical & literary context of today\'s passage?',
+        'Which ' + tr + ' cross-references deepen today\'s theme?',
+        'How can I live this out today with my wife & three boys (12y, 8y, 5m)?',
+        'How does today\'s passage guard my mind against exam pressure?'
+      ];
       var bDone = (st.dayBlocksDone && st.dayBlocksDone[d.id]) || {};
       var doneMorn = Boolean((st.dayHabits[d.id] && st.dayHabits[d.id].faith) || bDone.faith);
       var doneFam = Boolean(bDone.faith_fam_devo), doneEve = Boolean(bDone.faith_eve_devo || (st.dayHabits[d.id] && st.dayHabits[d.id].sleep));
       var jrn = st.faithJournal[d.id] || { obs: '', app: '', prayer: (st.dayNotes[d.id] && st.dayNotes[d.id].prayer) || '' };
       var famD = (st.faithFamilyDevo && st.faithFamilyDevo[d.id]) || { notes: '', prayer: '', aiPrompt: '' };
       var eveD = (st.faithEveningDevo && st.faithEveningDevo[d.id]) || { gratitude: '', surrender: '', prayer: '' };
-      var qa = st.faithQA[d.id] || [];
+      var qa = getCleanFaithQA(d.id), isDeep = Boolean(TELC.aiCfg && TELC.aiCfg.faithAiDepth === 'deep');
       var streak = Object.keys(st.dayHabits || {}).filter(function (k) { return st.dayHabits[k] && st.dayHabits[k].faith; }).length;
       var famMin = Number(cfg.famDevoMin) || 20, eveMin = Number(cfg.eveDevoMin) || 15;
-      var defFamPrompt = 'Read 2–4 key verses from ' + d.scripture + ' aloud. Ask your 12yo & 8yo: "What stands out about God\'s character here, and how can our family practice "' + d.devoTheme + '" tomorrow?" Then pray briefly by name over your wife and all three boys (12y, 8y, 5m).';
+      var defFamPrompt = 'Read 2–4 key verses from ' + d.scripture + ' (' + tr + ') aloud. Ask your 12yo & 8yo: "What stands out about God\'s character here, and how can our family practice \'' + d.devoTheme + '\' tomorrow?" Then pray briefly by name over your wife and all three boys (12y, 8y, 5m).';
+      var togglePill = '<div class="inline-flex items-center rounded-xl border border-amber-300 bg-amber-50/80 p-0.5 text-[11px]">' +
+        '<button type="button" data-act="faith-ai-depth" data-v="fast" class="px-2 py-0.5 rounded-lg font-extrabold ' + (!isDeep ? 'bg-amber-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Instant ~1–2s Flash model">⚡ Fast</button>' +
+        '<button type="button" data-act="faith-ai-depth" data-v="deep" class="px-2 py-0.5 rounded-lg font-extrabold ' + (isDeep ? 'bg-indigo-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Deeper exegesis &amp; cross-reference synthesis">📖 Deep</button></div>';
 
-      return renderTimerBanner() +
-        '<section class="cd bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/40 !border-amber-200 space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ 1. Morning ESV Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + streak + ' Days</span></div>' +
-          '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="ESV Devotional (' + esc(d.scripture) + ')" class="bd">▶ ' + (cfg.bibleMin||30) + 'm Timer</button><button type="button" data-act="toggle-habit" data-hk="faith" class="' + (doneMorn ? 'bp !bg-emerald-600' : 'bg') + '">' + (doneMorn ? '✓ Morning Faith Complete' : 'Mark Morning Complete') + '</button></div></div>' +
-          '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 space-y-2"><h2 class="text-lg font-extrabold">' + esc(d.scripture) + ' (ESV) — ' + esc(d.devoTheme) + '</h2>' +
+      var jumpBar = '<div class="cd !p-2.5 !border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+        '<div class="flex flex-wrap items-center gap-1.5 m-rail">' +
+          '<span class="text-[10px] font-extrabold uppercase text-amber-900 px-1">Jump:</span>' +
+          [['faith-sec-morning','☀️ 1. Morning'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family'],['faith-sec-evening','🌙 3. Evening'],['faith-sec-wall','🙏 Prayer Wall']].map(function (j) {
+            return '<button type="button" data-act="faith-jump-sec" data-fsec="' + j[0] + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + j[1] + '</button>';
+          }).join('') +
+        '</div>' + (BR ? BR.renderTranslationBar(d) : '') + '</div>';
+
+      return renderTimerBanner() + jumpBar +
+        '<section id="faith-sec-morning" class="faith-sec-anchor cd bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/40 !border-amber-200 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ 1. Morning ' + esc(tr) + ' Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + streak + ' Days</span></div>' +
+          '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="Bible Devotional (' + esc(d.scripture) + ')" class="bd">▶ ' + (cfg.bibleMin||30) + 'm Timer</button><button type="button" data-act="toggle-habit" data-hk="faith" class="' + (doneMorn ? 'bp !bg-emerald-600' : 'bg') + '">' + (doneMorn ? '✓ Morning Faith Complete' : 'Mark Morning Complete') + '</button></div></div>' +
+          '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 space-y-2"><h2 class="text-lg font-extrabold">' + esc(d.scripture) + ' (' + esc(tr) + ') — ' + esc(d.devoTheme) + '</h2>' +
+            (BR ? BR.renderMorningReader(d) : '') +
             '<div class="sc !bg-white"><div class="text-[10px] font-extrabold uppercase text-slate-500">Passage Core Truth</div><p class="text-xs sm:text-sm font-medium mt-0.5">' + esc(d.esvSum) + '</p></div>' +
             '<div class="p-3 rounded-xl bg-indigo-950 text-white text-xs leading-relaxed"><div class="text-[10px] font-extrabold uppercase text-amber-300 mb-0.5">Husband &amp; Fatherhood Meditation</div>' + esc(d.esvMed) + '</div></div>' +
-            '<div class="sc !bg-white flex flex-col justify-between gap-2"><div><div class="text-[10px] font-extrabold uppercase text-slate-500">Historical Setting</div><p class="text-xs text-slate-700 mt-1">' + esc(d.esvCtx) + '</p></div><div class="pt-2 border-t border-slate-100"><div class="text-[10px] font-extrabold uppercase text-amber-800 mb-1">ESV Cross-References</div><div class="flex flex-wrap gap-1">' + d.esvRefs.split('; ').map(function (r) { return '<span class="tg bg-amber-100 text-amber-950">📖 ' + esc(r) + '</span>'; }).join('') + '</div></div></div></div></section>' +
-        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2.5"><h3 class="text-sm font-extrabold">✍️ Guided Morning ESV Reflection Journal</h3>' +
+            '<div class="sc !bg-white flex flex-col justify-between gap-2"><div><div class="text-[10px] font-extrabold uppercase text-slate-500">Historical Setting</div><p class="text-xs text-slate-700 mt-1">' + esc(d.esvCtx) + '</p></div>' +
+            (BR ? BR.renderCrossRefs(d) : '') + '</div></div></section>' +
+        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2.5"><h3 class="text-sm font-extrabold">✍️ Guided Morning Reflection Journal (' + esc(tr) + ')</h3>' +
           [['obs','1. Observation & God\'s Character'],['app','2. Marriage & Fatherhood Application (Wife + 12y, 8y, 5m)'],['prayer','3. Written Prayer & Sabbatical Surrender']].map(function (f) {
             return '<div><label class="block text-xs font-bold text-slate-700 mb-1">' + f[1] + '</label><textarea rows="2" data-fjrn="' + f[0] + '" class="ta">' + esc(jrn[f[0]] || '') + '</textarea></div>';
           }).join('') + '</div>' +
-          /* __V223_FAITH_TOGGLE__ */ '<div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-1.5"><h3 class="text-sm font-extrabold">💬 Interactive ESV Bible Study Q&amp;A</h3><div class="flex items-center gap-1.5">' + '<div class="inline-flex items-center rounded-xl border border-amber-300 bg-amber-50/80 p-0.5 text-[11px]">' + '<button type="button" data-act="faith-ai-depth" data-v="fast" class="px-2 py-0.5 rounded-lg font-extrabold ' + (((TELC.aiCfg && TELC.aiCfg.faithAiDepth) || 'fast') !== 'deep' ? 'bg-amber-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Instant ~1–2s Flash model (auto-escalates on complex questions)">⚡ Fast</button>' + '<button type="button" data-act="faith-ai-depth" data-v="deep" class="px-2 py-0.5 rounded-lg font-extrabold ' + ((TELC.aiCfg && TELC.aiCfg.faithAiDepth) === 'deep' ? 'bg-indigo-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Deeper ESV exegesis &amp; cross-reference synthesis">📖 Deep</button></div>' + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div></div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + FAITH_CHIPS.map(function (q) { return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-950">+ ' + esc(q) + '</button>'; }).join('') + '</div>' +
-          '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(d.scripture) + '..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
-          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) { return '<div class="sc space-y-1"><div class="flex justify-between text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? ('✨ AI' + (it.meta ? ' • ' + esc(it.meta) : '')) : '📘 Guide') + '</span></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>'; }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ESV study question.</div>') + '</div></div></section>' +
+          /* __V223_FAITH_TOGGLE__ */ '<div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-1.5"><h3 class="text-sm font-extrabold">💬 Interactive ' + esc(tr) + ' Bible Study Q&amp;A</h3><div class="flex items-center gap-1.5">' + togglePill + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div></div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + chips.map(function (q) {
+            var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
+            return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border ' + (cached ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-950') + ' text-[11px] font-bold">' + (cached ? '✓ ' : '+ ') + esc(q) + '</button>';
+          }).join('') + '</div>' +
+          '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(d.scripture) + ' (' + esc(tr) + ')..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
+          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) {
+            var isHi = _hiQaNorm && normFaithQ(it.q) === _hiQaNorm;
+            return '<div class="sc space-y-1 ' + (isHi ? 'ring-2 ring-amber-400 !border-amber-400' : '') + '"><div class="flex justify-between items-start gap-2 text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><div class="flex items-center gap-1 shrink-0"><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? ('✨ ' + (it.tr ? esc(it.tr) + ' • ' : '') + (it.depth === 'deep' ? 'Deep' : 'AI') + (it.meta ? ' • ' + esc(it.meta) : '')) : '📘 Guide') + '</span><button type="button" data-act="faith-ask" data-force="1" data-q="' + esc(it.q) + '" class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-[10px]" title="Regenerate answer in place">🔄</button></div></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>';
+          }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ' + esc(tr) + ' Bible study question.</div>') + '</div></div></section>' +
         '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mt-3.5">' +
-          '<div class="cd !border-teal-300 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/40 space-y-2.5">' +
+          '<div id="faith-sec-family" class="faith-sec-anchor cd !border-teal-300 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/40 space-y-2.5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-600 text-white">👨‍👩‍👦‍👦 2. 20:00 FAMILY DEVOTIONAL</span><span class="tg bg-amber-100 text-amber-950">⚓ ' + esc(cfg.famDevoTime||'20:00') + ' • ' + famMin + 'm</span></div>' +
               '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="start-timer" data-dur="' + famMin + '" data-lbl="20:00 Family Devotional & Prayer" class="bd !py-1 !px-2.5">▶ ' + famMin + 'm</button>' +
               '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_fam_devo" class="' + (doneFam ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneFam ? '✓ 20:00 Complete' : 'Mark Complete') + '</button></div></div>' +
-            '<div class="sc !bg-white space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase text-teal-800">Wife &amp; Boys (12y, 8y, 5m) Table Guide — ' + esc(d.scripture) + '</span>' +
+            (BR ? BR.renderCompactDrawer(d, 'fam') : '') +
+            '<div class="sc !bg-white space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase text-teal-800">Wife &amp; Boys (12y, 8y, 5m) Table Guide — ' + esc(d.scripture) + ' (' + esc(tr) + ')</span>' +
               '<button type="button" data-act="v221-faith-fam-ai" class="bg !py-0.5 !px-2 !text-[11px]">' + (TELC.isBusy('faith-fam-ai') ? '⏳...' : '✨ AI Table Question') + '</button></div>' +
               '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">' + esc(famD.aiPrompt || defFamPrompt) + '</p></div>' +
             '<div><label class="block text-xs font-bold text-slate-700 mb-1">Boys&rsquo; Questions &amp; Family Takeaway</label><textarea rows="2" data-ffam="notes" placeholder="Insights from your wife, 12yo &amp; 8yo tonight..." class="ta">' + esc(famD.notes || '') + '</textarea></div>' +
             '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700">Family Prayer Requests</label><button type="button" data-act="v221-wall-push" data-src="fam" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-800">+ Send to Faith Wall</button></div>' +
               '<textarea rows="2" data-ffam="prayer" placeholder="Prayers lifted together as a family at 20:00..." class="ta">' + esc(famD.prayer || '') + '</textarea></div></div>' +
-          '<div class="cd !border-indigo-300 bg-gradient-to-br from-indigo-50/70 via-white to-amber-50/40 space-y-2.5">' +
+          '<div id="faith-sec-evening" class="faith-sec-anchor cd !border-indigo-300 bg-gradient-to-br from-indigo-50/70 via-white to-amber-50/40 space-y-2.5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-900 text-white">🙏 3. EVENING BIBLE DEVOTIONAL &amp; PRAYER</span><span class="tg bg-amber-100 text-amber-950">' + eveMin + 'm • Final Day Anchor</span></div>' +
               '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="start-timer" data-dur="' + eveMin + '" data-lbl="Evening Bible Devotional & Prayer" class="bd !py-1 !px-2.5">▶ ' + eveMin + 'm</button>' +
               '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_eve_devo" class="' + (doneEve ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneEve ? '✓ Evening Complete' : 'Mark Complete') + '</button></div></div>' +
-            '<div class="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-amber-300">🌙 Peaceful Close (' + esc(cfg.bedTime||'22:15') + '):</strong> After optional light Kindle German reading, close screens in stillness with ' + esc(d.scripture) + ' — entrusting your marriage, boys, and exam preparation to the Lord before sleep (Psalm 4:8).</div>' +
+            (BR ? BR.renderCompactDrawer(d, 'eve') : '') +
+            '<div class="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-amber-300">🌙 Peaceful Close (' + esc(cfg.bedTime||'22:15') + '):</strong> After optional light Kindle German reading, close screens in stillness with ' + esc(d.scripture) + ' (' + esc(tr) + ') — entrusting your marriage, boys, and exam preparation to the Lord before sleep (Psalm 4:8).</div>' +
             '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700">1. Evening Gratitude &amp; Mercies Seen Today</label><button type="button" data-act="v221-wall-push" data-src="eve" class="bg !py-0.5 !px-2 !text-[11px] !text-amber-900">+ Send to Faith Wall</button></div>' +
               '<textarea rows="2" data-feve="gratitude" placeholder="Three quiet mercies from God today..." class="ta">' + esc(eveD.gratitude || '') + '</textarea></div>' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
@@ -1330,9 +1394,10 @@
       'test-toast': function () { TELC.showToast('Block Complete!', 'Stand up, stretch, or snooze 10 minutes.', true); },
       'req-notif': function () { try { if (window.Notification) window.Notification.requestPermission().then(TELC.renderMain); } catch (e) {} },
       'study-sub': function (el) { TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderStudyStage(); },
-      'jump-study': function (el) { TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderMain(); },
+      'jump-study': function (el) { TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderMain(); window.scrollTo({top:0,behavior:'smooth'}); },
+      /* __V224_FAITH_DEEPLINKS__ */
       'jump-dest': function (el) {
-        var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'), u = el.getAttribute('data-juid'), o = el.getAttribute('data-joral'), dg = el.getAttribute('data-jdiag');
+        var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'), u = el.getAttribute('data-juid'), o = el.getAttribute('data-joral'), dg = el.getAttribute('data-jdiag'), fs = el.getAttribute('data-jfsec');
         TELC.state.activeTab = t; TELC.state.lastPrimaryTab = t;
         if (s) TELC.state.studySubTab = s;
         if (o && s === 'oral') { TELC.state.activeOralCat = o; TELC.state.activeOralIdx = 0; }
@@ -1341,6 +1406,16 @@
           else if (u) { TELC.state.tmActiveUnitId = u; TELC.state.tmActiveView = 'lesson'; }
         }
         TELC.saveState(); TELC.renderMain();
+        if (t === 'faith' && fs && fs !== 'faith-sec-morning') {
+          var tryScroll = function (attempt) {
+            var targetEl = document.getElementById(fs);
+            if (targetEl && TELC.scrollToFaithSection) TELC.scrollToFaithSection(fs);
+            else if (attempt < 4) setTimeout(function () { tryScroll(attempt + 1); }, 35);
+          };
+          requestAnimationFrame(function () { tryScroll(0); });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
         if (dg === '1' && s === 'teachermode') {
           var stg = document.getElementById('study-stage');
           if (stg && (stg.textContent || '').trim().length < 40) { TELC.state.tmActiveView = 'overview'; TELC.renderStudyStage(); stg = document.getElementById('study-stage'); }
@@ -1594,16 +1669,38 @@
         TELC.showToast(mode === 'deep' ? '📖 Faith AI: Deep Study Mode' : '⚡ Faith AI: Fast Mode (~1–2s)', mode === 'deep' ? 'Routes ESV Q&A & Prayer Wall reflections to Balanced/Deep models.' : 'Uses fastest Flash model for quick questions & auto-escalates complex ones.', false);
         TELC.renderMain();
       },
+      'faith-jump-sec': function (el) { TELC.scrollToFaithSection(el.getAttribute('data-fsec')); },
       'faith-ask': function (el) {
+        if (TELC.isBusy('faith-qa')) return;
         var q = el.getAttribute('data-q') || (document.getElementById('faith-q-in') ? document.getElementById('faith-q-in').value : TELC.state.faithQuestionDraft);
-        q = String(q||'').trim(); if (!q) return;
-        var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()); TELC.state.faithQA[d.id] = TELC.state.faithQA[d.id] || [];
+        q = String(q || '').trim(); if (!q) return;
+        var force = el.getAttribute('data-force') === '1', nq = normFaithQ(q);
+        var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay());
+        var list = TELC.state.faithQA[d.id] = getCleanFaithQA(d.id);
+        var tr = (TELC.BibleReader && TELC.BibleReader.getTr) ? TELC.BibleReader.getTr() : (TELC.state.bibleTranslation || 'ESV');
         var isDeep = Boolean(TELC.aiCfg && TELC.aiCfg.faithAiDepth === 'deep');
-        var off = '📖 ' + d.scripture + ' (' + d.devoTheme + ')\n• Context: ' + d.esvCtx + '\n• Summary: ' + d.esvSum + '\n• Fatherhood Application: ' + d.esvMed + '\n• ESV Cross-Refs: ' + d.esvRefs;
-        var sys = 'Warm orthodox Christian ESV Bible study coach for a 42yo husband and dad of 3 sons (12y, 8y, 5m) on German exam sabbatical. ' + (isDeep ? 'Provide rich historical/literary context, 2–3 synthesized ESV cross-references, and thoughtful marriage & fatherhood application (<220 words)' : 'Explain context, ESV cross-references, and practical application concisely (<130 words)') + ' without reproducing long copyrighted passages.';
-        TELC.callAI({ taskId:'faith-qa', maxTokens:isDeep ? 1400 : 650, system:sys, prompt:'Passage: '+d.scripture+' ('+d.devoTheme+'). Question: '+q }, function (txt, err) {
+        var hitIdx = -1;
+        list.forEach(function (it, idx) { if (hitIdx === -1 && normFaithQ(it.q) === nq) hitIdx = idx; });
+        var hit = hitIdx !== -1 ? list[hitIdx] : null;
+        var canUpgrade = Boolean(hit && ((!hit.ai && TELC.hasPersonalKey && TELC.hasPersonalKey()) || (isDeep && hit.depth !== 'deep')));
+        if (hit && !force && !canUpgrade) {
+          if (hitIdx > 0) { list.splice(hitIdx, 1); list.unshift(hit); TELC.saveState(); }
+          TELC.state.faithQuestionDraft = ''; _hiQaNorm = nq;
+          TELC.renderMain(); setTimeout(function () { _hiQaNorm = ''; }, 1800);
+          TELC.showToast('✓ Loaded from Saved Q&A', 'Instant cache recall — tap 🔄 on the card anytime to regenerate.', false);
+          return;
+        }
+        var off = '📖 ' + d.scripture + ' (' + tr + ' — ' + d.devoTheme + ')\n• Context: ' + d.esvCtx + '\n• Summary: ' + d.esvSum + '\n• Fatherhood Application: ' + d.esvMed + '\n• Cross-Refs: ' + d.esvRefs;
+        var sys = 'Warm orthodox Christian Bible study coach (' + tr + ' translation) for a 42yo husband and dad of 3 sons (12y, 8y, 5m) on German exam sabbatical. ' + (isDeep ? 'Provide rich historical/literary context, 2–3 synthesized ' + tr + ' cross-references, and thoughtful marriage & fatherhood application (<220 words)' : 'Explain context, ' + tr + ' cross-references, and practical application concisely (<130 words)') + ' without reproducing long copyrighted passages.';
+        TELC.callAI({ taskId:'faith-qa', maxTokens:isDeep ? 1400 : 650, system:sys, prompt:'Translation: ' + tr + '. Passage: '+d.scripture+' ('+d.devoTheme+'). Question: '+q }, function (txt, err) {
           var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
-          TELC.state.faithQA[d.id].unshift({ q:q, a:txt || off, ai:!!txt && !err, meta:meta }); TELC.state.faithQuestionDraft = ''; TELC.saveState(); TELC.renderMain();
+          var entry = { q:q, a:txt || (hit && hit.a) || off, ai:Boolean((txt && !err) || (hit && hit.ai)), depth:isDeep ? 'deep' : 'fast', tr:tr, meta:meta || (hit && hit.meta) || '' };
+          var curList = TELC.state.faithQA[d.id] = getCleanFaithQA(d.id);
+          var cIdx = -1; curList.forEach(function (it, idx) { if (cIdx === -1 && normFaithQ(it.q) === nq) cIdx = idx; });
+          if (cIdx !== -1) curList.splice(cIdx, 1);
+          curList.unshift(entry);
+          TELC.state.faithQuestionDraft = ''; _hiQaNorm = nq;
+          TELC.saveState(); TELC.renderMain(); setTimeout(function () { _hiQaNorm = ''; }, 1800);
         });
       },
       'faith-clr-qa': function () { TELC.state.faithQA[(TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id] = []; TELC.saveState(); TELC.renderMain(); },

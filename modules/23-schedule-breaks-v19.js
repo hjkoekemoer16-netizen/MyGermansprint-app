@@ -89,14 +89,25 @@
   function buildCardLinks(b, d, wk) {
     if (!b || !b.jTab || b.jTab === 'command') return [];
     var out = [], seen = {};
+    /* __V224_FAITH_DEEPLINKS__ */
     function add(tab, sub, lbl, ex) {
       ex = ex || {};
-      var k = tab + ':' + (sub||'') + ':' + (ex.oral||'') + ':' + (ex.diag||'');
+      var k = tab + ':' + (sub||'') + ':' + (ex.oral||'') + ':' + (ex.diag||'') + ':' + (ex.fsec||'');
       if (seen[k]) return;
       seen[k] = true;
-      out.push({ tab:tab, sub:sub||'', lbl:lbl, uid:ex.uid||'', oral:ex.oral||'', diag:ex.diag||'' });
+      out.push({ tab:tab, sub:sub||'', lbl:lbl, uid:ex.uid||'', oral:ex.oral||'', diag:ex.diag||'', fsec:ex.fsec||'' });
     }
     if (!b.isStudy && !b.isKindleEve) {
+      if (b.jTab === 'faith') {
+        var fMap = {
+          faith: ['faith-sec-morning', '☀️ Morning Faith →'],
+          church: ['faith-sec-morning', '⛪ Faith →'],
+          faith_fam_devo: ['faith-sec-family', '👨‍👩‍👦‍👦 Family Devo →'],
+          faith_eve_devo: ['faith-sec-evening', '🌙 Evening Prayer →']
+        }[b.id] || ['faith-sec-morning', b.jLbl || 'Faith →'];
+        add('faith', '', fMap[1], { fsec: fMap[0] });
+        return out;
+      }
       add(b.jTab, b.jSub, b.jLbl, { uid:b.targetUnitId });
       if (b.id === 'exercise' && /Family/i.test(b.title||'')) add('family', '', 'Family →');
       return out;
@@ -154,7 +165,7 @@
     var rawSt = d.isLifeOnly ? 0 : (isHolMode ? Math.min(90, Number(c.studyMin)||75) : (isSunMode ? Math.min(120, Number(c.studyMin)||120) : Math.max(45, (holOv && Number(c.studyMin) <= 90) ? 240 : (Number(c.studyMin)||240))));
 
     var pre = [], eve = [], earlyChurch = (isSun && !d.isExamDay && c.churchSlot !== 'late' && c.churchSlot !== 'none');
-    var faithBlk = { id:'faith', cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:'ESV Scripture & Prayer ('+(d.scripture||'ESV')+')', detail:d.devoTheme||'Morning meditation' };
+    var faithBlk = { id:'faith', cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:(st.bibleTranslation||'ESV')+' Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning meditation' };
     var bfAnchor = earlyChurch && hm2m(c.breakfastTime||'07:15') > 425 ? '07:00' : (c.breakfastTime||'07:15');
     var bfBlk = { id:'breakfast', cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:bfAnchor, dur:earlyChurch?Math.min(25,Number(c.breakfastMin)||25):(Number(c.breakfastMin)||30), jTab:'family', jLbl:'Family →', title:'Family Breakfast with Wife & Boys', detail:'Unhurried morning connection' };
     if (earlyChurch && wakeMin + faithBlk.dur + bfBlk.dur + 5 > 450) { pre.push(bfBlk, faithBlk); } else { pre.push(faithBlk, bfBlk); }
