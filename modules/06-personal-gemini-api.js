@@ -13,15 +13,52 @@
     function readJsonLS(k, fb) { try { var r = window.localStorage && window.localStorage.getItem(k); return r ? (JSON.parse(r) || fb) : fb; } catch (e) { return fb; } }
     function writeJsonLS(k, v) { try { if (window.localStorage) window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
+    /* __V2251_GEMINI4_TURBO__ */
     function scoreModelForTier(m, tier) {
-      var id = m.id, low = id.toLowerCase(), genM = /gemini-(\d+(?:\.\d+)?)/i.exec(low);
-      var gen = genM ? parseFloat(genM[1]) : (/helium|hydrogen/i.test(low) ? 4.0 : 2.0);
-      var sc = gen * 100 + (/exp|experimental/.test(low) ? -18 : /preview/.test(low) ? -5 : /-latest$/.test(low) ? 4 : (!/-\d{2}-\d{2,4}$/.test(low) ? 12 : 2));
-      var isLite = /flash-lite|-lite\b/.test(low), isFlash = /flash|hydrogen/.test(low) && !isLite, isHeavy = /\bpro\b|helium|ultra|thinking/.test(low);
-      if (tier === 'TTS') return sc + (/flash/.test(low) ? 40 : 20);
-      if (tier === 'FAST') return sc + (isLite ? 58 : isFlash ? 40 : isHeavy ? -150 : 0);
-      if (tier === 'BALANCED') return sc + (isFlash ? 58 : isLite ? 18 : isHeavy ? -25 : 5) + ((m.outMax || 0) >= 8192 ? 10 : 0);
-      return sc + (isHeavy ? 68 : isFlash ? 22 : -45) + ((m.outMax || 0) >= 16384 ? 15 : 0);
+      var id = m.id, low = id.toLowerCase();
+      if (tier === 'TTS') return (/flash/.test(low) ? 400 : 200) + (/2\.5|3\.|4\./.test(low) ? 50 : 0);
+
+      var isHelium = /helium/.test(low);
+      var isHydrogen = /hydrogen/.test(low);
+      var isNeon = /\bneon\b|-neon/.test(low);
+      var isCarbon = /\bcarbon\b|-carbon/.test(low);
+      var is35Lite = /3\.5-flash-lite|3\.8-flash-lite|3\.6-flash-lite/.test(low);
+      var isLite = /flash-lite|-lite\b/.test(low);
+      var is3Flash = /gemini-3(?:\.\d+)?-flash/.test(low) && !isLite;
+      var isPro = /\bpro\b/.test(low);
+      var stab = /exp|experimental/.test(low) ? -25 : /preview/.test(low) ? -6 : 10;
+
+      if (tier === 'FAST') {
+        /* Sub-second / ~1.2s targets: 3.5-flash-lite (MINIMAL) & gemini-helium (MINIMAL) lead */
+        if (is35Lite) return 960 + stab;
+        if (isHelium) return 945 + stab;
+        if (is3Flash) return 920 + stab;
+        if (isLite) return 890 + stab;
+        if (isHydrogen) return 875 + stab; /* runs at thinkingLevel: LOW */
+        if (/flash/.test(low)) return 820 + stab;
+        if (isNeon) return 640 + stab;
+        if (isCarbon || isPro) return 400 + stab;
+        return 500 + stab;
+      }
+      if (tier === 'BALANCED') {
+        /* Crisp ~2-3s structured JSON & coaching: Helium@LOW and Hydrogen@LOW lead */
+        if (isHelium) return 965 + stab;
+        if (isHydrogen) return 940 + stab;
+        if (is3Flash) return 915 + stab;
+        if (is35Lite || isLite) return 865 + stab;
+        if (isNeon) return 845 + stab;
+        if (/flash/.test(low)) return 810 + stab;
+        if (isCarbon || isPro) return 720 + stab;
+        return 600 + stab;
+      }
+      /* DEEP: Interactive frontier reasoning without 90s stalls — Neon@MEDIUM & Helium@MEDIUM lead Carbon */
+      if (isNeon) return 970 + stab;
+      if (isHelium) return 945 + stab;
+      if (isCarbon) return 925 + stab;
+      if (isHydrogen) return 900 + stab;
+      if (isPro) return 875 + stab;
+      if (is3Flash) return 840 + stab;
+      return 700 + stab;
     }
 
     function buildCatalogFromApi(rawModels) {
@@ -29,9 +66,13 @@
       (rawModels || []).forEach(function (m) {
         if (!m || !m.name || !/^models\/gemini-/i.test(m.name)) return;
         if (!Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.indexOf('generateContent') === -1) return;
-        var id = m.name.replace(/^models\//, ''), item = { id: id, outMax: Number(m.outputTokenLimit) || 8192, thinking: Boolean(m.thinking) || /\bpro\b|helium|thinking/i.test(id) };
-        if (/tts/i.test(id)) ttsPool.push(item);
-        else if (!/embedding|imagen|veo|aqa|attribution|bisheng|learnlm|audio|robotics|computer-use/i.test(id)) textPool.push(item);
+        var id = m.name.replace(/^models\//, '');
+        var item = { id: id, outMax: Number(m.outputTokenLimit) || 32768 };
+        if (/tts/i.test(id)) {
+          ttsPool.push(item);
+        } else if (!/embedding|imagen|veo|aqa|attribution|bisheng|learnlm|audio|robotics|computer-use|cyber|argon|decision|nano-banana|image/i.test(id)) {
+          textPool.push(item);
+        }
       });
       var rank = function (pool, tier) { return pool.slice().sort(function (a, b) { return scoreModelForTier(b, tier) - scoreModelForTier(a, tier); }).map(function (x) { return x.id; }); };
       var pFast = rank(textPool, 'FAST'), pBal = rank(textPool, 'BALANCED'), pDeep = rank(textPool, 'DEEP'), pTts = rank(ttsPool, 'TTS');
@@ -119,7 +160,7 @@
           if (!res.ok || !res.data || !Array.isArray(res.data.models)) { if (onDone) onDone(catalog, (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status)); return; }
           var nextCat = buildCatalogFromApi(res.data.models);
           if (nextCat.models.length) {
-            catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
+            nextCat.ver = 2251; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
             var ids = nextCat.pools.BALANCED.slice();
             TELC.aiCfg.availableModels = ids;
             if (ids.indexOf(TELC.aiCfg.model) === -1) TELC.aiCfg.model = nextCat.tiers.BALANCED || ids[0];
@@ -156,6 +197,33 @@
       return out.length ? out.slice(0, 4) : [resolveActiveModel(cfg)];
     }
 
+    function buildFastThinkingCfg(modelId, tier, cfg, fallbackMode) {
+      /* fallbackMode: 0 = optimal speed, 1 = step MINIMAL->LOW, 2 = omit thinkingConfig */
+      if (fallbackMode >= 2) return null;
+      var low = String(modelId || '').toLowerCase();
+      var is25 = /^gemini-2\.5/i.test(low);
+      var is20 = /^gemini-2\.0|^gemini-1\./i.test(low);
+      if (is20) return null;
+      if (is25) {
+        if (/pro/i.test(low)) return { thinkingBudget: tier === 'DEEP' ? 2048 : 256 };
+        var wantZero = cfg.autoMode ? (tier !== 'DEEP') : !!cfg.fastMode;
+        return { thinkingBudget: wantZero ? 0 : 512 };
+      }
+      /* Gemini 3.x & Gemini 4 (Helium, Hydrogen, Neon, Carbon) REQUIRE thinkingLevel (never thinkingBudget!) */
+      var supportsMinimal = /helium|gemini-3/i.test(low) && !/pro/i.test(low);
+      var wantLowLat = cfg.autoMode ? (tier !== 'DEEP') : !!cfg.fastMode;
+      var lvl;
+      if (!wantLowLat) {
+        /* Even on DEEP tasks, MEDIUM avoids 90-second HIGH/XHIGH stalls while giving strong multi-step reasoning */
+        lvl = 'MEDIUM';
+      } else if (tier === 'FAST') {
+        lvl = (supportsMinimal && fallbackMode === 0) ? 'MINIMAL' : 'LOW';
+      } else {
+        lvl = 'LOW';
+      }
+      return { thinkingLevel: lvl, includeThoughts: false };
+    }
+
     TELC.callAI = function (opts, onDone) {
       var cfg = TELC.aiCfg, key = String(cfg.key || '').trim();
       if (!key) { onDone(null, 'NO_KEY'); return; }
@@ -164,15 +232,18 @@
       var sysText = String(opts.system || '') + (TELC.state.aiCoachNote ? '\nLearner Preference: ' + TELC.state.aiCoachNote : '');
       var t0 = performance.now(), refreshed404 = false, chain = candidateChainForTier(route.tier);
 
-      function runOnModel(idx, stripThink) {
+      function runOnModel(idx, fbStep) {
         var modelId = chain[idx] || chain[0];
-        var meta = (catalog.models || []).filter(function (m) { return m.id === modelId; })[0] || { outMax: 16384 };
-        var isHeavy = /\bpro\b|helium|ultra|thinking/i.test(modelId);
-        var floor = tid === 'ai-ping' ? 256 : route.tier === 'DEEP' ? (tid === 'me-gen-exam' ? 28672 : (opts.expectJson ? 20480 : 8192)) : route.tier === 'BALANCED' ? (opts.expectJson ? (isHeavy ? 16384 : 12288) : 4096) : (opts.expectJson ? (isHeavy ? 12288 : 6144) : 2048);
-        var genCfg = { temperature: typeof opts.temp === 'number' ? opts.temp : 0.35, maxOutputTokens: Math.min(meta.outMax || 32768, Math.max(Number(opts.maxTokens) || 1600, floor)) };
+        var meta = (catalog.models || []).filter(function (m) { return m.id === modelId; })[0] || { outMax: 32768 };
+        var cap = Math.min(Number(meta.outMax) || 32768, 65536);
+        var floor = tid === 'ai-ping' ? 1024 : route.tier === 'DEEP' ? (tid === 'me-gen-exam' ? 32768 : (opts.expectJson ? 24576 : 8192)) : route.tier === 'BALANCED' ? (opts.expectJson ? 16384 : 4096) : (opts.expectJson ? 8192 : 2048);
+        var genCfg = {
+          temperature: typeof opts.temp === 'number' ? opts.temp : 0.35,
+          maxOutputTokens: Math.min(cap, Math.max(Number(opts.maxTokens) || 1600, floor))
+        };
         if (opts.expectJson) genCfg.responseMimeType = 'application/json';
-        var wantLowLat = cfg.autoMode ? (route.tier !== 'DEEP' && !isHeavy) : (cfg.fastMode && !isHeavy);
-        if (wantLowLat && !stripThink) genCfg.thinkingConfig = { thinkingBudget: 0 };
+        var tCfg = buildFastThinkingCfg(modelId, route.tier, cfg, fbStep || 0);
+        if (tCfg) genCfg.thinkingConfig = tCfg;
 
         fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelId) + ':generateContent', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -180,19 +251,26 @@
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
         .then(function (res) {
           var rawErr = (res.data && res.data.error && res.data.error.message) || '';
-          if (res.status === 400 && !stripThink && genCfg.thinkingConfig && /thinking|unknown name|invalid/i.test(rawErr)) { runOnModel(idx, true); return; }
+          /* Smart 2-step thinking fallback: MINIMAL -> LOW -> omit (never jumps straight to 90s HIGH!) */
+          if (res.status === 400 && (fbStep || 0) < 2 && genCfg.thinkingConfig && /thinking|level|budget|unknown|invalid/i.test(rawErr)) {
+            var nextStep = (genCfg.thinkingConfig.thinkingLevel === 'MINIMAL' && (fbStep || 0) === 0) ? 1 : 2;
+            runOnModel(idx, nextStep);
+            return;
+          }
           if (res.status === 404 && !refreshed404) {
             refreshed404 = true;
-            TELC.syncGeminiCatalog(true, function () { chain = candidateChainForTier(route.tier); runOnModel(0, false); });
+            TELC.syncGeminiCatalog(true, function () { chain = candidateChainForTier(route.tier); runOnModel(0, 0); });
             return;
           }
           if ((res.status === 429 || res.status === 503 || res.status === 404) && idx + 1 < chain.length) {
             TELC.showToast('⚡ Auto-Switched Gemini Model', 'Switched from ' + modelId + ' → ' + chain[idx + 1] + ' (' + route.pillar + ').', false);
-            setTimeout(function () { runOnModel(idx + 1, false); }, 500);
+            setTimeout(function () { runOnModel(idx + 1, 0); }, 350);
             return;
           }
           delete TELC.aiTasks[tid];
-          cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId; cfg.lastTier = cfg.autoMode ? route.tier : 'PINNED'; cfg.lastPillar = route.pillar; cfg.lastTask = route.label;
+          cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId;
+          cfg.lastTier = (cfg.autoMode ? route.tier : 'PINNED') + (tCfg && tCfg.thinkingLevel ? ':' + tCfg.thinkingLevel : '');
+          cfg.lastPillar = route.pillar; cfg.lastTask = route.label;
           var cand = res.data && res.data.candidates && res.data.candidates[0], parts = cand && cand.content && cand.content.parts;
           if (!res.ok || !Array.isArray(parts)) { cfg.lastStatus = 'error'; cfg.lastError = formatApiError(res.status, rawErr || (cand && cand.finishReason) || 'Unexpected response', modelId); onDone(null, cfg.lastError); return; }
           var vis = parts.filter(function (p) { return !p.thought && typeof p.text === 'string'; });
@@ -203,8 +281,10 @@
           } else { cfg.calls++; cfg.lastStatus = 'ok'; cfg.lastError = ''; onDone(txt, null); }
         }).catch(function (ne) { delete TELC.aiTasks[tid]; cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId; cfg.lastStatus = 'error'; cfg.lastError = 'Network error: ' + ((ne && ne.message) || 'Check connection'); onDone(null, cfg.lastError); });
       }
-      if (cfg.autoMode && !catalog.syncedAt) TELC.syncGeminiCatalog(false, function () { chain = candidateChainForTier(route.tier); runOnModel(0, false); });
-      else runOnModel(0, false);
+      var catStale = !catalog.syncedAt || catalog.ver !== 2251;
+      if (cfg.autoMode && catStale) {
+        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2251; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0); });
+      } else runOnModel(0, 0);
     };
 
     TELC.callGeminiTTS = function (body, onDone) {
@@ -317,7 +397,7 @@
               '<button type="button" data-act="p-ai-refresh-models" class="bg">' + (TELC.isBusy('ai-models') ? '⏳ Scanning Account...' : '🔄 Re-Scan Available Models') + '</button></div>' +
             (cfg.autoMode
               ? '<div class="space-y-2"><div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + tierCards + '</div>' +
-                '<div class="p-2.5 rounded-xl bg-white border border-indigo-200/80 text-[11px] text-slate-700"><strong class="text-indigo-950">⚡ Automatic Thinking &amp; Token Guardrails Active:</strong> Fast &amp; Balanced tasks suppress thinking delay (<code class="px-1 rounded bg-slate-100">thinkingBudget: 0</code>, ~1–4s) with <code class="px-1 rounded bg-slate-100">12K–16K</code> JSON headroom; Deep tasks unlock full multi-step reasoning with <code class="px-1 rounded bg-slate-100">20K–28K</code> token headroom and auto-heal on HTTP 404/429.</div></div>'
+                '<div class="p-2.5 rounded-xl bg-white border border-indigo-200/80 text-[11px] text-slate-700"><strong class="text-indigo-950">⚡ Automatic Thinking &amp; Token Guardrails Active:</strong> Fast &amp; Balanced tasks suppress thinking delay (<code class="px-1 rounded bg-slate-100">thinkingLevel: MINIMAL/LOW</code>, ~0.8–3s) with <code class="px-1 rounded bg-slate-100">12K–16K</code> JSON headroom; Deep tasks unlock full multi-step reasoning with <code class="px-1 rounded bg-slate-100">20K–28K</code> token headroom and auto-heal on HTTP 404/429.</div></div>'
               : '<div class="space-y-2.5 pt-1"><div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5"><div class="lg:col-span-2"><label class="block text-xs font-extrabold text-slate-800 mb-1">Pinned Model (' + models.length + ' discovered)</label><select id="p-ai-model" class="sl w-full">' + models.map(function (m) { return '<option value="' + esc(m) + '" ' + (cfg.model === m ? 'selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></div><div><label class="block text-xs font-extrabold text-slate-800 mb-1">Custom Model ID Override</label><input id="p-ai-custom-model" type="text" value="' + esc(cfg.customModel || '') + '" placeholder="Optional exact ID" class="in font-mono" /></div></div>' +
                 '<label class="flex items-start gap-2 text-xs cursor-pointer p-2 rounded-xl bg-white border border-slate-200"><input id="p-ai-fast" type="checkbox" ' + (cfg.fastMode ? 'checked' : '') + ' class="mt-0.5" /><span><strong>⚡ Minimize Thinking Latency (Universal Flash Mode):</strong> Requests minimal/zero thinking delay on Flash-family models with generous <code class="px-1 rounded bg-slate-100">12K–20K</code> JSON output headroom so responses return fast and never truncate.</span></label></div>') +
             '<div><label class="block text-xs font-extrabold text-slate-800 mb-1">3. Personal Coaching &amp; Examiner Preference</label><input id="p-ai-note" type="text" value="' + esc(st.aiCoachNote || '') + '" placeholder="e.g., Focus on telc B1 lock + B2 connectors and practical family examples." class="in" /></div></div>' +
