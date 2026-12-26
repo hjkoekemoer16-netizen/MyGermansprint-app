@@ -240,7 +240,7 @@
       }
       var badge = '<div class="flex flex-wrap items-center justify-between gap-2">' +
         '<span class="tg ' + (rep.aiGraded ? 'bg-indigo-600 text-white' : 'bg-amber-100 text-amber-900') + '">' +
-        (rep.aiGraded ? '✨ Strenge Gemini Zwei-Prüfer-Bewertung' : '📘 Offline-Regelbewertung (Gemini-Key für KI-Prüfer verbinden)') + '</span>' +
+        (rep.aiGraded ? ('✨ Strenge Gemini Zwei-Prüfer-Bewertung' + (rep.aiMeta ? ' • ' + esc(rep.aiMeta) : '')) : '📘 Offline-Regelbewertung (Gemini-Key für KI-Prüfer verbinden)') + '</span>' +
         '<div class="flex flex-wrap items-center gap-1 text-[11px]"><span class="font-extrabold text-slate-600 mr-1">📲 In Roadmap eintragen:</span>' +
           [['t1', 'Test 1 (21.12.)'], ['t2', 'Test 2 (04.01.)'], ['t3', 'Test 3 (11.01.)']].map(function (s) {
             return '<button type="button" data-act="me-sync-roadmap" data-slot="' + s[0] + '" class="bg !py-1 !px-2 !text-[11px]">→ ' + s[1] + '</button>';
@@ -365,7 +365,7 @@
         if (Array.isArray(json.corrections)) {
           detReport.corrections = (detReport.corrections || []).concat(json.corrections);
         }
-        detReport.aiGraded = true;
+        detReport.aiGraded = true; detReport.aiMeta = (TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
         detReport.examinerNote = json.examinerSummary || 'Strenge Zwei-Prüfer-Bewertung abgeschlossen.';
         recalcVerdict(exam, run, detReport);
         detReport.subBreak = computeSubBreak(exam, run, detReport);

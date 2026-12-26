@@ -371,39 +371,24 @@
       });
     }
 
+    /* __V223_TTS_ROUTER_BRIDGE__ */
     function generateGeminiPartAudio(part) {
       var run = TELC.state.mockExamRun, exam = run && findExam(run.examId);
       if (!exam || aud.busy) return;
-      var k = audKey(exam.id, part.id);
-      aud.busy = k; TELC.renderStudyStage();
-      resolvePersonalGeminiKeyAsync(function (key) {
-        if (!key) {
-          aud.busy = '';
-          if (TELC.state.activeTab !== 'settings') TELC.openAiModal();
-          else TELC.renderStudyStage();
-          return;
-        }
-        var trs = part.tracks || [], isFem = function (s) { return /frau|moderatorin|kundin|ärztin|mutter|anna|lisa|maria|sprecherin|ansage/i.test(s || ''); };
-        var body = trs.length <= 1
-          ? { contents:[{ parts:[{ text:'Lies diesen deutschen telc-Hörtext in natürlichem Studiotempo vor:\n' + ((trs[0] && trs[0].text) || '') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:isFem(trs[0] && trs[0].speaker) ? 'Kore' : 'Charon' } } } } }
-          : { contents:[{ parts:[{ text:'Sprecht diesen deutschen telc-Hörtext natürlich mit kurzen Pausen:\n' + trs.map(function (t, i) { var role = isFem(t.speaker) ? 'SprecherB' : (i % 2 === 1 && !trs.some(function (x) { return isFem(x.speaker); }) ? 'SprecherB' : 'SprecherA'); return role + ': ' + t.text; }).join('\n\n') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ multiSpeakerVoiceConfig:{ speakerVoiceConfigs:[{ speaker:'SprecherA', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } }, { speaker:'SprecherB', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Kore' } } }] } } } };
-        requestTtsWithAutoModel(key, body).then(function (d) {
-          var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
-          if (!inl || !inl.data) throw new Error((d && d.error && d.error.message) || 'Keine Audiodaten vom TTS-Modell erhalten');
-          var wav = pcm2wav(inl.data, inl.mimeType || '');
-          idbAud('readwrite', function (st) {
-            if (st) st.put({ buf:wav, src:'ai', name:'Gemini Studio-Stimmen (Offline WAV)' }, k);
-            aud.meta[k] = { src:'ai', name:'Gemini Studio-Stimmen' };
-            aud.bufKey = ''; aud.busy = '';
-            TELC.showToast('✨ Studio-Audio bereit', 'Offline in IndexedDB gespeichert — jetzt direkt abspielbar!', false);
-            TELC.renderStudyStage();
-          });
-        }).catch(function (e) {
-          aud.busy = '';
-          TELC.showToast('KI-Audio Hinweis', e.message || 'TTS-Generierung fehlgeschlagen', false);
-          TELC.renderStudyStage();
-        });
-      });
+      if (TELC.hasPersonalKey && !TELC.hasPersonalKey()) { TELC.openAiModal(); return; }
+      var k = audKey(exam.id, part.id); aud.busy = k; TELC.renderStudyStage();
+      var trs = part.tracks || [], isFem = function (s) { return /frau|moderatorin|kundin|ärztin|mutter|anna|lisa|maria|sprecherin|ansage/i.test(s || ''); };
+      var body = trs.length <= 1
+        ? { contents:[{ parts:[{ text:'Lies diesen deutschen telc-Hörtext in natürlichem Studiotempo vor:\n' + ((trs[0] && trs[0].text) || '') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:isFem(trs[0] && trs[0].speaker) ? 'Kore' : 'Charon' } } } } }
+        : { contents:[{ parts:[{ text:'Sprecht diesen deutschen telc-Hörtext natürlich mit kurzen Pausen:\n' + trs.map(function (t, i) { var role = isFem(t.speaker) ? 'SprecherB' : (i % 2 === 1 && !trs.some(function (x) { return isFem(x.speaker); }) ? 'SprecherB' : 'SprecherA'); return role + ': ' + t.text; }).join('\n\n') }] }], generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ multiSpeakerVoiceConfig:{ speakerVoiceConfigs:[{ speaker:'SprecherA', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } }, { speaker:'SprecherB', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Kore' } } }] } } } };
+      var onTts = function (d, err) {
+        var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
+        if (err || !inl || !inl.data) { aud.busy = ''; if (err === 'NO_KEY') TELC.openAiModal(); else { TELC.showToast('KI-Audio Hinweis', err || 'Keine Audiodaten erhalten', false); TELC.renderStudyStage(); } return; }
+        var wav = pcm2wav(inl.data, inl.mimeType || ''), mUsed = (TELC.aiCfg && TELC.aiCfg.lastModel) || 'Gemini TTS';
+        idbAud('readwrite', function (st) { if (st) st.put({ buf:wav, src:'ai', name:'Studio-KI (' + mUsed + ')' }, k); aud.meta[k] = { src:'ai', name:'Studio-KI (' + mUsed + ')' }; aud.bufKey = ''; aud.busy = ''; TELC.showToast('✨ Studio-Audio bereit', mUsed + ' • Offline in IndexedDB gespeichert!', false); TELC.renderStudyStage(); });
+      };
+      if (typeof TELC.callGeminiTTS === 'function') TELC.callGeminiTTS(body, onTts);
+      else onTts(null, 'TTS router unavailable');
     }
     function renderHybridAudioBar(pt, run, isReview) {
       if (!Array.isArray(pt.tracks) || !pt.tracks.length) return '';

@@ -826,10 +826,10 @@
           [['obs','1. Observation & God\'s Character'],['app','2. Marriage & Fatherhood Application (Wife + 12y, 8y, 5m)'],['prayer','3. Written Prayer & Sabbatical Surrender']].map(function (f) {
             return '<div><label class="block text-xs font-bold text-slate-700 mb-1">' + f[1] + '</label><textarea rows="2" data-fjrn="' + f[0] + '" class="ta">' + esc(jrn[f[0]] || '') + '</textarea></div>';
           }).join('') + '</div>' +
-          '<div class="cd space-y-2.5"><div class="flex justify-between items-center"><h3 class="text-sm font-extrabold">💬 Interactive ESV Bible Study Q&amp;A</h3>' + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div>' +
+          /* __V223_FAITH_TOGGLE__ */ '<div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-1.5"><h3 class="text-sm font-extrabold">💬 Interactive ESV Bible Study Q&amp;A</h3><div class="flex items-center gap-1.5">' + '<div class="inline-flex items-center rounded-xl border border-amber-300 bg-amber-50/80 p-0.5 text-[11px]">' + '<button type="button" data-act="faith-ai-depth" data-v="fast" class="px-2 py-0.5 rounded-lg font-extrabold ' + (((TELC.aiCfg && TELC.aiCfg.faithAiDepth) || 'fast') !== 'deep' ? 'bg-amber-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Instant ~1–2s Flash model (auto-escalates on complex questions)">⚡ Fast</button>' + '<button type="button" data-act="faith-ai-depth" data-v="deep" class="px-2 py-0.5 rounded-lg font-extrabold ' + ((TELC.aiCfg && TELC.aiCfg.faithAiDepth) === 'deep' ? 'bg-indigo-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Deeper ESV exegesis &amp; cross-reference synthesis">📖 Deep</button></div>' + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div></div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + FAITH_CHIPS.map(function (q) { return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-950">+ ' + esc(q) + '</button>'; }).join('') + '</div>' +
           '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(d.scripture) + '..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
-          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) { return '<div class="sc space-y-1"><div class="flex justify-between text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? '✨ AI' : '📘 Guide') + '</span></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>'; }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ESV study question.</div>') + '</div></div></section>' +
+          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) { return '<div class="sc space-y-1"><div class="flex justify-between text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? ('✨ AI' + (it.meta ? ' • ' + esc(it.meta) : '')) : '📘 Guide') + '</span></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>'; }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ESV study question.</div>') + '</div></div></section>' +
         '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mt-3.5">' +
           '<div class="cd !border-teal-300 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/40 space-y-2.5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-600 text-white">👨‍👩‍👦‍👦 2. 20:00 FAMILY DEVOTIONAL</span><span class="tg bg-amber-100 text-amber-950">⚓ ' + esc(cfg.famDevoTime||'20:00') + ' • ' + famMin + 'm</span></div>' +
@@ -1581,13 +1581,29 @@
       },
       'de-tile-clr': function (el) { var sk = el.getAttribute('data-sk'), id = el.getAttribute('data-id'); if (TELC.state[sk]) TELC.state[sk][id] = ''; TELC.saveState(); var inp = document.querySelector('[data-de-in="'+sk+'"][data-de-id="'+id+'"]'); if (inp) inp.value = ''; },
       /* Faith, Exercise, Family & Backup Actions */
+      'faith-ai-depth': function (el) {
+        var mode = el.getAttribute('data-v') === 'deep' ? 'deep' : 'fast';
+        if (TELC.aiCfg) TELC.aiCfg.faithAiDepth = mode;
+        try {
+          if (window.localStorage) {
+            var cur = JSON.parse(window.localStorage.getItem('telc_personal_ai_v1') || '{}');
+            cur.faithAiDepth = mode;
+            window.localStorage.setItem('telc_personal_ai_v1', JSON.stringify(cur));
+          }
+        } catch (e) {}
+        TELC.showToast(mode === 'deep' ? '📖 Faith AI: Deep Study Mode' : '⚡ Faith AI: Fast Mode (~1–2s)', mode === 'deep' ? 'Routes ESV Q&A & Prayer Wall reflections to Balanced/Deep models.' : 'Uses fastest Flash model for quick questions & auto-escalates complex ones.', false);
+        TELC.renderMain();
+      },
       'faith-ask': function (el) {
         var q = el.getAttribute('data-q') || (document.getElementById('faith-q-in') ? document.getElementById('faith-q-in').value : TELC.state.faithQuestionDraft);
         q = String(q||'').trim(); if (!q) return;
         var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()); TELC.state.faithQA[d.id] = TELC.state.faithQA[d.id] || [];
+        var isDeep = Boolean(TELC.aiCfg && TELC.aiCfg.faithAiDepth === 'deep');
         var off = '📖 ' + d.scripture + ' (' + d.devoTheme + ')\n• Context: ' + d.esvCtx + '\n• Summary: ' + d.esvSum + '\n• Fatherhood Application: ' + d.esvMed + '\n• ESV Cross-Refs: ' + d.esvRefs;
-        TELC.callAI({ taskId:'faith-qa', maxTokens:550, system:'Warm orthodox Christian ESV Bible study coach for a 42yo husband and dad of 3 sons (12y, 8y, 5m) on German exam sabbatical. Explain context, ESV cross-references, and practical application concisely (<130 words) without reproducing long copyrighted passages.', prompt:'Passage: '+d.scripture+' ('+d.devoTheme+'). Question: '+q }, function (txt, err) {
-          TELC.state.faithQA[d.id].unshift({ q:q, a:txt || off, ai:!!txt && !err }); TELC.state.faithQuestionDraft = ''; TELC.saveState(); TELC.renderMain();
+        var sys = 'Warm orthodox Christian ESV Bible study coach for a 42yo husband and dad of 3 sons (12y, 8y, 5m) on German exam sabbatical. ' + (isDeep ? 'Provide rich historical/literary context, 2–3 synthesized ESV cross-references, and thoughtful marriage & fatherhood application (<220 words)' : 'Explain context, ESV cross-references, and practical application concisely (<130 words)') + ' without reproducing long copyrighted passages.';
+        TELC.callAI({ taskId:'faith-qa', maxTokens:isDeep ? 1400 : 650, system:sys, prompt:'Passage: '+d.scripture+' ('+d.devoTheme+'). Question: '+q }, function (txt, err) {
+          var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
+          TELC.state.faithQA[d.id].unshift({ q:q, a:txt || off, ai:!!txt && !err, meta:meta }); TELC.state.faithQuestionDraft = ''; TELC.saveState(); TELC.renderMain();
         });
       },
       'faith-clr-qa': function () { TELC.state.faithQA[(TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id] = []; TELC.saveState(); TELC.renderMain(); },
@@ -1809,47 +1825,6 @@
       var timerActive = Boolean(TELC.activeTimer && TELC.activeTimer.mode && TELC.activeTimer.running);
       if (timerActive || TELC.snoozedAlerts.length > 0 || (_tickCount % 30 === 1)) tickClock();
     }
-    /* __V222_AI_TOKEN_HEADROOM__ */
-    (function installAiTokenHeadroom() {
-      /* 1. Ensure TELC.callAI requests always allocate generous token headroom for reasoning models */
-      if (typeof TELC.callAI === 'function' && !TELC.callAI._v222Boosted) {
-        var origCallAI = TELC.callAI;
-        var wrappedCallAI = function (opts, cb) {
-          if (opts && typeof opts === 'object') {
-            var minOut = opts.expectJson ? 16384 : 4096;
-            if (!opts.maxTokens || Number(opts.maxTokens) < minOut) opts.maxTokens = minOut;
-          }
-          return origCallAI.call(TELC, opts, cb);
-        };
-        wrappedCallAI._v222Boosted = true;
-        TELC.callAI = wrappedCallAI;
-      }
-
-      /* 2. Ensure outgoing Gemini REST generateContent calls never starve JSON output on thinking models */
-      if (typeof window.fetch === 'function' && !window._v222GeminiTokenFetch) {
-        window._v222GeminiTokenFetch = true;
-        var origFetch = window.fetch;
-        window.fetch = function (input, init) {
-          try {
-            var url = typeof input === 'string' ? input : ((input && input.url) || '');
-            if (/generativelanguage\.googleapis\.com\/.*:generateContent/i.test(url) && init && typeof init.body === 'string') {
-              var bodyObj = JSON.parse(init.body);
-              var gc = bodyObj.generationConfig = bodyObj.generationConfig || {};
-              var isAudio = Array.isArray(gc.responseModalities) && gc.responseModalities.indexOf('AUDIO') !== -1;
-              var isPing = Number(gc.maxOutputTokens) > 0 && Number(gc.maxOutputTokens) <= 128;
-              if (!isAudio && !isPing) {
-                var floorTokens = (gc.responseMimeType === 'application/json') ? 16384 : 8192;
-                if (!gc.maxOutputTokens || Number(gc.maxOutputTokens) < floorTokens) {
-                  gc.maxOutputTokens = floorTokens;
-                  init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
-                }
-              }
-            }
-          } catch (e) {}
-          return origFetch.call(this, input, init);
-        };
-      }
-    })();
     TELC.boot = function () { tickClock(); setInterval(smartTick, 1000); };
     TELC.boot();
   })();
