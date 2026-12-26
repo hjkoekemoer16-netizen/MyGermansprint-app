@@ -141,7 +141,8 @@
       /* __V225_FAMILY_ROUTER_SYNC__ */
       if (tid === 'fam-daily-plan') return { pillar: 'Family', tier: 'BALANCED', label: '4-Person Daily Plan' };
       if (/^fam-mem-/.test(tid)) return { pillar: 'Family', tier: 'FAST', label: 'Personalised Member Activity' };
-      if (tid === 'fam-ai') return { pillar: 'Family', tier: (pLen > 280 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', label: 'Combined Family Activity' };
+      /* __V226_ROUTER_SYNC__ */
+      if (tid === 'fam-ai') return { pillar: 'Family', tier: (opts.useSearch || pLen > 340 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', label: opts.useSearch ? 'Local Area & Weather Outing' : 'Combined Family Activity' };
       if (/^(me-gen-exam|me-ai-examiner|tm-diag-ai|tm-vault-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'DEEP', label: tid };
       if (/^(brief|oral|me-langua-eval)$/.test(tid)) return { pillar: 'German Study', tier: wc > 175 ? 'DEEP' : 'BALANCED', label: tid };
       if (/^(card-|sb-mat-g|sb-rep-g|verb-jrn|gram-ai|voc-ai12|verb-ai-|sb-arch-ai|vgm-ai|tm-shape-ai)/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', label: tid };
@@ -232,7 +233,8 @@
       var sysText = String(opts.system || '') + (TELC.state.aiCoachNote ? '\nLearner Preference: ' + TELC.state.aiCoachNote : '');
       var t0 = performance.now(), refreshed404 = false, chain = candidateChainForTier(route.tier);
 
-      function runOnModel(idx, fbStep) {
+      function runOnModel(idx, fbStep, noSearch) {
+        var useGrounding = Boolean(opts.useSearch && !opts.expectJson && !noSearch);
         var modelId = chain[idx] || chain[0];
         var meta = (catalog.models || []).filter(function (m) { return m.id === modelId; })[0] || { outMax: 32768 };
         var cap = Math.min(Number(meta.outMax) || 32768, 65536);
@@ -247,10 +249,11 @@
 
         fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelId) + ':generateContent', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: sysText }] }, contents: [{ role: 'user', parts: [{ text: String(opts.prompt || '') }] }], generationConfig: genCfg })
+          body: JSON.stringify(Object.assign({ systemInstruction: { parts: [{ text: sysText }] }, contents: [{ role: 'user', parts: [{ text: String(opts.prompt || '') }] }], generationConfig: genCfg }, useGrounding ? { tools: [{ google_search: {} }] } : {}))
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
         .then(function (res) {
           var rawErr = (res.data && res.data.error && res.data.error.message) || '';
+          if (res.status === 400 && useGrounding && /tool|search|ground|unsupported|invalid|not supported/i.test(rawErr)) { runOnModel(idx, fbStep || 0, true); return; }
           /* Smart 2-step thinking fallback: MINIMAL -> LOW -> omit (never jumps straight to 90s HIGH!) */
           if (res.status === 400 && (fbStep || 0) < 2 && genCfg.thinkingConfig && /thinking|level|budget|unknown|invalid/i.test(rawErr)) {
             var nextStep = (genCfg.thinkingConfig.thinkingLevel === 'MINIMAL' && (fbStep || 0) === 0) ? 1 : 2;
@@ -377,7 +380,7 @@
 
       return timerHtml + '<div class="space-y-3">' +
         '<div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center"><h2 class="text-base font-extrabold">⚙️ Command Center Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>' +
-        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div class="cd space-y-4">' +
           '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-t-0 border-b border-slate-100">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +

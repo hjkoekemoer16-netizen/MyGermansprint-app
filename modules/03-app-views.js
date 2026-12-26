@@ -1227,7 +1227,103 @@
 
     /* ---------------- TAB 5: FAMILY ---------------- */
     /* __V225_FAMILY_HUB_VIEW__ */
-    TELC.registerDefaults({ familyDailyPlans: {}, familyExtraTasks: {}, familyPinnedTasks: {}, familyComboHistory: {} });
+    /* __V226_LOC_GAMES_SETTINGS__ */
+    var DEF_HOME_LOC = { city:'Bremen', district:'Burglesum', postalCountry:'28717, Germany', radius:'local_15km', transport:'Car + Stroller/Carrier', localNotes:'', lat:53.167, lon:8.733, resolvedLabel:'Burglesum, Bremen', updatedAt:0 };
+    TELC.registerDefaults({ familyDailyPlans:{}, familyExtraTasks:{}, familyPinnedTasks:{}, familyComboHistory:{}, familyHomeLocation:DEF_HOME_LOC, familyBoardGames:[], familyComboFavorites:[] });
+
+    var WX_LS_KEY = 'telc_local_weather_v1', _wxBusy = false, _lastRandGame = '';
+    var RAD_LABELS = { walk_15m:'Walking / Stroller (15–20m)', local_15km:'Local Area (10–15 km)', region_40km:'Regional Outing (30–45 km)' };
+    function wmoDesc(c) {
+      var n = Number(c) || 0;
+      if (n === 0) return '☀️ Clear'; if (n <= 3) return '⛅ Partly Cloudy'; if (n <= 48) return '🌫️ Foggy';
+      if (n <= 57) return '🌦️ Drizzle'; if (n <= 67) return '🌧️ Rain'; if (n <= 77) return '❄️ Snow';
+      if (n <= 82) return '🌦️ Rain Showers'; if (n <= 86) return '🌨️ Snow Showers'; return '⛈️ Stormy';
+    }
+    function getHomeLoc() { return Object.assign({}, DEF_HOME_LOC, (TELC.state && TELC.state.familyHomeLocation) || {}); }
+    function getAreaLabel(loc) { var l = loc || getHomeLoc(); return [l.district, l.city].filter(Boolean).join(', ') || l.resolvedLabel || 'Local Area'; }
+    function readWxCache() { try { var r = window.localStorage && window.localStorage.getItem(WX_LS_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+    function fetchLiveWeather(forceToast) {
+      if (_wxBusy) return;
+      var loc = getHomeLoc(), lat = Number(loc.lat) || 53.167, lon = Number(loc.lon) || 8.733;
+      _wxBusy = true;
+      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lon) + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset&timezone=auto&forecast_days=1';
+      fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+        _wxBusy = false;
+        var cur = d.current || {}, dy = d.daily || {}, t = Math.round(Number(cur.temperature_2m) || 0), fl = Math.round(Number(cur.apparent_temperature) || t);
+        var hi = dy.temperature_2m_max ? Math.round(dy.temperature_2m_max[0]) : t, lo = dy.temperature_2m_min ? Math.round(dy.temperature_2m_min[0]) : t;
+        var pop = dy.precipitation_probability_max ? Number(dy.precipitation_probability_max[0]) || 0 : 0, wnd = Math.round(Number(cur.wind_speed_10m) || 0);
+        var sun = (dy.sunset && dy.sunset[0] && String(dy.sunset[0]).split('T')[1]) ? String(dy.sunset[0]).split('T')[1].slice(0, 5) : '';
+        var cond = wmoDesc(cur.weather_code), wet = pop >= 45 || /Rain|Drizzle|Snow|Storm/i.test(cond);
+        var snap = { ts:Date.now(), lat:lat, lon:lon, temp:t, feels:fl, hi:hi, lo:lo, pop:pop, wind:wnd, sunset:sun, cond:cond, wet:wet,
+          badge:cond + ' ' + t + '°C (Max ' + hi + '° • Rain ' + pop + '%' + (sun ? ' • 🌇 ' + sun : '') + ')' };
+        try { if (window.localStorage) window.localStorage.setItem(WX_LS_KEY, JSON.stringify(snap)); } catch (e) {}
+        if (forceToast) TELC.showToast('🌦️ Local Weather Updated', getAreaLabel(loc) + ': ' + snap.badge, false);
+        var ae = document.activeElement;
+        if (!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA')) { if (TELC.state.activeTab === 'family' || TELC.state.activeTab === 'settings') TELC.renderMain(); }
+      }).catch(function () { _wxBusy = false; if (forceToast) TELC.showToast('Weather Offline', 'Could not reach Open-Meteo — check CSP or connection.', false); });
+    }
+    function getWeatherSnap(autoFetch) {
+      var loc = getHomeLoc(), c = readWxCache();
+      var fresh = c && Math.abs((c.lat||0) - (Number(loc.lat)||53.167)) < 0.05 && (Date.now() - (c.ts||0) < 2700000);
+      if (!fresh && autoFetch !== false) setTimeout(function () { fetchLiveWeather(false); }, 60);
+      return c;
+    }
+    function getBoardGames(onlyActive) {
+      return (TELC.state.familyBoardGames || []).filter(function (g) { return g && !g.deleted && (!onlyActive || g.active !== false); });
+    }
+    function pickRandomBoardGame(prefDur, avoidName) {
+      var act = getBoardGames(true); if (!act.length) return null;
+      var pool = prefDur ? act.filter(function (g) { return Math.abs((Number(g.durTag)||35) - prefDur) <= 15; }) : [];
+      if (!pool.length) pool = act;
+      var nonRep = pool.filter(function (g) { return g.name !== (avoidName || _lastRandGame); });
+      var chosen = (nonRep.length ? nonRep : pool)[Math.floor(Math.random() * (nonRep.length || pool.length))];
+      if (chosen) _lastRandGame = chosen.name;
+      return chosen;
+    }
+    function comboSig(type, text) { return String(type||'').toLowerCase() + '::' + String(text||'').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 90); }
+    function getActiveFavorites() { return (TELC.state.familyComboFavorites || []).filter(function (f) { return f && !f.deleted; }); }
+
+    TELC.FamLocGames = {
+      RAD_LABELS:RAD_LABELS, getLoc:getHomeLoc, areaLabel:getAreaLabel, getWeather:getWeatherSnap, refreshWeather:fetchLiveWeather,
+      getGames:getBoardGames, pickRandomGame:pickRandomBoardGame, sig:comboSig, getFavorites:getActiveFavorites, isWxBusy:function(){return _wxBusy;},
+      promptContext: function () {
+        var loc = getHomeLoc(), wx = getWeatherSnap(true), favs = getActiveFavorites().slice(0, 3);
+        var parts = ['Home Area: ' + getAreaLabel(loc) + ' (' + (loc.postalCountry||'Germany') + '), Radius: ' + (RAD_LABELS[loc.radius]||loc.radius) + ', Transport: ' + (loc.transport||'Car/Walk')];
+        if (loc.localNotes) parts.push('Favorite Nearby Spots: ' + loc.localNotes);
+        if (wx) parts.push('Live Local Weather: ' + wx.badge + ', Wind ' + wx.wind + ' km/h (' + (wx.wet ? 'Wet/Cold — favor covered/indoor or brief rain-gear outing' : 'Good window for outdoor fresh air before ' + (wx.sunset||'dusk')) + ')');
+        if (favs.length) parts.push('Family Favorites style: ' + favs.map(function (f) { return f.text.slice(0, 55); }).join(' | '));
+        return parts.join(' | ');
+      },
+      renderSettingsPanel: function () {
+        var loc = getHomeLoc(), wx = getWeatherSnap(true), games = getBoardGames(false), actCnt = getBoardGames(true).length;
+        return '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">' +
+          '<div class="cd space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold">📍 Home Location &amp; Live Weather</h3>' +
+            '<span class="tg ' + (wx ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-950') + '">' + esc(wx ? (getAreaLabel(loc) + ' • ' + wx.badge) : (getAreaLabel(loc) + ' • Weather pending')) + '</span></div>' +
+            '<p class="text-xs text-slate-500">Guides local surrounding-area outings, seasonal events, and weather-smart indoor/outdoor Family AI suggestions.</p>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">' +
+              '<div><label class="font-bold block mb-1">City / Town</label><input id="fl-city" type="text" value="' + esc(loc.city) + '" placeholder="Bremen" class="in" /></div>' +
+              '<div><label class="font-bold block mb-1">District / Area</label><input id="fl-dist" type="text" value="' + esc(loc.district) + '" placeholder="Burglesum" class="in" /></div>' +
+              '<div><label class="font-bold block mb-1">Postal &amp; Country</label><input id="fl-post" type="text" value="' + esc(loc.postalCountry) + '" placeholder="28717, Germany" class="in" /></div></div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">' +
+              '<div><label class="font-bold block mb-1">Surrounding Radius</label><select id="fl-rad" class="sl w-full">' + Object.keys(RAD_LABELS).map(function (k) { return '<option value="' + k + '" ' + (loc.radius === k ? 'selected' : '') + '>' + esc(RAD_LABELS[k]) + '</option>'; }).join('') + '</select></div>' +
+              '<div><label class="font-bold block mb-1">Transport &amp; Baby Gear</label><input id="fl-trans" type="text" value="' + esc(loc.transport) + '" placeholder="Car, Walk, Stroller / Carrier" class="in" /></div></div>' +
+            '<div class="text-xs"><label class="font-bold block mb-1">Favorite Nearby Parks, Pools, Woods or Family Spots (Optional)</label><input id="fl-notes" type="text" value="' + esc(loc.localNotes) + '" placeholder="e.g., Knoops Park, Lesum riverfront, local library, indoor pool..." class="in" /></div>' +
+            '<div class="flex flex-wrap justify-between items-center gap-2 pt-1"><span class="text-[11px] font-mono text-slate-400">Coords: ' + Number(loc.lat||0).toFixed(3) + ', ' + Number(loc.lon||0).toFixed(3) + '</span>' +
+              '<div class="flex gap-1.5"><button type="button" data-act="fl-wx-refresh" class="bg">🔄 Weather</button><button type="button" data-act="fl-save-loc" class="bp">💾 Save Location &amp; Sync Weather</button></div></div></div>' +
+          '<div class="cd space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold">🎲 Our Family Board Games Shelf (' + actCnt + '/' + games.length + ' Active)</h3>' +
+            (!games.length ? '<button type="button" data-act="fl-bg-seed" class="ba !py-1 !px-2.5 !text-[11px]">✨ + Load 8 Classics</button>' : '') + '</div>' +
+            '<p class="text-xs text-slate-500">Add one game or paste a comma-separated list (e.g., <em>Uno, Catan, Ticket to Ride, Dobble</em>). Used by <strong>🎲 Board Games</strong> (manual or random) and <strong>✨ Surprise Mix</strong>!</p>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-4 gap-1.5 text-xs">' +
+              '<input id="fl-bg-name" type="text" placeholder="Game name (or comma-separated list)..." class="in sm:col-span-2" />' +
+              '<select id="fl-bg-dur" class="sl"><option value="20">⚡ 15–20m</option><option value="35" selected>⏱️ 30–45m</option><option value="60">🌟 60m+</option></select>' +
+              '<select id="fl-bg-vibe" class="sl">' + ['Family','Strategy','Quick / Card','Co-op / Team','Kids + Parents'].map(function (v) { return '<option value="' + v + '">' + v + '</option>'; }).join('') + '</select></div>' +
+            '<div class="flex justify-between items-center"><button type="button" data-act="nav" data-tab="family" class="bg !py-1 !px-2.5 !text-[11px]">👨‍👩‍👦‍👦 Go to Family Tab →</button><button type="button" data-act="fl-bg-add" class="bp">+ Add to Shelf</button></div>' +
+            '<div class="space-y-1.5 max-h-64 overflow-y-auto">' + (games.length ? games.map(function (g) {
+              var on = g.active !== false;
+              return '<div class="sc !p-2 flex items-center justify-between gap-2 text-xs ' + (on ? '' : 'opacity-55') + '"><div class="min-w-0 truncate"><button type="button" data-act="fl-bg-tog" data-id="' + esc(g.id) + '" class="mr-1.5 font-extrabold ' + (on ? 'text-emerald-700' : 'text-slate-400') + '" title="Toggle active in random picker">' + (on ? '✓' : '○') + '</button><strong>' + esc(g.name) + '</strong> <span class="tg bg-slate-100 text-slate-700 ml-1">' + (g.durTag||35) + 'm • ' + esc(g.vibe||'Family') + '</span></div><button type="button" data-act="fl-bg-del" data-id="' + esc(g.id) + '" class="bg !py-0.5 !px-2 !text-[11px] !text-rose-700 shrink-0" title="Remove game">🗑️</button></div>';
+            }).join('') : '<div class="sc text-xs text-slate-400 text-center py-5">Your shelf is empty — type/paste your games above or tap ✨ + Load 8 Classics!</div>') + '</div></div></div>';
+      }
+    };
 
     var FAM_META = [
       { key:'wife', short:'Wife', title:'💍 Wife — Marriage & Relief', badge:'First Ministry', role:'Wife & mother of 3 boys (needs practical load-lifting, uninterrupted rest break, and warm marriage connection)',
@@ -1264,45 +1360,58 @@
         ] }
     ];
 
+    /* __V226_FAMILY_COMBO_UI__ */
     var COMBO_TYPES = [
       ['mom_relief', '☕ Mom-Relief (Dad + 3 Boys)', 'Dad takes 12y, 8y & 5m baby so Wife gets uninterrupted quiet rest'],
-      ['surprise',   '🎲 Surprise Mix',              'Creative whole-family or multi-boy connection'],
-      ['indoor',     '🏠 Cozy Indoor / Game',        'Warm indoor game, fort, or living-room challenge'],
+      ['local_area', '🗺️ Local Area / Outing',       'Weather-smart nearby outing, park, venue, or seasonal local happening'],
+      ['board_game', '🎲 Board Games',               'Play a random or manually chosen board game from our family shelf'],
+      ['surprise',   '✨ Surprise Mix',              'Weather-smart surprise + a randomised board game option from our shelf'],
+      ['indoor',     '🏠 Cozy Indoor',               'Warm indoor game, fort, or living-room challenge'],
       ['outdoor',    '🌲 Outdoor / Fresh Air',       'Walk, park adventure, or outdoor explore with stroller/carrier'],
       ['build',      '🛠️ Build & Creative',          'Lego, engineering challenge, craft, or kitchen project'],
       ['faith_story','📖 Faith & Story',             'Gratitude game, character story, or family encouragement']
     ];
     var COMBO_DURS = [[20,'⚡ 15–20m'],[35,'⏱️ 30–45m'],[60,'🌟 60m+ Outing']];
-    var famUi = { cType:'mom_relief', cDur:35, cIdx:{}, drafts:{}, autoTried:{} };
+    var famUi = { cType:'mom_relief', cDur:35, cIdx:{}, drafts:{}, autoTried:{}, bgPick:'random',
+      ownOpen:false, ownText:'', ownStar:false, editId:'', libOpen:false, libTab:'fav', libType:'ALL', libQ:'', favNoteId:'', delAskId:'' };
 
     function dayHash(iso) { var s = String(iso || ''), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
     function getMemberPlan(d, mObj, mIdx) {
-      var dp = TELC.state.familyDailyPlans && TELC.state.familyDailyPlans[d.id];
-      var aiM = dp && dp.members && dp.members[mObj.key];
+      var dp = TELC.state.familyDailyPlans && TELC.state.familyDailyPlans[d.id], aiM = dp && dp.members && dp.members[mObj.key];
       var rot = mObj.sets[(dayHash(d.id) + mIdx) % mObj.sets.length];
-      return {
-        tasks: (aiM && Array.isArray(aiM.tasks) && aiM.tasks.length >= 3) ? aiM.tasks.slice(0, 3) : rot[0],
-        idea: (aiM && aiM.idea) ? aiM.idea : rot[1],
-        isAi: Boolean(aiM && Array.isArray(aiM.tasks) && aiM.tasks.length)
-      };
+      return { tasks:(aiM && Array.isArray(aiM.tasks) && aiM.tasks.length >= 3) ? aiM.tasks.slice(0, 3) : rot[0],
+        idea:(aiM && aiM.idea) ? aiM.idea : rot[1], isAi:Boolean(aiM && Array.isArray(aiM.tasks) && aiM.tasks.length) };
     }
     function getComboList(d) {
-      var list = (TELC.state.familyComboHistory && TELC.state.familyComboHistory[d.id]) || [];
-      if (!list.length && TELC.state.familyIdea && TELC.state.familyIdea[d.id]) {
-        return [{ id:'legacy_' + d.id, type:'mom_relief', dur:30, text:TELC.state.familyIdea[d.id], meta:'' }];
+      var raw = (TELC.state.familyComboHistory && TELC.state.familyComboHistory[d.id]) || [];
+      var list = raw.filter(function (x) { return x && !x.deleted; });
+      if (!list.length && !raw.length && TELC.state.familyIdea && TELC.state.familyIdea[d.id]) {
+        return [{ id:'legacy_' + d.id, dayId:d.id, type:'mom_relief', dur:30, text:TELC.state.familyIdea[d.id], meta:'', src:'ai' }];
       }
       return list;
     }
-    TELC._famHub = { FAM_META:FAM_META, COMBO_TYPES:COMBO_TYPES, COMBO_DURS:COMBO_DURS, ui:famUi, dayHash:dayHash, getMemberPlan:getMemberPlan, getComboList:getComboList };
+    function getAllHistory() {
+      var map = TELC.state.familyComboHistory || {}, out = [];
+      Object.keys(map).sort().reverse().forEach(function (dId) {
+        (map[dId] || []).forEach(function (it) { if (it && !it.deleted && it.text) out.push(Object.assign({ dayId:dId }, it)); });
+      });
+      return out;
+    }
+    function findFav(type, text) {
+      var FL = TELC.FamLocGames, s = FL ? FL.sig(type, text) : (type + '::' + text);
+      return (FL ? FL.getFavorites() : []).filter(function (f) { return f.sig === s; })[0] || null;
+    }
+    function typeLabel(k) { var h = COMBO_TYPES.filter(function (t) { return t[0] === k; })[0]; return h ? h[1] : '🎯 Family Activity'; }
+    TELC._famHub = { FAM_META:FAM_META, COMBO_TYPES:COMBO_TYPES, COMBO_DURS:COMBO_DURS, ui:famUi, dayHash:dayHash,
+      getMemberPlan:getMemberPlan, getComboList:getComboList, getAllHistory:getAllHistory, findFav:findFav, typeLabel:typeLabel };
 
     TELC.views.family = function () {
-      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d);
-      var fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {};
-      var done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].family);
-      var dayPlan = st.familyDailyPlans && st.familyDailyPlans[d.id];
-      var extDay = (st.familyExtraTasks && st.familyExtraTasks[d.id]) || {}, hid = extDay.hiddenBase || {};
-      var pinnedAll = st.familyPinnedTasks || {};
-      var autoOn = Boolean(TELC.aiCfg && TELC.aiCfg.famAutoAi);
+      var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), FL = TELC.FamLocGames;
+      var fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {}, done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].family);
+      var dayPlan = st.familyDailyPlans && st.familyDailyPlans[d.id], extDay = (st.familyExtraTasks && st.familyExtraTasks[d.id]) || {}, hid = extDay.hiddenBase || {};
+      var pinnedAll = st.familyPinnedTasks || {}, autoOn = Boolean(TELC.aiCfg && TELC.aiCfg.famAutoAi);
+      var loc = FL ? FL.getLoc() : {}, areaLbl = FL ? FL.areaLabel(loc) : 'Local Area', wx = FL ? FL.getWeather(true) : null;
+      var actGames = FL ? FL.getGames(true) : [], allGames = FL ? FL.getGames(false) : [], favs = FL ? FL.getFavorites() : [], allHist = getAllHistory();
 
       if (autoOn && TELC.hasPersonalKey && TELC.hasPersonalKey() && !dayPlan && !famUi.autoTried[d.id] && !TELC.isBusy('fam-daily-plan')) {
         famUi.autoTried[d.id] = true;
@@ -1311,61 +1420,101 @@
 
       var totTasks = 0, doneTasks = 0;
       var cardsHtml = FAM_META.map(function (m, mIdx) {
-        var mk = m.key, plan = getMemberPlan(d, m, mIdx), pins = pinnedAll[mk] || [], extras = extDay[mk] || [];
-        var rows = [];
+        var mk = m.key, plan = getMemberPlan(d, m, mIdx), pins = pinnedAll[mk] || [], extras = extDay[mk] || [], rows = [];
         pins.forEach(function (p) {
           if (!p || p.deleted) return;
           var on = !!fChk[p.id]; totTasks++; if (on) doneTasks++;
-          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(p.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(p.text) + ' <span class="tg bg-amber-100 text-amber-950 !text-[9px]">📌 Daily</span></span></label><button type="button" data-act="fam-unpin" data-m="' + mk + '" data-id="' + esc(p.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Remove recurring daily pin">&times;</button></div>');
+          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(p.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(p.text) + ' <span class="tg bg-amber-100 text-amber-950 !text-[9px]">📌 Daily</span></span></label><button type="button" data-act="fam-unpin" data-m="' + mk + '" data-id="' + esc(p.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Unpin">&times;</button></div>');
         });
         plan.tasks.forEach(function (c, i) {
           var ck = mk + '_' + i; if (hid[ck]) return;
           var on = !!fChk[ck]; totTasks++; if (on) doneTasks++;
-          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + ck + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : '') + '">' + esc(c) + (plan.isAi ? ' <span class="text-[10px] text-indigo-600 font-bold">✨</span>' : '') + '</span></label>' +
-            '<div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(c) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin as recurring daily routine">📌</button>' +
-            (!on ? '<button type="button" data-act="fam-hide-base" data-ck="' + ck + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Dismiss for today">&times;</button>' : '') + '</div></div>');
+          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + ck + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : '') + '">' + esc(c) + (plan.isAi ? ' <span class="text-[10px] text-indigo-600 font-bold">✨</span>' : '') + '</span></label><div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(c) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin daily">📌</button>' + (!on ? '<button type="button" data-act="fam-hide-base" data-ck="' + ck + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Dismiss today">&times;</button>' : '') + '</div></div>');
         });
         extras.forEach(function (it) {
           if (!it || it.deleted) return;
           var on = !!fChk[it.id]; totTasks++; if (on) doneTasks++;
           var bdg = it.src === 'ai' ? '<span class="tg bg-indigo-100 text-indigo-800 !text-[9px]">✨ AI</span>' : '<span class="tg bg-teal-100 text-teal-900 !text-[9px]">✍️ Custom</span>';
-          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(it.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(it.text) + ' ' + bdg + '</span></label>' +
-            '<div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(it.text) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin as recurring daily routine">📌</button><button type="button" data-act="fam-del-task" data-m="' + mk + '" data-id="' + esc(it.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Remove">&times;</button></div></div>');
+          rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(it.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(it.text) + ' ' + bdg + '</span></label><div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(it.text) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin daily">📌</button><button type="button" data-act="fam-del-task" data-m="' + mk + '" data-id="' + esc(it.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Remove">&times;</button></div></div>');
         });
-        var busyMem = TELC.isBusy('fam-mem-' + mk);
-        return '<div class="cd space-y-2"><div class="flex flex-wrap justify-between items-center gap-1.5"><div class="flex items-center gap-1.5"><h3 class="text-sm font-extrabold">' + m.title + '</h3><span class="tg bg-teal-50 text-teal-900 border border-teal-200">' + m.badge + '</span></div>' +
-          '<button type="button" data-act="fam-mem-ai" data-m="' + mk + '" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-200 !text-indigo-800">' + (busyMem ? '⏳ Adding...' : '✨ + AI Activity') + '</button></div>' +
-          '<div class="sc space-y-0.5">' + (rows.length ? rows.join('') : '<div class="text-xs text-slate-400 py-1">No tasks active — tap ✨ + AI Activity or add your own below.</div>') + '</div>' +
-          '<div class="flex gap-1.5"><input type="text" data-fam-draft="' + mk + '" value="' + esc(famUi.drafts[mk] || '') + '" placeholder="Add own activity/task for ' + esc(m.short) + '..." class="in flex-1" /><button type="button" data-act="fam-add-task" data-m="' + mk + '" class="bp !py-1 !px-2.5 shrink-0">+ Add</button></div>' +
-          '<div class="text-[11px] text-teal-950 bg-teal-50/70 p-2 rounded-xl"><strong>💡 Spotlight:</strong> ' + esc(plan.idea) + '</div>' +
-          '<input type="text" data-fpnote="' + mk + '" value="' + esc(pNotes[mk]||'') + '" placeholder="Personal note, interest, or prayer for ' + esc(m.short) + ' (guides AI)..." class="in" /></div>';
+        return '<div class="cd space-y-2"><div class="flex flex-wrap justify-between items-center gap-1.5"><div class="flex items-center gap-1.5"><h3 class="text-sm font-extrabold">' + m.title + '</h3><span class="tg bg-teal-50 text-teal-900 border border-teal-200">' + m.badge + '</span></div><button type="button" data-act="fam-mem-ai" data-m="' + mk + '" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-200 !text-indigo-800">' + (TELC.isBusy('fam-mem-' + mk) ? '⏳ Adding...' : '✨ + AI Activity') + '</button></div><div class="sc space-y-0.5">' + (rows.length ? rows.join('') : '<div class="text-xs text-slate-400 py-1">No tasks active — tap ✨ + AI Activity or add below.</div>') + '</div><div class="flex gap-1.5"><input type="text" data-fam-draft="' + mk + '" value="' + esc(famUi.drafts[mk] || '') + '" placeholder="Add own activity/task for ' + esc(m.short) + '..." class="in flex-1" /><button type="button" data-act="fam-add-task" data-m="' + mk + '" class="bp !py-1 !px-2.5 shrink-0">+ Add</button></div><div class="text-[11px] text-teal-950 bg-teal-50/70 p-2 rounded-xl"><strong>💡 Spotlight:</strong> ' + esc(plan.idea) + '</div><input type="text" data-fpnote="' + mk + '" value="' + esc(pNotes[mk]||'') + '" placeholder="Personal note, interest, or prayer for ' + esc(m.short) + '..." class="in" /></div>';
       }).join('');
 
       var combos = getComboList(d), cPos = Math.max(0, Math.min(combos.length - 1, Number(famUi.cIdx[d.id]) || 0)), curCombo = combos[cPos] || null;
-      var cTypeMeta = COMBO_TYPES.filter(function (t) { return t[0] === (curCombo ? curCombo.type : famUi.cType); })[0] || COMBO_TYPES[0];
-      var mems = CORE.days.map(function (x) { var t = st.dayNotes[x.id] && st.dayNotes[x.id].familyWin; return t ? { d: x, t: t } : null; }).filter(Boolean);
+      var curFav = curCombo ? findFav(curCombo.type, curCombo.text) : null;
+      var bgBar = famUi.cType !== 'board_game' ? '' : '<div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+        '<div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-[210px]"><span class="font-extrabold text-indigo-950">🎲 Shelf Picker:</span>' +
+        '<select id="fam-bg-sel" data-fam-bgsel="1" class="sl flex-1 min-w-[170px]"><option value="random" ' + (famUi.bgPick === 'random' ? 'selected' : '') + '>🎲 Pick Random Game from Our Shelf (' + actGames.length + ' active)</option>' +
+        actGames.map(function (g) { return '<option value="' + esc(g.id) + '" ' + (famUi.bgPick === g.id ? 'selected' : '') + '>🎯 ' + esc(g.name) + ' (' + (g.durTag||35) + 'm • ' + esc(g.vibe||'Family') + ')</option>'; }).join('') + '</select></div>' +
+        '<div class="flex flex-wrap items-center gap-1"><button type="button" data-act="fam-bg-play-now" class="bd !py-1 !px-2.5 !text-[11px]" title="Start without waiting for AI">▶ Play Now</button><button type="button" data-act="fl-open-settings" class="bg !py-1 !px-2.5 !text-[11px]">⚙️ Manage Shelf (' + allGames.length + ')</button></div></div>';
+
+      var ownBar = !famUi.ownOpen ? '' : '<div class="p-2.5 rounded-xl bg-teal-50/80 border border-teal-300 space-y-2 text-xs">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-teal-950">' + (famUi.editId ? '✏️ Edit Combined Activity' : ('✍️ Add Own Combined Idea (' + esc(typeLabel(famUi.cType)) + ' • ' + famUi.cDur + 'm)')) + '</span>' +
+        '<label class="inline-flex items-center gap-1.5 font-bold text-amber-950 cursor-pointer"><input type="checkbox" data-fam-ownstar="1" ' + (famUi.ownStar ? 'checked' : '') + ' /> ⭐ Also save to "Do Again"</label></div>' +
+        '<textarea id="fam-own-ta" data-fam-ownta="1" rows="2" placeholder="Write your own family outing, game twist, or Dad + 3 boys mission..." class="ta">' + esc(famUi.ownText || '') + '</textarea>' +
+        '<div class="flex justify-end gap-1.5"><button type="button" data-act="fam-own-cancel" class="bg !py-1 !px-2.5">Cancel</button><button type="button" data-act="fam-own-save" class="bp !py-1 !px-3">💾 Save Activity</button></div></div>';
+
+      var qLow = String(famUi.libQ || '').trim().toLowerCase(), tFlt = famUi.libType || 'ALL';
+      var libList = (famUi.libTab === 'fav' ? favs : allHist).filter(function (it) {
+        if (tFlt !== 'ALL' && it.type !== tFlt) return false;
+        if (qLow && ((it.text||'') + ' ' + (it.note||'') + ' ' + (it.gameName||'')).toLowerCase().indexOf(qLow) === -1) return false;
+        return true;
+      });
+      var libDrawer = !famUi.libOpen ? '' : '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-300 space-y-2.5 text-xs">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1">' +
+          '<button type="button" data-act="fam-lib-tab" data-tab="fav" class="' + (famUi.libTab === 'fav' ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again Favorites (' + favs.length + ')</button>' +
+          '<button type="button" data-act="fam-lib-tab" data-tab="hist" class="' + (famUi.libTab === 'hist' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">📜 Past History (' + allHist.length + ')</button></div>' +
+          '<div class="flex flex-wrap items-center gap-1.5"><select data-fam-lib-type="1" class="sl !py-1 !px-2 !text-[11px]"><option value="ALL">All Types</option>' + COMBO_TYPES.map(function (t) { return '<option value="' + t[0] + '" ' + (tFlt === t[0] ? 'selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select>' +
+          '<input type="text" data-fam-lib-q="1" value="' + esc(famUi.libQ) + '" placeholder="Search saved ideas..." class="in !w-40 !py-1" /></div></div>' +
+        '<div class="space-y-1.5 max-h-64 overflow-y-auto">' + (libList.length ? libList.slice(0, 40).map(function (it) {
+          var isFavTab = (famUi.libTab === 'fav'), fMatch = isFavTab ? it : findFav(it.type, it.text);
+          var noteOpen = isFavTab && famUi.favNoteId === it.id;
+          var delControls = (!isFavTab && famUi.delAskId === it.id)
+            ? '<button type="button" data-act="fam-hist-del-yes" data-day="' + esc(it.dayId) + '" data-id="' + esc(it.id) + '" class="br !py-0.5 !px-2 !text-[10px]">Confirm</button><button type="button" data-act="fam-hist-del-no" class="bg !py-0.5 !px-1.5 !text-[10px]">No</button>'
+            : (!isFavTab ? '<button type="button" data-act="fam-hist-del-ask" data-id="' + esc(it.id) + '" class="bg !py-0.5 !px-1.5 !text-[10px] !text-rose-700" title="Delete">🗑️</button>' : '');
+          return '<div class="sc !bg-white !p-2.5 space-y-1"><div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1">' +
+            '<span class="tg bg-amber-100 text-amber-950">' + esc(typeLabel(it.type)) + ' • ' + (it.dur||35) + 'm</span>' +
+            (it.src === 'user' ? '<span class="tg bg-teal-100 text-teal-900">✍️ Custom</span>' : '') +
+            (isFavTab ? '<span class="tg bg-emerald-100 text-emerald-900">Done ' + (it.timesDone||1) + '× • Last: ' + esc(it.lastDoneDate||'—') + '</span>' : '<span class="text-[11px] font-mono text-slate-400">' + esc(it.dayId||'') + '</span>') + '</div>' +
+            '<div class="flex flex-wrap items-center gap-1"><button type="button" data-act="fam-do-today" data-kind="' + (isFavTab ? 'fav' : 'hist') + '" data-id="' + esc(it.id) + '" data-day="' + esc(it.dayId||'') + '" class="bp !py-0.5 !px-2 !text-[11px]">🚀 Do Today</button>' +
+            (isFavTab ? '<button type="button" data-act="fam-fav-note-tog" data-fid="' + esc(it.id) + '" class="bg !py-0.5 !px-2 !text-[10px]">✏️ Tip</button><button type="button" data-act="fam-fav-unstar" data-fid="' + esc(it.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-amber-900" title="Remove from Do Again">⭐ Unstar</button>'
+                      : '<button type="button" data-act="fam-fav-tog" data-day="' + esc(it.dayId||'') + '" data-id="' + esc(it.id) + '" class="' + (fMatch ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[10px]">' + (fMatch ? '⭐ Starred' : '☆ Do Again') + '</button>' + delControls) + '</div></div>' +
+            '<div class="text-slate-800 whitespace-pre-wrap leading-relaxed">' + esc(it.text) + '</div>' +
+            (it.note ? '<div class="text-[11px] text-amber-950 bg-amber-50/80 border border-amber-200 rounded-lg px-2 py-1"><strong>💡 Family Tip:</strong> ' + esc(it.note) + '</div>' : '') +
+            (noteOpen ? '<div class="flex gap-1.5 pt-1"><input id="fam-fav-note-in" type="text" value="' + esc(it.note||'') + '" placeholder="Why we loved it / house rule or tip for next time..." class="in flex-1" /><button type="button" data-act="fam-fav-note-save" data-fid="' + esc(it.id) + '" class="bp !py-1 !px-2.5">Save</button></div>' : '') + '</div>';
+        }).join('') : '<div class="text-center text-slate-400 py-4">' + (famUi.libTab === 'fav' ? 'Star any great combined activity with "☆ Do Again" to build your permanent family favorites shelf!' : 'No past combined activities match this filter yet.') + '</div>') + '</div></div>';
+
+      var mems = CORE.days.map(function (x) { var t = st.dayNotes[x.id] && st.dayNotes[x.id].familyWin; return t ? { d:x, t:t } : null; }).filter(Boolean);
 
       return renderTimerBanner() +
         '<section class="cd bg-gradient-to-br from-teal-50/80 via-white to-amber-50/40 !border-teal-200 space-y-3">' +
-          '<div class="flex flex-wrap justify-between items-start gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-100 text-teal-900">👨‍👩‍👦‍👦 Wife &amp; 3 Sons (12y, 8y, 5m) • ' + (cfg.familyMin||150) + 'm Planned</span><span class="tg bg-emerald-100 text-emerald-900">✓ ' + doneTasks + '/' + totTasks + ' Tasks</span>' +
-            (dayPlan ? '<span class="tg bg-indigo-100 text-indigo-900">✨ AI Daily Plan' + (dayPlan.aiMeta ? ' • ' + esc(dayPlan.aiMeta) : '') + '</span>' : '<span class="tg bg-amber-100 text-amber-950">🗓️ Daily Rotated Plan</span>') + '</div>' +
+          '<div class="flex flex-wrap justify-between items-start gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-100 text-teal-900">👨‍👩‍👦‍👦 Wife &amp; 3 Sons (12y, 8y, 5m) • ' + (cfg.familyMin||150) + 'm</span><span class="tg bg-emerald-100 text-emerald-900">✓ ' + doneTasks + '/' + totTasks + ' Tasks</span>' +
+            '<button type="button" data-act="fl-open-settings" class="tg bg-sky-100 text-sky-950 border border-sky-200 cursor-pointer hover:bg-sky-200" title="Edit Home Location &amp; Board Games in Settings">📍 ' + esc(areaLbl) + (wx ? ' • ' + esc(wx.badge) : '') + '</button>' +
+            '<button type="button" data-act="fl-wx-refresh" class="px-1.5 py-0.5 rounded-full border border-sky-200 bg-white text-[10px] font-bold" title="Refresh local weather">🔄</button>' +
+            (dayPlan ? '<span class="tg bg-indigo-100 text-indigo-900">✨ AI Plan' + (dayPlan.aiMeta ? ' • ' + esc(dayPlan.aiMeta) : '') + '</span>' : '') + '</div>' +
             '<h2 class="text-lg font-extrabold mt-1">Intentional Marriage &amp; Fatherhood Stewardship</h2></div>' +
-            '<div class="flex flex-wrap gap-1.5">' +
-              '<button type="button" data-act="fam-ai-daily" class="bp">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising 4 Cards...' : '✨ AI Refresh Today\'s 4 Cards') + '</button>' +
-              '<button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]" title="Auto-personalise today\'s 4 cards on first visit when Gemini key is connected">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button>' +
-              '<button type="button" data-act="rough-night" class="ba">🌙 Rough Baby Night</button>' +
-              '<button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m</button>' +
-              '<button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div></div>' +
+            '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="fam-ai-daily" class="bp">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising...' : '✨ AI Refresh 4 Cards') + '</button><button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button><button type="button" data-act="rough-night" class="ba">🌙 Rough Night</button><button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m</button><button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div></div>' +
           '<div class="sc !bg-white/90 !border-teal-200 space-y-2">' +
             '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-slate-800">🎯 Combined Family &amp; Multi-Boy Activity Generator</span>' +
               '<div class="flex flex-wrap items-center gap-1">' + COMBO_DURS.map(function (dr) { return '<button type="button" data-act="fam-combo-dur" data-dur="' + dr[0] + '" class="' + (famUi.cDur === dr[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + dr[1] + '</button>'; }).join('') +
+              '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">✍️ + Own Idea</button>' +
+              '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again (' + favs.length + ') &amp; 📜 (' + allHist.length + ')</button>' +
               '<button type="button" data-act="fam-idea" class="bp !py-1 !px-3">' + (TELC.isBusy('fam-ai') ? '⏳ Generating...' : '✨ Generate Combined Activity') + '</button></div></div>' +
             '<div class="flex flex-wrap gap-1 m-rail">' + COMBO_TYPES.map(function (tp) { return '<button type="button" data-act="fam-combo-type" data-t="' + tp[0] + '" class="' + (famUi.cType === tp[0] ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + tp[1] + '</button>'; }).join('') + '</div>' +
-            (!curCombo ? '' : '<div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-amber-200 text-amber-950">' + esc(cTypeMeta[1]) + ' • ' + (curCombo.dur || 35) + 'm</span>' + (curCombo.meta ? '<span class="tg bg-indigo-100 text-indigo-800">✨ ' + esc(curCombo.meta) + '</span>' : '') + '</div>' +
-              '<div class="flex flex-wrap items-center gap-1">' + (combos.length > 1 ? '<button type="button" data-act="fam-combo-nav" data-d="-1" class="bg !py-0.5 !px-2 !text-[11px]">◀</button><span class="text-[11px] font-bold px-1">' + (cPos + 1) + '/' + combos.length + '</span><button type="button" data-act="fam-combo-nav" data-d="1" class="bg !py-0.5 !px-2 !text-[11px]">▶</button>' : '') +
-              '<button type="button" data-act="start-timer" data-dur="' + (curCombo.dur || 35) + '" data-lbl="' + esc(cTypeMeta[1]) + '" class="bd !py-0.5 !px-2.5 !text-[11px]">▶ Start ' + (curCombo.dur || 35) + 'm Timer</button>' +
-              '<button type="button" data-act="fam-combo-push" data-idx="' + cPos + '" class="bp !py-0.5 !px-2.5 !text-[11px]">➕ Add to Card Checklists</button></div></div>' +
-              '<div class="text-slate-800 leading-relaxed whitespace-pre-wrap">' + esc(curCombo.text) + '</div></div>') +
+            bgBar + ownBar +
+            (!curCombo ? '' : '<div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-amber-200 text-amber-950">' + esc(typeLabel(curCombo.type)) + ' • ' + (curCombo.dur||35) + 'm</span>' +
+              (curCombo.src === 'user' ? '<span class="tg bg-teal-100 text-teal-900">✍️ Custom</span>' : curCombo.meta ? '<span class="tg bg-indigo-100 text-indigo-800">✨ ' + esc(curCombo.meta) + '</span>' : '') +
+              (curFav ? '<span class="tg bg-emerald-100 text-emerald-900">Done ' + (curFav.timesDone||1) + '×</span>' : '') + '</div>' +
+              '<div class="flex flex-wrap items-center gap-1">' +
+                (combos.length > 1 ? '<button type="button" data-act="fam-combo-nav" data-d="-1" class="bg !py-0.5 !px-2 !text-[11px]">◀</button><span class="text-[11px] font-bold px-1">' + (cPos + 1) + '/' + combos.length + '</span><button type="button" data-act="fam-combo-nav" data-d="1" class="bg !py-0.5 !px-2 !text-[11px]">▶</button>' : '') +
+                '<button type="button" data-act="fam-fav-tog" data-day="' + esc(d.id) + '" data-id="' + esc(curCombo.id) + '" class="' + (curFav ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + (curFav ? '⭐ Saved to Do Again' : '☆ Do Again') + '</button>' +
+                (curCombo.type === 'board_game' ? '<button type="button" data-act="fam-bg-reroll" class="bg !py-0.5 !px-2 !text-[11px]" title="Pick a different random game">🎲 Re-Roll</button>' : '') +
+                '<button type="button" data-act="fam-combo-edit" data-idx="' + cPos + '" class="bg !py-0.5 !px-2 !text-[11px]" title="Edit text">✏️</button>' +
+                '<button type="button" data-act="start-timer" data-dur="' + (curCombo.dur||35) + '" data-lbl="' + esc(typeLabel(curCombo.type)) + '" class="bd !py-0.5 !px-2.5 !text-[11px]">▶ ' + (curCombo.dur||35) + 'm Timer</button>' +
+                '<button type="button" data-act="fam-combo-push" data-idx="' + cPos + '" class="bp !py-0.5 !px-2.5 !text-[11px]">➕ Add to Checklists</button></div></div>' +
+              '<div class="text-slate-800 leading-relaxed whitespace-pre-wrap">' + esc(curCombo.text) + '</div>' +
+              (curFav && curFav.note ? '<div class="text-[11px] text-amber-950 bg-white/80 border border-amber-200 rounded-lg px-2 py-1"><strong>💡 Family Tip:</strong> ' + esc(curFav.note) + '</div>' : '') + '</div>') +
+            libDrawer +
           '</div></section>' +
         '<section class="grid grid-cols-1 md:grid-cols-2 gap-3">' + cardsHtml + '</section>' +
         '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2"><h3 class="text-sm font-extrabold">📸 Today\'s Family Highlight (' + esc(d.shortDate) + ')</h3><textarea rows="3" data-fwin="1" placeholder="Favorite laugh, walk, or moment with your wife & boys today..." class="ta">' + esc((st.dayNotes[d.id]&&st.dayNotes[d.id].familyWin)||'') + '</textarea></div>' +
@@ -1384,6 +1533,8 @@
           '<div><label class="block text-xs font-bold mb-1">Personal Coaching Note</label><input id="set-note" type="text" value="' + esc(st.aiCoachNote||'') + '" placeholder="e.g., Focus on B1 lock + B2 connectors and practical family examples." class="in" /></div>' +
           '<div class="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100"><div class="flex gap-2"><button type="button" data-act="save-ai" class="bp">💾 Save AI Settings</button><button type="button" data-act="test-ai" class="bd">' + (TELC.isBusy('ai-ping') ? '⏳ Testing...' : '⚡ Test Connection') + '</button></div><button type="button" data-act="clr-ai" class="bg !text-rose-700">Clear Key</button></div>' +
           (aiTestMsg ? '<div class="sc text-xs font-semibold">' + esc(aiTestMsg) + '</div>' : '') + '</div>';
+      } else if (sub === 'family_loc') {
+        panel = TELC.FamLocGames.renderSettingsPanel();
       } else if (sub === 'audio') {
         panel = '<div class="cd space-y-3"><h3 class="text-base font-extrabold">🔔 Gentle Chime, Snooze &amp; Notifications</h3><div class="flex flex-wrap gap-2">' +
           '<button type="button" data-act="toggle-chime" class="' + (st.chimeEnabled ? 'bp !bg-emerald-600' : 'bg') + '">' + (st.chimeEnabled ? '🔔 Gentle Chime: ON' : '🔕 Gentle Chime: OFF') + '</button>' +
@@ -1411,7 +1562,7 @@
           '<div class="cd space-y-2"><div class="flex justify-between items-center"><h3 class="text-sm font-extrabold">⚡ Micro-Kernel Performance Telemetry</h3><span class="tg bg-emerald-100 text-emerald-900">Boot: ' + TELC.metrics.bootMs + 'ms • Writes: ' + TELC.metrics.writes + '</span></div><div class="space-y-1.5">' + scripts + '</div></div></div>';
       }
       return renderTimerBanner() + '<div class="space-y-3"><div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center"><h2 class="text-base font-extrabold">⚙️ Command Center Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>' +
-        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' + panel + '</div>';
+        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' + panel + '</div>';
     };
 
     /* ---------------- RENDER SHELL, ROUTER & SINGLE DELEGATED DRAG-DROP ---------------- */
@@ -1864,6 +2015,45 @@
         });
       },
       'rough-night': function () { var d = curDay(); TELC.state.dayConfigs[d.id] = Object.assign({}, PRESETS.disrupted); if (TELC.state.dayBlockOverrides) delete TELC.state.dayBlockOverrides[d.id]; if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id]; exLog(d, TELC.state.dayConfigs[d.id]).sleep = 2; TELC.state.activeTab = 'command'; TELC.saveState(); TELC.showToast('Disrupted-Night Schedule Active', '+60m morning rest, 25m midday power nap & 150m core output set.', false); TELC.renderMain(); },
+      'fl-open-settings': function () { TELC.state.lastPrimaryTab = TELC.state.activeTab || 'family'; TELC.state.activeTab = 'settings'; TELC.state.settingsSubTab = 'family_loc'; TELC.saveState(); TELC.renderMain(); },
+      'fl-wx-refresh': function () { TELC.FamLocGames.refreshWeather(true); },
+      'fl-save-loc': function () {
+        var g = function (id, fb) { var el = document.getElementById(id); return el ? el.value.trim() : fb; }, cur = TELC.FamLocGames.getLoc();
+        var next = Object.assign({}, cur, { city:g('fl-city',cur.city), district:g('fl-dist',cur.district), postalCountry:g('fl-post',cur.postalCountry), radius:g('fl-rad',cur.radius), transport:g('fl-trans',cur.transport), localNotes:g('fl-notes',cur.localNotes), updatedAt:Date.now() });
+        TELC.state.familyHomeLocation = next; TELC.saveState(true);
+        var q = [next.district, next.city, String(next.postalCountry||'').split(',')[0]].filter(Boolean).join(' ') || next.city || 'Bremen';
+        fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json').then(function (r) { return r.json(); }).then(function (d) {
+          var hit = (d && d.results && d.results[0]) || null;
+          if (!hit && next.city) return fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(next.city) + '&count=3&language=en&format=json').then(function (r2) { return r2.json(); }).then(function (d2) { return (d2 && d2.results && d2.results[0]) || null; });
+          return hit;
+        }).then(function (hit) {
+          if (hit && typeof hit.latitude === 'number') { next.lat = hit.latitude; next.lon = hit.longitude; next.resolvedLabel = [next.district || hit.name, hit.admin1 || hit.country].filter(Boolean).join(', '); next.updatedAt = Date.now(); TELC.state.familyHomeLocation = next; TELC.saveState(true); }
+          TELC.FamLocGames.refreshWeather(true); TELC.renderMain();
+        }).catch(function () { TELC.FamLocGames.refreshWeather(true); TELC.renderMain(); });
+      },
+      'fl-bg-add': function () {
+        var nEl = document.getElementById('fl-bg-name'), dEl = document.getElementById('fl-bg-dur'), vEl = document.getElementById('fl-bg-vibe');
+        var raw = nEl ? nEl.value.trim() : ''; if (!raw) { TELC.showToast('Enter Game Name', 'Type one game or a comma-separated list of games.', false); return; }
+        var dur = Number(dEl ? dEl.value : 35) || 35, vibe = vEl ? vEl.value : 'Family';
+        TELC.state.familyBoardGames = TELC.state.familyBoardGames || [];
+        var names = raw.split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean), added = 0;
+        names.forEach(function (nm, idx) {
+          var ex = TELC.state.familyBoardGames.filter(function (g) { return g && String(g.name||'').toLowerCase() === nm.toLowerCase(); })[0];
+          if (ex) { ex.deleted = false; ex.active = true; ex.durTag = dur; ex.vibe = vibe; ex.updatedAt = Date.now(); added++; }
+          else { TELC.state.familyBoardGames.unshift({ id:'bg_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random()*999), name:nm, durTag:dur, vibe:vibe, active:true, updatedAt:Date.now(), deleted:false }); added++; }
+        });
+        if (nEl) nEl.value = ''; TELC.saveState(true); TELC.renderMain();
+        TELC.showToast('🎲 Added ' + added + ' Game(s)', 'Ready for random or manual selection in Family Hub!', false);
+      },
+      'fl-bg-seed': function () {
+        TELC.state.familyBoardGames = TELC.state.familyBoardGames || [];
+        [['Uno',20,'Quick / Card'],['Dobble',20,'Quick / Card'],['Chess',35,'Strategy'],['Carcassonne',35,'Family'],['Labyrinth (Das verrückte Labyrinth)',35,'Family'],['Ticket to Ride (Zug um Zug)',60,'Strategy'],['Catan',60,'Strategy'],['Memory / Pairs',20,'Kids + Parents']].forEach(function (s, i) {
+          TELC.state.familyBoardGames.push({ id:'bg_seed_' + i + '_' + Date.now(), name:s[0], durTag:s[1], vibe:s[2], active:true, updatedAt:Date.now(), deleted:false });
+        });
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'fl-bg-tog': function (el) { var id = el.getAttribute('data-id'); (TELC.state.familyBoardGames||[]).forEach(function (g) { if (g && g.id === id) { g.active = (g.active === false); g.updatedAt = Date.now(); } }); TELC.saveState(true); TELC.renderMain(); },
+      'fl-bg-del': function (el) { var id = el.getAttribute('data-id'); (TELC.state.familyBoardGames||[]).forEach(function (g) { if (g && g.id === id) { g.deleted = true; g.updatedAt = Date.now(); } }); TELC.saveState(true); TELC.renderMain(); },
       /* __V225_FAMILY_ACTIONS__ */
       'fam-tog-auto-ai': function () {
         var next = !(TELC.aiCfg && TELC.aiCfg.famAutoAi);
@@ -1887,7 +2077,7 @@
           return Object.keys(mp).map(function (k) { return k + ': ' + ((mp[k].tasks || []).join('; ')); }).join(' | ');
         }).join('\n');
         var sys = 'Warm, practical Christian marriage & fatherhood coach for a 42yo dad in Germany with his wife and 3 sons (12y, 8y, 5m baby). Return ONLY valid JSON: {"wife":{"tasks":["task1","task2","task3"],"idea":"1-line spotlight tip"},"son12":{"tasks":["...3"],"idea":"..."},"son8":{"tasks":["...3"],"idea":"..."},"baby5m":{"tasks":["...3"],"idea":"..."}}. Keep each task concise (<13 words), specific, unplugged, and age-appropriate. Avoid repeating recent tasks.';
-        var pr = 'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | Planned Family Time: ' + (cfg.familyMin || 150) + 'm | Baby-Night Sleep: ' + sleepSc + '/5.\nPersonal Notes: ' + JSON.stringify(pNotes) + (recentTxt ? '\nAvoid repeating recent: ' + recentTxt : '');
+        var pr = 'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | Planned Family Time: ' + (cfg.familyMin || 150) + 'm | Baby-Night Sleep: ' + sleepSc + '/5.\nPersonal Notes: ' + JSON.stringify(pNotes) + (recentTxt ? '\nAvoid repeating recent: ' + recentTxt : '') + (TELC.FamLocGames ? '\n' + TELC.FamLocGames.promptContext() : '');
         TELC.callAI({ taskId:'fam-daily-plan', expectJson:true, temp:0.55, maxTokens:2200, system:sys, prompt:pr }, function (js, err) {
           if (!js || typeof js !== 'object' || !js.wife) {
             if (!isSilentAuto) TELC.showToast('Family AI Notice', err || 'Kept curated daily rotation.', false);
@@ -1936,7 +2126,7 @@
         TELC.callAI({
           taskId:tid, temp:0.65, maxTokens:180,
           system:'Practical Christian husband & dad coach in Germany. Suggest ONE specific, actionable micro-activity or task (<16 words, plain text, no quotes or bullets) tailored strictly to: ' + mObj.role + '.',
-          prompt:'Date: ' + d.shortDate + (note ? ' | Dad Note: ' + note : '') + ' | Already on card (do NOT duplicate): ' + existing.join(' ; ')
+          prompt:'Date: ' + d.shortDate + (note ? ' | Dad Note: ' + note : '') + ' | ' + (TELC.FamLocGames ? TELC.FamLocGames.promptContext() + ' | ' : '') + 'Already on card (do NOT duplicate): ' + existing.join(' ; ')
         }, function (txt, err) {
           var clean = String(txt || '').replace(/^[\s\-*•"']+|["'\s]+$/g, '').trim();
           addExtra((clean && !err) ? clean : pickOffline(), Boolean(clean && !err));
@@ -2013,34 +2203,158 @@
         TELC.saveState(true); TELC.renderMain();
         TELC.showToast('➕ Added to All 4 Cards', 'Check off as you enjoy the activity together!', false);
       },
+      /* __V226_FAMILY_ACTIONS__ */
+      'fam-own-tog': function () {
+        var FH = TELC._famHub, FL = TELC.FamLocGames, ui = FH.ui;
+        ui.ownOpen = !ui.ownOpen; ui.editId = '';
+        if (ui.ownOpen && !ui.ownText && ui.cType === 'board_game' && ui.bgPick !== 'random' && FL) {
+          var g = FL.getGames(false).filter(function (x) { return x.id === ui.bgPick; })[0];
+          if (g) ui.ownText = '🎲 Family Board Game: ' + g.name + ' — ';
+        }
+        TELC.renderMain();
+      },
+      'fam-own-cancel': function () { var ui = TELC._famHub.ui; ui.ownOpen = false; ui.ownText = ''; ui.editId = ''; TELC.renderMain(); },
+      'fam-combo-edit': function (el) {
+        var FH = TELC._famHub, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), it = FH.getComboList(d)[Number(el.getAttribute('data-idx')) || 0];
+        if (!it) return;
+        FH.ui.ownOpen = true; FH.ui.editId = it.id; FH.ui.ownText = it.text || ''; FH.ui.cType = it.type || FH.ui.cType; FH.ui.cDur = it.dur || FH.ui.cDur;
+        TELC.renderMain();
+      },
+      'fam-own-save': function () {
+        var FH = TELC._famHub, FL = TELC.FamLocGames, ui = FH.ui, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var ta = document.getElementById('fam-own-ta'), txt = String((ta ? ta.value : ui.ownText) || '').trim();
+        if (!txt) { TELC.showToast('Write Activity First', 'Enter your combined family activity idea before saving.', false); return; }
+        st.familyComboHistory = st.familyComboHistory || {};
+        var raw = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice(), now = Date.now(), saved = null;
+        if (ui.editId) {
+          raw.forEach(function (x) { if (x && x.id === ui.editId) { x.text = txt; x.type = ui.cType; x.dur = ui.cDur; x.updatedAt = now; saved = x; } });
+        }
+        if (!saved) {
+          saved = { id:'fc_' + now + '_' + Math.floor(Math.random()*99), type:ui.cType, dur:ui.cDur, text:txt, src:'user', meta:'', updatedAt:now, deleted:false };
+          raw.unshift(saved); ui.cIdx[d.id] = 0;
+        }
+        st.familyIdea[d.id] = txt;
+        if (ui.ownStar && FL) {
+          st.familyComboFavorites = st.familyComboFavorites || [];
+          var sg = FL.sig(saved.type, txt), ex = st.familyComboFavorites.filter(function (f) { return f && f.sig === sg; })[0];
+          if (ex) { ex.deleted = false; ex.text = txt; ex.updatedAt = now; }
+          else st.familyComboFavorites.unshift({ id:'fav_' + now, sig:sg, type:saved.type, dur:saved.dur, text:txt, note:'', src:'user', timesDone:1, lastDoneDate:d.id, updatedAt:now, deleted:false });
+        }
+        ui.ownOpen = false; ui.ownText = ''; ui.ownStar = false; ui.editId = '';
+        TELC.saveState(true); TELC.renderMain();
+        TELC.showToast('✍️ Custom Activity Saved', 'Ready on today\'s card!', false);
+      },
+      'fam-bg-play-now': function () {
+        var FH = TELC._famHub, FL = TELC.FamLocGames, ui = FH.ui, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var games = FL ? FL.getGames(true) : [];
+        if (!games.length) { TELC.showToast('Board Games Shelf Empty', 'Add your family board games in ⚙️ Settings → 🏡 Location & Games first!', false); if (TELC.actions['fl-open-settings']) TELC.actions['fl-open-settings'](); return; }
+        var g = ui.bgPick !== 'random' ? games.filter(function (x) { return x.id === ui.bgPick; })[0] : null;
+        if (!g) g = FL.pickRandomGame(ui.cDur);
+        var dur = Number(g.durTag) || ui.cDur || 35, now = Date.now();
+        var txt = '🎲 Board Game Session: ' + g.name + ' (' + dur + 'm • ' + (g.vibe||'Family') + ') — 12yo & 8yo set up the board while 5m baby joins nearby on the playmat or in the carrier!';
+        st.familyComboHistory = st.familyComboHistory || {};
+        var arr = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice();
+        arr.unshift({ id:'fc_' + now, type:'board_game', dur:dur, text:txt, gameName:g.name, src:'user', meta:'Shelf Pick', updatedAt:now, deleted:false });
+        st.familyIdea[d.id] = txt; ui.cIdx[d.id] = 0;
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'fam-bg-reroll': function () { TELC._famHub.ui.cType = 'board_game'; TELC._famHub.ui.bgPick = 'random'; TELC.actions['fam-idea'](); },
+      'fam-lib-tog': function () { TELC._famHub.ui.libOpen = !TELC._famHub.ui.libOpen; TELC.renderMain(); },
+      'fam-lib-tab': function (el) { TELC._famHub.ui.libTab = el.getAttribute('data-tab') || 'fav'; TELC.renderMain(); },
+      'fam-fav-tog': function (el) {
+        var FH = TELC._famHub, FL = TELC.FamLocGames, st = TELC.state, dayId = el.getAttribute('data-day'), id = el.getAttribute('data-id');
+        var list = (dayId && st.familyComboHistory && st.familyComboHistory[dayId]) ? st.familyComboHistory[dayId] : FH.getComboList(TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var it = (list || []).filter(function (x) { return x && x.id === id; })[0]; if (!it || !FL) return;
+        st.familyComboFavorites = st.familyComboFavorites || [];
+        var sg = FL.sig(it.type, it.text), ex = st.familyComboFavorites.filter(function (f) { return f && f.sig === sg; })[0], now = Date.now();
+        if (ex && !ex.deleted) { ex.deleted = true; ex.updatedAt = now; TELC.showToast('Removed from Do Again', 'Unstarred from favorites.', false); }
+        else if (ex) { ex.deleted = false; ex.updatedAt = now; TELC.showToast('⭐ Saved to Do Again!', 'Restored to your permanent favorites shelf.', false); }
+        else { st.familyComboFavorites.unshift({ id:'fav_' + now + '_' + Math.floor(Math.random()*99), sig:sg, type:it.type||'mom_relief', dur:it.dur||35, text:it.text, note:'', gameName:it.gameName||'', src:it.src||'ai', timesDone:1, lastDoneDate:dayId||curDay().id, updatedAt:now, deleted:false }); TELC.showToast('⭐ Saved to "Do Again"!', 'Stored permanently in your family favorites library.', false); }
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'fam-fav-unstar': function (el) {
+        var fid = el.getAttribute('data-fid');
+        (TELC.state.familyComboFavorites || []).forEach(function (f) { if (f && f.id === fid) { f.deleted = true; f.updatedAt = Date.now(); } });
+        TELC.saveState(true); TELC.renderMain();
+      },
+      'fam-fav-note-tog': function (el) { var ui = TELC._famHub.ui, fid = el.getAttribute('data-fid'); ui.favNoteId = ui.favNoteId === fid ? '' : fid; TELC.renderMain(); },
+      'fam-fav-note-save': function (el) {
+        var fid = el.getAttribute('data-fid'), inp = document.getElementById('fam-fav-note-in'), val = inp ? inp.value.trim() : '';
+        (TELC.state.familyComboFavorites || []).forEach(function (f) { if (f && f.id === fid) { f.note = val; f.updatedAt = Date.now(); } });
+        TELC._famHub.ui.favNoteId = ''; TELC.saveState(true); TELC.renderMain();
+      },
+      'fam-do-today': function (el) {
+        var FH = TELC._famHub, FL = TELC.FamLocGames, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var kind = el.getAttribute('data-kind'), id = el.getAttribute('data-id'), dayId = el.getAttribute('data-day'), srcItem = null;
+        if (kind === 'fav') srcItem = (st.familyComboFavorites || []).filter(function (f) { return f && f.id === id; })[0];
+        else srcItem = ((st.familyComboHistory && st.familyComboHistory[dayId]) || []).filter(function (x) { return x && x.id === id; })[0];
+        if (!srcItem) return;
+        var now = Date.now(), fav = FL ? FH.findFav(srcItem.type, srcItem.text) : null;
+        if (fav && fav.lastDoneDate !== d.id) { fav.timesDone = (Number(fav.timesDone) || 1) + 1; fav.lastDoneDate = d.id; fav.updatedAt = now; }
+        st.familyComboHistory = st.familyComboHistory || {};
+        var arr = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice();
+        arr.unshift({ id:'fc_' + now, type:srcItem.type||'mom_relief', dur:srcItem.dur||35, text:srcItem.text, src:srcItem.src||'user', meta:'Replayed', updatedAt:now, deleted:false });
+        st.familyIdea[d.id] = srcItem.text; FH.ui.cIdx[d.id] = 0;
+        TELC.saveState(true); TELC.renderMain();
+        TELC.showToast('🚀 Slotted for Today!', 'Loaded onto today\'s Combined Activity card.', false);
+      },
+      'fam-hist-del-ask': function (el) { TELC._famHub.ui.delAskId = el.getAttribute('data-id') || ''; TELC.renderMain(); },
+      'fam-hist-del-no': function () { TELC._famHub.ui.delAskId = ''; TELC.renderMain(); },
+      'fam-hist-del-yes': function (el) {
+        var dayId = el.getAttribute('data-day'), id = el.getAttribute('data-id'), st = TELC.state;
+        if (st.familyComboHistory && Array.isArray(st.familyComboHistory[dayId])) {
+          st.familyComboHistory[dayId].forEach(function (x) { if (x && x.id === id) { x.deleted = true; x.updatedAt = Date.now(); } });
+        }
+        TELC._famHub.ui.delAskId = ''; TELC.saveState(true); TELC.renderMain();
+      },
       'fam-idea': function () {
         if (TELC.isBusy('fam-ai')) return;
-        var FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var FH = TELC._famHub, FL = TELC.FamLocGames, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
         var tp = FH.COMBO_TYPES.filter(function (x) { return x[0] === FH.ui.cType; })[0] || FH.COMBO_TYPES[0], dur = FH.ui.cDur || 35;
+        var loc = FL ? FL.getLoc() : {}, area = FL ? FL.areaLabel(loc) : 'Bremen', wx = FL ? FL.getWeather(true) : null, ctx = FL ? FL.promptContext() : '';
+        var games = FL ? FL.getGames(true) : [], chosenGame = null, bonusGame = null;
+        if (tp[0] === 'board_game') {
+          if (!games.length) { TELC.showToast('Add Your Board Games First', 'Opening Settings → 🏡 Location & Games so you can add your shelf!', false); if (TELC.actions['fl-open-settings']) TELC.actions['fl-open-settings'](); return; }
+          chosenGame = FH.ui.bgPick !== 'random' ? games.filter(function (g) { return g.id === FH.ui.bgPick; })[0] : null;
+          if (!chosenGame) chosenGame = FL.pickRandomGame(dur);
+        } else if (tp[0] === 'surprise' && games.length && FL) {
+          bonusGame = FL.pickRandomGame(dur);
+        }
+        var wxHint = wx ? (' [' + wx.badge + ']') : '';
         var offMap = {
-          mom_relief: '☕ Mom-Relief Mission (' + dur + 'm): Pop your 5m baby in the front carrier and challenge your 12yo & 8yo to a strategy card tournament or neighborhood scout walk so Mom gets total quiet!',
-          surprise: '🎲 Family Surprise (' + dur + 'm): Living-room Campout & Hot Drinks — 12yo & 8yo design the blanket fort while 5m baby enjoys tummy-time in the center with Wife & Dad.',
-          indoor: '🏠 Cozy Indoor Game (' + dur + 'm): Team charades or table game where 12yo & 8yo team up vs. Parents while baby relaxes on the playmat beside you.',
-          outdoor: '🌲 Fresh-Air Loop (' + dur + 'm): Stroller/carrier brisk walk in Bremen — let the 12yo pick the route and the 8yo spot 5 nature landmarks along the way.',
-          build: '🛠️ Build Challenge (' + dur + 'm): 20-minute Lego/craft bridge challenge for the 12yo & 8yo (judged by Mom & Dad) while holding the 5m baby.',
-          faith_story: '📖 Gratitude & Story Circle (' + dur + 'm): Each person shares one highlight from today, invent a 3-brother adventure story together, and close with a 1-minute family blessing.'
+          mom_relief: '☕ Mom-Relief Mission (' + dur + 'm' + wxHint + '): Pop your 5m baby in the carrier/stroller and lead your 12yo & 8yo on a ' + (wx && wx.wet ? 'cozy indoor card tournament & snack mission' : 'brisk neighborhood scout walk around ' + area) + ' so Mom enjoys uninterrupted quiet!',
+          local_area: '🗺️ Local Area Outing (' + dur + 'm • ' + area + wxHint + '): ' + (wx && wx.wet ? 'Visit a covered local spot (library, indoor pool, or cozy café/museum near ' + area + ')' : 'Explore a nearby park or river/woods trail around ' + (loc.localNotes || area)) + ' with stroller/carrier for the 5m baby and a landmark challenge for the 12yo & 8yo.',
+          board_game: '🎲 Family Board Game (' + dur + 'm): Play "' + (chosenGame ? chosenGame.name : 'Family Favorite') + '"! Let the 12yo & 8yo set up teams or a fun house twist while the 5m baby relaxes right beside you on the playmat.',
+          surprise: '✨ Option A (' + dur + 'm' + wxHint + '): Living-room adventure fort & hot drinks with Wife and all 3 boys.' + (bonusGame ? '\n🎲 Option B (Random Shelf Pick): Pull "' + bonusGame.name + '" (' + (bonusGame.durTag||35) + 'm) off your game shelf for a family round!' : ''),
+          indoor: '🏠 Cozy Indoor Game (' + dur + 'm): Team charades or table challenge (12yo & 8yo vs. Parents) while 5m baby enjoys tummy-time beside you.',
+          outdoor: '🌲 Fresh-Air Loop (' + dur + 'm • ' + area + wxHint + '): ' + (wx && wx.wet ? 'Rain-jacket puddle & umbrella walk (carrier under cover) followed by warm tea!' : 'Stroller/carrier walk around ' + area + ' — 12yo navigates, 8yo spots 5 nature finds.'),
+          build: '🛠️ Build Challenge (' + dur + 'm): Lego/craft bridge or tower challenge for the 12yo & 8yo (judged by Mom & Dad) with 5m baby on the mat.',
+          faith_story: '📖 Gratitude & Story Circle (' + dur + 'm): Share one mercy from today, co-invent a 3-brother adventure story, and close with a short family blessing.'
         };
         var prev = FH.getComboList(d).map(function (x) { return x.text; }).slice(0, 3).join(' | ');
         var saveCombo = function (txt, meta) {
           st.familyComboHistory = st.familyComboHistory || {};
-          var arr = st.familyComboHistory[d.id] = FH.getComboList(d).slice();
-          var entry = { id:'fc_' + Date.now(), type:tp[0], dur:dur, text:txt, meta:meta || '' };
-          arr.unshift(entry); if (arr.length > 6) arr.length = 6;
+          var arr = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice(), now = Date.now();
+          arr.unshift({ id:'fc_' + now, type:tp[0], dur:dur, text:txt, gameName:chosenGame ? chosenGame.name : '', src:'ai', meta:meta||'', updatedAt:now, deleted:false });
+          if (arr.length > 10) arr.length = 10;
+          var dKeys = Object.keys(st.familyComboHistory).sort(); while (dKeys.length > 35) delete st.familyComboHistory[dKeys.shift()];
           st.familyIdea[d.id] = txt; FH.ui.cIdx[d.id] = 0;
           TELC.saveState(true); TELC.renderMain();
         };
         if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { saveCombo(offMap[tp[0]] || offMap.mom_relief, ''); return; }
+        var extraSpec = tp[0] === 'board_game' && chosenGame
+          ? ('Chosen Board Game from our shelf: "' + chosenGame.name + '" (' + (chosenGame.vibe||'Family') + '). Design a fun ' + dur + 'm family setup/team twist for our 12yo & 8yo, how Wife joins or rests, and how 5m baby is included nearby.')
+          : tp[0] === 'surprise' && bonusGame
+            ? ('Give TWO crisp options (<95 words total): Option A = a weather-smart surprise activity; Option B = playing our randomised shelf board game "' + bonusGame.name + '" with a fun family twist!')
+            : tp[0] === 'local_area'
+              ? ('Suggest a real, specific family-friendly venue, park, seasonal happening, or outing in/around ' + area + ' matched to today\'s live weather and stroller/carrier practicality for our 5m baby + 12yo & 8yo.')
+              : ('Match today\'s live weather in ' + area + ' and explain how 12yo, 8yo, and 5m baby (carrier/stroller/playmat) participate.');
         TELC.callAI({
-          taskId:'fam-ai', temp:0.65, maxTokens:dur >= 60 ? 420 : 300,
-          system:'Practical Christian dad coach in Germany with wife and 3 sons (12y, 8y, 5m baby). Suggest ONE unplugged ' + dur + '-minute activity (<85 words) matching "' + tp[1] + ' (' + tp[2] + ')". Explain clearly how the 12yo, 8yo, and 5m baby (carrier/stroller/playmat) participate.',
-          prompt:'Date: ' + d.shortDate + ' | Mode: ' + tp[1] + ' | Duration: ' + dur + (dur >= 60 ? 'm+ outing' : 'm') + (prev ? ' | Do not repeat: ' + prev : '')
+          taskId:'fam-ai', useSearch:(tp[0] === 'local_area'), temp:0.65, maxTokens:(dur >= 60 || bonusGame || tp[0] === 'local_area') ? 520 : 340,
+          system:'Practical Christian dad coach with wife and 3 sons (12y, 8y, 5m baby). Suggest a ' + dur + '-minute activity (<95 words) for mode "' + tp[1] + '". ' + extraSpec,
+          prompt:'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | ' + ctx + (prev ? ' | Do not repeat: ' + prev : '')
         }, function (txt, err) {
-          var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
+          var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? ((tp[0] === 'local_area' ? '🔍 ' : '') + TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
           saveCombo((txt && !err) ? txt.trim() : (offMap[tp[0]] || offMap.mom_relief), meta);
         });
       },
@@ -2108,6 +2422,9 @@
         }
         TELC.saveState(); TELC.renderMain();
       }
+      else if (t.hasAttribute('data-fam-bgsel')) { var ui = TELC._famHub.ui; ui.bgPick = t.value; if (t.value !== 'random' && TELC.FamLocGames) { var g = TELC.FamLocGames.getGames(false).filter(function(x){return x.id===t.value;})[0]; if (g && g.durTag) ui.cDur = Number(g.durTag)||ui.cDur; } TELC.renderMain(); }
+      else if (t.hasAttribute('data-fam-ownstar')) { TELC._famHub.ui.ownStar = !!t.checked; }
+      else if (t.hasAttribute('data-fam-lib-type')) { TELC._famHub.ui.libType = t.value; TELC.renderMain(); }
       else if (t.hasAttribute('data-fchk')) { var ld = TELC.getActivePillarDay ? TELC.getActivePillarDay() : d; TELC.state.familyChecks[ld.id] = TELC.state.familyChecks[ld.id]||{}; TELC.state.familyChecks[ld.id][t.getAttribute('data-fchk')] = !!t.checked; TELC.saveState(); TELC.renderMain(); }
       else if (false) { TELC.state.familyChecks[d.id] = TELC.state.familyChecks[d.id]||{}; TELC.state.familyChecks[d.id][t.getAttribute('data-fchk')] = !!t.checked; TELC.saveState(); TELC.renderMain(); }
       else if (t.id === 'imp-json' && t.files && t.files[0]) {
@@ -2145,6 +2462,8 @@
       else if (t.id === 'faith-q-in') { st.faithQuestionDraft = t.value; TELC.saveState(); }
       else if (t.hasAttribute('data-ex-in')) { var ef = t.getAttribute('data-ex-in'), lg = exLog(d, dayCfg(d)); lg[ef] = ef==='notes' ? t.value : Math.max(0, Number(t.value)||0); TELC.saveState(); }
       else if (t.hasAttribute('data-fam-draft')) { if (TELC._famHub) TELC._famHub.ui.drafts[t.getAttribute('data-fam-draft')] = t.value; }
+      else if (t.hasAttribute('data-fam-ownta')) { if (TELC._famHub) TELC._famHub.ui.ownText = t.value; }
+      else if (t.hasAttribute('data-fam-lib-q')) { var pos = t.selectionStart || t.value.length; TELC._famHub.ui.libQ = t.value; TELC.renderMain(); var qEl = document.querySelector('[data-fam-lib-q="1"]'); if (qEl) { qEl.focus(); try { qEl.setSelectionRange(pos, pos); } catch (e) {} } }
       else if (t.hasAttribute('data-fpnote')) { st.familyPersonNotes[d.id] = st.familyPersonNotes[d.id]||{}; st.familyPersonNotes[d.id][t.getAttribute('data-fpnote')] = t.value; TELC.saveState(); }
       else if (t.hasAttribute('data-fwin')) { st.dayNotes[d.id] = st.dayNotes[d.id]||{}; st.dayNotes[d.id].familyWin = t.value; TELC.saveState(); }
     });
@@ -2172,6 +2491,9 @@
     });
     document.addEventListener('keydown', function (ev) {
       var t = ev.target;
+      if (ev.key === 'Enter' && t && t.id === 'fl-bg-name') { ev.preventDefault(); if (TELC.actions['fl-bg-add']) TELC.actions['fl-bg-add'](); return; }
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && t && t.id === 'fam-own-ta') { ev.preventDefault(); TELC.actions['fam-own-save'](); return; }
+      if (ev.key === 'Enter' && t && t.id === 'fam-fav-note-in') { ev.preventDefault(); var sb = t.parentNode && t.parentNode.querySelector('[data-act="fam-fav-note-save"]'); if (sb) TELC.actions['fam-fav-note-save'](sb); return; }
       if (ev.key === 'Enter' && t && t.hasAttribute('data-fam-draft')) { ev.preventDefault(); if (TELC.actions['fam-add-task']) TELC.actions['fam-add-task']({ getAttribute: function () { return t.getAttribute('data-fam-draft'); } }); return; }
       if (ev.key === 'Enter' && t && t.value && (t.hasAttribute('data-sched-start') || t.hasAttribute('data-sched-end'))) {
         ev.preventDefault();

@@ -334,15 +334,52 @@
       merged.familyDailyPlans = pOut;
     }
 
+    /* __V226_ROUTER_SYNC__ */
+    if (local.familyHomeLocation || remote.familyHomeLocation) {
+      var lLoc = local.familyHomeLocation, rLoc = remote.familyHomeLocation;
+      var winLoc = !lLoc ? rLoc : !rLoc ? lLoc : ((Number(rLoc.updatedAt) || 0) > (Number(lLoc.updatedAt) || 0) ? rLoc : ((Number(lLoc.updatedAt) || 0) > (Number(rLoc.updatedAt) || 0) ? lLoc : mainState.familyHomeLocation));
+      if (winLoc) merged.familyHomeLocation = deepClone(winLoc);
+    }
+
+    if (Array.isArray(local.familyBoardGames) || Array.isArray(remote.familyBoardGames)) {
+      var bgById = {}, cutoffTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.familyBoardGames || [], mainState.familyBoardGames || []).forEach(function (g) {
+        if (!g || !g.id) return;
+        var prev = bgById[g.id];
+        if (!prev || (Number(g.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) bgById[g.id] = deepClone(g);
+      });
+      merged.familyBoardGames = Object.keys(bgById).map(function (id) { return bgById[id]; })
+        .filter(function (g) { return !g.deleted || (Number(g.updatedAt) || 0) > cutoffTomb; });
+    }
+
+    if (Array.isArray(local.familyComboFavorites) || Array.isArray(remote.familyComboFavorites)) {
+      var favById = {}, favTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.familyComboFavorites || [], mainState.familyComboFavorites || []).forEach(function (f) {
+        if (!f || !f.id) return;
+        var prev = favById[f.id];
+        if (!prev || (Number(f.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+          var cp = deepClone(f);
+          if (prev) cp.timesDone = Math.max(Number(prev.timesDone) || 1, Number(cp.timesDone) || 1);
+          favById[f.id] = cp;
+        }
+      });
+      merged.familyComboFavorites = Object.keys(favById).map(function (id) { return favById[id]; })
+        .filter(function (f) { return !f.deleted || (Number(f.updatedAt) || 0) > favTomb; });
+    }
+
     if (local.familyComboHistory || remote.familyComboHistory) {
-      var cDays = Object.assign({}, remote.familyComboHistory || {}, local.familyComboHistory || {}), cOut = {};
-      Object.keys(cDays).forEach(function (dId) {
+      var cDays = Object.keys(Object.assign({}, remote.familyComboHistory || {}, local.familyComboHistory || {})).sort().slice(-35), cOut = {};
+      cDays.forEach(function (dId) {
         var byId = {};
         [].concat((otherState.familyComboHistory && otherState.familyComboHistory[dId]) || [],
                   (mainState.familyComboHistory && mainState.familyComboHistory[dId]) || []).forEach(function (it) {
-          if (it && it.id) byId[it.id] = deepClone(it);
+          if (!it || !it.id) return;
+          var prev = byId[it.id];
+          if (!prev || (Number(it.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) byId[it.id] = deepClone(it);
         });
-        cOut[dId] = Object.keys(byId).map(function (id) { return byId[id]; }).slice(0, 6);
+        var arr = Object.keys(byId).map(function (id) { return byId[id]; });
+        arr.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+        cOut[dId] = arr.slice(0, 10);
       });
       merged.familyComboHistory = cOut;
     }
