@@ -685,14 +685,14 @@
       var rhythmPills = '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-[11px]">' +
         (d.isHoliday ? '<button type="button" data-act="v221-tog-holiday-study" class="px-2.5 py-1 rounded-xl border font-extrabold ' + (meta.holidayOverridden ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-emerald-50 border-emerald-300 text-emerald-900') + '">' + (meta.holidayOverridden ? '📚 Holiday Override: Regular Study ON (Tap for Family Mode)' : '🎄 Holiday Family Mode (1-Click Regular Study)') + '</button>' : '') +
         (meta.isSunday && !d.isExamDay ? '<div class="inline-flex items-center rounded-xl border border-amber-300 bg-amber-50/70 p-0.5 gap-0.5"><span class="px-2 font-extrabold text-amber-950">⛪ Church:</span>' +
-          [['early','07:30–11:00'],['late','10:30–13:00']].map(function (s) { return '<button type="button" data-act="v221-church-slot" data-slot="' + s[0] + '" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.churchSlot === s[0] ? 'bg-amber-600 text-white' : 'text-amber-900 hover:bg-amber-100') + '">' + s[1] + '</button>'; }).join('') + '</div>' : '') +
+          [['early','07:30–11:00'],['late','10:30–13:00'],['none','Off']].map(function (s) { return '<button type="button" data-act="v221-church-slot" data-slot="' + s[0] + '" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.churchSlot === s[0] ? 'bg-amber-600 text-white' : 'text-amber-900 hover:bg-amber-100') + '">' + s[1] + '</button>'; }).join('') + '</div>' : '') +
         '<div class="inline-flex items-center rounded-xl border border-teal-200 bg-teal-50/60 p-0.5 gap-0.5">' +
           '<button type="button" data-act="v221-tog-postlunch" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.postLunchOn ? 'bg-teal-600 text-white' : 'text-teal-900') + '">👦👶 Post-Lunch Boys: ' + (meta.postLunchOn ? 'ON' : 'OFF') + '</button>' +
           [20,30,45].map(function (m) { return '<button type="button" data-act="v221-postlunch-dur" data-dur="' + m + '" class="px-1.5 py-0.5 rounded-lg font-bold ' + (meta.postLunchOn && meta.postLunchMin === m ? 'bg-teal-100 text-teal-950 border border-teal-300' : 'text-slate-600 hover:bg-white') + '">' + m + 'm</button>'; }).join('') + '</div>' +
         '<div class="inline-flex items-center rounded-xl border border-cyan-200 bg-cyan-50/60 p-0.5 gap-0.5">' +
           '<button type="button" data-act="v221-tog-kindle" class="px-2 py-0.5 rounded-lg font-extrabold ' + (meta.kindleEveOn ? 'bg-cyan-700 text-white' : 'text-cyan-950') + '">📖 Eve Kindle: ' + (meta.kindleEveOn ? 'ON' : 'OFF') + '</button>' +
           [15,20,30].map(function (m) { return '<button type="button" data-act="v221-kindle-dur" data-dur="' + m + '" class="px-1.5 py-0.5 rounded-lg font-bold ' + (meta.kindleEveOn && meta.kindleEveMin === m ? 'bg-cyan-100 text-cyan-950 border border-cyan-300' : 'text-slate-600 hover:bg-white') + '">' + m + 'm</button>'; }).join('') + '</div>' +
-        '<button type="button" data-act="v20-toggle-ex-lock" class="' + (st.exProtected ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px] ml-auto">' + (st.exProtected ? '🛡️ Exercise Lock: ON' : '🔓 Exercise Flexible') + '</button></div>';
+        '<button type="button" data-act="v20-toggle-ex-lock" class="' + (st.exProtected ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px] ml-auto">' + (st.exProtected ? ('⚓ Exercise Soft Anchor (' + esc(cfg.exerciseTime||'15:30') + ')') : '🔓 Exercise Floating') + '</button></div>';
 
       var renderCard = function (b, idx, isDoneList) {
         var dn = !!b.isDone, editOpen = !!openSchedEditors[b.id];
@@ -713,7 +713,8 @@
               '<button type="button" data-act="sched-start-now" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px]">▶ Start Now</button>' +
               (b.hasOverride ? '<button type="button" data-act="sched-reset-card" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px]">↺ Reset Card</button>' : '') + '</div></div>';
 
-        return '<div draggable="' + (!dn && !b.isFinalCard ? 'true' : 'false') + '" data-done="' + (dn?'1':'0') + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
+        /* __V227_MP4_CMD_UI__ */
+        return '<div draggable="' + (!dn && b.cardType !== 'HARD_ANCHOR' ? 'true' : 'false') + '" data-done="' + (dn?'1':'0') + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
             '<div class="flex items-start gap-2.5 min-w-0">' +
               '<button type="button" data-act="toggle-block" data-bid="' + esc(b.id) + '" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold shrink-0 ' + (dn ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent') + '">&check;</button>' +
@@ -721,36 +722,42 @@
                 '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="sched-time-btn font-mono text-xs font-extrabold ' + (editOpen ? 'active' : '') + '"><span>' + b.startHm + '–' + b.endLabel + '</span><span class="text-[10px] opacity-70 ml-1">✎</span></button>' +
                 '<span class="tg ' + (bCols[b.col]||'bg-slate-100') + '">' + esc(b.cat) + ' • ' + b.dur + 'm' + esc(durNote) + '</span>' +
                 (b.isNow ? '<span class="tg bg-indigo-600 text-white">NOW</span>' : '') +
-                (b.hardPin && !dn ? '<span class="tg bg-amber-100 text-amber-900 border border-amber-300">📌 Pinned</span>' : '') +
-                ((b.softAnchored || b.isChurch) && !b.hardPin && !dn ? '<span class="tg bg-emerald-50 text-emerald-900 border border-emerald-200">⚓ Anchored</span>' : '') +
+                (b.isProtectedSanctuary && !dn ? '<span class="tg bg-teal-100 text-teal-950 border border-teal-300">🛡️ Protected Wall</span>' : (b.cardType === 'HARD_ANCHOR' && !b.isFinalCard && !dn ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">' + (b.userPinned ? '📌 Pinned Hard Anchor' : '🔒 Hard Anchor') + '</span>' : '')) +
+                (b.eveningOverride && !dn ? '<span class="tg bg-amber-200 text-amber-950">⚠️ Evening Override</span>' : '') +
+                (b.manualAnchor && !dn ? '<span class="tg bg-indigo-100 text-indigo-900 border border-indigo-300">✍️ Manual Time</span>' : '') +
+                (b.cardType === 'SOFT_ANCHOR' && !b.manualAnchor && !dn ? '<span class="tg bg-emerald-50 text-emerald-900 border border-emerald-200">⚓ Soft Anchor' + (b.pulledEarlyMin ? ' (-' + b.pulledEarlyMin + 'm)' : '') + '</span>' : '') +
+                (b.cardType === 'BUFFER_BREAK' && !dn ? '<span class="tg bg-sky-100 text-sky-900 border border-sky-200">' + (b.compressed ? '☕ Shrunk (' + b.dur + 'm)' : '☕ Buffer (min 5m)') + '</span>' : '') +
+                (b.splitPart ? '<span class="tg bg-violet-100 text-violet-900 border border-violet-300">✂️ Part ' + esc(b.splitPart) + '</span>' : '') +
+                (b.isRecurring ? '<span class="tg bg-slate-100 text-slate-800 border border-slate-300">🔁 ' + (b.repeat === 'daily' ? 'Daily' : 'Weekly') + '</span>' : '') +
                 (b.isFinalCard ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">🙏 Final Day Anchor</span>' : '') +
                 (dn ? '<span class="tg bg-emerald-100 text-emerald-800">✓ Completed</span>' : '') +
               '</div><div class="text-sm font-bold mt-0.5 ' + (dn ? 'line-through text-slate-400' : '') + '">' + esc(b.title) + '</div><div class="text-xs text-slate-500">' + esc(b.detail) + '</div></div></div>' +
             '<div class="flex flex-wrap items-center justify-end gap-1 self-end sm:self-center sm:max-w-[60%]">' +
-              '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] ' + (editOpen ? '!bg-indigo-600 !text-white' : '') + '">✏️ Time</button>' +
+              (b.isUserCard && (b.kind === 'appt' || b.kind === 'task') && !dn ? '<button type="button" data-act="v227-edit-card" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !border-indigo-300 !text-indigo-900">✏️ Edit</button>' : '') +
+              (!b.isProtectedSanctuary ? '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] ' + (editOpen ? '!bg-indigo-600 !text-white' : '') + '">🕒 Time</button>' : '') +
               /* __V221_MULTI_LINKS__ */ ((b.links && b.links.length) ? b.links : (b.jTab && b.jTab !== 'command' ? [{ tab:b.jTab, sub:b.jSub||'', lbl:b.jLbl, uid:b.targetUnitId||'' }] : [])).map(function (lk) { return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200 hover:!bg-indigo-50">' + esc(lk.lbl) + '</button>'; }).join('') +
-              (!isDoneList && !b.isFinalCard ? '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="-1" class="bg !px-2 !py-1">&uarr;</button><button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="1" class="bg !px-2 !py-1">&darr;</button>' : '') +
+              (!isDoneList && b.cardType !== 'HARD_ANCHOR' ? '<button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="-1" class="bg !px-2 !py-1" title="Shuffle earlier">&uarr;</button><button type="button" data-act="move-block" data-idx="' + idx + '" data-dir="1" class="bg !px-2 !py-1" title="Shuffle later">&darr;</button>' : '') +
               '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1.5 !px-2.5">▶ ' + b.dur + 'm</button>' +
-              (b.isBonus ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-rose-700" title="Delete bonus card">🗑️</button>' : '') +
+              (b.isRecurring && !dn ? '<button type="button" data-act="v227-skip-occ" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-amber-900" title="Skip today only">⏭️ Today</button>' : '') +
+              (b.isBonus ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-rose-700" title="' + (b.isRecurring ? 'Delete entire recurring series' : 'Delete card') + '">🗑️</button>' : '') +
             '</div></div>' +
-          (!dn ? '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">' +
+          (!dn && !b.isProtectedSanctuary && !b.isFinalCard ? '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
-              '<button type="button" data-act="sched-pin" data-bid="' + esc(b.id) + '" class="' + (b.hardPin ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[10px] font-extrabold">' + (b.hardPin ? '📌 Pinned (Tap to Unpin)' : '📌 Pin Time') + '</button>' +
+              (!(b.isUserCard && b.kind === 'appt') ? '<button type="button" data-act="sched-pin" data-bid="' + esc(b.id) + '" class="' + (b.userPinned ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[10px] font-extrabold">' + (b.userPinned ? '📌 Pinned (Tap to Unpin)' : '📌 Pin as Hard Anchor') + '</button>' : '') +
               '<button type="button" data-act="sched-shift-now" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] font-extrabold">📍 Move to Now</button>' +
-              '<button type="button" data-act="v221-catch-from" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] font-extrabold">⚡ Catch Back From Here</button>' +
               scaleRow + '</div>' +
-            (!b.isFinalCard ? '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-rose-700">⏭️ Skip</button>' : '') + '</div>' : '') +
+            '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-rose-700">' + (b.isRecurring ? '⏭️ Skip Today' : '⏭️ Skip') + '</button></div>' : '') +
           editDrawer + '</div>';
       };
 
       var deferredTray = !defList.length ? '' :
-        '<div id="v221-deferred-tray" class="cd !p-3 !border-amber-300 bg-amber-50/55 space-y-2">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="tg bg-amber-200 text-amber-950 mr-1.5">📦 PRE-DINNER OVERFLOW TRAY</span><strong>' + defList.length + ' study block(s) parked</strong> so active study stops cleanly by ' + esc(meta.studyCutoffHm) + '.</div></div>' +
+        '<div id="v221-deferred-tray" class="cd !p-3 !border-amber-400 bg-amber-50/75 space-y-2">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="tg bg-amber-300 text-amber-950 mr-1.5">📦 OVERRUN (' + defList.length + ')</span><strong>Auto-rescues back into your schedule</strong> whenever an earlier card finishes early, shortens, or is deleted before ' + esc(meta.studyCutoffHm) + '.</div></div>' +
           '<div class="space-y-1.5">' + defList.map(function (b) {
-            return '<div class="sc !bg-white flex flex-wrap items-center justify-between gap-2 text-xs"><div><strong>' + esc(b.title) + '</strong> <span class="text-slate-500">(' + b.dur + 'm)</span></div>' +
-              '<div class="flex gap-1.5"><button type="button" data-act="v221-defer-tomorrow" data-bid="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">📅 Roll to Next Sprint Day</button>' +
-              '<button type="button" data-act="v221-defer-restore" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px]">⚡ Compress &amp; Fit Today</button>' +
-              '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">Skip</button></div></div>';
+            return '<div class="sc !bg-white flex flex-wrap items-center justify-between gap-2 text-xs"><div><strong>' + esc(b.title) + '</strong> <span class="text-slate-500">(' + b.dur + 'm • Priority ' + (b.priority||4) + ')</span>' + (b.overrunReason ? '<div class="text-[11px] text-amber-900">' + esc(b.overrunReason) + '</div>' : '') + '</div>' +
+              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="v221-defer-restore" data-bid="' + esc(b.id) + '" class="ba !py-1 !px-2.5 !text-[11px]">⚡ Compress &amp; Fit</button>' +
+              '<button type="button" data-act="v221-defer-tomorrow" data-bid="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">📅 Roll to Next Day</button>' +
+              (b.isUserCard ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">🗑️</button>' : '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">Skip</button>') + '</div></div>';
           }).join('') + '</div></div>';
 
       var activeHtml = '', eveHeaderShown = false;
@@ -793,7 +800,7 @@
         '<section class="cd !p-3 space-y-2 ' + (meta.spillMin > 0 ? '!border-rose-300 bg-rose-50/30' : '!border-slate-200') + '"><div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"><div class="space-y-1"><div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span><span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + m2hm(getNowMin()) + ')</span>' + driftBadge + spillBadge + '</div><p class="text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p></div>' +
           '<div class="flex flex-wrap items-center gap-1.5 shrink-0"><button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume Now</button><button type="button" data-act="sched-catch-back" class="ba">⚡ Catch Back (Fit ' + esc(meta.studyCutoffHm) + ')</button><label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' + [0,5,10,15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') + '</select></label>' +
           (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') + '</div></div>' +
-          '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70"><span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">+ Quick Add Bonus:</span><button type="button" data-act="v20-add-break" data-dur="10" class="bg !py-1 !px-2.5 !text-[11px]">☕ +10m Break</button><button type="button" data-act="v20-add-break" data-dur="20" class="bg !py-1 !px-2.5 !text-[11px]">🌿 +20m Break</button><button type="button" data-act="v20-add-teach" data-dur="30" class="bp !py-1 !px-2.5 !text-[11px]">👩‍🏫 +30m Teacher</button><button type="button" data-act="v20-add-drill" data-dur="30" class="ba !py-1 !px-2.5 !text-[11px]">🎯 +30m Drills</button><button type="button" data-act="v20-add-vocab" data-dur="20" class="bd !py-1 !px-2.5 !text-[11px]">🎨 +20m Vocab</button></div></section>' +
+          '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70"><span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">+ Schedule Actions:</span><button type="button" data-act="v227-qa-open" data-mode="appt" class="br !py-1 !px-2.5 !text-[11px]">📅 + Add Appointment</button><button type="button" data-act="v227-qa-open" data-mode="task" class="bp !py-1 !px-2.5 !text-[11px]">✅ + Add Task</button><button type="button" data-act="v20-add-break" data-dur="10" class="bg !py-1 !px-2.5 !text-[11px]">☕ +10m Break</button><button type="button" data-act="v20-add-break" data-dur="15" class="bg !py-1 !px-2.5 !text-[11px]">🌿 +15m Break</button><span class="text-slate-300 mx-0.5">|</span><button type="button" data-act="v20-add-teach" data-dur="30" class="bg !py-1 !px-2 !text-[11px] !text-indigo-800">👩‍🏫 +30m Teacher</button><button type="button" data-act="v20-add-drill" data-dur="30" class="bg !py-1 !px-2 !text-[11px] !text-amber-900">🎯 +30m Drills</button><button type="button" data-act="v20-add-vocab" data-dur="20" class="bg !py-1 !px-2 !text-[11px]">🎨 +20m Vocab</button></div>' + (TELC.DaySolver && TELC.DaySolver.renderQuickAddDrawer ? TELC.DaySolver.renderQuickAddDrawer() : '') + '</section>' +
         compDrawer +
         '<section class="space-y-2">' + activeHtml + skippedHtml + '</section>';
     };
@@ -1541,8 +1548,8 @@
           '<button type="button" data-act="test-toast" class="bp">🎵 Test Chime &amp; 10m Snooze Toast</button>' +
           '<button type="button" data-act="req-notif" class="bg">Browser Notifications (' + esc(TELC.getNotifStatus()) + ')</button></div></div>';
       } else if (sub === 'schedule') {
-        panel = '<div class="cd space-y-3"><h3 class="text-base font-extrabold">🗓️ Schedule Anchors for ' + esc(d.label) + '</h3><div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">' +
-          [['wakeTime','Wake'],['breakfastTime','Breakfast'],['lunchTime','Lunch'],['dinnerTime','Dinner'],['bedTime','Bedtime']].map(function (f) { return '<div><label class="font-bold block mb-1">' + f[1] + '</label><input type="time" value="' + esc(cfg[f[0]]) + '" data-cfg="' + f[0] + '" class="in" /></div>'; }).join('') +
+        panel = '<div class="cd space-y-3"><h3 class="text-base font-extrabold">🗓️ Schedule Anchors for ' + esc(d.label) + '</h3><div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">' +
+          [['wakeTime','Wake'],['breakfastTime','Breakfast'],['lunchTime','Lunch'],['exerciseTime','Exercise'],['dinnerTime','Protected Wall'],['bedTime','Bedtime']].map(function (f) { return '<div><label class="font-bold block mb-1">' + f[1] + '</label><input type="time" value="' + esc(cfg[f[0]]) + '" data-cfg="' + f[0] + '" class="in" /></div>'; }).join('') +
           '</div><label class="inline-flex items-center gap-2 text-xs font-bold"><input type="checkbox" data-cfg-bool="anchorMeals" ' + (cfg.anchorMeals ? 'checked' : '') + ' /> Lock Meals to Anchored Clock Times</label></div>';
       } else {
         var modRows = Array.prototype.slice.call(document.querySelectorAll('script[data-module]')).map(function (s) {
@@ -2407,6 +2414,7 @@
         if (k === 'breakfastTime' && ovMap.breakfast) { delete ovMap.breakfast.startMin; delete ovMap.breakfast.customAnchorMin; }
         if (k === 'lunchTime' && ovMap.lunch) { delete ovMap.lunch.startMin; delete ovMap.lunch.customAnchorMin; }
         if (k === 'dinnerTime' && ovMap.dinner) { delete ovMap.dinner.startMin; delete ovMap.dinner.customAnchorMin; }
+        if (k === 'exerciseTime' && ovMap.exercise) { delete ovMap.exercise.startMin; delete ovMap.exercise.manualAnchorMin; }
         if (k === 'studyMin') ['study_out1','study_rep','study_teach','study_out2','study_drill','study_inp','study_vocab'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
         if (k === 'familyMin') ['fam_aft','fam_eve'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
         if (k === 'exerciseMin' && ovMap.exercise) delete ovMap.exercise.dur;
@@ -2481,8 +2489,9 @@
       if (t.hasAttribute('data-sched-start') || t.hasAttribute('data-sched-end')) {
         var bid = t.getAttribute(t.hasAttribute('data-sched-start') ? 'data-sched-start' : 'data-sched-end');
         if (schedBlurTimer) clearTimeout(schedBlurTimer);
+        if (!window._v227PtrHook) { window._v227PtrHook = 1; document.addEventListener('pointerdown', function () { window._v227PtrDown = true; setTimeout(function () { window._v227PtrDown = false; }, 250); }, true); }
         schedBlurTimer = setTimeout(function () {
-          schedBlurTimer = null;
+          schedBlurTimer = null; if (window._v227PtrDown) return;
           var active = document.activeElement;
           if (active && (active.getAttribute('data-sched-start') === bid || active.getAttribute('data-sched-end') === bid)) return;
           if (commitCardTimeInputs(bid)) TELC.renderMain();

@@ -14,7 +14,7 @@
   /* Atomic per-day schedule maps: always kept together from the latest platform */
   var SCHED_DAY_KEYS = [
     'dayConfigs', 'dayBlocksDone', 'dayBlockOrders', 'dayCardOrder',
-    'dayBlockOverrides', 'dayTransitionMin', 'dayFlowCursor', 'dayBonusBlocks',
+    'dayBlockOverrides', 'dayTransitionMin', 'dayFlowCursor', 'dayBonusBlocks', 'dayUserCards',
     'dayCatchCompress', 'holidayStudyOverride', 'lateStartDismissed',
     'v19ExtraBlocks', 'dayCustomBreaks', 'v19DailyTeachSeeded', 'v21CardOrder'
   ];
@@ -31,6 +31,8 @@
   };
 
   TELC.registerDefaults({
+    dayUserCards: {},
+    recurringUserCards: [],
     _lastModifiedAt: 0,
     _lastModifiedDevice: '',
     _dayModifiedAt: {}
@@ -382,6 +384,37 @@
         cOut[dId] = arr.slice(0, 10);
       });
       merged.familyComboHistory = cOut;
+    }
+
+    /* __V227_MP1_SYNC__ */
+    /* Tombstone-safe cross-device merge for Daily/Weekly recurring Appointments & Tasks */
+    if (Array.isArray(local.recurringUserCards) || Array.isArray(remote.recurringUserCards)) {
+      var recById = {}, recTombCutoff = Date.now() - 45 * 86400000;
+      [].concat(otherState.recurringUserCards || [], mainState.recurringUserCards || []).forEach(function (rc) {
+        if (!rc || !rc.id) return;
+        var prev = recById[rc.id];
+        if (!prev) {
+          recById[rc.id] = deepClone(rc);
+        } else {
+          var rcNewer = (Number(rc.updatedAt) || 0) >= (Number(prev.updatedAt) || 0);
+          var base = deepClone(rcNewer ? rc : prev);
+          var other = rcNewer ? prev : rc;
+          /* Merge per-date skip/time exceptions independently by exception updatedAt */
+          var exA = (other && other.exceptions) || {}, exB = (base && base.exceptions) || {};
+          var mergedEx = {};
+          Object.keys(Object.assign({}, exA, exB)).forEach(function (dKey) {
+            var a = exA[dKey], b = exB[dKey];
+            if (!a) mergedEx[dKey] = deepClone(b);
+            else if (!b) mergedEx[dKey] = deepClone(a);
+            else mergedEx[dKey] = deepClone(((Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0)) ? b : a);
+          });
+          if (Object.keys(mergedEx).length) base.exceptions = mergedEx;
+          recById[rc.id] = base;
+        }
+      });
+      merged.recurringUserCards = Object.keys(recById)
+        .map(function (id) { return recById[id]; })
+        .filter(function (rc) { return !rc.deleted || (Number(rc.updatedAt) || 0) > recTombCutoff; });
     }
 
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();

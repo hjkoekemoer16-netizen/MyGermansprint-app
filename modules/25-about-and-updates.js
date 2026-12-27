@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v22.0.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v22.0.0 — Dynamic Study/Exam Calendar, 365-Day Life Mode & Faith Prayer/Gratitude Wall)';
+  var APP_VERSION = 'v22.7.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v22.7.0 — Dynamic Study/Exam Calendar, 365-Day Life Mode & Faith Prayer/Gratitude Wall)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
