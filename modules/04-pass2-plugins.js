@@ -11,6 +11,21 @@
       verbMastered69: {}, verb69Filter: 'all', verb69Query: '', verbChainVerbs: [], verbAiSets: {}
     });
 
+    /* __V2271_UNWRAP_DRILLS__ */
+    function unwrapAiArray(res) {
+      if (Array.isArray(res)) return res;
+      if (res && typeof res === 'object') {
+        var keys = ['items', 'drills', 'questions', 'data', 'exercises', 'set'];
+        for (var i = 0; i < keys.length; i++) { if (Array.isArray(res[keys[i]])) return res[keys[i]]; }
+        for (var k in res) { if (Object.prototype.hasOwnProperty.call(res, k) && Array.isArray(res[k])) return res[k]; }
+      }
+      return null;
+    }
+    function normDrillItem(x, id, defCat, defLvl) {
+      var acc = Array.isArray(x.accepted) ? x.accepted.map(String) : (x.accepted ? [String(x.accepted)] : (x.answer ? [String(x.answer)] : ['']));
+      return { id: id, cat: x.cat || defCat, lvl: x.lvl || defLvl, meta: (x.cat || defCat) + (defLvl ? ' • ' + (x.lvl || defLvl) : ''), q: String(x.q || x.prompt || ''), cue: String(x.cue || x.hint || ''), accepted: acc, tagged: String(x.tagged || x.q || ''), why: String(x.why || x.explanation || '') };
+    }
+
     function loadGV() {
       return TELC.loadPack('grammar-vocab', function (raw) {
         var sec = {}, cur = '';
@@ -50,13 +65,18 @@
               taskId: 'gram-ai', expectJson: true, maxTokens: 1500,
               system: 'Create 10 high-ROI telc German grammar cloze drills. Return ONLY JSON array: [{"id":"ai1","cat":"Cases|Articles|Conjugation","lvl":"A1-A2|B1-B2","q":"German sentence with ___","cue":"base word + hint","accepted":["exact answer"],"tagged":"full 5-color tagged sentence using {m:...} {f:...} {n:...} {p:...} {y:...} {ym:...} {yf:...} {yn:...} {yp:...}","why":"1-line rule"}].',
               prompt: 'Focus: ' + foc + ' | Level: ' + lv + ' | Context: 42yo dad in Germany preparing for telc B1/B2.'
-            }, function (arr, err) {
+            }, function (raw, err) {
               if (err === 'NO_KEY') { TELC.openAiModal(); return; }
-              if (Array.isArray(arr) && arr.length) {
-                arr.forEach(function (x, i) { x.id = 'gai_' + i; x.meta = (x.cat || 'Grammar') + ' • ' + (x.lvl || lv); });
-                TELC.state.gramAiItems = arr; delete TELC.aiOutputs.grades.gram_core; delete TELC.aiOutputs.cells.gram_core;
-                TELC.saveState(); TELC.renderStudyStage();
-              } else TELC.showToast('AI Notice', err || 'Could not parse AI set.', false);
+              var list = unwrapAiArray(raw);
+              if (list && list.length) {
+                var clean = list.map(function (x, i) {
+                  var gid = 'gai_' + i; if (TELC.state.gramAnswers) delete TELC.state.gramAnswers[gid];
+                  return normDrillItem(x, gid, 'Grammar', lv);
+                });
+                TELC.state.gramAiItems = clean; delete TELC.aiOutputs.grades.gram_core; delete TELC.aiOutputs.cells.gram_core;
+                TELC.saveState(); TELC.showToast('✨ Fresh AI Grammar Set Ready', clean.length + ' new items loaded (' + ((TELC.aiCfg && TELC.aiCfg.lastModel) || 'Gemini') + ').', false);
+              } else TELC.showToast('AI Notice', err || 'Could not parse AI grammar set.', false);
+              TELC.renderStudyStage();
             });
           }
         });
@@ -356,13 +376,18 @@
               taskId: 'verb-ai-' + pt, expectJson: true, maxTokens: 1400,
               system: 'Create 8 telc A2-B2 German verb cloze drills for "' + meta[1] + '". Return ONLY JSON array: [{"id":"va1","cat":"Conjugation","q":"German sentence with ___","cue":"infinitive / hint","accepted":["exact answer"],"tagged":"5-color tagged full sentence","why":"1-line verb rule"}].',
               prompt: 'Generate 8 practical family/work/exam German verb drills for ' + meta[1]
-            }, function (arr, err) {
+            }, function (raw, err) {
               if (err === 'NO_KEY') { TELC.openAiModal(); return; }
-              if (Array.isArray(arr) && arr.length) {
-                arr.forEach(function (x, i) { x.id = 'vai_' + pt + '_' + i; });
-                TELC.state.verbAiSets[pt] = arr; delete TELC.aiOutputs.grades['vai_' + pt]; delete TELC.aiOutputs.cells['vai_' + pt];
-                TELC.saveState(); TELC.renderStudyStage();
+              var list = unwrapAiArray(raw);
+              if (list && list.length) {
+                var clean = list.map(function (x, i) {
+                  var vid = 'vai_' + pt + '_' + i; if (TELC.state.verbDrillAnswers) delete TELC.state.verbDrillAnswers[vid];
+                  return normDrillItem(x, vid, 'Conjugation', '');
+                });
+                TELC.state.verbAiSets[pt] = clean; delete TELC.aiOutputs.grades['vai_' + pt]; delete TELC.aiOutputs.cells['vai_' + pt];
+                TELC.saveState(); TELC.showToast('✨ 8 Fresh AI Verb Drills Ready', 'Loaded below the built-in drills.', false);
               } else TELC.showToast('AI Notice', err || 'Could not generate AI verb set.', false);
+              TELC.renderStudyStage();
             });
           }
         });

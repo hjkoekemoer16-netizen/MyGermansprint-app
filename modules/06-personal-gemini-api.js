@@ -14,51 +14,38 @@
     function writeJsonLS(k, v) { try { if (window.localStorage) window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
     /* __V2251_GEMINI4_TURBO__ */
+    /* __V2271_FAST_DRILLS_ROUTER__ */
     function scoreModelForTier(m, tier) {
-      var id = m.id, low = id.toLowerCase();
+      var low = m.id.toLowerCase();
       if (tier === 'TTS') return (/flash/.test(low) ? 400 : 200) + (/2\.5|3\.|4\./.test(low) ? 50 : 0);
-
-      var isHelium = /helium/.test(low);
-      var isHydrogen = /hydrogen/.test(low);
-      var isNeon = /\bneon\b|-neon/.test(low);
-      var isCarbon = /\bcarbon\b|-carbon/.test(low);
-      var is35Lite = /3\.5-flash-lite|3\.8-flash-lite|3\.6-flash-lite/.test(low);
-      var isLite = /flash-lite|-lite\b/.test(low);
-      var is3Flash = /gemini-3(?:\.\d+)?-flash/.test(low) && !isLite;
-      var isPro = /\bpro\b/.test(low);
-      var stab = /exp|experimental/.test(low) ? -25 : /preview/.test(low) ? -6 : 10;
-
+      var isHelium = /helium/.test(low), isHydrogen = /hydrogen/.test(low), isNeon = /\bneon\b|-neon/.test(low), isCarbon = /\bcarbon\b|-carbon/.test(low);
+      var is3Lite = /3\.\d+-flash-lite/.test(low), isLite = /flash-lite|-lite\b/.test(low);
+      var is3Flash = /gemini-3(?:\.\d+)?-flash/.test(low) && !isLite, is25Flash = /gemini-2\.5-flash/.test(low) && !isLite, isPro = /\bpro\b/.test(low);
+      var stab = /exp|experimental/.test(low) ? -25 : /preview/.test(low) ? -4 : 10;
       if (tier === 'FAST') {
-        /* Sub-second / ~1.2s targets: 3.5-flash-lite (MINIMAL) & gemini-helium (MINIMAL) lead */
-        if (is35Lite) return 960 + stab;
-        if (isHelium) return 945 + stab;
-        if (is3Flash) return 920 + stab;
-        if (isLite) return 890 + stab;
-        if (isHydrogen) return 875 + stab; /* runs at thinkingLevel: LOW */
-        if (/flash/.test(low)) return 820 + stab;
-        if (isNeon) return 640 + stab;
-        if (isCarbon || isPro) return 400 + stab;
-        return 500 + stab;
+        if (is3Lite) return 975 + stab;
+        if (is3Flash) return 960 + stab;
+        if (is25Flash) return 945 + stab;
+        if (isLite) return 935 + stab;
+        if (isHelium) return 920 + stab;
+        if (isHydrogen) return 830 + stab;
+        return (isCarbon || isPro ? 400 : 600) + stab;
       }
       if (tier === 'BALANCED') {
-        /* Crisp ~2-3s structured JSON & coaching: Helium@LOW and Hydrogen@LOW lead */
-        if (isHelium) return 965 + stab;
-        if (isHydrogen) return 940 + stab;
-        if (is3Flash) return 915 + stab;
-        if (is35Lite || isLite) return 865 + stab;
-        if (isNeon) return 845 + stab;
-        if (/flash/.test(low)) return 810 + stab;
-        if (isCarbon || isPro) return 720 + stab;
-        return 600 + stab;
+        if (is3Flash) return 975 + stab;
+        if (isHelium) return 955 + stab;
+        if (is25Flash) return 940 + stab;
+        if (is3Lite || isLite) return 920 + stab;
+        if (isHydrogen) return 885 + stab;
+        if (isNeon) return 850 + stab;
+        return (isCarbon || isPro ? 730 : 620) + stab;
       }
-      /* DEEP: Interactive frontier reasoning without 90s stalls — Neon@MEDIUM & Helium@MEDIUM lead Carbon */
       if (isNeon) return 970 + stab;
-      if (isHelium) return 945 + stab;
+      if (isHelium) return 950 + stab;
       if (isCarbon) return 925 + stab;
       if (isHydrogen) return 900 + stab;
-      if (isPro) return 875 + stab;
-      if (is3Flash) return 840 + stab;
-      return 700 + stab;
+      if (isPro) return 880 + stab;
+      return (is3Flash ? 855 : 700) + stab;
     }
 
     function buildCatalogFromApi(rawModels) {
@@ -126,31 +113,33 @@
 
     TELC.classifyAiTask = function (opts) {
       var tid = String((opts && opts.taskId) || 'ai'), pr = String((opts && opts.prompt) || ''), pLen = pr.length, wc = pr ? pr.split(/\s+/).length : 0, fDeep = (TELC.aiCfg.faithAiDepth === 'deep');
-      if (tid === 'ai-ping') return { pillar: 'Settings', tier: 'FAST', label: 'API Ping' };
+      if (tid === 'ai-ping') return { pillar: 'Settings', tier: 'FAST', minThink: true, label: 'API Ping' };
       if (tid === 'v22-adapt') return { pillar: 'Daily Command', tier: ((TELC.state.correctionsLog || []).filter(function (c) { return c && !c.mastered; }).length > 10) ? 'DEEP' : 'BALANCED', label: 'Life & Sprint Pacing' };
-      if (tid === 'faith-fam-ai') return { pillar: 'Faith', tier: 'FAST', label: '20:00 Family Table Q' };
-      if (tid === 'v22-wall-ai') return { pillar: 'Faith', tier: (fDeep || pLen > 360) ? 'BALANCED' : 'FAST', label: 'Prayer Wall Reflection' };
+      if (tid === 'faith-fam-ai') return { pillar: 'Faith', tier: 'FAST', minThink: true, label: '20:00 Family Table Q' };
+      if (tid === 'v22-wall-ai') return { pillar: 'Faith', tier: (fDeep || pLen > 360) ? 'BALANCED' : 'FAST', minThink: !fDeep, label: 'Prayer Wall Reflection' };
       if (tid === 'faith-qa') {
         var qIdx = pr.indexOf('Question:'), qTxt = qIdx !== -1 ? pr.slice(qIdx + 9).trim() : pr;
-        var isChip = /^(What is the historical|Which ESV cross-references|How can I live this out|How does today's passage)/.test(qTxt);
+        var isChip = /^(What is the historical|Which .* cross-references|How can I live this out|How does today's passage)/i.test(qTxt);
         var deepQ = qTxt.length > 260 || (qTxt.match(/\?/g) || []).length >= 2;
         var medQ = !isChip && (qTxt.length > 110 || /\b(why|how|compare|reconcile|context|cross-ref|theolog|marriage|wife|boys|father)\b/i.test(qTxt));
-        return { pillar: 'Faith', tier: fDeep ? (deepQ ? 'DEEP' : 'BALANCED') : (deepQ ? 'DEEP' : medQ ? 'BALANCED' : 'FAST'), label: 'ESV Bible Study Q&A' };
+        return { pillar: 'Faith', tier: fDeep ? (deepQ ? 'DEEP' : 'BALANCED') : (deepQ ? 'DEEP' : medQ ? 'BALANCED' : 'FAST'), minThink: !fDeep && !deepQ, label: 'Bible Study Q&A' };
       }
-      if (tid === 'ex-ai') return { pillar: 'Exercise', tier: pLen > 220 ? 'BALANCED' : 'FAST', label: 'Dad Workout Coach' };
-      /* __V225_FAMILY_ROUTER_SYNC__ */
-      if (tid === 'fam-daily-plan') return { pillar: 'Family', tier: 'BALANCED', label: '4-Person Daily Plan' };
-      if (/^fam-mem-/.test(tid)) return { pillar: 'Family', tier: 'FAST', label: 'Personalised Member Activity' };
-      /* __V226_ROUTER_SYNC__ */
-      if (tid === 'fam-ai') return { pillar: 'Family', tier: (opts.useSearch || pLen > 340 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', label: opts.useSearch ? 'Local Area & Weather Outing' : 'Combined Family Activity' };
+      if (tid === 'ex-ai') return { pillar: 'Exercise', tier: pLen > 220 ? 'BALANCED' : 'FAST', minThink: true, label: 'Dad Workout Coach' };
+      if (tid === 'fam-daily-plan') return { pillar: 'Family', tier: 'BALANCED', minThink: true, label: '4-Person Daily Plan' };
+      if (/^fam-mem-/.test(tid)) return { pillar: 'Family', tier: 'FAST', minThink: true, label: 'Member Activity' };
+      if (tid === 'fam-ai') return { pillar: 'Family', tier: (opts.useSearch || pLen > 340 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', minThink: !opts.useSearch, label: 'Combined Family Activity' };
       if (/^(me-gen-exam|me-ai-examiner|tm-diag-ai|tm-vault-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'DEEP', label: tid };
       if (/^(oral|me-langua-eval)$/.test(tid)) return { pillar: 'German Study', tier: wc > 450 ? 'DEEP' : 'BALANCED', label: tid };
       if (tid === 'brief') return { pillar: 'German Study', tier: wc > 260 ? 'DEEP' : 'BALANCED', label: tid };
-      if (/^(card-|sb-mat-g|sb-rep-g|verb-jrn|gram-ai|voc-ai12|verb-ai-|sb-arch-ai|vgm-ai|tm-shape-ai)/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', label: tid };
-      if (tid === 'tm-tutor-ai') return { pillar: 'German Study', tier: pLen > 190 ? 'BALANCED' : 'FAST', label: 'DaF Unit Tutor' };
-      if (/^de-/.test(tid)) return { pillar: 'German Study', tier: (opts.hasFreeText || (pr.match(/^\d+\.\s*\[/gm) || []).length > 12) ? 'BALANCED' : 'FAST', label: 'Drill Grader' };
-      if (/^(sbq-|cloze-)/.test(tid)) return { pillar: 'German Study', tier: 'FAST', label: tid };
-      return { pillar: 'German Study', tier: (opts && opts.expectJson) ? 'BALANCED' : 'FAST', label: tid };
+      /* Fast MINIMAL-thinking JSON Drill Generators (~2-4s instead of 60s!) */
+      if (/^(gram-ai|voc-ai12|sb-arch-ai|vgm-ai|tm-shape-ai)$/.test(tid) || /^verb-ai-/.test(tid)) {
+        return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'AI Drill Generator (' + tid + ')' };
+      }
+      if (/^card-/.test(tid) || /^(sb-mat-g|sb-rep-g|verb-jrn)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', label: tid };
+      if (tid === 'tm-tutor-ai') return { pillar: 'German Study', tier: pLen > 190 ? 'BALANCED' : 'FAST', minThink: pLen <= 190, label: 'DaF Unit Tutor' };
+      if (/^de-/.test(tid)) return { pillar: 'German Study', tier: (opts.hasFreeText || (pr.match(/^\d+\.\s*\[/gm) || []).length > 12) ? 'BALANCED' : 'FAST', minThink: !opts.hasFreeText, label: 'Drill Grader' };
+      if (/^(sbq-|cloze-)/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: tid };
+      return { pillar: 'German Study', tier: (opts && opts.expectJson) ? 'BALANCED' : 'FAST', minThink: true, label: tid };
     };
 
     TELC.syncGeminiCatalog = function (force, onDone) {
@@ -162,7 +151,7 @@
           if (!res.ok || !res.data || !Array.isArray(res.data.models)) { if (onDone) onDone(catalog, (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status)); return; }
           var nextCat = buildCatalogFromApi(res.data.models);
           if (nextCat.models.length) {
-            nextCat.ver = 2251; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
+            nextCat.ver = 2271; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
             var ids = nextCat.pools.BALANCED.slice();
             TELC.aiCfg.availableModels = ids;
             if (ids.indexOf(TELC.aiCfg.model) === -1) TELC.aiCfg.model = nextCat.tiers.BALANCED || ids[0];
@@ -184,58 +173,51 @@
     function parseModelJson(rawText) {
       var cleaned = String(rawText || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
       try { return JSON.parse(cleaned); } catch (e1) {
-        var oS = cleaned.indexOf('{'), oE = cleaned.lastIndexOf('}'), aS = cleaned.indexOf('['), aE = cleaned.lastIndexOf(']');
+        var oS = cleaned.indexOf('{'), oE = cleaned.lastIndexOf('}'), aS = cleaned.indexOf('[') , aE = cleaned.lastIndexOf(']');
         var sl = (aS !== -1 && (oS === -1 || aS < oS) && aE > aS) ? cleaned.slice(aS, aE + 1) : (oS !== -1 && oE > oS ? cleaned.slice(oS, oE + 1) : '');
         if (sl) return JSON.parse(sl);
         throw e1;
       }
     }
 
-    /* __V2261_503_RESILIENCE__ */
     var modelCooldowns = {};
     function modelFamilyKey(id) {
       var low = String(id || '').toLowerCase();
-      if (/neon/.test(low)) return 'g4-neon';
-      if (/carbon/.test(low)) return 'g4-carbon';
-      if (/hydrogen/.test(low)) return 'g4-hydrogen';
-      if (/helium/.test(low)) return 'g4-helium';
+      if (/neon/.test(low)) return 'g4-neon'; if (/carbon/.test(low)) return 'g4-carbon';
+      if (/hydrogen/.test(low)) return 'g4-hydrogen'; if (/helium/.test(low)) return 'g4-helium';
       var m = /^(gemini-\d+(?:\.\d+)?-(?:flash-lite|flash|pro))/.exec(low);
       return m ? m[1] : low.replace(/-(?:preview|latest|exp).*$/, '');
     }
 
     function candidateChainForTier(tier) {
       var cfg = TELC.aiCfg, p = catalog.pools || {}, now = Date.now();
-      var raw = !cfg.autoMode
-        ? [resolveActiveModel(cfg)].concat(p.BALANCED || [], p.FAST || [])
+      var raw = !cfg.autoMode ? [resolveActiveModel(cfg)].concat(p.BALANCED || [], p.FAST || [])
         : (tier === 'DEEP' ? [].concat(p.DEEP || [], p.BALANCED || [], p.FAST || [])
           : tier === 'BALANCED' ? [].concat(p.BALANCED || [], p.FAST || [], p.DEEP || [])
           : [].concat(p.FAST || [], p.BALANCED || []));
-      /* Fallback safety net if catalog only had preview models */
       raw = raw.concat(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
-      var seenId = {}, seenFam = {}, primary = [], secondary = [], cooled = [];
+      var seenId = {}, seenFam = {}, pri = [], sec = [], cool = [];
       raw.forEach(function (id) {
-        if (!id || seenId[id]) return;
-        seenId[id] = 1;
-        if ((modelCooldowns[id] || 0) > now) { cooled.push(id); return; }
+        if (!id || seenId[id]) return; seenId[id] = 1;
+        if ((modelCooldowns[id] || 0) > now) { cool.push(id); return; }
         var fk = modelFamilyKey(id);
-        if (!seenFam[fk]) { seenFam[fk] = 1; primary.push(id); }
-        else secondary.push(id);
+        if (!seenFam[fk]) { seenFam[fk] = 1; pri.push(id); } else sec.push(id);
       });
-      var chain = primary.concat(secondary, cooled).slice(0, 7);
-      return chain.length ? chain : [resolveActiveModel(cfg)];
+      var out = pri.concat(sec, cool).slice(0, 7);
+      return out.length ? out : [resolveActiveModel(cfg)];
     }
 
-    function buildFastThinkingCfg(modelId, tier, cfg, fallbackMode) {
-      if (fallbackMode >= 2) return null;
-      var low = String(modelId || '').toLowerCase();
+    function buildFastThinkingCfg(modelId, route, cfg, fbMode) {
+      if (fbMode >= 2) return null;
+      var low = String(modelId || '').toLowerCase(), tier = route.tier;
       if (/^gemini-2\.0|^gemini-1\./i.test(low)) return null;
       if (/^gemini-2\.5/i.test(low)) {
         if (/pro/i.test(low)) return { thinkingBudget: tier === 'DEEP' ? 2048 : 256 };
         return { thinkingBudget: (cfg.autoMode ? tier !== 'DEEP' : !!cfg.fastMode) ? 0 : 512 };
       }
       var supportsMinimal = /helium|gemini-3/i.test(low) && !/pro/i.test(low);
-      var wantLowLat = cfg.autoMode ? (tier !== 'DEEP') : !!cfg.fastMode;
-      var lvl = !wantLowLat ? 'MEDIUM' : (tier === 'FAST' ? ((supportsMinimal && fallbackMode === 0) ? 'MINIMAL' : 'LOW') : 'LOW');
+      var wantLow = cfg.autoMode ? (tier !== 'DEEP') : !!cfg.fastMode;
+      var lvl = !wantLow ? 'MEDIUM' : ((tier === 'FAST' || route.minThink) ? ((supportsMinimal && fbMode === 0) ? 'MINIMAL' : 'LOW') : 'LOW');
       return { thinkingLevel: lvl, includeThoughts: false };
     }
 
@@ -244,67 +226,78 @@
       if (!key) { onDone(null, 'NO_KEY'); return; }
       var tid = opts.taskId || 'ai', route = TELC.classifyAiTask(opts);
       TELC.aiTasks[tid] = true; if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+      var finishCall = function (payload, errMsg) {
+        delete TELC.aiTasks[tid];
+        try { onDone(payload, errMsg); } finally { if (TELC.renderCurrentScope) TELC.renderCurrentScope(); }
+      };
       var sysText = String(opts.system || '') + (TELC.state.aiCoachNote ? '\nLearner Preference: ' + TELC.state.aiCoachNote : '');
       var t0 = performance.now(), refreshed404 = false, chain = candidateChainForTier(route.tier);
+      var timeoutMs = route.tier === 'DEEP' ? 45000 : (route.tier === 'BALANCED' ? 20000 : 14000);
 
-      function runOnModel(idx, fbStep, noSearch, retry503) {
+      function runOnModel(idx, fbStep, noSearch) {
         var modelId = chain[idx] || chain[0];
         var useGrounding = Boolean(opts.useSearch && !opts.expectJson && !noSearch);
         var meta = (catalog.models || []).filter(function (m) { return m.id === modelId; })[0] || { outMax: 32768 };
         var cap = Math.min(Number(meta.outMax) || 32768, 65536);
-        var floor = tid === 'ai-ping' ? 1024 : route.tier === 'DEEP' ? (tid === 'me-gen-exam' ? 32768 : (opts.expectJson ? 24576 : 8192)) : route.tier === 'BALANCED' ? (opts.expectJson ? 16384 : 4096) : (opts.expectJson ? 8192 : 2048);
+        var floor = tid === 'ai-ping' ? 1024 : route.tier === 'DEEP' ? (tid === 'me-gen-exam' ? 32768 : (opts.expectJson ? 24576 : 8192)) : route.tier === 'BALANCED' ? (opts.expectJson ? 12288 : 4096) : (opts.expectJson ? 8192 : 2048);
         var genCfg = { temperature: typeof opts.temp === 'number' ? opts.temp : 0.35, maxOutputTokens: Math.min(cap, Math.max(Number(opts.maxTokens) || 1600, floor)) };
         if (opts.expectJson) genCfg.responseMimeType = 'application/json';
-        var tCfg = buildFastThinkingCfg(modelId, route.tier, cfg, fbStep || 0);
+        var tCfg = buildFastThinkingCfg(modelId, route, cfg, fbStep || 0);
         if (tCfg) genCfg.thinkingConfig = tCfg;
+
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, timeoutMs) : null;
 
         fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelId) + ':generateContent', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          signal: ctrl ? ctrl.signal : undefined,
           body: JSON.stringify(Object.assign({ systemInstruction: { parts: [{ text: sysText }] }, contents: [{ role: 'user', parts: [{ text: String(opts.prompt || '') }] }], generationConfig: genCfg }, useGrounding ? { tools: [{ google_search: {} }] } : {}))
-        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+        }).then(function (r) { if (timer) clearTimeout(timer); return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
         .then(function (res) {
           var rawErr = (res.data && res.data.error && res.data.error.message) || '';
-          if (res.status === 400 && useGrounding && /tool|search|ground|unsupported|invalid|not supported/i.test(rawErr)) { runOnModel(idx, fbStep || 0, true, retry503); return; }
+          if (res.status === 400 && useGrounding && /tool|search|ground|unsupported|invalid|not supported/i.test(rawErr)) { runOnModel(idx, fbStep || 0, true); return; }
           if (res.status === 400 && (fbStep || 0) < 2 && genCfg.thinkingConfig && /thinking|level|budget|unknown|invalid/i.test(rawErr)) {
-            runOnModel(idx, (genCfg.thinkingConfig.thinkingLevel === 'MINIMAL' && (fbStep || 0) === 0) ? 1 : 2, noSearch, retry503);
-            return;
+            runOnModel(idx, (genCfg.thinkingConfig.thinkingLevel === 'MINIMAL' && (fbStep || 0) === 0) ? 1 : 2, noSearch); return;
           }
           if (res.status === 404 && !refreshed404) {
             refreshed404 = true; modelCooldowns[modelId] = Date.now() + 300000;
-            TELC.syncGeminiCatalog(true, function () { chain = candidateChainForTier(route.tier); runOnModel(0, 0, noSearch, retry503); });
-            return;
+            TELC.syncGeminiCatalog(true, function () { chain = candidateChainForTier(route.tier); runOnModel(0, 0, noSearch); }); return;
           }
           if (res.status === 429 || res.status === 503 || res.status === 404) {
-            modelCooldowns[modelId] = Date.now() + (res.status === 503 ? 75000 : 120000);
+            modelCooldowns[modelId] = Date.now() + 80000;
             if (idx + 1 < chain.length) {
-              var nxt = chain[idx + 1], waitMs = Math.min(1800, 450 + idx * 350);
-              if (idx === 0) TELC.showToast('⚡ Busy Model Bypassed', modelId + ' had high demand (HTTP ' + res.status + ') — switched to ' + nxt + '.', false);
-              setTimeout(function () { runOnModel(idx + 1, 0, noSearch, retry503); }, waitMs);
-              return;
-            }
-            if (!retry503 && res.status === 503) {
-              setTimeout(function () { runOnModel(Math.min(1, chain.length - 1), 0, noSearch, true); }, 1800);
-              return;
+              if (idx === 0) TELC.showToast('⚡ Fast Failover', modelId + ' busy (HTTP ' + res.status + ') → switched to ' + chain[idx + 1] + '.', false);
+              setTimeout(function () { runOnModel(idx + 1, 0, noSearch); }, 300); return;
             }
           }
-          delete TELC.aiTasks[tid];
           cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId;
           cfg.lastTier = (cfg.autoMode ? route.tier : 'PINNED') + (tCfg && tCfg.thinkingLevel ? ':' + tCfg.thinkingLevel : '');
           cfg.lastPillar = route.pillar; cfg.lastTask = route.label;
           var cand = res.data && res.data.candidates && res.data.candidates[0], parts = cand && cand.content && cand.content.parts;
-          if (!res.ok || !Array.isArray(parts)) { cfg.lastStatus = 'error'; cfg.lastError = formatApiError(res.status, rawErr || (cand && cand.finishReason) || 'Unexpected response', modelId); onDone(null, cfg.lastError); return; }
+          if (!res.ok || !Array.isArray(parts)) { cfg.lastStatus = 'error'; cfg.lastError = formatApiError(res.status, rawErr || (cand && cand.finishReason) || 'Unexpected response', modelId); finishCall(null, cfg.lastError); return; }
           var vis = parts.filter(function (p) { return !p.thought && typeof p.text === 'string'; });
           var txt = (vis.length ? vis : parts).map(function (p) { return p.text || ''; }).join('\n').trim();
           if (opts.expectJson) {
-            try { var parsed = parseModelJson(txt); cfg.calls++; cfg.lastStatus = 'ok'; cfg.lastError = ''; onDone(parsed, null); }
-            catch (pe) { cfg.lastStatus = 'error'; cfg.lastError = 'Could not parse structured AI JSON' + (cand.finishReason === 'MAX_TOKENS' ? ' (Output reached token cap)' : '') + ': ' + pe.message; onDone(null, cfg.lastError); }
-          } else { cfg.calls++; cfg.lastStatus = 'ok'; cfg.lastError = ''; onDone(txt, null); }
-        }).catch(function (ne) { delete TELC.aiTasks[tid]; cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId; cfg.lastStatus = 'error'; cfg.lastError = 'Network error: ' + ((ne && ne.message) || 'Check connection'); onDone(null, cfg.lastError); });
+            try { var parsed = parseModelJson(txt); cfg.calls++; cfg.lastStatus = 'ok'; cfg.lastError = ''; finishCall(parsed, null); }
+            catch (pe) { cfg.lastStatus = 'error'; cfg.lastError = 'Could not parse structured AI JSON: ' + pe.message; finishCall(null, cfg.lastError); }
+          } else { cfg.calls++; cfg.lastStatus = 'ok'; cfg.lastError = ''; finishCall(txt, null); }
+        }).catch(function (ne) {
+          if (timer) clearTimeout(timer);
+          var aborted = ne && (ne.name === 'AbortError' || /abort/i.test(ne.message || ''));
+          if (aborted && idx + 1 < chain.length) {
+            modelCooldowns[modelId] = Date.now() + 90000;
+            TELC.showToast('⚡ Slow Model Skipped', modelId + ' timed out (' + Math.round(timeoutMs/1000) + 's) → switched to ' + chain[idx + 1] + '.', false);
+            runOnModel(idx + 1, 0, noSearch); return;
+          }
+          cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId; cfg.lastStatus = 'error';
+          cfg.lastError = aborted ? ('Timed out after ' + Math.round(timeoutMs/1000) + 's') : ('Network error: ' + ((ne && ne.message) || 'Check connection'));
+          finishCall(null, cfg.lastError);
+        });
       }
-      var catStale = !catalog.syncedAt || catalog.ver !== 2251;
+      var catStale = !catalog.syncedAt || catalog.ver !== 2271;
       if (cfg.autoMode && catStale) {
-        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2251; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false, false); });
-      } else runOnModel(0, 0, false, false);
+        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2271; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false); });
+      } else runOnModel(0, 0, false);
     };
 
     TELC.callGeminiTTS = function (body, onDone) {
