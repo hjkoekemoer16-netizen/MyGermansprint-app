@@ -144,7 +144,8 @@
       /* __V226_ROUTER_SYNC__ */
       if (tid === 'fam-ai') return { pillar: 'Family', tier: (opts.useSearch || pLen > 340 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', label: opts.useSearch ? 'Local Area & Weather Outing' : 'Combined Family Activity' };
       if (/^(me-gen-exam|me-ai-examiner|tm-diag-ai|tm-vault-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'DEEP', label: tid };
-      if (/^(brief|oral|me-langua-eval)$/.test(tid)) return { pillar: 'German Study', tier: wc > 175 ? 'DEEP' : 'BALANCED', label: tid };
+      if (/^(oral|me-langua-eval)$/.test(tid)) return { pillar: 'German Study', tier: wc > 450 ? 'DEEP' : 'BALANCED', label: tid };
+      if (tid === 'brief') return { pillar: 'German Study', tier: wc > 260 ? 'DEEP' : 'BALANCED', label: tid };
       if (/^(card-|sb-mat-g|sb-rep-g|verb-jrn|gram-ai|voc-ai12|verb-ai-|sb-arch-ai|vgm-ai|tm-shape-ai)/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', label: tid };
       if (tid === 'tm-tutor-ai') return { pillar: 'German Study', tier: pLen > 190 ? 'BALANCED' : 'FAST', label: 'DaF Unit Tutor' };
       if (/^de-/.test(tid)) return { pillar: 'German Study', tier: (opts.hasFreeText || (pr.match(/^\d+\.\s*\[/gm) || []).length > 12) ? 'BALANCED' : 'FAST', label: 'Drill Grader' };
@@ -190,38 +191,51 @@
       }
     }
 
+    /* __V2261_503_RESILIENCE__ */
+    var modelCooldowns = {};
+    function modelFamilyKey(id) {
+      var low = String(id || '').toLowerCase();
+      if (/neon/.test(low)) return 'g4-neon';
+      if (/carbon/.test(low)) return 'g4-carbon';
+      if (/hydrogen/.test(low)) return 'g4-hydrogen';
+      if (/helium/.test(low)) return 'g4-helium';
+      var m = /^(gemini-\d+(?:\.\d+)?-(?:flash-lite|flash|pro))/.exec(low);
+      return m ? m[1] : low.replace(/-(?:preview|latest|exp).*$/, '');
+    }
+
     function candidateChainForTier(tier) {
-      var cfg = TELC.aiCfg;
-      if (!cfg.autoMode) return [resolveActiveModel(cfg)];
-      var p = catalog.pools || {}, order = tier === 'DEEP' ? [].concat(p.DEEP || [], p.BALANCED || [], p.FAST || []) : tier === 'BALANCED' ? [].concat(p.BALANCED || [], p.FAST || [], p.DEEP || []) : [].concat(p.FAST || [], p.BALANCED || []);
-      var seen = {}, out = []; order.forEach(function (id) { if (id && !seen[id]) { seen[id] = 1; out.push(id); } });
-      return out.length ? out.slice(0, 4) : [resolveActiveModel(cfg)];
+      var cfg = TELC.aiCfg, p = catalog.pools || {}, now = Date.now();
+      var raw = !cfg.autoMode
+        ? [resolveActiveModel(cfg)].concat(p.BALANCED || [], p.FAST || [])
+        : (tier === 'DEEP' ? [].concat(p.DEEP || [], p.BALANCED || [], p.FAST || [])
+          : tier === 'BALANCED' ? [].concat(p.BALANCED || [], p.FAST || [], p.DEEP || [])
+          : [].concat(p.FAST || [], p.BALANCED || []));
+      /* Fallback safety net if catalog only had preview models */
+      raw = raw.concat(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+      var seenId = {}, seenFam = {}, primary = [], secondary = [], cooled = [];
+      raw.forEach(function (id) {
+        if (!id || seenId[id]) return;
+        seenId[id] = 1;
+        if ((modelCooldowns[id] || 0) > now) { cooled.push(id); return; }
+        var fk = modelFamilyKey(id);
+        if (!seenFam[fk]) { seenFam[fk] = 1; primary.push(id); }
+        else secondary.push(id);
+      });
+      var chain = primary.concat(secondary, cooled).slice(0, 7);
+      return chain.length ? chain : [resolveActiveModel(cfg)];
     }
 
     function buildFastThinkingCfg(modelId, tier, cfg, fallbackMode) {
-      /* fallbackMode: 0 = optimal speed, 1 = step MINIMAL->LOW, 2 = omit thinkingConfig */
       if (fallbackMode >= 2) return null;
       var low = String(modelId || '').toLowerCase();
-      var is25 = /^gemini-2\.5/i.test(low);
-      var is20 = /^gemini-2\.0|^gemini-1\./i.test(low);
-      if (is20) return null;
-      if (is25) {
+      if (/^gemini-2\.0|^gemini-1\./i.test(low)) return null;
+      if (/^gemini-2\.5/i.test(low)) {
         if (/pro/i.test(low)) return { thinkingBudget: tier === 'DEEP' ? 2048 : 256 };
-        var wantZero = cfg.autoMode ? (tier !== 'DEEP') : !!cfg.fastMode;
-        return { thinkingBudget: wantZero ? 0 : 512 };
+        return { thinkingBudget: (cfg.autoMode ? tier !== 'DEEP' : !!cfg.fastMode) ? 0 : 512 };
       }
-      /* Gemini 3.x & Gemini 4 (Helium, Hydrogen, Neon, Carbon) REQUIRE thinkingLevel (never thinkingBudget!) */
       var supportsMinimal = /helium|gemini-3/i.test(low) && !/pro/i.test(low);
       var wantLowLat = cfg.autoMode ? (tier !== 'DEEP') : !!cfg.fastMode;
-      var lvl;
-      if (!wantLowLat) {
-        /* Even on DEEP tasks, MEDIUM avoids 90-second HIGH/XHIGH stalls while giving strong multi-step reasoning */
-        lvl = 'MEDIUM';
-      } else if (tier === 'FAST') {
-        lvl = (supportsMinimal && fallbackMode === 0) ? 'MINIMAL' : 'LOW';
-      } else {
-        lvl = 'LOW';
-      }
+      var lvl = !wantLowLat ? 'MEDIUM' : (tier === 'FAST' ? ((supportsMinimal && fallbackMode === 0) ? 'MINIMAL' : 'LOW') : 'LOW');
       return { thinkingLevel: lvl, includeThoughts: false };
     }
 
@@ -233,16 +247,13 @@
       var sysText = String(opts.system || '') + (TELC.state.aiCoachNote ? '\nLearner Preference: ' + TELC.state.aiCoachNote : '');
       var t0 = performance.now(), refreshed404 = false, chain = candidateChainForTier(route.tier);
 
-      function runOnModel(idx, fbStep, noSearch) {
-        var useGrounding = Boolean(opts.useSearch && !opts.expectJson && !noSearch);
+      function runOnModel(idx, fbStep, noSearch, retry503) {
         var modelId = chain[idx] || chain[0];
+        var useGrounding = Boolean(opts.useSearch && !opts.expectJson && !noSearch);
         var meta = (catalog.models || []).filter(function (m) { return m.id === modelId; })[0] || { outMax: 32768 };
         var cap = Math.min(Number(meta.outMax) || 32768, 65536);
         var floor = tid === 'ai-ping' ? 1024 : route.tier === 'DEEP' ? (tid === 'me-gen-exam' ? 32768 : (opts.expectJson ? 24576 : 8192)) : route.tier === 'BALANCED' ? (opts.expectJson ? 16384 : 4096) : (opts.expectJson ? 8192 : 2048);
-        var genCfg = {
-          temperature: typeof opts.temp === 'number' ? opts.temp : 0.35,
-          maxOutputTokens: Math.min(cap, Math.max(Number(opts.maxTokens) || 1600, floor))
-        };
+        var genCfg = { temperature: typeof opts.temp === 'number' ? opts.temp : 0.35, maxOutputTokens: Math.min(cap, Math.max(Number(opts.maxTokens) || 1600, floor)) };
         if (opts.expectJson) genCfg.responseMimeType = 'application/json';
         var tCfg = buildFastThinkingCfg(modelId, route.tier, cfg, fbStep || 0);
         if (tCfg) genCfg.thinkingConfig = tCfg;
@@ -253,22 +264,28 @@
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
         .then(function (res) {
           var rawErr = (res.data && res.data.error && res.data.error.message) || '';
-          if (res.status === 400 && useGrounding && /tool|search|ground|unsupported|invalid|not supported/i.test(rawErr)) { runOnModel(idx, fbStep || 0, true); return; }
-          /* Smart 2-step thinking fallback: MINIMAL -> LOW -> omit (never jumps straight to 90s HIGH!) */
+          if (res.status === 400 && useGrounding && /tool|search|ground|unsupported|invalid|not supported/i.test(rawErr)) { runOnModel(idx, fbStep || 0, true, retry503); return; }
           if (res.status === 400 && (fbStep || 0) < 2 && genCfg.thinkingConfig && /thinking|level|budget|unknown|invalid/i.test(rawErr)) {
-            var nextStep = (genCfg.thinkingConfig.thinkingLevel === 'MINIMAL' && (fbStep || 0) === 0) ? 1 : 2;
-            runOnModel(idx, nextStep);
+            runOnModel(idx, (genCfg.thinkingConfig.thinkingLevel === 'MINIMAL' && (fbStep || 0) === 0) ? 1 : 2, noSearch, retry503);
             return;
           }
           if (res.status === 404 && !refreshed404) {
-            refreshed404 = true;
-            TELC.syncGeminiCatalog(true, function () { chain = candidateChainForTier(route.tier); runOnModel(0, 0); });
+            refreshed404 = true; modelCooldowns[modelId] = Date.now() + 300000;
+            TELC.syncGeminiCatalog(true, function () { chain = candidateChainForTier(route.tier); runOnModel(0, 0, noSearch, retry503); });
             return;
           }
-          if ((res.status === 429 || res.status === 503 || res.status === 404) && idx + 1 < chain.length) {
-            TELC.showToast('⚡ Auto-Switched Gemini Model', 'Switched from ' + modelId + ' → ' + chain[idx + 1] + ' (' + route.pillar + ').', false);
-            setTimeout(function () { runOnModel(idx + 1, 0); }, 350);
-            return;
+          if (res.status === 429 || res.status === 503 || res.status === 404) {
+            modelCooldowns[modelId] = Date.now() + (res.status === 503 ? 75000 : 120000);
+            if (idx + 1 < chain.length) {
+              var nxt = chain[idx + 1], waitMs = Math.min(1800, 450 + idx * 350);
+              if (idx === 0) TELC.showToast('⚡ Busy Model Bypassed', modelId + ' had high demand (HTTP ' + res.status + ') — switched to ' + nxt + '.', false);
+              setTimeout(function () { runOnModel(idx + 1, 0, noSearch, retry503); }, waitMs);
+              return;
+            }
+            if (!retry503 && res.status === 503) {
+              setTimeout(function () { runOnModel(Math.min(1, chain.length - 1), 0, noSearch, true); }, 1800);
+              return;
+            }
           }
           delete TELC.aiTasks[tid];
           cfg.lastMs = Math.round(performance.now() - t0); cfg.lastModel = modelId;
@@ -286,8 +303,8 @@
       }
       var catStale = !catalog.syncedAt || catalog.ver !== 2251;
       if (cfg.autoMode && catStale) {
-        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2251; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0); });
-      } else runOnModel(0, 0);
+        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2251; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false, false); });
+      } else runOnModel(0, 0, false, false);
     };
 
     TELC.callGeminiTTS = function (body, onDone) {
@@ -316,18 +333,36 @@
     TELC.gradeDrill = function (opts, onHtmlDone) {
       var detMissed = Array.isArray(opts.localItems) ? opts.localItems.filter(function (x) { return !x.ok; }) : null;
       var detScore = Array.isArray(opts.localItems) && opts.localItems.length ? Math.round(((opts.localItems.length - detMissed.length) / opts.localItems.length) * 100) : null;
-      function offlineBuild() {
+      function offlineBuild(apiErr) {
         if (detMissed !== null) return { score: detScore, band: detScore >= 85 ? 'B1 Lock / B2 Ready' : detScore >= 65 ? 'Solid B1 Track' : 'A2 Repair Focus', offline: true, summary: detMissed.length === 0 ? 'Spotless accuracy across every item!' : 'Scored ' + (opts.localItems.length - detMissed.length) + '/' + opts.localItems.length + '. Logged ' + detMissed.length + ' item(s) to Corrections Vault.', corrections: detMissed };
-        var txt = String(opts.userInput || '').trim(), corrs = [], m1 = txt.match(/\b(weil|obwohl|dass|wenn|falls)\s+(ich|du|er|sie|wir|mein\s+\w+|unser\s+\w+)\s+(habe|bin|ist|hat|sind|kann|muss|möchte|will)\s+([^,.!?]+)/i);
+        var txt = String(opts.userInput || '').trim(), corrs = [];
+        /* Parse Langua "Falsch -> Richtig (Regel)" or "❌ ... -> ✅ ..." lines if present */
+        txt.split(/\n+/).forEach(function (ln) {
+          var pm = /^[\s\-*•\d.)❌]*["„“]?([^"“”\n→\-]{4,95}?)["“”]?\s*(?:->|→)\s*[✅\s]*["„“]?([^"“”\n(]{4,110}?)["“”]?(?:\s*\(([^)]+)\))?\s*$/.exec(ln);
+          if (pm && !/^(falsch|wrong|error)/i.test(pm[1].trim())) {
+            var bad = pm[1].trim(), good = pm[2].trim(), rule = (pm[3] || 'Extracted from Langua speaking feedback.').trim();
+            corrs.push({ category: 'Word Order', original: bad, correctedTagged: '{y:' + good + '}', correctedPlain: good, quizPrompt: 'Korrigiere aus deinem Gespräch: „' + bad + '“ → ___', quizAnswer: good, explanation: rule });
+          }
+        });
+        var m1 = !corrs.length && txt.match(/\b(weil|obwohl|dass|wenn|falls)\s+(ich|du|er|sie|wir|mein\s+\w+|unser\s+\w+)\s+(habe|bin|ist|hat|sind|kann|muss|möchte|will)\s+([^,.!?]+)/i);
         if (m1) corrs.push({ category: 'Word Order', original: m1[0], correctedTagged: m1[1] + ' ' + m1[2] + ' ' + m1[4].trim() + ' {y:' + m1[3] + '}', correctedPlain: m1[1] + ' ' + m1[2] + ' ' + m1[4].trim() + ' ' + m1[3], quizPrompt: m1[1] + ' ' + m1[2] + ' ' + m1[4].trim() + ' ___', quizAnswer: m1[3], explanation: '"' + m1[1] + '" kicks the conjugated verb "' + m1[3] + '" to the end.' });
-        if (/freue mich über Ihre (baldige )?(Antwort|Rückmeldung)/i.test(txt)) corrs.push({ category: 'Prepositions', original: 'freue mich über Ihre Antwort', correctedTagged: 'freue mich {y:auf} {f:Ihre Antwort}', correctedPlain: 'freue mich auf Ihre Antwort', quizPrompt: 'Ich freue mich ___ Ihre Antwort.', quizAnswer: 'auf', explanation: 'Future reply takes "sich freuen AUF + Akk".' });
-        var sc = Math.max(58, Math.min(96, 86 - corrs.length * 10 + (/\b(weil|obwohl|trotzdem|deshalb|sodass|falls|damit|bescheid|verfügung)\b/i.test(txt) ? 6 : 0)));
-        return { score: sc, band: sc >= 85 ? 'B1 Lock + B2 Signals' : 'A2/B1 Developing', offline: true, summary: 'Offline Rule Grader active. Connect your personal Gemini API key in ⚙️ Settings for live AI grading.', corrections: corrs };
+        /* Parse Langua rubric fractions (e.g. 18/25, 52/75) if present */
+        var scSum = 0, mxSum = 0, reSc = /(\d+(?:[.,]\d+)?)\s*\/\s*(18\.75|25|75|100|15|30)\b/g, sm;
+        while ((sm = reSc.exec(txt)) !== null) {
+          var v = parseFloat(sm[1].replace(',', '.')), mx = parseFloat(sm[2]);
+          if (mx === 75 || mx === 100) { scSum = v; mxSum = mx; break; }
+          scSum += v; mxSum += mx;
+        }
+        var sc = mxSum > 0 ? Math.round((scSum / mxSum) * 100) : Math.max(58, Math.min(96, 86 - corrs.length * 8 + (/\b(weil|obwohl|trotzdem|deshalb|sodass|falls|damit|bescheid|verfügung)\b/i.test(txt) ? 6 : 0)));
+        var msg = apiErr
+          ? ('Gemini servers were temporarily overloaded (' + apiErr + ') — parsed locally' + (mxSum > 0 ? ' from your Langua rubric (' + scSum + '/' + mxSum + ')' : '') + '. Tap Grade again in a moment for deep AI upgrades.')
+          : 'Offline Rule Grader active. Connect your personal Gemini API key in ⚙️ Settings for live AI grading.';
+        return { score: sc, band: sc >= 80 ? 'B1 Lock + B2 Signals' : sc >= 60 ? 'B1 Pass Zone (≥60%)' : 'Below 60% Hurdle — Repair Focus', offline: true, summary: msg, corrections: corrs };
       }
-      if (!TELC.hasPersonalKey()) { var off = offlineBuild(), capO = TELC.logCorrections(opts.source, off.corrections); onHtmlDone(TELC.renderGradeBox(off, capO), off, capO); return; }
-      var sys = 'You are a strict, encouraging telc Deutsch A2-B1 / B2 examiner. Return ONLY valid JSON: {"score":number,"band":"A2 | B1 Lock | B2 Stretch","summary":"concise coaching summary","modelUpgradeTagged":"upgraded B1+/B2 German using {m:der N} {f:die N} {n:das N} {p:die Pl} and {y:...}/{ym:...}/{yf:...}/{yn:...}/{yp:...} changed-form tags","corrections":[{"category":"Cases | Articles | Conjugation | Gender & Plural | Word Order | Prepositions | Vocabulary","original":"exact error","correctedTagged":"5-color tagged fix","correctedPlain":"plain fix","quizPrompt":"German sentence with ___","quizAnswer":"exact word(s)","explanation":"1-line rule"}]}.';
+      if (!TELC.hasPersonalKey()) { var off = offlineBuild(''), capO = TELC.logCorrections(opts.source, off.corrections); onHtmlDone(TELC.renderGradeBox(off, capO), off, capO); return; }
+      var sys = 'You are a strict, encouraging telc Deutsch A2-B1 / B2 examiner. If the submission includes a Langua evaluation/transcript, honor its rubric findings and extract every spoken learner error (including any Falsch -> Richtig pairs) into structured Vault corrections. Return ONLY valid JSON: {"score":number,"band":"A2 | B1 Lock | B2 Stretch","summary":"concise coaching summary","modelUpgradeTagged":"upgraded B1+/B2 German using {m:der N} {f:die N} {n:das N} {p:die Pl} and {y:...}/{ym:...}/{yf:...}/{yn:...}/{yp:...} changed-form tags","corrections":[{"category":"Cases | Articles | Conjugation | Gender & Plural | Word Order | Prepositions | Vocabulary","original":"exact error","correctedTagged":"5-color tagged fix","correctedPlain":"plain fix","quizPrompt":"German sentence with ___","quizAnswer":"exact word(s)","explanation":"1-line rule"}]}.';
       TELC.callAI({ taskId: opts.taskId || 'grade', hasFreeText: !!opts.hasFreeText, expectJson: true, system: sys, prompt: 'Source: ' + opts.source + '\nContext: ' + (opts.taskContext || '') + '\nSubmission:\n' + opts.userInput, maxTokens: 8192 }, function (json, err) {
-        if (!json || typeof json !== 'object') { if (err) TELC.showToast('AI Grader Fallback', err, false); var fb = offlineBuild(), capF = TELC.logCorrections(opts.source, fb.corrections); onHtmlDone(TELC.renderGradeBox(fb, capF), fb, capF); return; }
+        if (!json || typeof json !== 'object') { if (err) TELC.showToast('AI Grader Fallback', err, false); var fb = offlineBuild(err || 'Busy'), capF = TELC.logCorrections(opts.source, fb.corrections); onHtmlDone(TELC.renderGradeBox(fb, capF), fb, capF); return; }
         if (detScore !== null && !opts.hasFreeText) json.score = detScore;
         json._aiMeta = TELC.aiCfg.lastModel + ' • ' + (TELC.aiCfg.lastMs / 1000).toFixed(1) + 's';
         var cap = TELC.logCorrections(opts.source, (detMissed || []).concat(Array.isArray(json.corrections) ? json.corrections : []));
