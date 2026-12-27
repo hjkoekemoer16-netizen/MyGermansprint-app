@@ -1,3 +1,4 @@
+/* __V230_MP3_DUOTONE_UI__ */
 (function () {
     'use strict';
     var TELC = window.TELC;
@@ -41,9 +42,10 @@
       { id: 's_cl',  cat: 'Study Module', label: '🧪 Exam Cloze Simulator', kw: 'cloze gap fill email sprachbausteine', run: function () { navStudy('cloze'); } },
       { id: 's_dr',  cat: 'Study Module', label: '🛠️ 7 Core Repair Cards', kw: 'repair cards syntax collocations false friends', run: function () { navStudy('drills'); } },
       { id: 's_wr',  cat: 'Study Module', label: '✍️ 25-Minute Timed Briefe (Writing)', kw: 'writing briefe letters email leitpunkte complaint', run: function () { navStudy('write'); } },
-      { id: 's_or',  cat: 'Study Module', label: '🎙️ Oral Exam Simulator & 90s Story Retell', kw: 'oral speaking teil 1 2 3 stories redemittel', run: function () { navStudy('oral'); } },
+      { id: 's_or',  cat: 'Study Module', label: '🎙️ Oral Exam Studio (Live Lukas/Julia & Langua)', kw: 'oral speaking teil 1 2 3 stories redemittel', run: function () { navStudy('oral'); } },
       { id: 's_cr',  cat: 'Study Module', label: '🔧 Master Corrections & Active Repair Vault', kw: 'corrections mistakes errors vault redrill', run: function () { navStudy('corrections'); } },
       { id: 's_rm',  cat: 'Study Module', label: '🗺️ 27-Day Roadmap, Mind Maps & Mock Log', kw: 'roadmap calendar phases mind maps mock scores', run: function () { navStudy('roadmap'); } },
+      { id: 'a_pal', cat: 'Brand & Theme', label: '🎨 Standfest Color Themes (P1–P4)', kw: 'color theme palette standfest indigo emerald gold cobalt p1 p2 p3 p4', run: function () { navSettings('theme'); } },
       { id: 'a_th',  cat: 'Quick Action', label: '🌗 Toggle Light / Dark Theme', kw: 'dark light mode theme appearance contrast', run: function () { toggleQuickTheme(); } },
       { id: 'a_ai',  cat: 'Settings',     label: '✨ Personal Gemini AI Settings', kw: 'settings gemini api key model ai', run: function () { navSettings('ai'); } },
       { id: 'a_sy',  cat: 'Settings',     label: '☁️ Cross-Device Cloud Sync (GitHub)', kw: 'cloud sync github merge phone pc', run: function () { navSettings('sync'); } },
@@ -100,7 +102,7 @@
         jBtn.setAttribute('data-act', 'v15-open-palette');
         jBtn.className = 'px-2.5 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/25 hover:bg-indigo-500/40 text-white text-xs font-extrabold transition flex items-center gap-1.5';
         jBtn.title = 'Quick Jump to any Study Module or Section (Ctrl/⌘ + K)';
-        jBtn.innerHTML = '<span>🔍</span><span id="hdr-jump-lbl">Jump</span>';
+        jBtn.innerHTML = (TELC.icon ? TELC.icon('search') : '<span>🔍</span>') + '<span id="hdr-jump-lbl">Jump</span>';
         ctrls.insertBefore(jBtn, devBtn || ctrls.lastElementChild);
       }
       if (ctrls && !document.getElementById('btn-hdr-theme')) {
@@ -129,7 +131,7 @@
         mod.innerHTML =
           '<div class="cd !p-0 max-w-xl w-full overflow-hidden shadow-2xl !border-indigo-400/50">' +
             '<div class="p-3 border-b border-slate-200 flex items-center gap-2">' +
-              '<span class="text-base">🔍</span>' +
+              '<span class="text-indigo-500 inline-flex">' + (TELC.icon ? TELC.icon('search', 'sf-ico-lg') : '🔍') + '</span>' +
               '<input id="v15-palette-in" type="text" placeholder="Jump to Mock Exams, Verbs, Vocab, Corrections, Theme..." autocomplete="off" class="in !border-0 !shadow-none !text-sm !py-1.5 flex-1" />' +
               '<button type="button" data-act="v15-close-palette" class="bg !py-1 !px-2 !text-[11px]">Esc</button>' +
             '</div>' +
@@ -150,8 +152,8 @@
       if (!tBtn) return;
       var isDark = htmlEl.getAttribute('data-theme') === 'dark';
       tBtn.innerHTML = isDark
-        ? '<span>☀️</span><span id="hdr-theme-lbl">Light</span>'
-        : '<span>🌙</span><span id="hdr-theme-lbl">Dark</span>';
+        ? ((TELC.icon ? TELC.icon('sun') : '<span>☀️</span>') + '<span id="hdr-theme-lbl">Light</span>')
+        : ((TELC.icon ? TELC.icon('moon') : '<span>🌙</span>') + '<span id="hdr-theme-lbl">Dark</span>');
     }
 
     function getAllPaletteItems() {
@@ -259,7 +261,7 @@
       crumb.className = 'cd !py-2 !px-3 flex flex-wrap items-center justify-between gap-2 text-xs';
       crumb.innerHTML =
         '<div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
-          '<span class="text-[11px] font-bold text-slate-500">🎓 Study Hub</span>' +
+          '<span class="text-[11px] font-bold text-slate-500 inline-flex items-center gap-1">' + (TELC.icon ? TELC.icon('study') : '🎓') + '<span>Study Hub</span></span>' +
           '<span class="text-slate-400">/</span>' +
           '<span class="tg bg-indigo-600 text-white !text-xs">' + esc(curLabel) + '</span>' +
           (others.length ? '<span class="text-[11px] font-bold text-slate-400 ml-1 hidden sm:inline">Recent:</span>' : '') +
@@ -267,7 +269,7 @@
             return '<button type="button" data-act="study-sub" data-sub="' + esc(s) + '" class="bg !py-0.5 !px-2 !text-[11px]">' + esc(labelMap[s]) + '</button>';
           }).join('') +
         '</div>' +
-        '<button type="button" data-act="v15-open-palette" class="bg !py-1 !px-2.5 !text-[11px]">🔍 All Modules (Ctrl+K)</button>';
+        '<button type="button" data-act="v15-open-palette" class="bg !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('search') : '🔍') + '<span>All Modules (Ctrl+K)</span></button>';
       ws.parentNode.insertBefore(crumb, ws);
     }
 

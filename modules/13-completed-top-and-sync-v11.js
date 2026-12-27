@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    oralLiveSession: 1,
     activeTab: 1, lastPrimaryTab: 1, settingsSubTab: 1, studySubTab: 1,
     selectedDayId: 1, v21CompletedExpanded: 1, v21SelectedCardId: 1, v21EditingTimeId: 1,
     v22CalPickTarget: 1, v22CalMonth: 1, v22LifeDateId: 1,
@@ -415,6 +416,89 @@
       merged.recurringUserCards = Object.keys(recById)
         .map(function (id) { return recById[id]; })
         .filter(function (rc) { return !rc.deleted || (Number(rc.updatedAt) || 0) > recTombCutoff; });
+    }
+
+    /* __V228_MP2_BRIEFE_SYNC__ */
+    /* Deduplicated Saved Letters + Grading History Merge (Zero duplicates across PC & Phone) */
+    if (Array.isArray(local.savedLetters) || Array.isArray(remote.savedLetters)) {
+      var letByKey = {}, letTomb = Date.now() - 45 * 86400000;
+      var normLet = function (s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
+      [].concat(otherState.savedLetters || [], mainState.savedLetters || []).forEach(function (l, idx) {
+        if (!l || (!l.text && !l.deleted)) return;
+        var bNorm = normLet(l.text || '');
+        var key = bNorm.length > 30 ? bNorm : ((l.promptId || normLet(l.title)) + '::' + bNorm || l.id || ('idx_' + idx));
+        var prev = letByKey[key];
+        if (!prev) { letByKey[key] = deepClone(l); }
+        else {
+          var lNewer = (Number(l.updatedAt || l.ts) || 0) >= (Number(prev.updatedAt || prev.ts) || 0);
+          var win = deepClone(lNewer ? l : prev), oth = lNewer ? prev : l;
+          if (!win.grade && oth.grade) win.grade = deepClone(oth.grade);
+          if (!win.id && oth.id) win.id = oth.id;
+          letByKey[key] = win;
+        }
+      });
+      var letArr = Object.keys(letByKey).map(function (k) { return letByKey[k]; })
+        .filter(function (l) { return !l.deleted || (Number(l.updatedAt) || 0) > letTomb; });
+      letArr.sort(function (a, b) { return (Number(b.updatedAt || b.ts) || 0) - (Number(a.updatedAt || a.ts) || 0); });
+      merged.savedLetters = letArr.slice(0, 40);
+    }
+
+    /* Zero-Lag 50-Item Structured Study Grade History Merge */
+    if (Array.isArray(local.studyGradeHistory) || Array.isArray(remote.studyGradeHistory)) {
+      var ghById = {};
+      [].concat(otherState.studyGradeHistory || [], mainState.studyGradeHistory || []).forEach(function (h) {
+        if (h && h.id) ghById[h.id] = deepClone(h);
+      });
+      var ghArr = Object.keys(ghById).map(function (id) { return ghById[id]; });
+      ghArr.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+      merged.studyGradeHistory = ghArr.slice(0, 50);
+    }
+
+    /* Hybrid Study Session Telemetry Per-Day Merge */
+    if (local.studySessionLog || remote.studySessionLog) {
+      var sDays = Object.keys(Object.assign({}, remote.studySessionLog || {}, local.studySessionLog || {})).sort().slice(-45), sOut = {};
+      sDays.forEach(function (dId) {
+        var a = (otherState.studySessionLog && otherState.studySessionLog[dId]) || {};
+        var b = (mainState.studySessionLog && mainState.studySessionLog[dId]) || {};
+        var minM = {};
+        Object.keys(Object.assign({}, a.minByMod || {}, b.minByMod || {})).forEach(function (m) {
+          minM[m] = Math.max(Number((a.minByMod||{})[m]) || 0, Number((b.minByMod||{})[m]) || 0);
+        });
+        var useB = (Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0);
+        sOut[dId] = {
+          minByMod: minM,
+          manualDone: Object.assign({}, a.manualDone || {}, b.manualDone || {}, useB ? (b.manualDone || {}) : (a.manualDone || {})),
+          partial: Object.assign({}, a.partial || {}, b.partial || {}, useB ? (b.partial || {}) : (a.partial || {})),
+          drills: Math.max(Number(a.drills) || 0, Number(b.drills) || 0),
+          gradedCnt: Math.max(Number(a.gradedCnt) || 0, Number(b.gradedCnt) || 0),
+          sumPct: Math.max(Number(a.sumPct) || 0, Number(b.sumPct) || 0),
+          updatedAt: Math.max(Number(a.updatedAt) || 0, Number(b.updatedAt) || 0)
+        };
+      });
+      merged.studySessionLog = sOut;
+    }
+
+    /* __V229_MP5_MOCK_ORAL_LIVE__ */
+    if (local.oralPrepNotes || remote.oralPrepNotes) {
+      merged.oralPrepNotes = Object.assign({}, otherState.oralPrepNotes || {}, mainState.oralPrepNotes || {});
+    }
+    if (local.oralCustomRm || remote.oralCustomRm) {
+      merged.oralCustomRm = Object.assign({}, otherState.oralCustomRm || {}, mainState.oralCustomRm || {});
+    }
+
+    /* __V231_MP4_MULTIMODAL_TEACHER__ */
+    if (local.drivePagePins || remote.drivePagePins) {
+      merged.drivePagePins = Object.assign({}, otherState.drivePagePins || {}, mainState.drivePagePins || {});
+    }
+    if (local.driveDigestMap || remote.driveDigestMap) {
+      var dgOut = {}, dgKeys = Object.keys(Object.assign({}, remote.driveDigestMap || {}, local.driveDigestMap || {}));
+      dgKeys.forEach(function (fid) {
+        var a = (otherState.driveDigestMap || {})[fid], b = (mainState.driveDigestMap || {})[fid];
+        if (!a) dgOut[fid] = deepClone(b);
+        else if (!b) dgOut[fid] = deepClone(a);
+        else dgOut[fid] = deepClone(((Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0)) ? b : a);
+      });
+      merged.driveDigestMap = dgOut;
     }
 
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();

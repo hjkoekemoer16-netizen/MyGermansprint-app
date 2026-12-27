@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self' data:; media-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com https://bolls.life https://bible.helloao.org https://api.youversion.com https://geocoding-api.open-meteo.com https://api.open-meteo.com; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <title>TELC General Sprint &amp; Life Command Center</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://drive.google.com; font-src 'self' data:; media-src 'self' data: blob:; manifest-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com https://bolls.life https://bible.helloao.org https://api.youversion.com https://geocoding-api.open-meteo.com https://api.open-meteo.com https://www.googleapis.com https://lh3.googleusercontent.com; frame-src 'self' blob: https://www.youtube-nocookie.com https://drive.google.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <title>Standfest — Faith, Family &amp; German Hub</title>
   <meta name="theme-color" content="#0f172a" />
-  <meta name="application-name" content="TELC Sprint" />
+  <meta name="application-name" content="Standfest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="TELC Sprint" />
+  <meta name="apple-mobile-web-app-title" content="Standfest" />
   <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin />
   <link rel="manifest" id="pwa-manifest-link" href="./manifest.webmanifest" />
   <link rel="icon" id="pwa-favicon-link" type="image/png" sizes="192x192" href="./icon-192.png" />
@@ -70,6 +70,22 @@
     html[data-device="phone"] .sched-edit-drawer button { min-height: 38px; }
     html[data-device="phone"] .sched-edit-drawer input[type="time"] { min-height: 38px; width: 100%; min-width: 0; }
       .faith-sec-anchor { scroll-margin-top: 7.75rem; }
+      /* __V229_ORAL_PRINT_CSS__ */
+    .oral-ear-blur { filter: blur(6px); user-select: none; cursor: pointer; transition: filter .18s ease; }
+    .oral-ear-blur:hover, .oral-ear-blur.is-rev { filter: none; user-select: text; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      header, nav, #top-nav-wrap, #bottom-nav, #phone-calendar-bar, #toast-container, .no-print { display: none !important; }
+      body.printing-redemittel #app-main > * { display: none !important; }
+      body.printing-redemittel #app-main, body.printing-redemittel #study-stage, body.printing-redemittel .oral-print-host { display: block !important; padding: 0 !important; margin: 0 !important; }
+      body.printing-redemittel #study-subbar, body.printing-redemittel .oral-non-print { display: none !important; }
+      #oral-print-sheet { display: block !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; color: #000 !important; background: #fff !important; }
+      #oral-print-sheet .rm-sec { break-inside: avoid; page-break-inside: avoid; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; }
+    }
+    /* __V231_GDRIVE_MODAL_CSS__ */
+    #gdrive-map-modal.is-open { display: flex !important; }
+    .gd-pdf-frame { width: 100%; height: min(74vh, 760px); border: 0; border-radius: 0.75rem; background: #0f172a; }
+    @media (max-width: 640px) { .gd-pdf-frame { height: 64vh; } }
   </style>
   <style id="adaptive-device-css">
     /* =====================================================================
@@ -718,6 +734,34 @@
       top: calc(6.05rem + env(safe-area-inset-top, 0px)) !important;
     }
   </style>
+  <style id="standfest-palettes-v23-css">
+    /* __V230_STANDFEST_BRAND_CSS__ */
+    :root, html[data-palette="P1"] {
+      --sf-hdr1: #1e1b4b; --sf-hdr2: #17153b; --sf-nav-bg: rgba(39, 36, 109, 0.96);
+      --sf-pri: #4f46e5; --sf-pri-h: #4338ca; --sf-ring: #6366f1; --sf-soft: #eef2ff; --sf-acc: #fbbf24;
+    }
+    html[data-palette="P2"] {
+      --sf-hdr1: #091e2c; --sf-hdr2: #063b2e; --sf-nav-bg: rgba(6, 59, 46, 0.96);
+      --sf-pri: #059669; --sf-pri-h: #047857; --sf-ring: #10b981; --sf-soft: #ecfdf5; --sf-acc: #fcd34d;
+    }
+    html[data-palette="P3"] {
+      --sf-hdr1: #111827; --sf-hdr2: #1f2937; --sf-nav-bg: rgba(24, 33, 47, 0.96);
+      --sf-pri: #d97706; --sf-pri-h: #b45309; --sf-ring: #f59e0b; --sf-soft: #fffbeb; --sf-acc: #fbbf24;
+    }
+    html[data-palette="P4"] {
+      --sf-hdr1: #0f172a; --sf-hdr2: #1e3a8a; --sf-nav-bg: rgba(23, 45, 107, 0.96);
+      --sf-pri: #2563eb; --sf-pri-h: #1d4ed8; --sf-ring: #60a5fa; --sf-soft: #eff6ff; --sf-acc: #fde047;
+    }
+    header.sticky { background: linear-gradient(180deg, var(--sf-hdr1) 0%, var(--sf-hdr2) 100%) !important; border-bottom-color: var(--sf-ring) !important; }
+    html[data-device="desktop"] header.sticky { background: linear-gradient(180deg, var(--sf-hdr1) 0%, var(--sf-hdr2) 100%) !important; border-bottom: 2px solid var(--sf-ring) !important; }
+    html[data-device="desktop"] #top-nav-wrap { background: var(--sf-nav-bg) !important; }
+    html[data-device="desktop"] #top-nav button.text-white { background: linear-gradient(135deg, var(--sf-pri), var(--sf-pri-h)) !important; }
+    .bp { background: var(--sf-pri) !important; }
+    .bp:hover { background: var(--sf-pri-h) !important; }
+    .in:focus, .sl:focus, .ta:focus { border-color: var(--sf-pri) !important; }
+    .sf-ico { width: 1.05em; height: 1.05em; display: inline-block; vertical-align: -0.16em; flex-shrink: 0; }
+    .sf-ico-lg { width: 1.22em; height: 1.22em; display: inline-block; vertical-align: -0.2em; flex-shrink: 0; }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="err-banner" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 16px;font-size:12px;border-bottom:2px solid #ef4444;"></div>
@@ -727,13 +771,24 @@
   <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
     <div id="hdr-inner" class="max-w-7xl mx-auto px-3 sm:px-6 py-3">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-        <div id="hdr-brand" class="min-w-0">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span id="hdr-phase-badge" class="tg bg-indigo-500/30 text-indigo-200 border border-indigo-400/40">Phase 1</span>
-            <span class="tg bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">telc A2·B1 Allgemein &rarr; B1 Lock / B2 Stretch</span>
+        <div id="hdr-brand" class="min-w-0 flex items-center gap-3">
+          <div id="hdr-crest-box" class="w-11 h-11 rounded-xl overflow-hidden shadow-lg border border-white/15 shrink-0 flex items-center justify-center bg-slate-950">
+            <svg viewBox="0 0 100 100" class="w-full h-full" aria-hidden="true">
+              <rect width="100" height="100" fill="var(--sf-hdr1)"/>
+              <path d="M50 15 L78 25 V49 C78 67 65.5 78.5 50 85 C34.5 78.5 22 67 22 49 V25 Z" fill="#ffffff" fill-opacity="0.1" stroke="var(--sf-ring)" stroke-width="4" stroke-linejoin="round"/>
+              <rect x="30" y="48" width="5.5" height="19" rx="2.75" fill="#cbd5e1"/><rect x="38.6" y="41" width="5.5" height="26" rx="2.75" fill="#ffffff"/>
+              <rect x="47.15" y="29" width="5.7" height="38" rx="2.85" fill="var(--sf-acc)"/><rect x="43.8" y="34.5" width="12.4" height="4.2" rx="2.1" fill="var(--sf-acc)"/>
+              <rect x="55.9" y="41" width="5.5" height="26" rx="2.75" fill="#ffffff"/><rect x="64.5" y="48" width="5.5" height="19" rx="2.75" fill="#cbd5e1"/>
+            </svg>
           </div>
-          <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white mt-1 truncate">TELC General Sprint &amp; Life Command Center</h1>
-          <p class="text-[11px] sm:text-xs text-slate-300 truncate">42yo Dad of 3 Boys (12y, 8y, 5m) &bull; Sabbatical Dec 21, 2026 &ndash; Jan 16, 2027 &bull; 60% Output / 25% Repair / 15% Input</p>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate mr-1">Standfest</h1>
+              <span id="hdr-phase-badge" class="tg bg-indigo-500/30 text-indigo-100 border border-indigo-400/40">Phase 1</span>
+              <span class="tg bg-amber-400/20 text-amber-200 border border-amber-300/35">Faith &bull; Family &bull; German Studio</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5">Steadfast Daily Rhythm &amp; telc Exam Studio &bull; 5-Pillar Life &amp; Language Hub</p>
+          </div>
         </div>
         <div id="hdr-controls" class="flex flex-wrap items-center gap-2">
           <div id="hdr-day-box" class="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-0.5 flex-1 sm:flex-initial">
@@ -745,14 +800,14 @@
             <div id="hdr-exam-lbl" class="text-[9px] uppercase tracking-wider text-indigo-200 font-semibold">Exam Jan 16 &bull; 08:30</div>
             <div id="hdr-countdown" class="text-xs font-extrabold font-mono text-white">--d --h --m</div>
           </div>
-          <button id="btn-hdr-chime" type="button" data-act="toggle-chime" class="px-2.5 py-2 rounded-xl border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 text-xs font-bold" title="Toggle Gentle Chime">🔔 ON</button>
+          <button id="btn-hdr-chime" type="button" data-act="toggle-chime" class="px-2.5 py-2 rounded-xl border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 text-xs font-bold inline-flex items-center gap-1" title="Toggle Gentle Chime">🔔 ON</button>
           <button id="btn-hdr-install" type="button" data-act="open-install-modal" class="px-2.5 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 text-xs font-extrabold transition flex items-center gap-1.5" title="Install App on Phone or Computer">
-            <span>📲</span><span id="hdr-install-lbl">Install</span><span id="hdr-install-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+            <svg class="sf-ico" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="3" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="2"/><path d="M12 8v6m0 0l-2.5-2.5M12 14l2.5-2.5M9 17.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="hdr-install-lbl">Install</span><span id="hdr-install-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
           </button>
-          <button id="btn-hdr-sync" type="button" data-act="hdr-sync-click" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition flex items-center gap-1.5" title="Cloud Sync (Private GitHub Repo)"><span id="hdr-sync-ico">☁️</span><span id="hdr-sync-lbl">Sync</span><span id="hdr-sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span></button>
+          <button id="btn-hdr-sync" type="button" data-act="hdr-sync-click" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition flex items-center gap-1.5" title="Cloud Sync (Private GitHub Repo)"><span id="hdr-sync-ico" class="inline-flex"><svg class="sf-ico" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5h11a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.3 9a4.5 4.5 0 0 0-.8 9.5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span id="hdr-sync-lbl">Sync</span><span id="hdr-sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span></button>
           <button id="btn-hdr-device" type="button" data-act="cycle-device-mode" class="px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition" title="Switch Auto / Phone / Computer Layout">💻 Auto</button>
           <button id="btn-hdr-settings" type="button" data-act="toggle-settings" class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold transition flex items-center gap-1.5" title="Settings &amp; AI">
-            <span>⚙️</span><span id="hdr-settings-lbl">Settings</span><span id="hdr-ai-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <svg class="sf-ico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.3" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.5 12h2.3M19.2 12h2.3M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="hdr-settings-lbl">Settings</span><span id="hdr-ai-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           </button>
         </div>
       </div>
@@ -944,35 +999,35 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="31.9" src="./modules/01-kernel.js?v=v22.7.1-85232"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v22.7.1-85232"></script>
-  <script data-module="app-views" data-kb="157.0" src="./modules/03-app-views.js?v=v22.7.1-85232"></script>
-  <script data-module="pass2-plugins" data-kb="43.8" src="./modules/04-pass2-plugins.js?v=v22.7.1-85232"></script>
-  <script data-module="pass3-sentence-builder" data-kb="49.7" src="./modules/05-pass3-sentence-builder.js?v=v22.7.1-85232"></script>
-  <script data-module="personal-gemini-api" data-kb="31.4" src="./modules/06-personal-gemini-api.js?v=v22.7.1-85232"></script>
-  <script data-module="adaptive-device-ui" data-kb="17.8" src="./modules/07-adaptive-device-ui.js?v=v22.7.1-85232"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v22.7.1-85232"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v22.7.1-85232"></script>
-  <script data-module="notifications-and-breaks" data-kb="22.8" src="./modules/10-notifications-and-breaks.js?v=v22.7.1-85232"></script>
-  <script data-module="pass4-visual-maps" data-kb="29.5" src="./modules/11-pass4-visual-maps.js?v=v22.7.1-85232"></script>
-  <script data-module="schedule-anchor-v10" data-kb="12.9" src="./modules/12-schedule-anchor-v10.js?v=v22.7.1-85232"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="13.6" src="./modules/13-completed-top-and-sync-v11.js?v=v22.7.1-85232"></script>
-  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v22.7.1-85232"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js?v=v22.7.1-85232"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="47.9" src="./modules/16-mock-exams-engine-v14.js?v=v22.7.1-85232"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="17.0" src="./modules/17-mock-exams-ai-grader-v14.js?v=v22.7.1-85232"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v22.7.1-85232"></script>
-  <script data-module="modern-nav-v15" data-kb="18.3" src="./modules/19-modern-nav-v15.js?v=v22.7.1-85232"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v22.7.1-85232"></script>
-  <script data-module="teacher-mode" data-kb="27.7" src="./modules/21-teacher-mode.js?v=v22.7.1-85232"></script>
-  <script data-module="teacher-diagnostics-ai" data-kb="42.4" src="./modules/22-teacher-diagnostics-ai.js?v=v22.7.1-85232"></script>
-  <script data-module="schedule-breaks-v19" data-kb="63.7" src="./modules/23-schedule-breaks-v19.js?v=v22.7.1-85232"></script>
-  <script data-module="adaptive-coach-v19" data-kb="30.9" src="./modules/24-adaptive-coach-v19.js?v=v22.7.1-85232"></script>
-  <script data-module="dynamic-calendar-v22" data-kb="22.8" src="./modules/26-dynamic-calendar-v22.js?v=v22.7.1-85232"></script>
-  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="15.6" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v22.7.1-85232"></script>
-  <script data-module="about-and-updates" data-kb="8.6" src="./modules/25-about-and-updates.js?v=v22.7.1-85232"></script>
-  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v22.7.1-85232"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v22.7.1-85232"></script>
+  <script data-module="kernel" data-kb="31.9" src="./modules/01-kernel.js?v=v23.1.0-10441"></script>
+  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.1.0-10441"></script>
+  <script data-module="app-views" data-kb="157.0" src="./modules/03-app-views.js?v=v23.1.0-10441"></script>
+  <script data-module="pass2-plugins" data-kb="43.8" src="./modules/04-pass2-plugins.js?v=v23.1.0-10441"></script>
+  <script data-module="pass3-sentence-builder" data-kb="49.7" src="./modules/05-pass3-sentence-builder.js?v=v23.1.0-10441"></script>
+  <script data-module="personal-gemini-api" data-kb="31.4" src="./modules/06-personal-gemini-api.js?v=v23.1.0-10441"></script>
+  <script data-module="adaptive-device-ui" data-kb="17.8" src="./modules/07-adaptive-device-ui.js?v=v23.1.0-10441"></script>
+  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.1.0-10441"></script>
+  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.1.0-10441"></script>
+  <script data-module="notifications-and-breaks" data-kb="22.8" src="./modules/10-notifications-and-breaks.js?v=v23.1.0-10441"></script>
+  <script data-module="pass4-visual-maps" data-kb="29.5" src="./modules/11-pass4-visual-maps.js?v=v23.1.0-10441"></script>
+  <script data-module="schedule-anchor-v10" data-kb="12.9" src="./modules/12-schedule-anchor-v10.js?v=v23.1.0-10441"></script>
+  <script data-module="completed-top-and-sync-v11" data-kb="13.6" src="./modules/13-completed-top-and-sync-v11.js?v=v23.1.0-10441"></script>
+  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.1.0-10441"></script>
+  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js?v=v23.1.0-10441"></script>
+  <script data-module="mock-exams-engine-v14" data-kb="47.9" src="./modules/16-mock-exams-engine-v14.js?v=v23.1.0-10441"></script>
+  <script data-module="mock-exams-ai-grader-v14" data-kb="17.0" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.1.0-10441"></script>
+  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.1.0-10441"></script>
+  <script data-module="modern-nav-v15" data-kb="18.3" src="./modules/19-modern-nav-v15.js?v=v23.1.0-10441"></script>
+  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.1.0-10441"></script>
+  <script data-module="teacher-mode" data-kb="27.7" src="./modules/21-teacher-mode.js?v=v23.1.0-10441"></script>
+  <script data-module="teacher-diagnostics-ai" data-kb="42.4" src="./modules/22-teacher-diagnostics-ai.js?v=v23.1.0-10441"></script>
+  <script data-module="schedule-breaks-v19" data-kb="63.7" src="./modules/23-schedule-breaks-v19.js?v=v23.1.0-10441"></script>
+  <script data-module="adaptive-coach-v19" data-kb="30.9" src="./modules/24-adaptive-coach-v19.js?v=v23.1.0-10441"></script>
+  <script data-module="dynamic-calendar-v22" data-kb="22.8" src="./modules/26-dynamic-calendar-v22.js?v=v23.1.0-10441"></script>
+  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="15.6" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.1.0-10441"></script>
+  <script data-module="about-and-updates" data-kb="8.6" src="./modules/25-about-and-updates.js?v=v23.1.0-10441"></script>
+  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.1.0-10441"></script>
+  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.1.0-10441"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>

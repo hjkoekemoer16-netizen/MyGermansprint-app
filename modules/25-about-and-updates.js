@@ -10,8 +10,8 @@
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  var APP_VERSION = 'v22.7.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v22.7.0 — Dynamic Study/Exam Calendar, 365-Day Life Mode & Faith Prayer/Gratitude Wall)';
+  var APP_VERSION = 'v23.1.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.1.0 — Dynamic Study/Exam Calendar, 365-Day Life Mode & Faith Prayer/Gratitude Wall)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -57,7 +57,7 @@
       '<div class="cd space-y-2.5">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +
-            '<h3 class="text-base font-extrabold text-slate-900">ℹ️ About TELC General Sprint &amp; Life Command Center</h3>' +
+            '<h3 class="text-base font-extrabold text-slate-900">ℹ️ About Standfest — Faith, Family &amp; German Hub</h3>' +
             '<p class="text-xs text-slate-600">' + esc(APP_BUILD_LABEL) + '</p>' +
           '</div>' +
           '<span class="tg bg-indigo-600 text-white !text-xs font-mono">' + esc(APP_VERSION) + '</span>' +

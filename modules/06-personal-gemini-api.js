@@ -6,7 +6,18 @@
     var esc = TELC.kit.esc;
 
     var CFG_STORAGE_KEY = 'telc_personal_ai_v1';
+    /* __V231_MP1_DRIVE_VAULT__ */
     var SESSION_KEY_NAME = 'telc_personal_ai_session_key_v1';
+    var SESSION_DRIVE_KEY = 'telc_personal_drive_session_key_v1';
+    var DEFAULT_DRIVE_FOLDER = '1iyI2ewlRON9IG2GeH0IY12Ol-8miiW4e';
+    function parseDriveFolderId(raw) {
+      var s = String(raw || '').trim();
+      if (!s) return '';
+      var m = /\/folders\/([a-zA-Z0-9_-]{15,})/.exec(s) || /[?&]id=([a-zA-Z0-9_-]{15,})/.exec(s);
+      if (m) return m[1];
+      var d = /^([a-zA-Z0-9_-]{15,})$/.exec(s);
+      return d ? d[1] : s;
+    }
     var CAT_STORAGE_KEY = 'telc_gemini_catalog_v223';
     var DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.0-flash'];
 
@@ -72,7 +83,8 @@
 
     function loadPersonalAiConfig() {
       var saved = readJsonLS(CFG_STORAGE_KEY, {}), sessionKey = '';
-      try { if (window.sessionStorage) sessionKey = window.sessionStorage.getItem(SESSION_KEY_NAME) || ''; } catch (e) {}
+      var sessionDriveKey = '';
+      try { if (window.sessionStorage) { sessionKey = window.sessionStorage.getItem(SESSION_KEY_NAME) || ''; sessionDriveKey = window.sessionStorage.getItem(SESSION_DRIVE_KEY) || ''; } } catch (e) {}
       var firstV223 = !saved.autoRouterV223;
       var cfg = {
         key: saved.storageMode === 'session' ? sessionKey : (saved.key || ''),
@@ -80,6 +92,10 @@
         autoMode: firstV223 ? true : (typeof saved.autoMode === 'boolean' ? saved.autoMode : true),
         faithAiDepth: saved.faithAiDepth === 'deep' ? 'deep' : 'fast',
         famAutoAi: Boolean(saved.famAutoAi),
+        driveFolderId: typeof saved.driveFolderId === 'string' ? parseDriveFolderId(saved.driveFolderId) : DEFAULT_DRIVE_FOLDER,
+        driveApiKey: saved.storageMode === 'session' ? sessionDriveKey : (saved.driveApiKey || ''),
+        driveUseGeminiKey: typeof saved.driveUseGeminiKey === 'boolean' ? saved.driveUseGeminiKey : true,
+        driveStatusMsg: '',
         model: saved.model || TELC.state.geminiModel || 'gemini-2.5-flash',
         customModel: firstV223 ? '' : (saved.customModel || ''),
         fastMode: typeof saved.fastMode === 'boolean' ? saved.fastMode : true,
@@ -95,8 +111,22 @@
     if (!readJsonLS(CAT_STORAGE_KEY, null)) catalog.syncedAt = 0;
 
     function persistPersonalAiConfig(cfg) {
-      writeJsonLS(CFG_STORAGE_KEY, { key: cfg.storageMode === 'local' ? (cfg.key || '') : '', storageMode: cfg.storageMode, autoMode: !!cfg.autoMode, autoRouterV223: true, faithAiDepth: cfg.faithAiDepth || 'fast', famAutoAi: Boolean(cfg.famAutoAi), model: cfg.model || 'gemini-2.5-flash', customModel: cfg.customModel || '', fastMode: !!cfg.fastMode, availableModels: cfg.availableModels || DEFAULT_MODELS.slice() });
-      try { if (window.sessionStorage) { if (cfg.storageMode === 'session' && cfg.key) window.sessionStorage.setItem(SESSION_KEY_NAME, cfg.key); else window.sessionStorage.removeItem(SESSION_KEY_NAME); } } catch (e) {}
+      writeJsonLS(CFG_STORAGE_KEY, {
+        key: cfg.storageMode === 'local' ? (cfg.key || '') : '',
+        driveApiKey: cfg.storageMode === 'local' ? (cfg.driveApiKey || '') : '',
+        driveFolderId: parseDriveFolderId(cfg.driveFolderId || ''),
+        driveUseGeminiKey: cfg.driveUseGeminiKey !== false,
+        storageMode: cfg.storageMode, autoMode: !!cfg.autoMode, autoRouterV223: true,
+        faithAiDepth: cfg.faithAiDepth || 'fast', famAutoAi: Boolean(cfg.famAutoAi),
+        model: cfg.model || 'gemini-2.5-flash', customModel: cfg.customModel || '',
+        fastMode: !!cfg.fastMode, availableModels: cfg.availableModels || DEFAULT_MODELS.slice()
+      });
+      try {
+        if (window.sessionStorage) {
+          if (cfg.storageMode === 'session' && cfg.key) window.sessionStorage.setItem(SESSION_KEY_NAME, cfg.key); else window.sessionStorage.removeItem(SESSION_KEY_NAME);
+          if (cfg.storageMode === 'session' && cfg.driveApiKey) window.sessionStorage.setItem(SESSION_DRIVE_KEY, cfg.driveApiKey); else window.sessionStorage.removeItem(SESSION_DRIVE_KEY);
+        }
+      } catch (e) {}
       if (TELC.state.geminiKey) { TELC.state.geminiKey = ''; TELC.saveState(true, true); }
     }
 
@@ -110,6 +140,15 @@
     TELC.aiCfg = loadPersonalAiConfig();
     TELC.getAiCatalog = function () { return catalog; };
     TELC.hasPersonalKey = function () { return Boolean(TELC.aiCfg && String(TELC.aiCfg.key || '').trim()); };
+    TELC.parseDriveFolderId = parseDriveFolderId;
+    TELC.savePersonalAiCfg = function () { persistPersonalAiConfig(TELC.aiCfg); };
+    TELC.getDriveAuth = function () {
+      var c = TELC.aiCfg || {};
+      var fid = parseDriveFolderId(c.driveFolderId || '');
+      var dedicated = String(c.driveApiKey || '').trim();
+      var effKey = dedicated || (c.driveUseGeminiKey !== false ? String(c.key || '').trim() : '');
+      return { folderId: fid, apiKey: effKey, hasDedicatedKey: Boolean(dedicated) };
+    };
 
     TELC.classifyAiTask = function (opts) {
       var tid = String((opts && opts.taskId) || 'ai'), pr = String((opts && opts.prompt) || ''), pLen = pr.length, wc = pr ? pr.split(/\s+/).length : 0, fDeep = (TELC.aiCfg.faithAiDepth === 'deep');
@@ -129,10 +168,15 @@
       if (/^fam-mem-/.test(tid)) return { pillar: 'Family', tier: 'FAST', minThink: true, label: 'Member Activity' };
       if (tid === 'fam-ai') return { pillar: 'Family', tier: (opts.useSearch || pLen > 340 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', minThink: !opts.useSearch, label: 'Combined Family Activity' };
       if (/^(me-gen-exam|me-ai-examiner|tm-diag-ai|tm-vault-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'DEEP', label: tid };
+      /* __V229_MP1_ORAL_BANK__ */
+      if (/^(oral-turn-ai|oral-onboard-ai|oral-hint-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Live Partner Turn' };
+      if (/^(gdrive-digest-ai|gdrive-teach-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'Drive Visual Teacher' };
+      if (/^(oral-phase3-ai|oral-rm-ai)$/.test(tid)) return { pillar: 'German Study', tier: wc > 480 ? 'DEEP' : 'BALANCED', label: 'Oral Phase-3 Examiner' };
       if (/^(oral|me-langua-eval)$/.test(tid)) return { pillar: 'German Study', tier: wc > 450 ? 'DEEP' : 'BALANCED', label: tid };
       if (tid === 'brief') return { pillar: 'German Study', tier: wc > 260 ? 'DEEP' : 'BALANCED', label: tid };
       /* Fast MINIMAL-thinking JSON Drill Generators (~2-4s instead of 60s!) */
-      if (/^(gram-ai|voc-ai12|sb-arch-ai|vgm-ai|tm-shape-ai)$/.test(tid) || /^verb-ai-/.test(tid)) {
+      /* __V228_MP1_CORE__ */
+      if (/^(gram-ai|voc-ai12|sb-arch-ai|vgm-ai|tm-shape-ai|brief-ai|oral-ai|card-ai|tm-holistic-ai|tm-debrief-ai)$/.test(tid) || /^verb-ai-/.test(tid)) {
         return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'AI Drill Generator (' + tid + ')' };
       }
       if (/^card-/.test(tid) || /^(sb-mat-g|sb-rep-g|verb-jrn)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', label: tid };
@@ -251,7 +295,7 @@
         fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelId) + ':generateContent', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           signal: ctrl ? ctrl.signal : undefined,
-          body: JSON.stringify(Object.assign({ systemInstruction: { parts: [{ text: sysText }] }, contents: [{ role: 'user', parts: [{ text: String(opts.prompt || '') }] }], generationConfig: genCfg }, useGrounding ? { tools: [{ google_search: {} }] } : {}))
+          body: JSON.stringify(Object.assign({ systemInstruction: { parts: [{ text: sysText }] }, contents: [{ role: 'user', parts: (Array.isArray(opts.mediaParts) && opts.mediaParts.length ? opts.mediaParts.concat([{ text: String(opts.prompt || '') }]) : [{ text: String(opts.prompt || '') }]) }], generationConfig: genCfg }, useGrounding ? { tools: [{ google_search: {} }] } : {}))
         }).then(function (r) { if (timer) clearTimeout(timer); return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
         .then(function (res) {
           var rawErr = (res.data && res.data.error && res.data.error.message) || '';
@@ -352,14 +396,14 @@
           : 'Offline Rule Grader active. Connect your personal Gemini API key in ⚙️ Settings for live AI grading.';
         return { score: sc, band: sc >= 80 ? 'B1 Lock + B2 Signals' : sc >= 60 ? 'B1 Pass Zone (≥60%)' : 'Below 60% Hurdle — Repair Focus', offline: true, summary: msg, corrections: corrs };
       }
-      if (!TELC.hasPersonalKey()) { var off = offlineBuild(''), capO = TELC.logCorrections(opts.source, off.corrections); onHtmlDone(TELC.renderGradeBox(off, capO), off, capO); return; }
+      if (!TELC.hasPersonalKey()) { var off = offlineBuild(''), capO = TELC.logCorrections(opts.source, off.corrections); if (TELC.StudyTelemetry) TELC.StudyTelemetry.recordGrade(opts, off, capO); onHtmlDone(TELC.renderGradeBox(off, capO), off, capO); return; }
       var sys = 'You are a strict, encouraging telc Deutsch A2-B1 / B2 examiner. If the submission includes a Langua evaluation/transcript, honor its rubric findings and extract every spoken learner error (including any Falsch -> Richtig pairs) into structured Vault corrections. Return ONLY valid JSON: {"score":number,"band":"A2 | B1 Lock | B2 Stretch","summary":"concise coaching summary","modelUpgradeTagged":"upgraded B1+/B2 German using {m:der N} {f:die N} {n:das N} {p:die Pl} and {y:...}/{ym:...}/{yf:...}/{yn:...}/{yp:...} changed-form tags","corrections":[{"category":"Cases | Articles | Conjugation | Gender & Plural | Word Order | Prepositions | Vocabulary","original":"exact error","correctedTagged":"5-color tagged fix","correctedPlain":"plain fix","quizPrompt":"German sentence with ___","quizAnswer":"exact word(s)","explanation":"1-line rule"}]}.';
       TELC.callAI({ taskId: opts.taskId || 'grade', hasFreeText: !!opts.hasFreeText, expectJson: true, system: sys, prompt: 'Source: ' + opts.source + '\nContext: ' + (opts.taskContext || '') + '\nSubmission:\n' + opts.userInput, maxTokens: 8192 }, function (json, err) {
-        if (!json || typeof json !== 'object') { if (err) TELC.showToast('AI Grader Fallback', err, false); var fb = offlineBuild(err || 'Busy'), capF = TELC.logCorrections(opts.source, fb.corrections); onHtmlDone(TELC.renderGradeBox(fb, capF), fb, capF); return; }
+        if (!json || typeof json !== 'object') { if (err) TELC.showToast('AI Grader Fallback', err, false); var fb = offlineBuild(err || 'Busy'), capF = TELC.logCorrections(opts.source, fb.corrections); if (TELC.StudyTelemetry) TELC.StudyTelemetry.recordGrade(opts, fb, capF); onHtmlDone(TELC.renderGradeBox(fb, capF), fb, capF); return; }
         if (detScore !== null && !opts.hasFreeText) json.score = detScore;
         json._aiMeta = TELC.aiCfg.lastModel + ' • ' + (TELC.aiCfg.lastMs / 1000).toFixed(1) + 's';
         var cap = TELC.logCorrections(opts.source, (detMissed || []).concat(Array.isArray(json.corrections) ? json.corrections : []));
-        onHtmlDone(TELC.renderGradeBox(json, cap), json, cap);
+        if (TELC.StudyTelemetry) TELC.StudyTelemetry.recordGrade(opts, json, cap); onHtmlDone(TELC.renderGradeBox(json, cap), json, cap);
       });
     };
 
@@ -367,7 +411,7 @@
 
     /* 5. Quick-Connect Banner on Command/Study & Upgraded AI Settings Sub-Section */
     /* __V223_AI_SETTINGS_UI__ */
-    var showPersonalKeyPlain = false;
+    var showPersonalKeyPlain = false, showDriveKeyPlain = false;
     function fmtSyncAge(ts) {
       if (!ts) return 'Not scanned yet';
       var m = Math.max(0, Math.round((Date.now() - ts) / 60000));
@@ -407,8 +451,8 @@
       }).join('');
 
       return timerHtml + '<div class="space-y-3">' +
-        '<div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center"><h2 class="text-base font-extrabold">⚙️ Command Center Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>' +
-        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center"><h2 class="text-base font-extrabold">⚙️ Standfest Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>' +
+        '<div class="flex flex-wrap gap-1.5">' + /* __V230_MP2_ICONS_AND_BRAND__ */ [['ai','✨ AI Settings'],['theme','🎨 Theme & Brand'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div class="cd space-y-4">' +
           '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-t-0 border-b border-slate-100">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -435,6 +479,25 @@
           '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100"><div class="flex flex-wrap gap-2"><button type="button" data-act="p-ai-save" class="bp">💾 Save &amp; Activate Personal API</button><button type="button" data-act="p-ai-test" class="bd">' + (TELC.isBusy('ai-ping') ? '⏳ Pinging...' : '⚡ Test Connection') + '</button></div><button type="button" data-act="p-ai-clear" class="bg !text-rose-700">🗑️ Clear Key</button></div>' +
           (cfg.testMessage ? '<div class="p-3 rounded-xl border text-xs font-semibold ' + (cfg.testMessage.indexOf('✓') === 0 ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-900') + '">' + esc(cfg.testMessage) + '</div>' : '') +
           (cfg.lastError && !cfg.testMessage ? '<div class="p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-900 text-xs"><strong>Last API Notice:</strong> ' + esc(cfg.lastError) + '</div>' : '') +
+        '</div>' +
+        '<div class="cd !border-indigo-300 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-600 text-white">📂 GOOGLE DRIVE VISUAL MAPS &amp; TEACHER VAULT</span>' +
+            '<span class="tg ' + (cfg.driveFolderId ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700') + '">' + (cfg.driveFolderId ? ('Folder Linked: ' + esc(cfg.driveFolderId.slice(0, 10)) + '…') : 'No Folder Linked') + '</span>' +
+            (TELC.DriveSync && TELC.DriveSync.getSummaryBadge ? TELC.DriveSync.getSummaryBadge() : '') + '</div>' +
+            '<h3 class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Visual Grammar Books (Part 1 &amp; Part 2) + Automatic 6h Resource Watcher</h3>' +
+            '<p class="text-xs text-slate-500">Streams &amp; caches your Drive PDFs/images offline in IndexedDB (0 KB Cloud Sync bloat) and indexes new resources for AI Teacher Mode. Kept strictly isolated in this browser vault.</p></div></div>' +
+          '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">' +
+            '<div><label class="block font-extrabold text-slate-800 mb-1">1. Google Drive Folder Link or ID (Anyone with link &rarr; Viewer)</label>' +
+              '<input id="p-drive-folder" type="text" value="' + esc(cfg.driveFolderId || '') + '" placeholder="https://drive.google.com/drive/folders/..." autocomplete="off" spellcheck="false" class="in font-mono" /></div>' +
+            '<div><label class="block font-extrabold text-slate-800 mb-1">2. Optional Dedicated Read-Only Google Drive API Key</label>' +
+              '<div class="flex gap-1.5"><input id="p-drive-key" type="' + (showDriveKeyPlain ? 'text' : 'password') + '" value="' + esc(cfg.driveApiKey || '') + '" placeholder="Leave blank to reuse Gemini key (if Drive API enabled)" autocomplete="off" spellcheck="false" class="in font-mono" />' +
+              '<button type="button" data-act="p-drive-tog-key" class="bg shrink-0">' + (showDriveKeyPlain ? 'Hide' : 'Show') + '</button></div></div></div>' +
+          '<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer"><input id="p-drive-reuse" type="checkbox" ' + (cfg.driveUseGeminiKey !== false ? 'checked' : '') + ' /> Reuse my Personal Gemini API key above when no separate Drive API key is entered (enable "Google Drive API" in Google Cloud Console)</label>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">' +
+            '<div class="flex flex-wrap gap-2"><button type="button" data-act="p-drive-save-sync" class="bp">' + (TELC.isBusy('gdrive-sync') ? '⏳ Scanning Drive Folder…' : '🔄 Save &amp; Sync Drive Folder Now') + '</button>' +
+              (cfg.driveFolderId ? '<a href="https://drive.google.com/drive/folders/' + esc(cfg.driveFolderId) + '" target="_blank" rel="noopener noreferrer" class="bg">📂 Open Folder in Drive ↗</a>' : '') + '</div>' +
+            '<button type="button" data-act="p-drive-reset-def" class="bg !text-xs">↺ Restore Default Folder ID</button></div>' +
+          (cfg.driveStatusMsg ? '<div class="p-2.5 rounded-xl border text-xs font-semibold ' + (cfg.driveStatusMsg.indexOf('✓') === 0 ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-amber-50 border-amber-300 text-amber-950') + '">' + esc(cfg.driveStatusMsg) + '</div>' : '') +
         '</div></div>';
     };
 
@@ -447,6 +510,10 @@
     TELC.renderMain = function () { origRenderMain(); syncHeaderAiDot(); };
 
     function syncDomToPersonalCfg() {
+      var dfEl = document.getElementById('p-drive-folder'), dkEl = document.getElementById('p-drive-key'), drEl = document.getElementById('p-drive-reuse');
+      if (dfEl) TELC.aiCfg.driveFolderId = parseDriveFolderId(dfEl.value);
+      if (dkEl) TELC.aiCfg.driveApiKey = dkEl.value.trim();
+      if (drEl) TELC.aiCfg.driveUseGeminiKey = !!drEl.checked;
       var cfg = TELC.aiCfg, kEl = document.getElementById('p-ai-key'), sEl = document.getElementById('p-ai-storage'), mEl = document.getElementById('p-ai-model'), cEl = document.getElementById('p-ai-custom-model'), fEl = document.getElementById('p-ai-fast'), nEl = document.getElementById('p-ai-note');
       if (kEl) cfg.key = kEl.value.trim();
       if (sEl) cfg.storageMode = sEl.value === 'session' ? 'session' : 'local';
@@ -461,6 +528,20 @@
       'open-personal-ai': function () { if (TELC.state.activeTab !== 'settings') TELC.state.lastPrimaryTab = TELC.state.activeTab; TELC.state.activeTab = 'settings'; TELC.state.settingsSubTab = 'ai'; TELC.saveState(); TELC.renderMain(); },
       'dismiss-ai-bar': function () { TELC.aiCfg.bannerDismissed = true; TELC.renderMain(); },
       'p-ai-tog-key': function () { syncDomToPersonalCfg(); showPersonalKeyPlain = !showPersonalKeyPlain; TELC.renderMain(); },
+      'p-drive-tog-key': function () { syncDomToPersonalCfg(); showDriveKeyPlain = !showDriveKeyPlain; TELC.renderMain(); },
+      'p-drive-reset-def': function () { syncDomToPersonalCfg(); TELC.aiCfg.driveFolderId = DEFAULT_DRIVE_FOLDER; persistPersonalAiConfig(TELC.aiCfg); TELC.aiCfg.driveStatusMsg = '✓ Restored linked Drive Folder ID (' + DEFAULT_DRIVE_FOLDER + ').'; TELC.renderMain(); },
+      'p-drive-save-sync': function () {
+        syncDomToPersonalCfg();
+        if (TELC.DriveSync && typeof TELC.DriveSync.syncFolder === 'function') {
+          TELC.DriveSync.syncFolder(true, function (ok, msg) {
+            TELC.aiCfg.driveStatusMsg = (ok ? '✓ ' : 'ℹ️ ') + msg;
+            TELC.renderMain();
+          });
+        } else {
+          TELC.aiCfg.driveStatusMsg = '✓ Saved Drive Folder & Vault settings.';
+          TELC.renderMain();
+        }
+      },
       'p-ai-mode': function (el) { syncDomToPersonalCfg(); TELC.aiCfg.autoMode = (el.getAttribute('data-m') === 'auto'); if (TELC.aiCfg.autoMode) TELC.aiCfg.customModel = ''; persistPersonalAiConfig(TELC.aiCfg); if (TELC.aiCfg.autoMode && TELC.hasPersonalKey()) TELC.syncGeminiCatalog(false, function () { TELC.renderMain(); }); else TELC.renderMain(); },
       'p-ai-save': function () {
         syncDomToPersonalCfg();

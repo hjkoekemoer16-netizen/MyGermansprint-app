@@ -666,24 +666,40 @@
         mr.start(); TELC.renderStudyStage();
       }).catch(function () { stopMemoRec(); TELC.showToast('Mikrofon gesperrt', 'Bitte Mikrofonzugriff im Browser erlauben.', false); });
     }
+    /* __V229_MP5_MOCK_ORAL_LIVE__ */
+    function mapMockLevelToOral(lvl) {
+      var s = String(lvl || 'B1');
+      if (s === 'A1') return 'A1';
+      if (s === 'A2·B1' || s === 'A2-B1' || s === 'A2') return 'A2-B1';
+      if (s === 'B2') return 'B2';
+      if (s === 'C1') return 'C1';
+      return 'B1';
+    }
     function buildLanguaMockPrompt(exam, block, scope) {
       var pts = block.parts || [], chosen = scope === 'full' ? pts : pts.filter(function (p) { return p.id === scope; });
       if (!chosen.length) chosen = pts;
+      var pName = (TELC.OralStudio && TELC.OralStudio.getPartner) ? TELC.OralStudio.getPartner().name : 'Lukas';
+      var maxP = scope === 'full' ? block.maxPts : chosen[0].maxPts;
       var tasks = chosen.map(function (p, i) {
         return (i + 1) + ') ' + p.title + ' (' + p.maxPts + ' P.): ' + p.prompt +
-          (p.quotes && p.quotes.length ? '\n   Zitate/Impulse: ' + p.quotes.join(' | ') : '') +
+          (p.quotes && p.quotes.length ? '\n   Impulse/Zitate: ' + p.quotes.join(' | ') : '') +
           (p.cues && p.cues.length ? '\n   Leitpunkte: ' + p.cues.join(' • ') : '') +
           (p.followUp ? '\n   Prüfer-Nachfrage: ' + p.followUp : '');
       }).join('\n\n');
-      return 'Du bist mein offizieller telc-Prüfer und Gesprächspartner für die mündliche Prüfung „' + exam.title + '“ (Niveau ' + exam.level + ', Max. ' + (scope === 'full' ? block.maxPts : chosen[0].maxPts) + ' Punkte).\n' +
-        'Mein Hintergrund: Ich bin 42 Jahre alt, verheiratet, Vater von drei Söhnen (12 Jahre, 8 Jahre, 5 Monate) und lebe in Deutschland.\n\n' +
-        'PRÜFUNGSAUFGABEN:\n' + tasks + '\n\n' +
-        'REGELN FÜR UNSER GESPRÄCH:\n' +
-        '1. Sprich während der Simulation AUSSCHLIESSLICH natürlich auf Deutsch (' + exam.level + '-Niveau). Keine englischen Erklärungen zwischendurch!\n' +
-        '2. Reagiere authentisch als Gesprächspartner: Stelle Rückfragen und bringe beim Planen (Teil 3) 1–2 freundliche Hindernisse ein (z. B. Uhrzeit, Regenplan, Kinder/Transport), damit wir echt verhandeln.\n' +
-        '3. Führe mich Schritt für Schritt durch die Aufgabe(n). Beginne jetzt direkt mit einer kurzen Begrüßung als Prüfer.\n' +
-        '4. WICHTIG — BEWERTUNG AM ENDE: Sobald ich „Prüfung beenden und bewerten“ sage, gib mir eine strenge offizielle telc-Bewertung nach den 4 Kriterien (1. Aufgabenbewältigung, 2. Aussprache/Intonation, 3. Flüssigkeit & Redemittel, 4. Formale Richtigkeit) mit Punktzahl (aus ' + (scope === 'full' ? block.maxPts : chosen[0].maxPts) + ' P.) sowie meine 5 wichtigsten gesprochenen Fehler im Format „Falsch -> Richtig (kurze Regel)“.';
+      return '# ROLE & CORE OBJECTIVE\n' +
+        'Du bist "' + pName + '", mein muttersprachlicher Gesprächspartner und offizieller telc-Prüfer für „' + exam.title + '“ (Allgemeine telc-Prüfung Niveau ' + exam.level + ', Max. ' + maxP + ' Punkte).\n' +
+        'Mein Hintergrund: 42 Jahre alt, verheiratet, Vater von drei Söhnen (12J, 8J, 5M) in Bremen.\n\n' +
+        '# PRÜFUNGSAUFGABEN\n' + tasks + '\n\n' +
+        '# STRICT VOICE, CUTOFF-RECOVERY & SPOKEN AUTHENTICITY\n' +
+        '1. Sprich während der Simulation AUSSCHLIESSLICH natürlich gesprochenes Alltagsdeutsch (' + exam.level + ', 2–4 kurze Sätze pro Turn, keine Aufzählungszeichen/Markdown/Emojis, Zahlen als Wörter). Nutze natürliche Partikeln (halt, eigentlich, doch, mal) und gesprochenes Perfekt.\n' +
+        '2. CUTOFF-RECOVERY: Falls mein Satz mitten im Gedanken oder nach Konnektoren/Präpositionen (weil, dass, obwohl, mit…) abbricht, übernimm NICHT das Wort, sondern sag kurz „Ja, sprich ruhig weiter — was wolltest du noch sagen?“\n' +
+        '3. Widersprich in Teil 2 freundlich-konstruktiv und bringe in Teil 3 mindestens EIN realistisches Hindernis ein (Termin, Regenplan, Budget, Kindertransport), damit wir aktiv einen Kompromiss aushandeln.\n' +
+        '4. PHASE 3 BEWERTUNG: Sobald ich „Stopp, Feedback bitte“ oder „Prüfung beenden und bewerten“ sage, gib mir:\n' +
+        '   - 4–5 natürliche gesprochene Redemittel-Upgrades meiner Sätze,\n' +
+        '   - Top 2 kritische Grammatik-Korrekturen (Falsch -> Richtig),\n' +
+        '   - Offizielle telc-4-Kriterien-Punktewertung (aus ' + maxP + ' P., Bestehensgrenze 60%).';
     }
+
     function gradeLanguaTranscript(exam, block, run) {
       var raw = String(run.languaRaw || '').trim();
       if (!raw) { TELC.showToast('Transkript fehlt', 'Bitte fügen Sie zuerst Ihr Langua-Transkript oder Feedback ein.', false); return; }
@@ -725,7 +741,42 @@
         '<button type="button" data-act="me-langua-imp-tog" class="bg !bg-emerald-700 !text-white !border-emerald-500 !py-1 !px-2.5 !text-[11px]">📥 Transkript &amp; Score</button></div></div>' +
         (!oralUi.showPrompt ? '' : '<div class="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 space-y-1.5 text-[11px]"><div class="font-bold text-amber-300">So nutzen Sie den Prompt in Langua (30 Sek.):</div><div>1. Öffnen Sie <strong>Langua → Communicate → Roleplay / Custom Prompt</strong> und fügen Sie den kopierten Text ein. 2. Sprechen Sie frei auf Deutsch. 3. Sagen Sie am Ende <strong>„Prüfung beenden und bewerten“</strong> und kopieren Sie Languas Transkript/Feedback unten hinein.</div><pre class="whitespace-pre-wrap bg-slate-950 p-2 rounded-lg text-[10px] text-slate-200 max-h-40 overflow-y-auto">' + esc(pTxt) + '</pre></div>') +
         (!(oralUi.impOpen || ev) ? '' : '<div class="p-2.5 rounded-xl bg-slate-800/95 border border-emerald-500/40 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-emerald-300">📥 Langua-Transkript oder Feedback einfügen</span><div class="flex items-center gap-1.5"><span class="text-[11px] text-slate-300">Roadmap-Slot:</span><select data-me-langua-slot="1" class="sl !bg-slate-900 !text-white !border-slate-700 !py-0.5 !px-2 !text-[11px]">' + [['t1','Test 1'],['t2','Test 2'],['t3','Test 3']].map(function (s) { return '<option value="' + s[0] + '" ' + (oralUi.slot === s[0] ? 'selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select><button type="button" data-act="me-langua-grade" class="bp !bg-emerald-600 !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('me-langua-eval') ? '⏳ Bewerte…' : '✨ Bewerten &amp; Vault-Sync') + '</button></div></div><textarea id="me-langua-ta" rows="3" placeholder="Fügen Sie hier das Gesprächstranskript oder die Bewertung aus Langua ein…" class="ta !bg-slate-950 !text-slate-100 !border-slate-700">' + esc(run.languaRaw || '') + '</textarea>' + (ev ? '<div class="p-2 rounded-lg bg-emerald-950/80 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-[11px]"><div><strong class="text-emerald-300">✓ Mündliches Ergebnis: ' + ev.total + ' / ' + ev.max + ' P.</strong> <span class="text-slate-300">(C1: ' + ev.c1 + ' • C2: ' + ev.c2 + ' • C3: ' + ev.c3 + ' • C4: ' + ev.c4 + ')</span><div class="text-slate-200 mt-0.5">' + esc(ev.note) + '</div></div></div>' : '') + '</div>') + '</div>';
-      return '<div class="me-booklet space-y-3">' + (run.oralPrepNotes ? '<div class="sc !bg-amber-50/70 !border-amber-200 text-xs"><div class="font-extrabold text-amber-950">📌 Ihr Notizzettel aus der Vorbereitung:</div><div class="whitespace-pre-wrap mt-1">' + esc(run.oralPrepNotes) + '</div></div>' : '') + languaBox + stepper +
+      var OS = TELC.OralStudio, st = TELC.state, pObj = OS ? OS.getPartner() : { name:'Lukas', icon:'👨', voice:'Charon' };
+      var liveOpen = Boolean(oralUi.liveOpen), sess = st.oralLiveSession;
+      var activeForThisPart = Boolean(sess && sess.mockExamId === exam.id && sess.mockPartId === pt.id);
+      var turns = activeForThisPart ? (sess.turns || []) : [];
+      var mCat = sIdx === 0 ? 'teil1' : (sIdx === 1 ? 'teil2' : 'teil3'), mLvl = mapMockLevelToOral(exam.level);
+      var hints = (activeForThisPart && Array.isArray(sess.hints) && sess.hints.length) ? sess.hints : (OS ? OS.defaultHintsFor(mLvl, mCat, { rm:rmList }) : []);
+      var liveBox = !OS ? '' :
+        '<div class="sc !border-indigo-300 !bg-indigo-50/40 space-y-2.5">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-600 text-white">🗣️ IN-APP LIVE PARTNER (' + esc(pObj.name.toUpperCase()) + ')</span>' +
+              '<span class="text-xs font-extrabold text-slate-900">Direkt hier mit ' + esc(pObj.name) + ' sprechen (oder oben parallel Langua nutzen)</span></div>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              '<button type="button" data-act="oral-set-partner" data-p="' + (pObj.id === 'lukas' ? 'julia' : 'lukas') + '" class="bg !py-1 !px-2 !text-[11px]">' + pObj.icon + ' ' + esc(pObj.name) + '</button>' +
+              '<button type="button" data-act="oral-tog-guided" class="' + (st.oralGuidedPrompts ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (st.oralGuidedPrompts ? '💡 Guided Prompts: ON' : '💡 Prompts: OFF') + '</button>' +
+              '<button type="button" data-act="me-live-tog" class="' + (liveOpen ? 'bd' : 'bp') + ' !py-1 !px-2.5 !text-[11px]">' + (liveOpen ? '▲ Ausblenden' : ('▶️ Live mit ' + esc(pObj.name) + ' üben')) + '</button></div></div>' +
+          (!liveOpen ? '' : '<div class="space-y-2 pt-1 border-t border-indigo-200/70 text-xs">' +
+            '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+              '<button type="button" data-act="me-live-start" data-sidx="' + sIdx + '" class="bp !py-1 !px-3">' + (TELC.isBusy('oral-turn-ai') && !turns.length ? '⏳ Startet…' : (turns.length ? ('🔄 ' + esc(pt.title.split(':')[0]) + ' neu starten') : ('▶️ ' + esc(pt.title.split(':')[0]) + ' mit ' + esc(pObj.name) + ' starten'))) + '</button>' +
+              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="oral-tog-ear" class="bg !py-1 !px-2 !text-[11px]">' + (st.oralEarMode ? '🙈 Blur: AN' : '👁️ Text sichtbar') + '</button>' +
+              '<button type="button" data-act="oral-phase3-run" class="ba !py-1 !px-2.5 !text-[11px]"' + (!turns.length ? ' disabled style="opacity:.5"' : '') + '>' + (TELC.isBusy('oral-phase3-ai') ? '⏳ Bewerte…' : '🏁 Phase-3 Score &amp; Vault') + '</button></div></div>' +
+            '<div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5 max-h-60 overflow-y-auto">' +
+              (turns.length ? turns.map(function (t, ti) {
+                var isU = (t.role === 'user'), bl = (!isU && st.oralEarMode && !OS.ui.revTurns[ti]);
+                return '<div class="flex flex-col ' + (isU ? 'items-end' : 'items-start') + '"><div class="max-w-[92%] rounded-xl px-2.5 py-1.5 ' + (isU ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-900') + '"><div class="flex items-center justify-between gap-2 text-[10px] font-extrabold opacity-80"><span>' + (isU ? '🗣️ Du' : (pObj.icon + ' ' + esc(t.speaker))) + '</span>' + (!isU && TELC.ttsBtn ? TELC.ttsBtn(t.text, '', '!py-0 !px-1.5 !text-[10px]', pObj.voice) : '') + '</div><div ' + (bl ? 'data-act="oral-rev-turn" data-ti="' + ti + '"' : '') + ' class="' + (bl ? 'oral-ear-blur' : '') + '">' + esc(t.text) + '</div></div></div>';
+              }).join('') : '<div class="text-slate-400 text-center py-3">Klicken Sie auf „▶️ Starten“, um ' + esc(pt.title.split(':')[0]) + ' live auf Deutsch durchzusprechen (Antworten fließen automatisch in Ihr Prüfungsprotokoll unten).</div>') +
+            '</div>' +
+            (st.oralGuidedPrompts ? '<div class="space-y-1">' + hints.map(function (h) {
+              return '<div class="flex items-center justify-between gap-1.5 bg-amber-50/90 border border-amber-200 rounded-lg px-2 py-1"><button type="button" data-act="oral-use-hint" data-de="' + esc(h.de) + '" class="text-left flex-1 font-semibold text-amber-950">+ „' + esc(h.de) + '“ <span class="text-[10px] text-slate-500">(' + esc(h.en || '') + ')</span></button>' + (TELC.ttsBtn ? TELC.ttsBtn(h.de, '', '!py-0 !px-1.5 !text-[10px]', pObj.voice) : '') + '</div>';
+            }).join('') + '</div>' : '') +
+            '<div class="flex flex-wrap items-center gap-1.5"><button type="button" data-act="oral-live-mic" class="' + (OS.ui.micOn ? 'br' : 'bd') + ' !py-1 !px-2.5">' + (OS.ui.micOn ? '⏹ Stop' : '🎙️ Sprechen') + '</button>' +
+              '<button type="button" data-act="oral-tog-handsfree" class="' + (st.oralHandsFree ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2 !text-[11px]">' + (st.oralHandsFree ? '⚡ Auto-Send: AN' : '⚡ Auto-Send: AUS') + '</button>' +
+              '<input id="oral-live-in" type="text" value="' + esc((OS.ui.draft + (OS.ui.interim || '')).trimStart()) + '" placeholder="Sprechen oder Antwort tippen (Enter)…" class="in flex-1" />' +
+              '<button type="button" data-act="oral-live-send" class="bp !py-1 !px-3">📤 Senden</button></div>' +
+          '</div>') + '</div>';
+
+      return '<div class="me-booklet space-y-3">' + (run.oralPrepNotes ? '<div class="sc !bg-amber-50/70 !border-amber-200 text-xs"><div class="font-extrabold text-amber-950">📌 Ihr Notizzettel aus der Vorbereitung:</div><div class="whitespace-pre-wrap mt-1">' + esc(run.oralPrepNotes) + '</div></div>' : '') + languaBox + liveBox + stepper +
         '<div class="sc space-y-2.5 text-xs"><div class="flex flex-wrap justify-between items-center gap-2"><span class="text-sm font-extrabold text-indigo-950">' + esc(pt.title) + ' (' + pt.maxPts + ' Punkte)</span><div class="flex flex-wrap gap-1.5">' +
           '<button type="button" data-act="me-memo-rec" data-pid="' + esc(pt.id) + '" class="' + (isRec ? 'br' : 'bg') + ' !py-1 !px-2.5">' + (isRec ? '⏹ Aufnahme stoppen' : '🎤 Sprachnotiz') + '</button>' +
           (hasMemo ? '<button type="button" data-act="me-memo-play" data-pid="' + esc(pt.id) + '" class="ba !py-1 !px-2.5">▶ Selbst-Check</button>' : '') +
@@ -1007,6 +1058,21 @@
           'me-langua-copy': function (el) { var r = TELC.state.mockExamRun, ex = r && findExam(r.examId), blk = ex && getActiveBlocks(ex, r)[r.blockIdx]; if (!blk) return; var sc = el.getAttribute('data-sc') || 'full'; oralUi.pScope = sc; var pt = (blk.parts || [])[r.oralStageIdx || 0]; TELC.copyTextSafe(buildLanguaMockPrompt(ex, blk, sc === 'part' && pt ? pt.id : 'full')); oralUi.showPrompt = true; TELC.showToast('📋 Langua-Prompt kopiert!', 'In Langua (Custom Roleplay) einfügen & auf Deutsch sprechen.', false); TELC.renderStudyStage(); },
           'me-langua-prev': function () { oralUi.showPrompt = !oralUi.showPrompt; TELC.renderStudyStage(); },
           'me-langua-imp-tog': function () { oralUi.impOpen = !oralUi.impOpen; TELC.renderStudyStage(); },
+          'me-live-tog': function () { oralUi.liveOpen = !oralUi.liveOpen; TELC.renderStudyStage(); },
+          'me-live-start': function (el) {
+            var r = TELC.state.mockExamRun, ex = r && findExam(r.examId), blk = ex && getActiveBlocks(ex, r)[r.blockIdx];
+            if (!ex || !blk || !TELC.OralStudio) return;
+            var sIdx = Number(el.getAttribute('data-sidx')) || Number(r.oralStageIdx) || 0;
+            var pt = (blk.parts || [])[sIdx] || (blk.parts || [])[0]; if (!pt) return;
+            oralUi.liveOpen = true;
+            var cueFull = pt.prompt + (pt.quotes && pt.quotes.length ? ' — ' + pt.quotes.join(' / ') : '');
+            TELC.OralStudio.startLiveSim({
+              mockExamId: ex.id, mockPartId: pt.id,
+              level: mapMockLevelToOral(ex.level),
+              cat: sIdx === 0 ? 'teil1' : (sIdx === 1 ? 'teil2' : 'teil3'),
+              topic: { id:pt.id, title:pt.title, cue:cueFull, pts:pt.cues || [], rm:ORAL_RM[Math.min(2, sIdx)] || ORAL_RM[0] }
+            });
+          },
           'me-langua-grade': function () { var r = TELC.state.mockExamRun, ex = r && findExam(r.examId), blk = ex && getActiveBlocks(ex, r)[r.blockIdx]; if (ex && blk) gradeLanguaTranscript(ex, blk, r); },
           'me-submit-block': function () {
             var r = TELC.state.mockExamRun, ex = r && findExam(r.examId); if (!ex) return;

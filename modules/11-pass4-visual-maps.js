@@ -17,7 +17,9 @@
       vgmWorkbookScores: {},
       vgmQuizPicked: {},
       vgmAiReDrillItems: null,
-      vgmAiReDrillAnswers: {}
+      vgmAiReDrillAnswers: {},
+      drivePagePins: {},
+      driveDigestMap: {}
     });
 
     var MOD_NAMES = {
@@ -168,6 +170,910 @@
       };
     }
 
+    /* __V228_MP5_SB_VGM__ */
+    if (TELC.StudySource) {
+      TELC.StudySource.restoreHandlers.vgm = function (slot) {
+        if (slot && Array.isArray(slot.payload)) {
+          TELC.state.vgmAiReDrillItems = JSON.parse(JSON.stringify(slot.payload));
+          TELC.state.vgmMode = 'redrill';
+          delete TELC.aiOutputs.grades.vgm_redrill; delete TELC.aiOutputs.cells.vgm_redrill;
+        }
+      };
+    }
+    /* __V231_MP2_DRIVE_WATCHER_LIGHTBOX__ */
+    (function initGoogleDriveVisualSync() {
+      var CAT_LS_KEY = 'telc_gdrive_catalog_v231';
+      var SIX_HOURS_MS = 6 * 3600 * 1000;
+
+      /* Roadmap M1..M16 -> Canonical 120 Visual Grammar Map Code */
+      var ROADMAP_TO_VGM = {
+        '1':'005', '2':'051', '3':'057', '4':'073', '5':'027', '6':'099', '7':'041', '8':'066',
+        '9':'067', '10':'087', '11':'093', '12':'078', '13':'044', '14':'083', '15':'071', '16':'082'
+      };
+
+      var ui = {
+        open: false, fileId: '', page: 1, zoom: 100, viewMode: 'auto',
+        mapCode: '', roadmapNum: '', title: '', sub: '',
+        blobUrl: '', blobMime: '', loadingId: '', err: '', cachedIds: {}
+      };
+
+      function isPhoneLike() {
+        return Boolean((TELC.device && TELC.device.mode === 'phone') || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ''));
+      }
+
+      function readCatalog() {
+        try {
+          var r = window.localStorage && window.localStorage.getItem(CAT_LS_KEY);
+          var parsed = r ? JSON.parse(r) : null;
+          if (parsed && Array.isArray(parsed.files)) return parsed;
+        } catch (e) {}
+        return { folderId: '', syncedAt: 0, files: [] };
+      }
+
+      function writeCatalog(cat) {
+        try { if (window.localStorage) window.localStorage.setItem(CAT_LS_KEY, JSON.stringify(cat)); } catch (e) {}
+      }
+
+      var catalog = readCatalog();
+
+      function idbDrive(mode, fn) {
+        if (!window.indexedDB) { fn(null); return; }
+        var rq = window.indexedDB.open('telc_gdrive_maps_v1', 1);
+        rq.onupgradeneeded = function (e) {
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains('media')) db.createObjectStore('media');
+        };
+        rq.onsuccess = function (e) {
+          try { fn(e.target.result.transaction('media', mode).objectStore('media')); }
+          catch (err) { fn(null); }
+        };
+        rq.onerror = function () { fn(null); };
+      }
+
+      function hydrateCachedFlags() {
+        idbDrive('readonly', function (st) {
+          if (!st || typeof st.getAllKeys !== 'function') return;
+          var rq = st.getAllKeys();
+          rq.onsuccess = function () {
+            ui.cachedIds = {};
+            (rq.result || []).forEach(function (k) { ui.cachedIds[String(k)] = true; });
+          };
+        });
+      }
+      hydrateCachedFlags();
+
+      function cleanName(nm) {
+        return String(nm || '').replace(/\+/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+
+      function classifyDriveFile(f) {
+        var nm = cleanName(f.name).toLowerCase(), mime = String(f.mimeType || '').toLowerCase();
+        var isPdf = /pdf/.test(mime) || /\.pdf$/i.test(nm);
+        var isImg = /^image\//.test(mime) || /\.(png|jpe?g|webp|gif|svg)$/i.test(nm);
+        var isGDoc = /^application\/vnd\.google-apps\.(document|presentation)/.test(mime);
+        var role = 'extra';
+        if (isPdf && (/part\s*1\b/.test(nm) || /modules?\s*0?1\s*[-–]\s*0?5/.test(nm) || /001\s*[-–]\s*060/.test(nm))) role = 'part1';
+        else if (isPdf && (/part\s*2\b/.test(nm) || /modules?\s*0?6\s*[-–]\s*10/.test(nm) || /061\s*[-–]\s*120/.test(nm))) role = 'part2';
+        else if (/bonus\s*0?1|workbook/i.test(nm)) role = 'workbook';
+        else if (/vocab|wortschatz|mind\s*maps?/i.test(nm)) role = 'vocab_book';
+        return { isPdf: isPdf, isImg: isImg, isGDoc: isGDoc, role: role, cleanTitle: cleanName(f.name) };
+      }
+
+      function getFilesEnriched() {
+        var digests = (TELC.state && TELC.state.driveDigestMap) || {};
+        return (catalog.files || []).map(function (f) {
+          var meta = classifyDriveFile(f);
+          var dg = digests[f.id];
+          var isCoreBook = (meta.role === 'part1' || meta.role === 'part2');
+          var needsDigest = !isCoreBook && (meta.isImg || meta.isPdf || meta.isGDoc) && (!dg || dg.rev !== f.modifiedTime);
+          return Object.assign({}, f, meta, {
+            cached: Boolean(ui.cachedIds[f.id]),
+            digest: dg || null,
+            isNewForAi: needsDigest
+          });
+        });
+      }
+
+      function getPendingAiFiles() {
+        return getFilesEnriched().filter(function (f) { return f.isNewForAi; });
+      }
+
+      /* Recursive Folder Listing (Main Folder + Subfolders up to depth 2) */
+      function listSingleFolder(folderId, apiKey, parentLabel) {
+        var q = "'" + folderId + "' in parents and trashed = false";
+        var url = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+          '&fields=' + encodeURIComponent('files(id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink)') +
+          '&pageSize=200&orderBy=name&supportsAllDrives=true&includeItemsFromAllDrives=true&key=' + encodeURIComponent(apiKey);
+        return fetch(url).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (!r.ok) {
+              var msg = (d && d.error && d.error.message) || ('HTTP ' + r.status);
+              if (r.status === 403 && /Drive API|has not been used|disabled/i.test(msg)) {
+                throw new Error('Enable "Google Drive API" in Google Cloud Console for your API key (takes 30s).');
+              }
+              if (r.status === 404) throw new Error('Drive folder not found — check that sharing is set to "Anyone with the link -> Viewer".');
+              throw new Error(msg);
+            }
+            var items = (d && Array.isArray(d.files)) ? d.files : [];
+            return items.map(function (it) {
+              return Object.assign({}, it, { parentName: parentLabel || '' });
+            });
+          });
+        });
+      }
+
+      function syncFolder(force, cb) {
+        var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { folderId: '', apiKey: '' };
+        if (!auth.folderId) {
+          if (cb) cb(false, 'Paste your Google Drive Folder link in Settings -> AI Settings first.');
+          return;
+        }
+        if (!auth.apiKey) {
+          if (cb) cb(false, 'Connect your Gemini / Google Drive API key in Settings -> AI Settings to scan the folder.');
+          return;
+        }
+        if (!force && catalog.folderId === auth.folderId && catalog.syncedAt && (Date.now() - catalog.syncedAt < SIX_HOURS_MS)) {
+          if (cb) cb(true, 'Drive catalog up to date (' + catalog.files.length + ' files).');
+          return;
+        }
+        if (TELC.isBusy('gdrive-sync')) return;
+        TELC.aiTasks['gdrive-sync'] = true;
+        if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+
+        var prevById = {};
+        (catalog.files || []).forEach(function (f) { prevById[f.id] = f.modifiedTime; });
+
+        listSingleFolder(auth.folderId, auth.apiKey, '').then(function (topItems) {
+          var subFolders = topItems.filter(function (x) { return x.mimeType === 'application/vnd.google-apps.folder'; }).slice(0, 12);
+          var filesOut = topItems.filter(function (x) { return x.mimeType !== 'application/vnd.google-apps.folder'; });
+          if (!subFolders.length) return filesOut;
+          return Promise.all(subFolders.map(function (sf) {
+            return listSingleFolder(sf.id, auth.apiKey, cleanName(sf.name)).catch(function () { return []; });
+          })).then(function (nestedLists) {
+            var subFolders2 = [];
+            nestedLists.forEach(function (arr) {
+              arr.forEach(function (it) {
+                if (it.mimeType === 'application/vnd.google-apps.folder') subFolders2.push(it);
+                else filesOut.push(it);
+              });
+            });
+            if (!subFolders2.length) return filesOut;
+            return Promise.all(subFolders2.slice(0, 10).map(function (sf2) {
+              return listSingleFolder(sf2.id, auth.apiKey, sf2.parentName + ' / ' + cleanName(sf2.name)).catch(function () { return []; });
+            })).then(function (lvl2Lists) {
+              lvl2Lists.forEach(function (arr2) {
+                arr2.forEach(function (it2) {
+                  if (it2.mimeType !== 'application/vnd.google-apps.folder') filesOut.push(it2);
+                });
+              });
+              return filesOut;
+            });
+          });
+        }).then(function (allFiles) {
+          delete TELC.aiTasks['gdrive-sync'];
+          var changedCnt = 0;
+          allFiles.forEach(function (f) {
+            if (!prevById[f.id] || prevById[f.id] !== f.modifiedTime) changedCnt++;
+          });
+          catalog = { folderId: auth.folderId, syncedAt: Date.now(), files: allFiles };
+          writeCatalog(catalog);
+          var p1 = getFilesEnriched().filter(function (f) { return f.role === 'part1'; })[0];
+          var p2 = getFilesEnriched().filter(function (f) { return f.role === 'part2'; })[0];
+          var summary = 'Synced ' + allFiles.length + ' Drive file(s)' +
+            (p1 && p2 ? ' • Part 1 (001–060) & Part 2 (061–120) linked!' : (p1 || p2 ? ' • 1 Visual Map book linked.' : '.')) +
+            (changedCnt && Object.keys(prevById).length ? (' • ' + changedCnt + ' new/updated!') : '');
+          if (force) TELC.showToast('📂 Google Drive Synced', summary, false);
+          else if (changedCnt && Object.keys(prevById).length) TELC.showToast('🆕 New Drive Study Material', changedCnt + ' new or updated resource(s) detected in your study folder!', false);
+          if (cb) cb(true, summary);
+          renderModalDom();
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+        }).catch(function (err) {
+          delete TELC.aiTasks['gdrive-sync'];
+          var msg = (err && err.message) || 'Could not reach Google Drive API.';
+          if (force) TELC.showToast('Drive Sync Notice', msg, false);
+          if (cb) cb(false, msg);
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+        });
+      }
+
+      /* Smart Page Formula + 1-Pin Whole-Book Offset Calibration (Part 1: 1..60, Part 2: 61..120) */
+      function rawBookPage(mapNum) {
+        var n = Math.max(1, Math.min(120, Number(mapNum) || 1));
+        var rel = n <= 60 ? n : (n - 60);
+        var modIdx = Math.floor((rel - 1) / 12);
+        return rel + modIdx; /* Base 1-indexed position + 1 divider page per module */
+      }
+
+      function estimateMapPage(code, bookRole) {
+        var pins = (TELC.state && TELC.state.drivePagePins) || {};
+        var padCode = String(code || '001').padStart(3, '0');
+        if (typeof pins['map:' + padCode] === 'number') return Math.max(1, pins['map:' + padCode]);
+        var n = Number(padCode) || 1;
+        var base = rawBookPage(n);
+        var offKey = 'offset:' + (bookRole || (n <= 60 ? 'part1' : 'part2'));
+        var off = typeof pins[offKey] === 'number' ? pins[offKey] : 5; /* Default ~5 front-matter pages */
+        return Math.max(1, base + off);
+      }
+
+      function estimateRoadmapPage(rmNum, role) {
+        var pins = (TELC.state && TELC.state.drivePagePins) || {};
+        if (typeof pins['rm:' + rmNum] === 'number') return Math.max(1, pins['rm:' + rmNum]);
+        if (ROADMAP_TO_VGM[String(rmNum)]) return estimateMapPage(ROADMAP_TO_VGM[String(rmNum)], role);
+        var vn = Math.max(1, (Number(rmNum) || 17) - 16);
+        var vOff = typeof pins['offset:vocab_book'] === 'number' ? pins['offset:vocab_book'] : 3;
+        return Math.max(1, vn + vOff);
+      }
+
+      /* Resolve Best Drive File + Target Page for Any Map 001..120 or Roadmap M1..M50 */
+      function resolveVisualTarget(opts) {
+        opts = opts || {};
+        var files = getFilesEnriched();
+        if (opts.fileId) {
+          var direct = files.filter(function (f) { return f.id === opts.fileId; })[0];
+          if (direct) return { file: direct, page: Number(opts.page) || 1, mapCode: opts.mapCode || '', roadmapNum: opts.roadmapNum || '' };
+        }
+        var rm = opts.roadmapNum ? String(opts.roadmapNum) : '';
+        var mc = opts.mapCode ? String(opts.mapCode).padStart(3, '0') : (rm && ROADMAP_TO_VGM[rm] ? ROADMAP_TO_VGM[rm] : '');
+
+        /* 1. Check for a standalone image or single-map PDF matching exact map code or M-number */
+        if (rm) {
+          var rmRe = new RegExp('(?:^|[^0-9])(?:m|map|mind\\s*map)\\s*0?' + rm + '(?:[^0-9]|$)', 'i');
+          var singleRm = files.filter(function (f) { return f.role === 'extra' && rmRe.test(f.cleanTitle); })[0];
+          if (singleRm) return { file: singleRm, page: 1, mapCode: mc, roadmapNum: rm };
+        }
+        if (mc) {
+          var mcRe = new RegExp('(?:^|[^0-9])(?:map\\s*)?' + mc + '(?:[^0-9]|$)', 'i');
+          var singleMc = files.filter(function (f) { return f.role === 'extra' && mcRe.test(f.cleanTitle); })[0];
+          if (singleMc) return { file: singleMc, page: 1, mapCode: mc, roadmapNum: rm };
+        }
+
+        /* 2. Match Part 1 (001-060) or Part 2 (061-120) Multi-Page Book */
+        if (mc) {
+          var num = Number(mc) || 1;
+          var wantRole = num <= 60 ? 'part1' : 'part2';
+          var book = files.filter(function (f) { return f.role === wantRole; })[0] ||
+                     files.filter(function (f) { return f.role === 'part1' || f.role === 'part2'; })[0];
+          return { file: book || null, page: estimateMapPage(mc, wantRole), mapCode: mc, roadmapNum: rm };
+        }
+
+        /* 3. Vocab Maps M17..M46, M50 -> Match Vocab/Mind-Map Book if present */
+        if (rm) {
+          var vBook = files.filter(function (f) { return f.role === 'vocab_book'; })[0] || files[0] || null;
+          return { file: vBook, page: estimateRoadmapPage(rm, 'vocab_book'), mapCode: '', roadmapNum: rm };
+        }
+        return { file: files[0] || null, page: 1, mapCode: '', roadmapNum: '' };
+      }
+
+      function revokeActiveBlob() {
+        if (ui.blobUrl) {
+          try { URL.revokeObjectURL(ui.blobUrl); } catch (e) {}
+          ui.blobUrl = ''; ui.blobMime = '';
+        }
+      }
+
+      function makeFreshBlobUrl(buf, mime) {
+        revokeActiveBlob();
+        var blob = new Blob([buf], { type: mime || 'application/pdf' });
+        ui.blobUrl = URL.createObjectURL(blob);
+        ui.blobMime = mime || 'application/pdf';
+      }
+
+      function fetchAndCacheFile(file, forceNet, onDone) {
+        if (!file || !file.id) { if (onDone) onDone(false, 'No file selected.'); return; }
+        idbDrive('readonly', function (st) {
+          var downloadFromNet = function () {
+            var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { apiKey: '' };
+            if (!auth.apiKey) { if (onDone) onDone(false, 'NO_KEY'); return; }
+            ui.loadingId = file.id; renderModalDom();
+            var dlUrl = file.isGDoc
+              ? ('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '/export?mimeType=application%2Fpdf&key=' + encodeURIComponent(auth.apiKey))
+              : ('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media&supportsAllDrives=true&key=' + encodeURIComponent(auth.apiKey));
+            fetch(dlUrl).then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.arrayBuffer();
+            }).then(function (ab) {
+              ui.loadingId = '';
+              var effMime = (file.isPdf || file.isGDoc) ? 'application/pdf' : (file.mimeType || 'image/png');
+              ui.cachedIds[file.id] = true;
+              idbDrive('readwrite', function (ws) {
+                if (ws) ws.put({ buf: ab, mime: effMime, rev: file.modifiedTime || '', name: file.name }, file.id);
+              });
+              makeFreshBlobUrl(ab, effMime);
+              if (onDone) onDone(true, '');
+            }).catch(function (e) {
+              ui.loadingId = '';
+              /* Graceful fallback to Drive Embedded Preview iframe if direct download hits CORS/size cap */
+              ui.viewMode = 'preview';
+              if (onDone) onDone(false, (e && e.message) || 'Switched to Drive Preview');
+            });
+          };
+
+          if (forceNet || !st) { downloadFromNet(); return; }
+          var g = st.get(file.id);
+          g.onsuccess = function () {
+            var rec = g.result;
+            if (rec && rec.buf && (!file.modifiedTime || !rec.rev || rec.rev === file.modifiedTime || rec.rev === 'local')) {
+              ui.cachedIds[file.id] = true;
+              makeFreshBlobUrl(rec.buf, rec.mime || 'application/pdf');
+              if (onDone) onDone(true, '');
+            } else downloadFromNet();
+          };
+          g.onerror = downloadFromNet;
+        });
+      }
+
+      /* Attach a Local Copy of Part 1 / Part 2 PDF into IndexedDB for 0ms Offline #page=N Viewing */
+      function attachLocalFileToSlot(fileId, rawFile) {
+        if (!fileId || !rawFile) return;
+        var rd = new FileReader();
+        rd.onload = function (ev) {
+          var mime = rawFile.type || (/\.pdf$/i.test(rawFile.name) ? 'application/pdf' : 'image/png');
+          idbDrive('readwrite', function (ws) {
+            if (ws) ws.put({ buf: ev.target.result, mime: mime, rev: 'local', name: rawFile.name }, fileId);
+            ui.cachedIds[fileId] = true;
+            ui.viewMode = 'blob';
+            makeFreshBlobUrl(ev.target.result, mime);
+            TELC.showToast('💿 Cached Offline in IndexedDB', rawFile.name + ' opens in 0ms with exact #page jumping (0 KB Cloud Sync).', false);
+            renderModalDom();
+            if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          });
+        };
+        rd.readAsArrayBuffer(rawFile);
+      }
+
+      function ensureModalHost() {
+        var el = document.getElementById('gdrive-map-modal');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'gdrive-map-modal';
+          el.className = 'hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-2 sm:p-5 overflow-y-auto items-start sm:items-center justify-center';
+          el.addEventListener('click', function (ev) { if (ev.target === el) closeLightbox(); });
+          document.body.appendChild(el);
+        }
+        return el;
+      }
+
+      function closeLightbox() {
+        ui.open = false;
+        revokeActiveBlob();
+        var el = document.getElementById('gdrive-map-modal');
+        if (el) { el.classList.add('hidden'); el.classList.remove('is-open'); el.innerHTML = ''; }
+      }
+
+      function openVisual(opts) {
+        opts = opts || {};
+        var res = resolveVisualTarget(opts);
+        ui.open = true;
+        ui.mapCode = res.mapCode || '';
+        ui.roadmapNum = res.roadmapNum || '';
+        ui.page = Math.max(1, Number(opts.page || res.page) || 1);
+        ui.zoom = 100;
+        ui.err = '';
+        ui.title = opts.title || (ui.roadmapNum ? ('Mind Map M' + ui.roadmapNum) : ui.mapCode ? ('Visual Grammar Map ' + ui.mapCode) : (res.file ? res.file.cleanTitle : 'Drive Visual Map'));
+        ui.sub = opts.sub || (res.file ? res.file.cleanTitle : '');
+        ui.fileId = res.file ? res.file.id : '';
+        ui.viewMode = isPhoneLike() ? 'preview' : 'auto';
+        renderModalDom();
+
+        if (!res.file) {
+          var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { folderId: '', apiKey: '' };
+          if (auth.folderId && auth.apiKey && !(catalog.files && catalog.files.length)) {
+            syncFolder(true, function () {
+              var retry = resolveVisualTarget(opts);
+              if (retry.file) {
+                ui.fileId = retry.file.id;
+                ui.page = Math.max(1, Number(opts.page || retry.page) || 1);
+                ui.sub = retry.file.cleanTitle;
+                if (ui.viewMode !== 'preview' || retry.file.isImg) {
+                  fetchAndCacheFile(retry.file, false, function () { renderModalDom(); });
+                } else renderModalDom();
+              } else renderModalDom();
+            });
+          }
+          return;
+        }
+        if (res.file.isImg || ui.viewMode !== 'preview') {
+          fetchAndCacheFile(res.file, false, function () { renderModalDom(); });
+        }
+      }
+
+      function stepPage(delta, explicitPage) {
+        var nextP = explicitPage != null ? Number(explicitPage) : (ui.page + delta);
+        ui.page = Math.max(1, Math.min(450, Math.round(nextP) || 1));
+        var files = getFilesEnriched(), f = files.filter(function (x) { return x.id === ui.fileId; })[0];
+        if (f && (f.isPdf || f.isGDoc) && ui.viewMode !== 'preview') {
+          /* Fresh ObjectURL guarantees Chromium/Firefox/Safari PDF iframe jumps to #page=N immediately */
+          fetchAndCacheFile(f, false, function () { renderModalDom(); });
+        } else {
+          renderModalDom();
+        }
+      }
+
+      function pinCurrentPage() {
+        var st = TELC.state;
+        st.drivePagePins = st.drivePagePins || {};
+        var files = getFilesEnriched(), f = files.filter(function (x) { return x.id === ui.fileId; })[0];
+        var msg = 'Page ' + ui.page + ' pinned';
+        if (ui.mapCode) {
+          var pad = String(ui.mapCode).padStart(3, '0');
+          st.drivePagePins['map:' + pad] = ui.page;
+          if (f && (f.role === 'part1' || f.role === 'part2')) {
+            st.drivePagePins['offset:' + f.role] = ui.page - rawBookPage(Number(pad));
+            msg = 'Map ' + pad + ' pinned to Page ' + ui.page + ' (calibrated ' + (f.role === 'part1' ? 'Part 1' : 'Part 2') + ' offset for all 60 maps!)';
+          }
+        } else if (ui.roadmapNum) {
+          st.drivePagePins['rm:' + ui.roadmapNum] = ui.page;
+          if (f && f.role === 'vocab_book' && Number(ui.roadmapNum) >= 17) {
+            st.drivePagePins['offset:vocab_book'] = ui.page - (Number(ui.roadmapNum) - 16);
+          }
+          msg = 'Roadmap M' + ui.roadmapNum + ' pinned to Page ' + ui.page + '!';
+        } else if (f) {
+          st.drivePagePins['file:' + f.id] = ui.page;
+        }
+        TELC.saveState(true);
+        TELC.showToast('📌 Exact Page Pinned', msg, false);
+        renderModalDom();
+      }
+
+      function renderModalDom() {
+        var host = ensureModalHost();
+        if (!ui.open) { host.classList.add('hidden'); host.classList.remove('is-open'); return; }
+        host.classList.remove('hidden'); host.classList.add('is-open');
+
+        var st = TELC.state, files = getFilesEnriched();
+        var f = files.filter(function (x) { return x.id === ui.fileId; })[0] || null;
+        var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { folderId: '', apiKey: '' };
+        var pins = st.drivePagePins || {};
+        var isPinned = Boolean((ui.mapCode && typeof pins['map:' + String(ui.mapCode).padStart(3, '0')] === 'number') || (ui.roadmapNum && typeof pins['rm:' + ui.roadmapNum] === 'number'));
+
+        /* Lookup active VGM rule/example so Studio Voice & Done/Flag work right inside the viewer! */
+        var allMaps = loadMaps ? loadMaps() : [];
+        var vgmObj = ui.mapCode ? allMaps.filter(function (m) { return m.code === String(ui.mapCode).padStart(3, '0'); })[0] : null;
+        var isDone = ui.roadmapNum ? Boolean(st.mapDone[ui.roadmapNum]) : (vgmObj ? Boolean((st.vgmMapMastered || {})[vgmObj.code]) : false);
+        var isFlag = ui.roadmapNum ? Boolean(st.mapFlag[ui.roadmapNum]) : (vgmObj ? Boolean((st.vgmMapRevisit || {})[vgmObj.code]) : false);
+
+        var filePicker = !files.length ? '' :
+          '<select id="gd-modal-file-sel" class="sl !bg-slate-800 !text-white !border-slate-700 !py-1 !text-xs max-w-[230px]">' +
+          files.map(function (it) {
+            var tag = it.role === 'part1' ? '📘 Part 1 (001–060): ' : it.role === 'part2' ? '📗 Part 2 (061–120): ' : it.isImg ? '🖼️ ' : '📄 ';
+            return '<option value="' + esc(it.id) + '" ' + (it.id === ui.fileId ? 'selected' : '') + '>' + esc(tag + it.cleanTitle) + '</option>';
+          }).join('') + '</select>';
+
+        var stageHtml = '';
+        if (!f) {
+          stageHtml = '<div class="p-6 text-center space-y-3 text-xs text-slate-300">' +
+            '<div class="text-base font-extrabold text-white">📂 Connect &amp; Sync Your Google Drive Study Folder</div>' +
+            '<p class="max-w-lg mx-auto text-slate-400">' + (!auth.apiKey ? 'Enable "Google Drive API" on your API key and click Sync below (or open your Drive folder directly).' : 'Click "🔄 Scan Drive Folder Now" so Standfest links Part 1 (001–060), Part 2 (061–120), and your images.') + '</p>' +
+            '<div class="flex flex-wrap justify-center gap-2">' +
+              '<button type="button" data-act="gd-sync-now" class="bp">' + (TELC.isBusy('gdrive-sync') ? '⏳ Scanning Drive…' : '🔄 Scan Drive Folder Now') + '</button>' +
+              '<button type="button" data-act="open-personal-ai" class="bg !bg-slate-800 !text-white !border-slate-700">⚙️ Drive Vault Settings</button>' +
+              (auth.folderId ? '<a href="https://drive.google.com/drive/folders/' + esc(auth.folderId) + '" target="_blank" rel="noopener noreferrer" class="ba">📂 Open Drive Folder ↗</a>' : '') +
+            '</div></div>';
+        } else if (ui.loadingId === f.id) {
+          stageHtml = '<div class="py-16 text-center text-xs text-indigo-200 space-y-2"><div class="text-sm font-extrabold animate-pulse">⏳ Downloading &amp; Caching "' + esc(f.cleanTitle) + '" in Offline IndexedDB…</div><div class="text-slate-400">First load only — instant 0ms offline opens afterwards!</div></div>';
+        } else if (f.isImg) {
+          var imgSrc = ui.blobUrl || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w1600');
+          stageHtml = '<div class="overflow-auto max-h-[72vh] bg-slate-950 rounded-xl p-2 flex justify-center items-start">' +
+            '<img src="' + esc(imgSrc) + '" alt="' + esc(f.cleanTitle) + '" style="width:' + ui.zoom + '%;max-width:none;height:auto" class="rounded-lg shadow-lg" /></div>';
+        } else {
+          var usePrev = (ui.viewMode === 'preview' || !ui.blobUrl);
+          var frameSrc = usePrev
+            ? ('https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview')
+            : (ui.blobUrl + '#page=' + ui.page + '&view=FitH');
+          stageHtml = '<div class="space-y-1.5">' +
+            (usePrev ? '<div class="px-3 py-1.5 rounded-lg bg-slate-800/90 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2"><span>📱 <strong>Drive Stream Preview</strong> (Target: <strong>Page ' + ui.page + '</strong>) — cache offline or link local PDF for instant <code>#page=' + ui.page + '</code> auto-jump.</span>' +
+              '<div class="flex items-center gap-1.5"><button type="button" data-act="gd-mode-blob" class="bp !py-0.5 !px-2 !text-[10px]">⚡ Cache &amp; Jump to Page ' + ui.page + '</button>' +
+              '<label class="bg !bg-slate-700 !text-white !border-slate-600 !py-0.5 !px-2 !text-[10px] cursor-pointer">💿 Link Local PDF<input type="file" accept="application/pdf,image/*" data-gd-local-file="' + esc(f.id) + '" class="hidden" /></label></div></div>' : '') +
+            '<iframe key="p_' + ui.page + '" src="' + esc(frameSrc) + '" class="gd-pdf-frame" title="' + esc(ui.title) + '"></iframe></div>';
+        }
+
+        var pageControls = (!f || f.isImg)
+          ? (f && f.isImg ? '<div class="flex items-center gap-1"><button type="button" data-act="gd-zoom" data-z="100" class="' + (ui.zoom===100?'bp':'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2 !text-[11px]">100%</button><button type="button" data-act="gd-zoom" data-z="140" class="' + (ui.zoom===140?'bp':'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2 !text-[11px]">140%</button><button type="button" data-act="gd-zoom" data-z="185" class="' + (ui.zoom===185?'bp':'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2 !text-[11px]">185%</button></div>' : '')
+          : '<div class="flex flex-wrap items-center gap-1">' +
+              '<button type="button" data-act="gd-page-step" data-d="-1" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2 !text-xs">◀</button>' +
+              '<label class="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white"><span>Pg</span><input id="gd-page-in" type="number" min="1" max="450" value="' + ui.page + '" class="w-12 bg-transparent font-mono font-extrabold text-center text-amber-300 focus:outline-none" /></label>' +
+              '<button type="button" data-act="gd-page-step" data-d="1" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2 !text-xs">▶</button>' +
+              '<button type="button" data-act="gd-pin-page" class="' + (isPinned ? 'ba' : 'bg !bg-slate-800 !text-amber-200 !border-slate-700') + ' !py-1 !px-2.5 !text-[11px]" title="Lock this exact PDF page (and auto-calibrate book offset)">📌 ' + (isPinned ? 'Pinned Pg ' + ui.page : 'Pin Exact Page') + '</button>' +
+              '<button type="button" data-act="gd-tog-viewmode" class="bg !bg-slate-800 !text-slate-200 !border-slate-700 !py-1 !px-2 !text-[11px]">' + (ui.viewMode === 'preview' ? '💻 Offline PDF' : '📱 Drive Preview') + '</button>' +
+            '</div>';
+
+        host.innerHTML =
+          '<div class="bg-slate-900 text-white border border-indigo-500/40 rounded-2xl shadow-2xl max-w-5xl w-full mx-auto overflow-hidden space-y-2 p-3 sm:p-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">' +
+              '<div class="min-w-0">' +
+                '<div class="flex flex-wrap items-center gap-1.5">' +
+                  '<span class="tg bg-indigo-600 text-white">📘 VISUAL MAP STUDIO</span>' +
+                  (ui.mapCode ? '<span class="tg bg-amber-400 text-slate-950">Map ' + esc(String(ui.mapCode).padStart(3, '0')) + ' • ' + (Number(ui.mapCode) <= 60 ? 'Part 1' : 'Part 2') + '</span>' : '') +
+                  (f && f.cached ? '<span class="tg bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">⚡ Offline Cached</span>' : '') +
+                '</div>' +
+                '<h3 class="text-sm sm:text-base font-extrabold text-white mt-0.5 truncate">' + esc(ui.title) + (vgmObj ? ' — ' + esc(vgmObj.title) : '') + '</h3>' +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                filePicker +
+                ((ui.roadmapNum || vgmObj) ? '<button type="button" data-act="gd-tog-done" class="' + (isDone ? 'bp !bg-emerald-600' : 'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2.5 !text-[11px]">' + (isDone ? '✓ Mastered' : 'Mark Done') + '</button>' +
+                  '<button type="button" data-act="gd-tog-flag" class="' + (isFlag ? 'br' : 'bg !bg-slate-800 !text-slate-200 !border-slate-700') + ' !py-1 !px-2 !text-[11px]">⚑</button>' : '') +
+                '<button type="button" data-act="gd-close-modal" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2.5">✕ Close</button>' +
+              '</div></div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
+              pageControls +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                (vgmObj && TELC.ttsBtn ? TELC.ttsBtn(vgmObj.example.split(' (')[0], 'Studio DE', '!bg-slate-800 !text-amber-300 !border-slate-700 !py-1 !px-2.5') : '') +
+                (vgmObj ? '<button type="button" data-act="gd-jump-vgm-drill" data-code="' + esc(vgmObj.code) + '" class="bg !bg-slate-800 !text-indigo-200 !border-slate-700 !py-1 !px-2.5 !text-[11px]">✍️ Interactive Map Card →</button>' : '') +
+                (f ? '<button type="button" data-act="gd-ai-teach-visual" class="ba !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('gdrive-teach-ai') ? '⏳ Teaching…' : '👩‍🏫 AI Teach &amp; Drill This Visual') + '</button>' : '') +
+                (f && f.webViewLink ? '<a href="' + esc(f.webViewLink) + '" target="_blank" rel="noopener noreferrer" class="bg !bg-slate-800 !text-slate-200 !border-slate-700 !py-1 !px-2 !text-[11px]">↗ Drive</a>' : '') +
+              '</div></div>' +
+            (ui.teachHtml ? '<div class="p-3 rounded-xl bg-slate-800/95 border border-amber-400/40 text-xs text-slate-100 space-y-1.5">' + ui.teachHtml + '</div>' : '') +
+            stageHtml +
+          '</div>';
+      }
+
+      TELC.DriveSync = {
+        ROADMAP_TO_VGM: ROADMAP_TO_VGM,
+        ui: ui,
+        getCatalog: function () { return catalog; },
+        getFiles: getFilesEnriched,
+        getPendingAiFiles: getPendingAiFiles,
+        syncFolder: syncFolder,
+        resolveVisualTarget: resolveVisualTarget,
+        estimateMapPage: estimateMapPage,
+        openVisual: openVisual,
+        closeLightbox: closeLightbox,
+        idbDrive: idbDrive,
+        renderModalDom: renderModalDom,
+        getSummaryBadge: function () {
+          var n = (catalog.files || []).length, pend = getPendingAiFiles().length;
+          if (!n) return '<span class="tg bg-slate-100 text-slate-600">Not scanned yet</span>';
+          return '<span class="tg bg-emerald-100 text-emerald-900">✓ ' + n + ' Drive Files</span>' +
+            (pend ? '<span class="tg bg-amber-200 text-amber-950 ml-1">🆕 ' + pend + ' Ready for AI</span>' : '');
+        }
+      };
+
+      TELC.registerActions({
+        'gd-sync-now': function () { syncFolder(true); },
+        'gd-open-map': function (el) {
+          ui.teachHtml = '';
+          openVisual({
+            mapCode: el.getAttribute('data-code') || '',
+            roadmapNum: el.getAttribute('data-rm') || '',
+            fileId: el.getAttribute('data-fid') || '',
+            title: el.getAttribute('data-title') || ''
+          });
+        },
+        'gd-close-modal': function () { closeLightbox(); },
+        'gd-page-step': function (el) { stepPage(Number(el.getAttribute('data-d')) || 1); },
+        'gd-pin-page': function () { pinCurrentPage(); },
+        'gd-zoom': function (el) { ui.zoom = Number(el.getAttribute('data-z')) || 100; renderModalDom(); },
+        'gd-mode-blob': function () {
+          ui.viewMode = 'blob';
+          var f = getFilesEnriched().filter(function (x) { return x.id === ui.fileId; })[0];
+          if (f) fetchAndCacheFile(f, false, function () { renderModalDom(); });
+        },
+        'gd-tog-viewmode': function () {
+          ui.viewMode = ui.viewMode === 'preview' ? 'blob' : 'preview';
+          var f = getFilesEnriched().filter(function (x) { return x.id === ui.fileId; })[0];
+          if (ui.viewMode === 'blob' && f && !ui.blobUrl) fetchAndCacheFile(f, false, function () { renderModalDom(); });
+          else renderModalDom();
+        },
+        'gd-tog-done': function () {
+          var st = TELC.state;
+          if (ui.roadmapNum) st.mapDone[ui.roadmapNum] = !st.mapDone[ui.roadmapNum];
+          if (ui.mapCode) {
+            var c = String(ui.mapCode).padStart(3, '0');
+            st.vgmMapMastered[c] = !st.vgmMapMastered[c];
+            if (st.vgmMapMastered[c]) delete st.vgmMapRevisit[c];
+          }
+          TELC.saveState(); renderModalDom();
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+        },
+        'gd-tog-flag': function () {
+          var st = TELC.state;
+          if (ui.roadmapNum) st.mapFlag[ui.roadmapNum] = !st.mapFlag[ui.roadmapNum];
+          if (ui.mapCode) {
+            var c = String(ui.mapCode).padStart(3, '0');
+            st.vgmMapRevisit[c] = !st.vgmMapRevisit[c];
+          }
+          TELC.saveState(); renderModalDom();
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+        },
+        'gd-jump-vgm-drill': function (el) {
+          var c = el.getAttribute('data-code') || '073';
+          closeLightbox();
+          TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study';
+          TELC.state.studySubTab = 'vgm'; TELC.state.vgmActiveMap = c; TELC.state.vgmMode = 'see';
+          TELC.saveState(); TELC.renderMain();
+        },
+        'gd-ai-teach-visual': function () {
+          if (TELC.DriveSync && typeof TELC.DriveSync.teachCurrentVisual === 'function') {
+            TELC.DriveSync.teachCurrentVisual();
+          } else {
+            TELC.showToast('AI Visual Teacher', 'Run Micro-Patch 4 to activate multimodal AI teaching!', false);
+          }
+        }
+      });
+
+      document.addEventListener('change', function (ev) {
+        var t = ev.target; if (!t) return;
+        if (t.id === 'gd-page-in') stepPage(0, Number(t.value) || 1);
+        else if (t.id === 'gd-modal-file-sel') {
+          ui.fileId = t.value; ui.teachHtml = '';
+          var f = getFilesEnriched().filter(function (x) { return x.id === ui.fileId; })[0];
+          if (f && (f.isImg || ui.viewMode !== 'preview')) fetchAndCacheFile(f, false, function () { renderModalDom(); });
+          else renderModalDom();
+        } else if (t.hasAttribute('data-gd-local-file') && t.files && t.files[0]) {
+          attachLocalFileToSlot(t.getAttribute('data-gd-local-file'), t.files[0]);
+        }
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (!ui.open) return;
+        if (ev.key === 'Escape') closeLightbox();
+      });
+
+      /* Silent 6-Hour Idle Watcher (Zero Startup Blocking!) */
+      setTimeout(function () {
+        var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { folderId: '', apiKey: '' };
+        if (auth.folderId && auth.apiKey) {
+          var stale = !catalog.syncedAt || catalog.folderId !== auth.folderId || (Date.now() - catalog.syncedAt > SIX_HOURS_MS);
+          if (stale) syncFolder(false);
+        }
+      }, 3800);
+    })();
+
+    /* __V231_MP4_MULTIMODAL_TEACHER__ */
+    (function extendDriveMultimodalTeacher() {
+      var DS = TELC.DriveSync;
+      if (!DS) return;
+      var MAX_INLINE_BYTES = 4200000; /* 4.2 MB cap keeps browser RAM & mobile payloads snappy */
+      var lastVisualDrills = null;
+
+      function arrayBufferToBase64(ab) {
+        var bytes = new Uint8Array(ab), len = bytes.length, chunk = 8192, bin = '';
+        for (var i = 0; i < len; i += chunk) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(len, i + chunk)));
+        }
+        return btoa(bin);
+      }
+
+      function fetchMediaPartForAi(file, cb) {
+        if (!file || !file.id) { cb(null); return; }
+        var fSize = Number(file.size) || 0;
+        if (fSize > MAX_INLINE_BYTES && !file.isGDoc) { cb(null); return; }
+
+        DS.idbDrive('readonly', function (st) {
+          var pullNet = function () {
+            var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { apiKey: '' };
+            if (!auth.apiKey) { cb(null); return; }
+            var url = file.isGDoc
+              ? ('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '/export?mimeType=application%2Fpdf&key=' + encodeURIComponent(auth.apiKey))
+              : ('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media&supportsAllDrives=true&key=' + encodeURIComponent(auth.apiKey));
+            fetch(url).then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.arrayBuffer();
+            }).then(function (ab) {
+              if (ab.byteLength > MAX_INLINE_BYTES) { cb(null); return; }
+              var mime = (file.isPdf || file.isGDoc) ? 'application/pdf' : (file.mimeType || 'image/png');
+              DS.idbDrive('readwrite', function (ws) {
+                if (ws) ws.put({ buf: ab, mime: mime, rev: file.modifiedTime || '', name: file.name }, file.id);
+              });
+              DS.ui.cachedIds[file.id] = true;
+              cb({ inlineData: { mimeType: mime, data: arrayBufferToBase64(ab) } });
+            }).catch(function () { cb(null); });
+          };
+
+          if (!st) { pullNet(); return; }
+          var g = st.get(file.id);
+          g.onsuccess = function () {
+            var rec = g.result;
+            if (rec && rec.buf && rec.buf.byteLength <= MAX_INLINE_BYTES) {
+              var mime = rec.mime || ((file.isPdf || file.isGDoc) ? 'application/pdf' : (file.mimeType || 'image/png'));
+              cb({ inlineData: { mimeType: mime, data: arrayBufferToBase64(rec.buf) } });
+            } else pullNet();
+          };
+          g.onerror = pullNet;
+        });
+      }
+
+      /* 1. Multimodal Indexer for New / Updated Pictures & PDFs in Drive Folder */
+      DS.indexSingleFile = function (file, onDone) {
+        if (!file || !file.id) { if (onDone) onDone(false); return; }
+        fetchMediaPartForAi(file, function (mediaPart) {
+          var sys = 'You are a DaF & telc Deutsch A1-B2 curriculum indexer. Analyze this study resource from the learner\'s Google Drive folder and extract a compact teaching digest so AI Teacher Mode can teach from it. Return ONLY valid JSON: {"topic":"short German grammar/vocab topic","cefr":"A1|A2|B1|B2","summary":"2-sentence teaching takeaway","keyPoints":["rule or vocab point 1","point 2","point 3"],"exampleTagged":"1 model German sentence using 5-color tags {m:..}{f:..}{n:..}{p:..}{y:..}","vgmCodes":["073"]}';
+          var prompt = 'Resource Filename: "' + file.cleanTitle + '"' + (file.parentName ? ' (Folder: ' + file.parentName + ')' : '') +
+            (mediaPart ? '\n Inspect the attached visual image/PDF directly and extract its core German rules, vocabulary, and exam signals.' : '\n (Large multi-page file — infer curriculum focus from its exact title and structure.)');
+          TELC.callAI({
+            taskId: 'gdrive-digest-ai',
+            expectJson: true,
+            maxTokens: 1100,
+            mediaParts: mediaPart ? [mediaPart] : null,
+            system: sys,
+            prompt: prompt
+          }, function (js, err) {
+            if (!js || typeof js !== 'object' || err) { if (onDone) onDone(false); return; }
+            TELC.state.driveDigestMap = TELC.state.driveDigestMap || {};
+            TELC.state.driveDigestMap[file.id] = {
+              id: file.id,
+              title: file.cleanTitle,
+              rev: file.modifiedTime || 'local',
+              topic: String(js.topic || file.cleanTitle).slice(0, 80),
+              cefr: String(js.cefr || 'B1').slice(0, 10),
+              summary: String(js.summary || '').slice(0, 240),
+              keyPoints: Array.isArray(js.keyPoints) ? js.keyPoints.slice(0, 4).map(function (s) { return String(s).slice(0, 120); }) : [],
+              exampleTagged: String(js.exampleTagged || '').slice(0, 200),
+              vgmCodes: Array.isArray(js.vgmCodes) ? js.vgmCodes.slice(0, 3).map(String) : [],
+              updatedAt: Date.now()
+            };
+            if (Array.isArray(js.vgmCodes)) {
+              TELC.state.vgmMapRevisit = TELC.state.vgmMapRevisit || {};
+              js.vgmCodes.slice(0, 2).forEach(function (c) {
+                var pad = String(c || '').padStart(3, '0');
+                if (/^\d{3}$/.test(pad) && !(TELC.state.vgmMapMastered || {})[pad]) TELC.state.vgmMapRevisit[pad] = true;
+              });
+            }
+            TELC.saveState(true);
+            if (onDone) onDone(true);
+          });
+        });
+      };
+
+      DS.indexPendingForTeacher = function () {
+        if (TELC.isBusy('gdrive-digest-ai')) return;
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
+        var pend = DS.getPendingAiFiles().slice(0, 3);
+        if (!pend.length) {
+          TELC.showToast('✓ All Drive Resources Indexed', 'AI Teacher Mode already has up-to-date digests for your folder.', false);
+          return;
+        }
+        var idx = 0, okCnt = 0;
+        var next = function () {
+          if (idx >= pend.length) {
+            var left = DS.getPendingAiFiles().length;
+            TELC.showToast('👩‍🏫 Indexed ' + okCnt + ' Drive Resource(s)', left ? (left + ' more ready — tap Index again for next batch.') : 'All Drive pictures & PDFs are now active in AI Teacher Mode!', false);
+            if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+            return;
+          }
+          DS.indexSingleFile(pend[idx++], function (ok) { if (ok) okCnt++; next(); });
+        };
+        next();
+      };
+
+      /* 2. In-Modal "👩‍🏫 AI Teach & Drill This Visual" Tutor */
+      DS.teachCurrentVisual = function () {
+        if (TELC.isBusy('gdrive-teach-ai')) return;
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
+        var ui = DS.ui, files = DS.getFiles();
+        var f = files.filter(function (x) { return x.id === ui.fileId; })[0];
+        var maps = loadMaps ? loadMaps() : [];
+        var vgmObj = ui.mapCode ? maps.filter(function (m) { return m.code === String(ui.mapCode).padStart(3, '0'); })[0] : null;
+
+        var runTeach = function (mediaPart) {
+          var ctxDesc = vgmObj
+            ? ('Visual Grammar Map ' + vgmObj.code + ' (' + vgmObj.cefr + '): ' + vgmObj.title + ' | Main Rule: ' + vgmObj.rule + ' | Visual Structure: ' + vgmObj.how + ' | Watch Out: ' + vgmObj.watch + ' | Common Mistake: ' + vgmObj.mistake)
+            : ('Drive Study Resource: "' + (f ? f.cleanTitle : ui.title) + '" (Page ' + ui.page + ')');
+
+          var sys = 'You are an encouraging DaF & telc B1/B2 Visual Teacher coaching a 42yo dad of 3 boys in Bremen. Teach the visual map/picture clearly and create 6 targeted practice items on it. Return ONLY valid JSON: {"coachNote":"2-3 crisp sentences explaining the core visual pattern & telc exam shortcut","examplesTagged":["5-color sentence 1 using {m:..}{f:..}{n:..}{p:..}{y:..}","5-color sentence 2"],"drills":[{"cat":"Grammar","cue":"short hint","q":"German cloze with ___ or Fix: ...","accepted":["exact answer"],"tagged":"full 5-color solved sentence","why":"1-line rule"}]}';
+          TELC.callAI({
+            taskId: 'gdrive-teach-ai',
+            expectJson: true,
+            maxTokens: 1900,
+            mediaParts: mediaPart ? [mediaPart] : null,
+            system: sys,
+            prompt: 'Teach & build 6 drills for:\n' + ctxDesc
+          }, function (js, err) {
+            if (!js || typeof js !== 'object' || err) {
+              TELC.showToast('Visual Teacher Notice', err || 'Could not generate visual lesson — please retry.', false);
+              return;
+            }
+            lastVisualDrills = {
+              label: vgmObj ? ('Map ' + vgmObj.code + ': ' + vgmObj.title) : (f ? f.cleanTitle : ui.title),
+              mapCode: vgmObj ? vgmObj.code : '073',
+              items: Array.isArray(js.drills) ? js.drills : []
+            };
+            var exHtml = (Array.isArray(js.examplesTagged) ? js.examplesTagged : []).slice(0, 2).map(function (ex) {
+              return '<div class="p-2 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-between gap-2"><span>' + TELC.highlightDE(ex) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(ex, 'Listen', '!bg-slate-800 !text-amber-300 !border-slate-700') : '') + '</div>';
+            }).join('');
+            ui.teachHtml =
+              '<div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-amber-300">👩‍🏫 AI Visual Breakdown — ' + esc(lastVisualDrills.label) + '</span>' +
+              (lastVisualDrills.items.length ? '<button type="button" data-act="gd-start-visual-drills" class="bp !py-1 !px-3 !text-[11px]">🎯 Practice ' + lastVisualDrills.items.length + ' Drills on This Visual →</button>' : '') + '</div>' +
+              '<p class="leading-relaxed text-slate-200">' + esc(js.coachNote || '') + '</p>' +
+              (exHtml ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 pt-1">' + exHtml + '</div>' : '');
+            DS.renderModalDom();
+          });
+        };
+
+        if (f && (f.isImg || (f.role === 'extra' && Number(f.size || 0) <= MAX_INLINE_BYTES))) {
+          fetchMediaPartForAi(f, runTeach);
+        } else {
+          runTeach(null);
+        }
+      };
+
+      /* 3. Build Compact Drive Knowledge Context for All AI Teacher Mode Prompts */
+      DS.getTeacherPromptContext = function () {
+        var digests = (TELC.state && TELC.state.driveDigestMap) || {};
+        var keys = Object.keys(digests);
+        var files = DS.getFiles();
+        var hasBooks = files.some(function (f) { return f.role === 'part1' || f.role === 'part2'; });
+        if (!keys.length && !hasBooks) return '';
+        var lines = [];
+        if (hasBooks) lines.push('- Linked Visual Books: "German Grammar Made Visual - 120 Visual Grammar Maps (Part 1: Maps 001-060, Modules 01-05; Part 2: Maps 061-120, Modules 06-10)". Reference exact Map numbers (001-120) when explaining grammar.');
+        keys.slice(0, 10).forEach(function (id) {
+          var d = digests[id];
+          if (d && d.topic) {
+            lines.push('- Drive Resource "' + d.title + '" [' + (d.cefr || 'B1') + ' • ' + d.topic + ']: ' + (d.summary || '') + (d.keyPoints && d.keyPoints.length ? ' (' + d.keyPoints.join('; ') + ')' : ''));
+          }
+        });
+        return lines.length ? ('\nLINKED GOOGLE DRIVE STUDY RESOURCES (Use to support teaching & examples):\n' + lines.join('\n')) : '';
+      };
+
+      /* Automatically enrich all AI Teacher (`tm-*`) calls with active Drive folder knowledge! */
+      if (typeof TELC.callAI === 'function' && !TELC.callAI._v231DriveHooked) {
+        var baseCallAI = TELC.callAI;
+        var hookedCallAI = function (opts, onDone) {
+          if (opts && typeof opts === 'object' && /^tm-/.test(String(opts.taskId || ''))) {
+            var extraCtx = DS.getTeacherPromptContext();
+            if (extraCtx && String(opts.system || '').indexOf('LINKED GOOGLE DRIVE STUDY RESOURCES') === -1) {
+              opts = Object.assign({}, opts, { system: String(opts.system || '') + extraCtx });
+            }
+          }
+          return baseCallAI.call(TELC, opts, onDone);
+        };
+        hookedCallAI._v231DriveHooked = true;
+        TELC.callAI = hookedCallAI;
+      }
+
+      /* 4. Compact Drive Visual Books & Knowledge Bar inside Teacher Mode */
+      DS.renderTeacherDriveBar = function () {
+        var files = DS.getFiles(), pend = DS.getPendingAiFiles();
+        var digests = Object.keys((TELC.state && TELC.state.driveDigestMap) || {}).map(function (k) { return TELC.state.driveDigestMap[k]; }).filter(function (x) { return x && x.topic; });
+        var p1 = files.filter(function (f) { return f.role === 'part1'; })[0];
+        var p2 = files.filter(function (f) { return f.role === 'part2'; })[0];
+        return '<div class="cd !p-3 !border-indigo-200 bg-indigo-50/35 space-y-2 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="tg bg-indigo-600 text-white">📂 DRIVE TEACHER RESOURCES</span>' +
+              '<span class="font-extrabold text-slate-900">' + (files.length ? (files.length + ' Linked Files (' + digests.length + ' AI-Indexed)') : 'Connect Your Google Drive Study Folder') + '</span>' +
+              (pend.length ? '<span class="tg bg-amber-200 text-amber-950">🆕 ' + pend.length + ' New for AI</span>' : '') +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              (p1 ? '<button type="button" data-act="gd-open-map" data-fid="' + esc(p1.id) + '" data-title="Part 1 (Maps 001–060)" class="bg !py-1 !px-2.5 !text-[11px]">📘 Part 1 (001–060)</button>' : '') +
+              (p2 ? '<button type="button" data-act="gd-open-map" data-fid="' + esc(p2.id) + '" data-title="Part 2 (Maps 061–120)" class="bg !py-1 !px-2.5 !text-[11px]">📗 Part 2 (061–120)</button>' : '') +
+              (pend.length ? '<button type="button" data-act="gd-index-new" class="ba !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('gdrive-digest-ai') ? '⏳ Indexing…' : '✨ Index New (' + pend.length + ')') + '</button>' : '') +
+              '<button type="button" data-act="gd-sync-now" class="bd !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('gdrive-sync') ? '⏳…' : '🔄 Sync Drive') + '</button>' +
+            '</div></div>' +
+          (digests.length ? '<div class="flex flex-wrap gap-1.5 pt-1 border-t border-indigo-200/60">' + digests.slice(0, 8).map(function (d) {
+            return '<button type="button" data-act="gd-open-map" data-fid="' + esc(d.id) + '" data-title="' + esc(d.title) + '" class="px-2.5 py-1 rounded-xl bg-white border border-indigo-200 hover:border-indigo-400 text-[11px] font-bold text-indigo-950" title="' + esc(d.summary || '') + '">🖼️ ' + esc(d.topic) + ' <span class="text-slate-400">(' + esc(d.cefr) + ')</span></button>';
+          }).join('') + '</div>' : '') +
+        '</div>';
+      };
+
+      TELC.registerActions({
+        'gd-index-new': function () { DS.indexPendingForTeacher(); },
+        'gd-start-visual-drills': function () {
+          if (!lastVisualDrills || !lastVisualDrills.items.length) return;
+          var st = TELC.state, ansMap = st.vgmAiReDrillAnswers = st.vgmAiReDrillAnswers || {};
+          var clean = lastVisualDrills.items.map(function (x, i) {
+            var id = 'vai_gd_' + i; delete ansMap[id];
+            var acc = Array.isArray(x.accepted) ? x.accepted.map(String) : [String(x.accepted || '')];
+            return {
+              id: id, cat: x.cat || 'Grammar', meta: 'Visual Drill #' + (i + 1),
+              cue: String(x.cue || ''), q: String(x.q || ''), accepted: acc,
+              tagged: String(x.tagged || acc[0] || ''), why: String(x.why || '')
+            };
+          }).filter(function (x) { return x.q; });
+          if (!clean.length) return;
+          st.vgmAiReDrillItems = clean;
+          st.vgmActiveMap = lastVisualDrills.mapCode || '073';
+          st.vgmMode = 'redrill';
+          if (TELC.StudySource) TELC.StudySource.assign('vgm', '📘 Drive Visual Tutor (' + lastVisualDrills.label + ')', clean.length + ' drills', true, clean);
+          delete TELC.aiOutputs.grades.vgm_redrill; delete TELC.aiOutputs.cells.vgm_redrill;
+          DS.closeLightbox();
+          st.activeTab = 'study'; st.lastPrimaryTab = 'study'; st.studySubTab = 'vgm';
+          TELC.saveState(true); TELC.renderMain();
+          TELC.showToast('🎯 Visual Drills Ready!', clean.length + ' interactive drills loaded from "' + lastVisualDrills.label + '".', false);
+        }
+      });
+    })();
+
     TELC.definePlugin('vgm', {
       label: '📘 Visual Maps (120)',
       factory: function () {
@@ -230,38 +1136,48 @@
           },
           'vgm-speak': function (el) {
             var txt = el.getAttribute('data-txt') || '';
-            try {
-              if ('speechSynthesis' in window && txt) {
-                window.speechSynthesis.cancel();
-                var u = new SpeechSynthesisUtterance(txt);
-                u.lang = 'de-DE'; u.rate = 0.92;
-                window.speechSynthesis.speak(u);
-              }
-            } catch (e) {}
+            if (TELC.StudioTTS) { TELC.StudioTTS.speak(txt, 'Kore'); return; }
+          },
+          'vgm-rst-ai': function () {
+            var st = TELC.state;
+            if (TELC.StudySource) {
+              TELC.StudySource.stashIfTeacher('vgm', st.vgmAiReDrillItems);
+              var m = TELC.StudySource.get('vgm'); m.override = false; m.preview = false; m.isTeacherActive = false;
+            }
+            st.vgmAiReDrillItems = null; delete TELC.aiOutputs.grades.vgm_redrill; delete TELC.aiOutputs.cells.vgm_redrill;
+            TELC.saveState(); TELC.renderStudyStage();
           },
           'vgm-gen-ai': function () {
-            var revCodes = Object.keys(TELC.state.vgmMapRevisit || {}).filter(function (k) { return TELC.state.vgmMapRevisit[k]; });
-            var active = findMap(TELC.state.vgmActiveMap || '073');
+            var st = TELC.state, SS = TELC.StudySource, hasAi = Array.isArray(st.vgmAiReDrillItems) && st.vgmAiReDrillItems.length > 0;
+            if (SS && SS.isLocked('vgm', hasAi)) {
+              TELC.showToast('🔒 Assigned Map Drill Protected', 'Tap "🔓 Manual Override" first to generate a replacement drill.', false);
+              return;
+            }
+            if (SS) SS.stashIfTeacher('vgm', st.vgmAiReDrillItems);
+            var revCodes = Object.keys(st.vgmMapRevisit || {}).filter(function (k) { return st.vgmMapRevisit[k]; });
+            var active = findMap(st.vgmActiveMap || '073');
             var targets = revCodes.length ? revCodes.slice(0, 6) : [active.code];
             var targetDesc = targets.map(function (c) { var m = findMap(c); return 'Map ' + m.code + ' (' + m.title + ')'; }).join(', ');
-
             TELC.callAI({
               taskId: 'vgm-ai', expectJson: true, maxTokens: 1600,
               system: 'Create 6 targeted German grammar practice drills reinforcing these Visual Grammar Maps: ' + targetDesc + '. Return ONLY JSON array: [{"id":"vg1","cat":"Grammar","meta":"Map xxx","cue":"hint","q":"German prompt with ___ or Fix:","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line rule"}].',
               prompt: 'Focus strictly on: ' + targetDesc + ' | Level: A2-B2 practical everyday/telc exam German.'
-            }, function (arr, err) {
+            }, function (raw, err) {
               if (err === 'NO_KEY') { TELC.openAiModal(); return; }
+              var arr = Array.isArray(raw) ? raw : (raw && (raw.items || raw.drills));
               if (Array.isArray(arr) && arr.length) {
-                arr.forEach(function (x, i) { x.id = 'vai_m_' + i; });
-                TELC.state.vgmAiReDrillItems = arr;
-                delete TELC.aiOutputs.grades.vgm_redrill;
-                delete TELC.aiOutputs.cells.vgm_redrill;
-                TELC.state.vgmMode = 'redrill';
-                TELC.saveState();
-                TELC.renderStudyStage();
-              } else {
-                TELC.showToast('AI Notice', err || 'Could not generate targeted drill.', false);
-              }
+                var ansMap = st.vgmAiReDrillAnswers = st.vgmAiReDrillAnswers || {};
+                var clean = arr.map(function (x, i) {
+                  var id = 'vai_m_' + i; delete ansMap[id];
+                  var acc = Array.isArray(x.accepted) ? x.accepted.map(String) : (x.accepted || x.answer ? [String(x.accepted || x.answer)] : ['']);
+                  return { id:id, cat:x.cat||'Grammar', meta:x.meta||('Map ' + targets[0]), cue:String(x.cue||''), q:String(x.q||''), accepted:acc, tagged:String(x.tagged||acc[0]||''), why:String(x.why||'') };
+                }).filter(function (x) { return x.q; });
+                if (!clean.length) { TELC.showToast('AI Notice', 'Empty map drill — please retry.', false); return; }
+                st.vgmAiReDrillItems = clean; st.vgmMode = 'redrill';
+                if (SS) SS.assign('vgm', '📘 Visual Maps AI (Map ' + targets.join(', ') + ')', targets.length + ' maps', false);
+                delete TELC.aiOutputs.grades.vgm_redrill; delete TELC.aiOutputs.cells.vgm_redrill;
+                TELC.saveState(true); TELC.renderStudyStage();
+              } else TELC.showToast('AI Notice', err || 'Could not generate targeted drill.', false);
             });
           }
         });
@@ -319,7 +1235,9 @@
                 '<div class="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-100">' +
                   '<div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-600 text-white">MAP ' + active.code + '</span><span class="tg bg-slate-100 text-slate-800">Module ' + active.mod + '</span><span class="tg bg-amber-100 text-amber-950">' + active.cefr + '</span></div>' +
                   '<h4 class="text-base sm:text-lg font-extrabold mt-1 text-slate-900">' + esc(active.title) + '</h4></div>' +
+                  /* __V231_MP3_ROADMAP_GALLERY_VGM__ */
                   '<div class="flex flex-wrap gap-1.5">' +
+                    '<button type="button" data-act="gd-open-map" data-code="' + active.code + '" data-title="' + esc('Map ' + active.code + ': ' + active.title) + '" class="ba">🖼️ Original PDF (' + (Number(active.code) <= 60 ? 'Part 1' : 'Part 2') + ')</button>' +
                     '<button type="button" data-act="vgm-mast" data-code="' + active.code + '" class="' + (mast[active.code] ? 'bp !bg-emerald-600' : 'bg') + '">' + (mast[active.code] ? '✓ Mastered' : 'Mark Mastered') + '</button>' +
                     '<button type="button" data-act="vgm-rev" data-code="' + active.code + '" class="' + (rev[active.code] ? 'br' : 'bg') + '">' + (rev[active.code] ? '⚑ Revisit' : 'Flag Revisit') + '</button>' +
                     '<button type="button" data-act="jump-study" data-sub="' + rel[0] + '" class="bd">' + rel[1] + ' →</button>' +
@@ -330,8 +1248,8 @@
                   '<div class="sc md:col-span-2 !bg-slate-900 text-white"><div class="text-[10px] font-extrabold uppercase text-emerald-300">03 How it works (Visual Structure)</div><div class="mt-1 font-extrabold text-sm">' + esc(active.how) + '</div></div>' +
                   '<div class="sc"><div class="text-[10px] font-extrabold uppercase text-slate-500">04 Key patterns</div><p class="mt-0.5">' + esc(active.patterns) + '</p></div>' +
                   '<div class="sc !bg-amber-50/70 !border-amber-200"><div class="text-[10px] font-extrabold uppercase text-amber-900">05 Watch out</div><p class="mt-0.5">' + esc(active.watch) + '</p></div>' +
-                  '<div class="sc !bg-rose-50/70 !border-rose-200"><div class="text-[10px] font-extrabold uppercase text-rose-800">06 Common mistake (❌ → ✅)</div><p class="mt-0.5 font-bold text-rose-950">' + esc(active.mistake) + '</p></div>' +
-                  '<div class="sc !bg-emerald-50/70 !border-emerald-200"><div class="flex justify-between items-center"><span class="text-[10px] font-extrabold uppercase text-emerald-800">07 Real-life example</span><button type="button" data-act="vgm-speak" data-txt="' + esc(active.example.split(' (')[0]) + '" class="bg !py-0.5 !px-2 !text-[10px]">🔊 Read DE</button></div><p class="mt-0.5 font-semibold text-emerald-950">' + TELC.highlightDE(active.example) + '</p></div>' +
+                  '<div class="sc !bg-rose-50/70 !border-rose-200"><div class="flex justify-between items-center"><span class="text-[10px] font-extrabold uppercase text-rose-800">06 Common mistake (❌ → ✅)</span>' + (TELC.ttsBtn && active.mistake.indexOf('→') !== -1 ? TELC.ttsBtn(active.mistake.split('→')[1].split('(')[0], '✅ Fix', '!py-0 !px-1.5 !text-[10px]') : '') + '</div><p class="mt-0.5 font-bold text-rose-950">' + esc(active.mistake) + '</p></div>' +
+                  '<div class="sc !bg-emerald-50/70 !border-emerald-200"><div class="flex justify-between items-center"><span class="text-[10px] font-extrabold uppercase text-emerald-800">07 Real-life example</span>' + (TELC.ttsBtn ? TELC.ttsBtn(active.example.split(' (')[0], 'Studio DE', '!py-0.5 !px-2 !text-[10px]') : '') + '</div><p class="mt-0.5 font-semibold text-emerald-950">' + TELC.highlightDE(active.example) + '</p></div>' +
                 '</div>' +
                 '<div class="sc !bg-violet-50/60 !border-violet-200 space-y-2"><div class="flex flex-wrap justify-between items-center gap-1"><span class="text-[10px] font-extrabold uppercase text-violet-900">08 Quick visual recap &amp; Mini Quiz</span><span class="tg bg-violet-200 text-violet-950">' + esc(active.recap) + '</span></div>' +
                   '<div class="text-xs font-bold text-slate-900">' + esc(active.quizQ) + '</div>' +
@@ -379,20 +1297,28 @@
               DE.activeConfigs.vgm_wb = wbCfg;
               body = '<div class="space-y-3"><div class="flex justify-between items-center"><span class="tg bg-emerald-100 text-emerald-900">Best Score: ' + (TELC.state.vgmWorkbookScores.bonus01 || 0) + '%</span>' + TELC.umlautBar() + '</div>' + DE.renderFillList(wbCfg) + '</div>';
             } else {
-              var revMaps = MAPS.filter(function (m) { return rev[m.code]; });
+              var revMaps = MAPS.filter(function (m) { return rev[m.code]; }), SS = TELC.StudySource;
               var aiItems = Array.isArray(st.vgmAiReDrillItems) && st.vgmAiReDrillItems.length ? st.vgmAiReDrillItems : null;
+              var hasAi = Boolean(aiItems), isLocked = SS ? SS.isLocked('vgm', hasAi) : false;
+              var mObj = SS ? SS.get('vgm') : { override:false, preview:false };
+              var banner = SS ? SS.renderBanner({
+                mod:'vgm', hasCustom:hasAi, allowPreview:false, count:hasAi ? (aiItems.length + ' items') : '',
+                fallbackCustomSrc:'📘 Visual Maps AI Re-Drill',
+                builtInLabel:'Flagged Visual Maps Queue (' + revMaps.length + ' flagged)',
+                hint:'Generate a 6-item AI reinforcement drill directly from your flagged Visual Maps.',
+                clearAct:'vgm-rst-ai'
+              }) : '';
               var aiHtml = '';
-              if (aiItems) {
-                var rCfg = { unitKey: 'vgm_redrill', stateKey: 'vgmAiReDrillAnswers', source: 'Visual Maps AI Re-Drill', title: '✨ Targeted AI Reinforcement Drill (' + aiItems.length + ' Items)', desc: 'Generated from your flagged Visual Grammar Maps.', items: aiItems };
-                DE.activeConfigs.vgm_redrill = rCfg;
-                aiHtml = DE.renderFillList(rCfg);
+              if (aiItems && !(mObj.override && mObj.preview)) {
+                var rCfg = { unitKey:'vgm_redrill', stateKey:'vgmAiReDrillAnswers', source:'Visual Maps AI Re-Drill', title:'✨ Active AI Visual Map Reinforcement Drill (' + aiItems.length + ' Items)', desc:'Generated from your flagged Visual Grammar Maps.', items:aiItems };
+                DE.activeConfigs.vgm_redrill = rCfg; aiHtml = DE.renderFillList(rCfg);
               }
               body = '<div class="space-y-3">' +
-                '<div class="cd flex flex-wrap items-center justify-between gap-2">' +
-                  '<div class="text-xs"><strong class="text-sm text-slate-900">🔁 AI-Linked Revisit Queue (' + revMaps.length + ' Maps Flagged)</strong><p class="text-slate-500 mt-0.5">Every missed item from Grammar, Verbs, Sentence Builder, Cloze, Briefe, or Oral auto-flags its Visual Map here.</p></div>' +
-                  '<button type="button" data-act="vgm-gen-ai" class="ba">' + (TELC.isBusy('vgm-ai') ? '⏳ Generating...' : '✨ Generate Targeted AI Drill') + '</button>' +
-                '</div>' +
-                aiHtml +
+                '<div class="cd space-y-2.5">' + banner + '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<div class="text-xs"><strong class="text-sm text-slate-900">🔁 AI-Linked Revisit Queue (' + revMaps.length + ' Maps Flagged)</strong><p class="text-slate-500 mt-0.5">Every missed item across your Study Hub auto-flags its exact Visual Map here.</p></div>' +
+                  (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="vgm" class="ba">🔓 Unlock to Re-Generate</button>'
+                            : '<button type="button" data-act="vgm-gen-ai" class="ba">' + (TELC.isBusy('vgm-ai') ? '⏳ Generating...' : '✨ Generate Targeted AI Drill') + '</button>') +
+                '</div></div>' + aiHtml +
                 '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">' +
                   (revMaps.length ? revMaps.map(function (m) {
                     return '<div class="sc flex items-center justify-between gap-2 text-xs"><div><button type="button" data-act="vgm-pick" data-code="' + m.code + '" class="font-extrabold text-indigo-800 hover:underline text-left">📘 Map ' + m.code + ': ' + esc(m.title) + '</button><div class="text-[11px] text-slate-500">' + esc(m.recap) + '</div></div><button type="button" data-act="vgm-mast" data-code="' + m.code + '" class="bg !py-1 !px-2 !text-[11px] shrink-0">✓ Clear</button></div>';
@@ -400,7 +1326,8 @@
                 '</div></div>';
             }
 
-            return '<div class="space-y-3">' + TELC.renderLegend() + topBar + body + '</div>';
+            return '<div class="space-y-3">' + TELC.renderLegend() + topBar + body +
+              (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('vgm', '📘 Visual Maps (120)') : '') + '</div>';
           }
         };
       }

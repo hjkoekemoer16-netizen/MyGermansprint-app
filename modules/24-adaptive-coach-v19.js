@@ -593,6 +593,7 @@
   function renderV22BannerOverlay() {
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
     var prof = TELC.v22GetPacingProfile(), ad = TELC.state.v22AiAdaptation, busy = TELC.isBusy && TELC.isBusy('v22-adapt');
+    /* __V228_MP6_HOLISTIC_TEACHER__ */
     var existing = document.getElementById('v19-coach-banner');
     if (prof.isLifeOnly) {
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
@@ -609,12 +610,13 @@
     if (existing) {
       var oldStrip = existing.querySelector('.v22-ai-strip');
       if (oldStrip && oldStrip.parentNode) oldStrip.parentNode.removeChild(oldStrip);
-      existing.insertAdjacentHTML('beforeend', stripHtml);
+      var oldPace = existing.querySelector('.v228-pace-strip'); if (oldPace && oldPace.parentNode) oldPace.parentNode.removeChild(oldPace);
+      existing.insertAdjacentHTML('beforeend', stripHtml + (TELC.renderCommandPaceStrip ? TELC.renderCommandPaceStrip() : ''));
     } else {
       var pCard = document.createElement('section');
       pCard.id = 'v19-coach-banner';
       pCard.className = 'cd !border-indigo-300 bg-indigo-50/35 my-2.5';
-      pCard.innerHTML = stripHtml.replace('pt-2 mt-2 border-t border-amber-300/60 ', '');
+      pCard.innerHTML = stripHtml.replace('pt-2 mt-2 border-t border-amber-300/60 ', '') + (TELC.renderCommandPaceStrip ? TELC.renderCommandPaceStrip() : '');
       var anc = document.getElementById('v21-completed-bar') || document.querySelector('.sched-card');
       if (anc && anc.parentNode) anc.parentNode.insertBefore(pCard, anc);
     }

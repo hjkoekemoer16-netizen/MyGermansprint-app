@@ -114,6 +114,16 @@
       'die Kinder':    { label:'die Kinder (3rd pl)', pIdx:5, pTag:'3p' }
     };
 
+    /* __V228_MP5_SB_VGM__ */
+    if (TELC.StudySource) {
+      TELC.StudySource.restoreHandlers.sentbuilder = function (slot) {
+        if (slot && Array.isArray(slot.payload)) {
+          TELC.state.sbAiChallenges = JSON.parse(JSON.stringify(slot.payload));
+          TELC.state.sbTrainerSubTab = 'arch';
+          delete TELC.aiOutputs.grades.sb_arch; delete TELC.aiOutputs.cells.sb_arch;
+        }
+      };
+    }
     TELC.definePlugin('sentbuilder', {
       label: '🧱 Sentence Builder',
       factory: function () {
@@ -329,7 +339,7 @@
               return { ok:false, category:'Word Order', original:sent, correctedTagged:sent, correctedPlain:sent, quizPrompt:'Fix sentence built on Mat: "' + sent + '"', quizAnswer:sent, explanation:f.txt };
             }) : null;
             TELC.gradeDrill({
-              source:'Sentence Builder: Word-Order Mat',
+              mod:'sentbuilder', source:'Sentence Builder: Word-Order Mat',
               taskContext:'Evaluate both German word-order/case accuracy AND real-world common-sense meaning (flag nonsense like "Ich trinke das Buch"). 5-Second Check diagnostics: ' + checks.map(function(c){return (c.ok?'[OK] ':'[ISSUE] ')+c.txt;}).join(' | '),
               userInput:sent, localItems:loc, hasFreeText:true, taskId:'sb-mat-g'
             }, function (html) { TELC.aiOutputs.grades.sb_mat = html; TELC.renderStudyStage(); });
@@ -367,23 +377,46 @@
               var effKey = normAns(c.baseSubj) === normAns(tKey) ? (tKey === 'du' ? 'meine Freundin' : 'du') : tKey;
               return '#' + c.num + ' [Swap "' + c.baseSubj + '" -> "' + effKey + '" in "' + c.accepted[0] + '"]: ' + (ansMap[c.id + '_' + effKey] || '(blank)');
             }).join('\n');
-            TELC.gradeDrill({ source:'Sentence Builder: Subject-Swap Replay', taskContext:'Verify swapped subject, conjugated verb agreement, and German word order.', userInput:uTxt, localItems:loc, hasFreeText:true, taskId:'sb-rep-g' }, function (html) {
+            TELC.gradeDrill({ mod:'sentbuilder', source:'Sentence Builder: Subject-Swap Replay', taskContext:'Verify swapped subject, conjugated verb agreement, and German word order.', userInput:uTxt, localItems:loc, hasFreeText:true, taskId:'sb-rep-g' }, function (html) {
               TELC.aiOutputs.grades.sb_replay = html; TELC.renderStudyStage();
             });
           },
-          'sb-arch-rst': function () { TELC.state.sbAiChallenges = null; delete TELC.aiOutputs.grades.sb_arch; delete TELC.aiOutputs.cells.sb_arch; TELC.saveState(); TELC.renderStudyStage(); },
+          'sb-arch-rst': function () {
+            var st = TELC.state;
+            if (TELC.StudySource) {
+              TELC.StudySource.stashIfTeacher('sentbuilder', st.sbAiChallenges);
+              var m = TELC.StudySource.get('sentbuilder'); m.override = false; m.preview = false; m.isTeacherActive = false;
+            }
+            st.sbAiChallenges = null; delete TELC.aiOutputs.grades.sb_arch; delete TELC.aiOutputs.cells.sb_arch;
+            TELC.saveState(); TELC.renderStudyStage();
+          },
           'sb-arch-gen': function () {
-            var foc = TELC.state.sbArchFocus || 'All 6 Rules';
+            var st = TELC.state, SS = TELC.StudySource, hasAi = Array.isArray(st.sbAiChallenges) && st.sbAiChallenges.length > 0;
+            if (SS && SS.isLocked('sentbuilder', hasAi)) {
+              TELC.showToast('🔒 Assigned Challenges Protected', 'Tap "🔓 Manual Override" first to unlock rule focus & generate new challenges.', false);
+              return;
+            }
+            if (SS) SS.stashIfTeacher('sentbuilder', st.sbAiChallenges);
+            var foc = st.sbArchFocus || 'All 6 Rules';
             TELC.callAI({
               taskId:'sb-arch-ai', expectJson:true, maxTokens:1700,
               system:'Create 8 telc A2-B2 German sentence-building challenges testing German word order (' + foc + '). Return ONLY JSON array: [{"id":"sa1","cat":"Word Order","cue":"Rule & Map hint","q":"Instruction + clauses/words to combine","tiles":["scrambled","word","cards","."],"accepted":["Primary correct sentence.","Optional valid word-order variant."],"tagged":"5-color tagged correct sentence using {m:...} {f:...} {n:...} {p:...} {y:...} {ym:...} {yf:...} {yn:...} {yp:...}","why":"1-line word-order rule explanation"}].',
               prompt:'Focus: ' + foc + ' | Context: 42yo dad in Germany (3 boys, telc B1/B2 sabbatical, appointments, emails, everyday family life).'
-            }, function (arr, err) {
+            }, function (raw, err) {
               if (err === 'NO_KEY') { TELC.openAiModal(); return; }
+              var arr = Array.isArray(raw) ? raw : (raw && (raw.items || raw.challenges || raw.drills));
               if (Array.isArray(arr) && arr.length) {
-                arr.forEach(function (x, i) { x.id = 'sai_' + i; x.meta = 'AI #' + (i + 1); });
-                TELC.state.sbAiChallenges = arr; delete TELC.aiOutputs.grades.sb_arch; delete TELC.aiOutputs.cells.sb_arch;
-                TELC.saveState(); TELC.renderStudyStage();
+                var ansMap = st.sbArchAnswers = st.sbArchAnswers || {};
+                var clean = arr.map(function (x, i) {
+                  var id = 'sai_' + i; delete ansMap[id];
+                  var acc = Array.isArray(x.accepted) ? x.accepted.map(String) : (x.accepted || x.answer ? [String(x.accepted || x.answer)] : ['']);
+                  return { id:id, cat:x.cat||'Word Order', meta:'AI #' + (i + 1), cue:String(x.cue||''), q:String(x.q||''), tiles:Array.isArray(x.tiles)?x.tiles.map(String):[], accepted:acc, tagged:String(x.tagged||acc[0]||''), why:String(x.why||'') };
+                }).filter(function (x) { return x.q; });
+                if (!clean.length) { TELC.showToast('AI Notice', 'Empty challenge set — please retry.', false); return; }
+                st.sbAiChallenges = clean;
+                if (SS) SS.assign('sentbuilder', '🧱 AI Sentence Architect (' + foc + ')', foc, false);
+                delete TELC.aiOutputs.grades.sb_arch; delete TELC.aiOutputs.cells.sb_arch;
+                TELC.saveState(true); TELC.renderStudyStage();
               } else TELC.showToast('AI Notice', err || 'Could not parse AI challenges.', false);
             });
           }
@@ -392,7 +425,7 @@
         document.addEventListener('change', function (ev) {
           var t = ev.target; if (!t) return;
           if (t.id === 'sb-replay-subj') { TELC.state.sbReplaySubj = t.value; delete TELC.aiOutputs.grades.sb_replay; TELC.saveState(); TELC.renderStudyStage(); }
-          else if (t.id === 'sb-arch-foc') { TELC.state.sbArchFocus = t.value; TELC.saveState(); }
+          else if (t.id === 'sb-arch-foc') { if (TELC.StudySource && TELC.StudySource.isLocked('sentbuilder', Array.isArray(TELC.state.sbAiChallenges) && TELC.state.sbAiChallenges.length > 0)) return; TELC.state.sbArchFocus = t.value; TELC.saveState(); TELC.renderStudyStage(); }
         });
 
         document.addEventListener('input', function (ev) {
@@ -408,7 +441,7 @@
           var st = TELC.state, m = st.sbMatMode || 'main', sent = buildMatSentence(), checks = evaluateMat();
           var rulesHtml = !st.sbRulesOpen ? '' : '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-slate-100">' +
             SB.rules.map(function (r) {
-              return '<div class="sc space-y-1"><div class="flex justify-between items-center gap-1"><span class="text-xs font-extrabold text-indigo-950">' + esc(r.title) + '</span><span class="tg bg-indigo-100 text-indigo-800">' + esc(r.maps) + '</span></div><p class="text-[11px] text-slate-600 leading-snug">' + esc(r.desc) + '</p><div class="text-[11px] font-semibold">' + TELC.highlightDE(r.ex) + '</div></div>';
+              return '<div class="sc space-y-1"><div class="flex justify-between items-center gap-1"><span class="text-xs font-extrabold text-indigo-950">' + esc(r.title) + '</span><span class="tg bg-indigo-100 text-indigo-800">' + esc(r.maps) + '</span></div><p class="text-[11px] text-slate-600 leading-snug">' + esc(r.desc) + '</p><div class="flex items-center justify-between gap-1.5 text-[11px] font-semibold"><span>' + TELC.highlightDE(r.ex) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(r.ex, '', '!py-0 !px-1.5 !text-[10px] shrink-0') : '') + '</div></div>';
             }).join('') + '</div>';
 
           var matGrid = m === 'main'
@@ -446,7 +479,7 @@
                 '<div class="flex flex-wrap gap-1.5 shrink-0">' +
                   (st.sbActiveSlot !== 'auto' ? '<button type="button" data-act="sb-auto-slot" class="bg !text-xs">Auto-Slot</button>' : '') +
                   (m === 'main' ? '<button type="button" data-act="sb-invert-pos1" class="ba !py-1.5 !px-2.5" title="Move Time/Object to Pos 1 & jump Subject behind Verb">⇄ Time/Obj → Pos 1</button>' : '') +
-                  '<button type="button" data-act="sb-clr-mat" class="bg !bg-slate-800 !text-slate-200 !border-slate-700">Clear Mat</button>' +
+                  (sent && TELC.ttsBtn ? TELC.ttsBtn(sent, 'Speak Mat', '!bg-slate-800 !text-amber-300 !border-slate-700 !py-1.5 !px-2.5') : '') + '<button type="button" data-act="sb-clr-mat" class="bg !bg-slate-800 !text-slate-200 !border-slate-700">Clear Mat</button>' +
                   '<button type="button" data-act="sb-grade-mat" class="bp">' + (TELC.isBusy('sb-mat-g') ? '⏳ Grading...' : '✨ Grade Mat with AI') + '</button></div></div>' +
               '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-1.5">' + checks.map(function (ck) {
                 return '<div class="p-2 rounded-xl border text-[11px] font-semibold ' + (ck.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-950') + '">' + (ck.ok ? '✓ ' : '⚠️ ') + esc(ck.txt) + '</div>';
@@ -547,17 +580,30 @@
             } else if (sub === 'chal') body = renderChallengesTab();
             else {
               var foci = ['All 6 Rules','Rule 1: Time/Object First Inversion','Rule 2: Yes/No & W-Questions','Rule 3: Modal & Separable Brackets','Rule 4: TeKaMoLo Middle Field','Rule 5: Position-0 vs. weil/dass/obwohl','Rule 6: deshalb/trotzdem & Clause-First "Verb, Verb"','Negation: nicht vs. kein'];
-              var archItems = Array.isArray(st.sbAiChallenges) && st.sbAiChallenges.length ? st.sbAiChallenges : SB.arch6;
-              var arCfg = { unitKey:'sb_arch', stateKey:'sbArchAnswers', source:'Sentence Builder: AI Architect', title: st.sbAiChallenges ? '✨ Custom Gemini AI Sentence Architect Challenges (' + archItems.length + ' Items)' : '🏛️ telc Sabbatical Starter Sentence Pack (6 High-ROI Exam Structures)', desc:'Tap the scrambled card tiles or type directly. Every mistake logs straight into your Corrections Vault.', items:archItems };
+              var SS = TELC.StudySource, hasAi = Array.isArray(st.sbAiChallenges) && st.sbAiChallenges.length > 0;
+              var mObj = SS ? SS.get('sentbuilder') : { override:false, preview:false }, isLocked = SS ? SS.isLocked('sentbuilder', hasAi) : false;
+              var showBuiltIn = !hasAi || (mObj.override && mObj.preview);
+              var archItems = showBuiltIn ? SB.arch6 : st.sbAiChallenges;
+              var banner = SS ? SS.renderBanner({
+                mod:'sentbuilder', hasCustom:hasAi, count:hasAi ? (st.sbAiChallenges.length + ' items') : '',
+                fallbackCustomSrc:'🧱 AI Sentence Architect (' + (st.sbArchFocus || 'All 6 Rules') + ')',
+                builtInLabel:'Starter 6 Sabbatical Exam Structures',
+                hint:'Select any of the 6 word-order rules to generate 8 fresh scrambled-tile challenges.',
+                clearAct:'sb-arch-rst'
+              }) : '';
+              var arCfg = { unitKey:'sb_arch', stateKey:'sbArchAnswers', source:'Sentence Builder: AI Architect', title:showBuiltIn ? '🏛️ telc Sabbatical Starter Sentence Pack (6 High-ROI Exam Structures)' : ('✨ Active AI Sentence Architect Challenges (' + archItems.length + ' Items)'), desc:'Tap the scrambled card tiles or type directly. Every mistake logs straight into your Corrections Vault.', items:archItems };
               DE.activeConfigs.sb_arch = arCfg;
-              body = '<div class="space-y-3"><div class="cd flex flex-wrap items-center justify-between gap-2">' +
-                '<div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">Target Rule Focus:</span><select id="sb-arch-foc" class="sl">' + foci.map(function (f) { return '<option value="' + esc(f) + '" ' + (st.sbArchFocus === f ? 'selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></div>' +
-                '<div class="flex flex-wrap gap-1.5">' + (st.sbAiChallenges ? '<button type="button" data-act="sb-arch-rst" class="bg">Starter 6</button>' : '') +
-                  '<button type="button" data-act="sb-arch-gen" class="ba">' + (TELC.isBusy('sb-arch-ai') ? '⏳ Generating...' : '✨ Generate 8 Fresh AI Challenges') + '</button></div></div>' +
+              body = '<div class="space-y-3"><div class="cd space-y-2.5">' + banner + '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">Target Rule Focus:</span><select id="sb-arch-foc" class="sl"' + (isLocked ? ' disabled style="opacity:.5;cursor:not-allowed"' : '') + '>' + foci.map(function (f) { return '<option value="' + esc(f) + '" ' + (st.sbArchFocus === f ? 'selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></div>' +
+                '<div class="flex flex-wrap gap-1.5">' +
+                  (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="sentbuilder" class="ba">🔓 Unlock Override to Customize</button>'
+                            : '<button type="button" data-act="sb-arch-gen" class="ba">' + (TELC.isBusy('sb-arch-ai') ? '⏳ Generating...' : '✨ Generate 8 Fresh AI Challenges') + '</button>') +
+                '</div></div></div>' +
                 '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' + DE.renderFillList(arCfg) + '</div>';
             }
 
-            return '<div class="space-y-3">' + TELC.renderLegend() + '<div class="cd !p-2.5 flex flex-wrap gap-1.5">' + nav + '</div>' + body + '</div>';
+            return '<div class="space-y-3">' + TELC.renderLegend() + '<div class="cd !p-2.5 flex flex-wrap gap-1.5">' + nav + '</div>' + body +
+              (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('sentbuilder', '🧱 Sentence Builder') : '') + '</div>';
           }
         };
       }

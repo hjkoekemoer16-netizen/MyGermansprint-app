@@ -174,16 +174,10 @@
           openVideoMap[uid] = !openVideoMap[uid];
           TELC.renderStudyStage();
         },
+        /* __V228_MP6_HOLISTIC_TEACHER__ */
         'tm-speak': function (el) {
           var txt = el.getAttribute('data-txt') || '';
-          try {
-            if ('speechSynthesis' in window && txt) {
-              window.speechSynthesis.cancel();
-              var u = new SpeechSynthesisUtterance(txt);
-              u.lang = 'de-DE'; u.rate = 0.94;
-              window.speechSynthesis.speak(u);
-            }
-          } catch (e) {}
+          if (TELC.StudioTTS) { TELC.StudioTTS.speak(txt, 'Kore'); return; }
         },
         'tm-open-hub': function (el) {
           TELC.state.studySubTab = el.getAttribute('data-sub') || 'grammar';
@@ -231,6 +225,8 @@
         });
 
         return '<div class="space-y-3.5">' +
+          /* __V231_MP4_MULTIMODAL_TEACHER__ */ (typeof TELC.teacherHooks.renderHolisticBar === 'function' ? TELC.teacherHooks.renderHolisticBar() : '') +
+          (TELC.DriveSync && TELC.DriveSync.renderTeacherDriveBar ? TELC.DriveSync.renderTeacherDriveBar() : '') +
           '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">' +
             '<div class="sc"><div class="text-[10px] font-extrabold uppercase text-indigo-700">Active Track Left</div><div class="font-extrabold mt-0.5">' + pendingActive.length + ' Units (' + remMin + 'm total)</div></div>' +
             '<div class="sc"><div class="text-[10px] font-extrabold uppercase text-emerald-700">Pace to ' + esc(horizonDate) + '</div><div class="font-extrabold mt-0.5">~' + minPerDayNeeded + 'm/day (' + daysLeft + 'd window)</div></div>' +
@@ -326,14 +322,15 @@
             '</div></div>' +
 
           '<div class="cd space-y-3">' +
-            '<h3 class="text-base sm:text-lg font-extrabold text-slate-900">👩‍🏫 ' + esc(u.title) + '</h3>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base sm:text-lg font-extrabold text-slate-900">👩‍🏫 ' + esc(u.title) + '</h3>' +
+              ((u.examples && u.examples.length) ? '<button type="button" data-act="studio-tts-seq" data-txts="' + esc((u.examples || []).map(function (e) { return TELC.stripColorTags(e.de); }).join('||')) + '" data-v="Kore" class="bd !py-1 !px-2.5 !text-[11px]">🎧 Play All ' + u.examples.length + ' Examples (Studio AI)</button>' : '') + '</div>' +
             '<p class="text-xs sm:text-sm leading-relaxed text-slate-700 font-medium">' + esc(u.summary) + '</p>' +
             renderUnitSvg(u) +
-            '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' + (u.examples || []).map(function (ex) {
+            '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' + (u.examples || []).map(function (ex, ei) {
               var plain = TELC.stripColorTags(ex.de);
               return '<div class="sc space-y-1 flex flex-col justify-between"><div><div class="text-xs font-bold leading-relaxed">' + TELC.highlightDE(ex.de) + '</div>' +
                 '<div class="text-[11px] text-slate-500 mt-0.5">' + esc(ex.en) + '</div></div>' +
-                '<div class="pt-1 flex justify-end"><button type="button" data-act="tm-speak" data-txt="' + esc(plain) + '" class="bg !py-0.5 !px-2 !text-[10px]">🔊 Listen</button></div></div>';
+                '<div class="pt-1 flex justify-end">' + (TELC.ttsBtn ? TELC.ttsBtn(plain, 'Listen', '!py-0.5 !px-2 !text-[10px]', ei % 2 === 0 ? 'Kore' : 'Charon') : '<button type="button" data-act="tm-speak" data-txt="' + esc(plain) + '" class="bg !py-0.5 !px-2 !text-[10px]">🔊 Listen</button>') + '</div></div>';
             }).join('') + '</div></div>' +
 
           '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">' +
@@ -341,7 +338,8 @@
               '<div class="space-y-1.5"><span class="tg bg-amber-200 text-amber-950">🎯 TELC EXAMINER INSIDER TIP</span>' +
               '<p class="text-xs leading-relaxed font-semibold text-slate-800">' + esc(u.examTip) + '</p></div>' +
               '<div class="flex flex-wrap gap-1.5 pt-2 border-t border-amber-200/70">' +
-                '<button type="button" data-act="vgm-open-map" data-code="' + esc(u.vgm) + '" class="bg !text-xs">📘 Open Visual Map ' + esc(u.vgm) + '</button>' +
+                '<button type="button" data-act="gd-open-map" data-code="' + esc(u.vgm) + '" data-title="' + esc('Map ' + u.vgm + ' — ' + u.title) + '" class="ba !text-xs">🖼️ Drive Visual PDF (Map ' + esc(u.vgm) + ')</button>' +
+                <button type="button" data-act="vgm-open-map" data-code="' + esc(u.vgm) + '" class="bg !text-xs">📘 Open Visual Map ' + esc(u.vgm) + '</button>' +
                 '<button type="button" data-act="tm-open-hub" data-sub="' + esc(u.hubSub) + '" class="bd !text-xs">' + esc(u.hubLabel) + ' →</button>' +
               '</div></div>' +
 
@@ -391,7 +389,7 @@
             '<div class="cd !p-2.5 flex flex-wrap items-center justify-between gap-2">' +
               '<div class="flex flex-wrap gap-1.5 m-rail">' + nav + '</div>' +
               '<span class="tg bg-emerald-100 text-emerald-900">👩‍🏫 DaF &amp; telc Examiner Coach</span></div>' +
-            stage + '</div>';
+            stage + (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('teachermode', '👩‍🏫 Teacher Mode') : '') + '</div>';
         }
       };
     }
