@@ -1148,6 +1148,200 @@
       color: var(--sf-pri, #4f46e5);
     }
   </style>
+  <style id="v2353-flow-slim-css">
+    /* __V2353_FLOW_SLIM_CSS__ */
+    #v2353-flow-card {
+      position: sticky !important;
+      top: var(--sf-sticky-top, 6.35rem) !important;
+      z-index: 26 !important;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      background: rgba(255, 255, 255, 0.96) !important;
+      transition: padding 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    html[data-theme="dark"] #v2353-flow-card {
+      background: rgba(17, 24, 39, 0.96) !important;
+      border-color: #31415f !important;
+    }
+    #v2353-flow-card.is-scrolled-stuck {
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.18) !important;
+    }
+    html[data-theme="dark"] #v2353-flow-card.is-scrolled-stuck {
+      box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.65) !important;
+    }
+    /* Desktop Auto-Compact when scrolled */
+    html[data-device="desktop"] #v2353-flow-card.is-scrolled-stuck .v2353-flow-sub {
+      display: none !important;
+    }
+    /* Deterministic Collapse / Mini-Pill Mode (works at scrollY=0 AND while scrolling!) */
+    #v2353-flow-card .v2353-flow-mini-row {
+      display: none;
+    }
+    #v2353-flow-card.is-flow-mini {
+      padding: 0.42rem 0.65rem !important;
+      border-radius: 0.95rem !important;
+    }
+    #v2353-flow-card.is-flow-mini > .v2353-flow-mini-row {
+      display: flex !important;
+    }
+    #v2353-flow-card.is-flow-mini > .v2353-flow-full-body {
+      display: none !important;
+    }
+
+    /* Uniform Slim Action Buttons (Matches '+ Add Break' height across .bg, .br, .bp, .ba) */
+    .sf-slim-act {
+      min-height: 28px !important;
+      height: 28px !important;
+      padding: 0.2rem 0.55rem !important;
+      font-size: 11px !important;
+      line-height: 1.15 !important;
+      border-radius: 0.65rem !important;
+      font-weight: 800 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 0.26rem !important;
+      white-space: nowrap !important;
+    }
+    .sf-slim-icon {
+      min-height: 28px !important;
+      height: 28px !important;
+      min-width: 36px !important;
+      padding: 0 0.5rem !important;
+      font-size: 12px !important;
+      line-height: 1 !important;
+      border-radius: 0.65rem !important;
+      font-weight: 800 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
+    }
+    .sf-slim-toggle {
+      min-height: 24px !important;
+      height: 24px !important;
+      padding: 0 0.48rem !important;
+      font-size: 10px !important;
+      line-height: 1 !important;
+      border-radius: 0.55rem !important;
+      font-weight: 800 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 0.22rem !important;
+      white-space: nowrap !important;
+    }
+
+    /* Phone Flow Controls & Slim 3+1 Schedule Actions Layout */
+    html[data-device="phone"] #v2353-flow-card .sf-flow-ctrl {
+      min-height: 29px !important;
+      height: 29px !important;
+      padding: 0.2rem 0.52rem !important;
+      font-size: 11px !important;
+      border-radius: 0.65rem !important;
+    }
+    html[data-device="phone"] #v2353-flow-card .v2353-flow-sub {
+      display: none !important;
+    }
+    html[data-device="phone"] .sf-slim-act {
+      min-height: 28px !important;
+      height: 28px !important;
+      padding: 0.18rem 0.38rem !important;
+      font-size: 10.75px !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0.38rem !important;
+      width: 100% !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-hdr {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      width: 100% !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-line1 {
+      display: flex !important;
+      align-items: center !important;
+      gap: 0.32rem !important;
+      width: 100% !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-line1 > [data-slot="break"] {
+      flex: 1 1 0% !important;
+      min-width: 0 !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-line1 > [data-slot="appt"] {
+      flex: 1.34 1 0% !important;
+      min-width: 0 !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-line1 > [data-slot="task"] {
+      flex: 0.96 1 0% !important;
+      min-width: 0 !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-sep {
+      display: none !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-line2 {
+      display: flex !important;
+      width: 100% !important;
+    }
+    html[data-device="phone"] .v2353-act-wrap[data-icons="0"] .v2353-act-line2 > [data-slot="teacher"] {
+      width: 100% !important;
+      flex: 1 1 100% !important;
+    }
+
+    /* Desktop Text Mode keeps single horizontal row */
+    html[data-device="desktop"] .v2353-act-wrap[data-icons="0"] {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      gap: 0.4rem !important;
+      width: 100% !important;
+    }
+    html[data-device="desktop"] .v2353-act-wrap[data-icons="0"] .v2353-act-hdr {
+      display: contents !important;
+    }
+    html[data-device="desktop"] .v2353-act-wrap[data-icons="0"] .v2353-act-hdr > [data-act="v2353-tog-act-icons"] {
+      order: 99 !important;
+      margin-left: auto !important;
+    }
+    html[data-device="desktop"] .v2353-act-wrap[data-icons="0"] .v2353-act-line1,
+    html[data-device="desktop"] .v2353-act-wrap[data-icons="0"] .v2353-act-line2 {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 0.4rem !important;
+    }
+
+    /* Icon-Only Mode (1 single compact line on Phone & Desktop!) */
+    .v2353-act-wrap[data-icons="1"] {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 0.35rem !important;
+      width: 100% !important;
+    }
+    /* __V2353_GB_DRAG_CSS__ */
+    .v234-gb-tab {
+      touch-action: none !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    .v234-gb-tab.is-gb-dragging {
+      transition: none !important;
+      transform: translateY(-50%) scale(1.05) !important;
+      box-shadow: 0 12px 28px rgba(79, 70, 229, 0.55) !important;
+      cursor: grabbing !important;
+    }
+    .v2353-gb-grip {
+      font-size: 9.5px;
+      line-height: 0.75;
+      opacity: 0.68;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="err-banner" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 16px;font-size:12px;border-bottom:2px solid #ef4444;"></div>
@@ -1386,38 +1580,38 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="111.1" src="./modules/01-kernel.js?v=v23.5.1-23501"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.5.1-23501"></script>
-  <script data-module="app-views" data-kb="476.8" src="./modules/03-app-views.js?v=v23.5.1-23501"></script>
-  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.5.1-23501"></script>
-  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.5.1-23501"></script>
-  <script data-module="personal-gemini-api" data-kb="53.9" src="./modules/06-personal-gemini-api.js?v=v23.5.1-23501"></script>
-  <script data-module="adaptive-device-ui" data-kb="24.0" src="./modules/07-adaptive-device-ui.js?v=v23.5.1-23501"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.5.1-23501"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.5.1-23501"></script>
-  <script data-module="notifications-and-breaks" data-kb="24.8" src="./modules/10-notifications-and-breaks.js?v=v23.5.1-23501"></script>
-  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.5.1-23501"></script>
-  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.5.1-23501"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="39.4" src="./modules/13-completed-top-and-sync-v11.js?v=v23.5.1-23501"></script>
-  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.5.1-23501"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js?v=v23.5.1-23501"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.5.1-23501"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.5.1-23501"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.5.1-23501"></script>
-  <script data-module="modern-nav-v15" data-kb="24.1" src="./modules/19-modern-nav-v15.js?v=v23.5.1-23501"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.5.1-23501"></script>
-  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.5.1-23501"></script>
-  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.5.1-23501"></script>
-  <script data-module="schedule-breaks-v19" data-kb="132.6" src="./modules/23-schedule-breaks-v19.js?v=v23.5.1-23501"></script>
-  <script data-module="adaptive-coach-v19" data-kb="33.6" src="./modules/24-adaptive-coach-v19.js?v=v23.5.1-23501"></script>
-  <script data-module="dynamic-calendar-v22" data-kb="30.3" src="./modules/26-dynamic-calendar-v22.js?v=v23.5.1-23501"></script>
-  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="35.7" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.5.1-23501"></script>
-  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.5.1-23501"></script>
-  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.5.1-23501"></script>
-  <script data-module="geistesblitz-ideas-v23" data-kb="51.2" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.5.1-23501"></script>
-  <script data-module="about-and-updates" data-kb="13.9" src="./modules/25-about-and-updates.js?v=v23.5.1-23501"></script>
-  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.5.1-23501"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.5.1-23501"></script>
+  <script data-module="kernel" data-kb="111.1" src="./modules/01-kernel.js?v=v23.5.3-23503"></script>
+  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.5.3-23503"></script>
+  <script data-module="app-views" data-kb="493.9" src="./modules/03-app-views.js?v=v23.5.3-23503"></script>
+  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.5.3-23503"></script>
+  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.5.3-23503"></script>
+  <script data-module="personal-gemini-api" data-kb="53.9" src="./modules/06-personal-gemini-api.js?v=v23.5.3-23503"></script>
+  <script data-module="adaptive-device-ui" data-kb="24.0" src="./modules/07-adaptive-device-ui.js?v=v23.5.3-23503"></script>
+  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.5.3-23503"></script>
+  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.5.3-23503"></script>
+  <script data-module="notifications-and-breaks" data-kb="24.8" src="./modules/10-notifications-and-breaks.js?v=v23.5.3-23503"></script>
+  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.5.3-23503"></script>
+  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.5.3-23503"></script>
+  <script data-module="completed-top-and-sync-v11" data-kb="39.7" src="./modules/13-completed-top-and-sync-v11.js?v=v23.5.3-23503"></script>
+  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.5.3-23503"></script>
+  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js?v=v23.5.3-23503"></script>
+  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.5.3-23503"></script>
+  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.5.3-23503"></script>
+  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.5.3-23503"></script>
+  <script data-module="modern-nav-v15" data-kb="24.1" src="./modules/19-modern-nav-v15.js?v=v23.5.3-23503"></script>
+  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.5.3-23503"></script>
+  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.5.3-23503"></script>
+  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.5.3-23503"></script>
+  <script data-module="schedule-breaks-v19" data-kb="132.6" src="./modules/23-schedule-breaks-v19.js?v=v23.5.3-23503"></script>
+  <script data-module="adaptive-coach-v19" data-kb="33.6" src="./modules/24-adaptive-coach-v19.js?v=v23.5.3-23503"></script>
+  <script data-module="dynamic-calendar-v22" data-kb="30.3" src="./modules/26-dynamic-calendar-v22.js?v=v23.5.3-23503"></script>
+  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="35.7" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.5.3-23503"></script>
+  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.5.3-23503"></script>
+  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.5.3-23503"></script>
+  <script data-module="geistesblitz-ideas-v23" data-kb="58.2" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.5.3-23503"></script>
+  <script data-module="about-and-updates" data-kb="14.5" src="./modules/25-about-and-updates.js?v=v23.5.3-23503"></script>
+  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.5.3-23503"></script>
+  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.5.3-23503"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>
