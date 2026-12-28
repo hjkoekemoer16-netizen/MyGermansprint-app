@@ -4976,3 +4976,331 @@
     TELC.boot = function () { tickClock(); setInterval(smartTick, 1000); };
     TELC.boot();
   })();
+
+/* __V2353_MP1_FLOW_AND_SLIM_ACTIONS__ */
+(function initV2353FlowAndSlimActions() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || !TELC.views || typeof TELC.views.command !== 'function') return;
+  var esc = TELC.kit.esc;
+
+  TELC.registerDefaults({
+    phoneSchedActionsIcons: false
+  });
+
+  var flowUi = TELC.flowUi = {
+    mini: false,
+    expandedAtY: 0,
+    lastScrollY: 0
+  };
+
+  function nowHm() {
+    var n = new Date();
+    return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+  }
+
+  function syncStickyTopOffset() {
+    var hdr = document.querySelector('header.sticky');
+    var topNav = document.getElementById('top-nav-wrap');
+    var h = hdr ? hdr.offsetHeight : 96;
+    if (topNav && topNav.offsetHeight > 0 && (!hdr || !hdr.contains(topNav))) {
+      var stPos = window.getComputedStyle(topNav).position;
+      if (stPos === 'sticky' || stPos === 'fixed') h += topNav.offsetHeight;
+    }
+    document.documentElement.style.setProperty('--sf-sticky-top', Math.max(48, h + 4) + 'px');
+  }
+
+  function serializeDataAttrs(el, fallbackAttrs) {
+    var pairs = [];
+    if (el && el.attributes) {
+      for (var i = 0; i < el.attributes.length; i++) {
+        var a = el.attributes[i];
+        if (a && a.name.indexOf('data-') === 0 && a.name !== 'data-slot') {
+          pairs.push(a.name + '="' + esc(a.value) + '"');
+        }
+      }
+    }
+    if (!pairs.length && fallbackAttrs) return fallbackAttrs;
+    return pairs.join(' ');
+  }
+
+  function getIco(name, fb) {
+    return (TELC.icon ? TELC.icon(name) : fb);
+  }
+
+  function buildScheduleActionsHtml(spec, iconsOn, isFreeWindow) {
+    var topBorder = isFreeWindow ? 'pt-1.5 mt-1 border-t border-emerald-200/70' : 'pt-2 border-t border-slate-200/70';
+    var lblText = isFreeWindow ? '+ Quick Add:' : '+ Schedule Actions:';
+    var icoCoffee = getIco('coffee', '☕');
+    var icoAppt = getIco('plusCal', '📅');
+    var icoTask = getIco('plusChk', '✅');
+
+    if (iconsOn) {
+      return '<div class="v2353-act-wrap ' + topBorder + '" data-icons="1">' +
+        '<div class="flex items-center gap-1.5 min-w-0">' +
+          '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">' + (isFreeWindow ? '+ Add:' : '+ Actions:') + '</span>' +
+          '<button type="button" ' + spec.breakAttrs + ' class="bg sf-slim-icon" title="+ Add Break (10/15/25m)" aria-label="Add Break">' + icoCoffee + '</button>' +
+          '<button type="button" ' + spec.apptAttrs + ' class="br sf-slim-icon" title="+ Add Appointment" aria-label="Add Appointment">' + icoAppt + '</button>' +
+          '<button type="button" ' + spec.taskAttrs + ' class="bp sf-slim-icon" title="+ Add Task" aria-label="Add Task">' + icoTask + '</button>' +
+          '<span class="text-slate-300 text-xs select-none">|</span>' +
+          '<button type="button" ' + spec.teachAttrs + ' class="ba sf-slim-icon" title="+ Teacher Task (AI-Sized)" aria-label="Add Teacher Task">👩‍🏫</button>' +
+        '</div>' +
+        '<button type="button" data-act="v2353-tog-act-icons" class="bg sf-slim-toggle shrink-0" title="Show full text labels">🔤 Text</button>' +
+      '</div>';
+    }
+
+    return '<div class="v2353-act-wrap ' + topBorder + '" data-icons="0">' +
+      '<div class="v2353-act-hdr">' +
+        '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">' + lblText + '</span>' +
+        '<button type="button" data-act="v2353-tog-act-icons" class="bg sf-slim-toggle" title="Switch to compact 1-line icon-only buttons">🎛️ Icons</button>' +
+      '</div>' +
+      '<div class="v2353-act-line1">' +
+        '<button type="button" data-slot="break" ' + spec.breakAttrs + ' class="bg sf-slim-act">' + icoCoffee + '<span>+ Add Break</span></button>' +
+        '<button type="button" data-slot="appt" ' + spec.apptAttrs + ' class="br sf-slim-act">' + icoAppt + '<span>+ Add Appointment</span></button>' +
+        '<button type="button" data-slot="task" ' + spec.taskAttrs + ' class="bp sf-slim-act">' + icoTask + '<span>+ Add Task</span></button>' +
+      '</div>' +
+      '<span class="v2353-act-sep text-slate-300 mx-0.5 select-none">|</span>' +
+      '<div class="v2353-act-line2">' +
+        '<button type="button" data-slot="teacher" ' + spec.teachAttrs + ' class="ba sf-slim-act"><span>👩‍🏫</span><span>+ Teacher Task</span></button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  var prevCmdView = TELC.views.command;
+  TELC.views.command = function () {
+    var html = prevCmdView.apply(this, arguments);
+    try {
+      var tpl = document.createElement('template');
+      tpl.innerHTML = html;
+
+      var gapSel = tpl.content.querySelector('[data-sched-gap]');
+      var flowSec = gapSel ? gapSel.closest('section, .cd') : null;
+      if (!flowSec) return html;
+
+      /* Remove any empty legacy sentinel div right above flowSec to save vertical space */
+      var prevSib = flowSec.previousElementSibling;
+      if (prevSib && prevSib.tagName === 'DIV' && !(prevSib.textContent || '').trim() && !prevSib.children.length) {
+        prevSib.parentNode.removeChild(prevSib);
+      }
+
+      /* Extract exact action attributes from existing rendered buttons */
+      var brkEl = flowSec.querySelector('button[data-mode="break"], button[data-act*="break"]');
+      var apptEl = flowSec.querySelector('button[data-mode="appt"]');
+      var taskEl = flowSec.querySelector('button[data-mode="task"]');
+      var teachEl = flowSec.querySelector('button[data-act*="teacher"], button[data-act*="teach"]');
+      var shufEl = flowSec.querySelector('button[data-act*="shuffle"]');
+
+      var actionSpec = {
+        breakAttrs: serializeDataAttrs(brkEl, 'data-act="v227-qa-open" data-mode="break"'),
+        apptAttrs: serializeDataAttrs(apptEl, 'data-act="v227-qa-open" data-mode="appt"'),
+        taskAttrs: serializeDataAttrs(taskEl, 'data-act="v227-qa-open" data-mode="task"'),
+        teachAttrs: serializeDataAttrs(teachEl, 'data-act="v234-teacher-task"'),
+        shufAttrs: shufEl ? serializeDataAttrs(shufEl, '') : '',
+        shufActive: Boolean(shufEl && /\bbp\b|\bba\b|\bbd\b|bg-indigo|bg-amber/.test(shufEl.className || ''))
+      };
+
+      var d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      var sch = (TELC.DaySolver && d) ? (TELC.DaySolver.getLastSolved(d.id) || TELC.DaySolver.solve(d)) : null;
+      var meta = (sch && sch.meta) || { isToday: true, gapMin: 10, studyCutoffHm: '18:15', bedHm: '22:15', endOfDayLabel: '22:15', spillMin: 0, driftMin: 0, firstPending: null, hasAnyOverride: false };
+
+      var driftBadge = !meta.firstPending
+        ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ All Complete</span>'
+        : meta.isToday
+          ? (meta.driftMin > 10
+              ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ ' + meta.driftMin + 'm Behind &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>'
+              : meta.driftMin < -15
+                ? '<span class="tg bg-indigo-100 text-indigo-800 border border-indigo-200">⚡ ' + Math.abs(meta.driftMin) + 'm Ahead &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>'
+                : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>')
+          : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Starts ' + esc(meta.firstPending.startHm) + '</span>';
+
+      var miniStatusBadge = !meta.firstPending
+        ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Done</span>'
+        : meta.isToday && meta.driftMin > 10
+          ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ +' + meta.driftMin + 'm</span>'
+          : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ ' + esc(meta.firstPending.startHm) + '</span>';
+
+      var spillBadge = meta.spillMin > 0
+        ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm past ' + esc(meta.bedHm) + '</span>'
+        : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ Cutoff ' + esc(meta.studyCutoffHm) + ' &bull; 🌙 ' + esc(meta.endOfDayLabel) + '</span>';
+
+      var drawerHtml = (TELC.DaySolver && typeof TELC.DaySolver.renderQuickAddDrawer === 'function')
+        ? (TELC.DaySolver.renderQuickAddDrawer() || '')
+        : '';
+      if (drawerHtml) flowUi.mini = false;
+
+      var iconsOn = Boolean(TELC.state && TELC.state.phoneSchedActionsIcons);
+      var clockStr = nowHm();
+      var scrollYNow = window.scrollY || window.pageYOffset || 0;
+
+      var miniRowHtml =
+        '<div class="v2353-flow-mini-row items-center justify-between gap-1.5 w-full">' +
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            '<span class="text-xs font-extrabold text-slate-900 shrink-0">⏱️</span>' +
+            '<span id="sched-live-clock-mini" class="font-mono text-xs font-extrabold text-slate-800 shrink-0">' + esc(clockStr) + '</span>' +
+            miniStatusBadge +
+          '</div>' +
+          '<div class="flex items-center gap-1 shrink-0">' +
+            '<button type="button" data-act="v233-jump-today-now" class="bp sf-slim-icon !min-w-[32px] !px-2" title="Jump to Today &amp; NOW">🎯</button>' +
+            '<button type="button" data-act="sched-catch-back" class="ba sf-slim-icon !min-w-[32px] !px-2" title="Catch Back before ' + esc(meta.studyCutoffHm) + '">⚡</button>' +
+            (actionSpec.shufAttrs ? '<button type="button" ' + actionSpec.shufAttrs + ' class="' + (actionSpec.shufActive ? 'bp' : 'bg') + ' sf-slim-icon !min-w-[32px] !px-2" title="Toggle Touch Shuffle Mode">🔀</button>' : '') +
+            '<button type="button" data-act="v2353-flow-expand" class="bd sf-slim-act !px-2.5" title="Expand Flow &amp; Schedule Actions">▼ +Act</button>' +
+          '</div>' +
+        '</div>';
+
+      var fullBodyHtml =
+        '<div class="v2353-flow-full-body space-y-2">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">' +
+            '<div class="space-y-1">' +
+              '<div class="flex flex-wrap items-center justify-between sm:justify-start gap-1.5">' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span>' +
+                  '<span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + esc(clockStr) + ')</span>' +
+                '</div>' +
+                '<button type="button" data-act="v2353-flow-collapse" class="bg sf-slim-toggle" title="Minimise flow bar into compact pill">▲ Mini</button>' +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' + driftBadge + spillBadge + '</div>' +
+              '<p class="v2353-flow-sub text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+              '<button type="button" data-act="v233-jump-today-now" class="bp sf-flow-ctrl" title="Jump to Today and scroll straight to the current time slot">🎯 ' + (meta.isToday ? 'NOW' : 'Today &amp; NOW') + '</button>' +
+              '<button type="button" data-act="sched-resume-now" class="bg sf-flow-ctrl !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume</button>' +
+              '<button type="button" data-act="sched-catch-back" class="ba sf-flow-ctrl">⚡ Catch Back (' + esc(meta.studyCutoffHm) + ')</button>' +
+              (actionSpec.shufAttrs ? '<button type="button" ' + actionSpec.shufAttrs + ' class="' + (actionSpec.shufActive ? 'bp' : 'bg') + ' sf-flow-ctrl">🔀 Shuffle</button>' : '') +
+              '<label class="sf-flow-ctrl inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' +
+                [0, 5, 10, 15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') +
+              '</select></label>' +
+              (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg sf-flow-ctrl !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') +
+            '</div>' +
+          '</div>' +
+          buildScheduleActionsHtml(actionSpec, iconsOn, false) +
+          drawerHtml +
+        '</div>';
+
+      var newFlowSec = document.createElement('section');
+      newFlowSec.id = 'v2353-flow-card';
+      newFlowSec.className = 'cd !p-3 ' +
+        (meta.spillMin > 0 ? '!border-rose-300 ' : '!border-slate-200 ') +
+        (flowUi.mini ? 'is-flow-mini ' : '') +
+        (scrollYNow > 24 ? 'is-scrolled-stuck' : '');
+      newFlowSec.innerHTML = miniRowHtml + fullBodyHtml;
+      flowSec.parentNode.replaceChild(newFlowSec, flowSec);
+
+      /* Upgrade Green FREE WINDOW card to use the exact same slim 3+1 / Icon-Only layout */
+      var allCards = Array.prototype.slice.call(tpl.content.querySelectorAll('.cd'));
+      for (var ci = 0; ci < allCards.length; ci++) {
+        var cEl = allCards[ci];
+        if (cEl.id === 'v2353-flow-card') continue;
+        var tg = cEl.querySelector('.tg');
+        if (tg && /FREE WINDOW/i.test(tg.textContent || '')) {
+          cEl.className = 'cd !p-3 !border-emerald-300 bg-emerald-50/60 space-y-1.5 text-xs';
+          var btnWrap = null;
+          var divs = cEl.querySelectorAll('div');
+          for (var di = divs.length - 1; di >= 0; di--) {
+            if (divs[di].querySelector('button[data-act]')) { btnWrap = divs[di]; break; }
+          }
+          var tmp = document.createElement('template');
+          tmp.innerHTML = buildScheduleActionsHtml(actionSpec, iconsOn, true);
+          if (btnWrap && btnWrap.parentNode) {
+            btnWrap.parentNode.replaceChild(tmp.content.firstElementChild, btnWrap);
+          } else {
+            cEl.appendChild(tmp.content.firstElementChild);
+          }
+          break;
+        }
+      }
+
+      return tpl.innerHTML;
+    } catch (err) {
+      console.warn('[v2353-flow]', err);
+      return html;
+    }
+  };
+
+  function applyDomMiniState(makeMini) {
+    flowUi.mini = Boolean(makeMini);
+    if (!flowUi.mini) {
+      flowUi.expandedAtY = window.scrollY || window.pageYOffset || 0;
+    }
+    var card = document.getElementById('v2353-flow-card');
+    if (card) {
+      card.classList.toggle('is-flow-mini', flowUi.mini);
+    }
+  }
+
+  function hasActiveQuickAddDrawer(card) {
+    if (!card) return false;
+    if (card.querySelector('[data-act="v227-qa-close"], [data-act*="qa-close"], #v227-qa-title')) return true;
+    var ae = document.activeElement;
+    return Boolean(ae && card.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+  }
+
+  TELC.registerActions({
+    'v2353-flow-collapse': function () {
+      applyDomMiniState(true);
+    },
+    'v2353-flow-expand': function () {
+      applyDomMiniState(false);
+    },
+    'v2353-tog-act-icons': function () {
+      TELC.state.phoneSchedActionsIcons = !TELC.state.phoneSchedActionsIcons;
+      TELC.saveState(false, true);
+      TELC.renderMain();
+    }
+  });
+
+  /* Reset flow bar to expanded when freshly navigating to Daily Command or switching days */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    if ((act === 'nav' && btn.getAttribute('data-tab') === 'command') ||
+        act === 'day-step' || act === 'jump-day' || act === 'phone-jump-today') {
+      flowUi.mini = false;
+      flowUi.expandedAtY = 0;
+      flowUi.lastScrollY = 0;
+    }
+  }, true);
+
+  document.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.id === 'day-select') {
+      flowUi.mini = false;
+      flowUi.expandedAtY = 0;
+      flowUi.lastScrollY = 0;
+    }
+  }, true);
+
+  /* Passive Scroll Watcher: Auto-minimises as soon as user scrolls down */
+  window.addEventListener('scroll', function () {
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    var card = document.getElementById('v2353-flow-card');
+    if (!card) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    var dy = y - flowUi.lastScrollY;
+    flowUi.lastScrollY = y;
+
+    card.classList.toggle('is-scrolled-stuck', y > 24);
+
+    if (!flowUi.mini && dy > 6 && y > Math.max(42, flowUi.expandedAtY + 28)) {
+      if (!hasActiveQuickAddDrawer(card)) {
+        applyDomMiniState(true);
+      }
+    }
+  }, { passive: true });
+
+  /* Keep collapsed Mini-Pill clock synced with main live clock */
+  setInterval(function () {
+    if (document.visibilityState === 'hidden') return;
+    var mc = document.getElementById('sched-live-clock-mini');
+    if (mc) mc.textContent = nowHm();
+  }, 15000);
+
+  var prevRenderMain = TELC.renderMain;
+  TELC.renderMain = function () {
+    syncStickyTopOffset();
+    prevRenderMain.apply(this, arguments);
+    syncStickyTopOffset();
+  };
+
+  window.addEventListener('resize', syncStickyTopOffset, { passive: true });
+  setTimeout(syncStickyTopOffset, 60);
+})();

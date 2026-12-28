@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V2353_MP1_UI_KEYS__ */ phoneSchedActionsIcons: 1, geistesblitzTopPct: 1, v2353FlowMini: 1,
     vocabViewMode: 1, vocabDeckFilter: 1, vocabFocusIdx: 1, vocabFlipStyle: 1, vocabPage: 1, vocabQuery: 1,
     speakingSubTab: 1, spkShowEnAndSlots: 1, spkActiveTier: 1, spkActiveScenId: 1,
     spkStepIdx: 1, spkRoleplayMap: 1, spkActiveCapId: 1, spkLibFilter: 1, spkLibQuery: 1,
@@ -257,6 +258,9 @@
     if (local.lastPrimaryTab) merged.lastPrimaryTab = local.lastPrimaryTab;
     if (local.settingsSubTab) merged.settingsSubTab = local.settingsSubTab;
     if (local.geistesblitzSide) merged.geistesblitzSide = local.geistesblitzSide;
+    /* __V2353_MP2_LOCAL_PREFS_MERGE__ */
+    if (local.geistesblitzTopPct) merged.geistesblitzTopPct = local.geistesblitzTopPct;
+    if (typeof local.phoneSchedActionsIcons === 'boolean') merged.phoneSchedActionsIcons = local.phoneSchedActionsIcons;
     if (local.geistesblitzMicLang) merged.geistesblitzMicLang = local.geistesblitzMicLang;
     if (local.dayPresetFilter) merged.dayPresetFilter = local.dayPresetFilter;
     if (local.deviceModeOverride) merged.deviceModeOverride = local.deviceModeOverride;

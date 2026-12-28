@@ -12,8 +12,9 @@
 
   /* __V234_MP5_RELEASE_V2340__ */
   /* __V235_MP5_RELEASE_V2350__ */
-  var APP_VERSION = 'v23.5.1';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.5.1 — Lean Mobile UX Overhaul, Smart Native Dropdowns, Ultra-Clean Phone Header & Touch Shuffle Mode)';
+  /* __V2353_MP2_ABOUT_BACK_AND_VER__ */
+  var APP_VERSION = 'v23.5.3';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.5.3 — Auto-Minimising Flow Bar, Slim 3+1 / Icon Schedule Actions, Draggable Geistesblitz & Mobile Polish)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -123,6 +124,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Mobile Polish (v23.5.3):</strong> Auto-minimising Zero-Pin Flow bar on scroll, uniform slim 3+1 &amp; 1-line Icon-Only schedule action buttons, vertically draggable 💡 Geistesblitz edge tab, and 1-tap ← Back navigation in About &amp; Version.</li>' +
           '<li><strong>Touch Drag-and-Drop &ldquo;🔀 Shuffle Mode&rdquo;:</strong> Tap <strong>🔀 Shuffle</strong> (or hold any movable phone schedule card for 400ms) to condense your timeline into sleek 1-line rows and drag <strong>☰</strong> smoothly by thumb across fixed Hard Anchors.</li>' +
           '<li><strong>Lean 2-Row Phone Schedule Cards &amp; Ultra-Clean Header:</strong> Crisp 2-row schedule cards with a <strong>⋯</strong> options drawer, collapsed-by-default Daily Habits (with optional ✝️🎓💪 icon pills in Settings), and an ultra-clean Row-1 mobile header with a <strong>⋯</strong> Quick Tools popover.</li>' +
           '<li><strong>Smart Native <code>&lt;select&gt;</code> Dropdowns Across Every Module:</strong> Replaces multi-row button walls on phone across Study Hub, Settings, AI Teacher, Grammar, Verb Mastery, Sentence Builder, Visual Maps (120), Mock Exams, Speaking Studio, Visual Anki Vocab, Faith, Exercise &amp; Family while keeping Desktop widescreen views 100% intact.</li>' +
@@ -163,7 +165,8 @@
     }
 
     if (sub === 'about') {
-      return renderForceUpdateCard(false) + convertSettingsSubnavToPhoneDropdown(renderAboutPanel(), sub);
+      var topSettingsHdr = '<div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center mb-2.5"><h2 class="text-base font-extrabold">⚙️ Standfest Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>';
+      return topSettingsHdr + renderForceUpdateCard(false) + convertSettingsSubnavToPhoneDropdown(renderAboutPanel(), sub);
     }
     return renderForceUpdateCard(true) + convertSettingsSubnavToPhoneDropdown(html, sub);
   };
