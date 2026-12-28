@@ -1,3 +1,4 @@
+/* __V233_MP5_ORBIT_AND_SYNC__ */
 (function () {
     'use strict';
     var TELC = window.TELC, K = TELC.kit, esc = K.esc, normAns = TELC.normAns, DE = TELC.DrillEngine;
@@ -602,7 +603,7 @@
                 '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' + DE.renderFillList(arCfg) + '</div>';
             }
 
-            return '<div class="space-y-3">' + TELC.renderLegend() + '<div class="cd !p-2.5 flex flex-wrap gap-1.5">' + nav + '</div>' + body +
+            return '<div class="space-y-3">' + TELC.renderLegend() + '<div class="cd !p-2.5 flex flex-wrap gap-1.5">' + nav + '</div>' + (TELC.LexiconBus && TELC.LexiconBus.renderOrbitStrip ? TELC.LexiconBus.renderOrbitStrip('', '🔄 Today\'s Words in Orbit (Active Across All Modules)', '') : '') + body +
               (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('sentbuilder', '🧱 Sentence Builder') : '') + '</div>';
           }
         };

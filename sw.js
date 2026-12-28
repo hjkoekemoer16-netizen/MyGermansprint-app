@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v23.1.2-42814';
+const CACHE_NAME = 'telc-sprint-pwa-v23.3.0-53277';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -45,6 +45,8 @@ const APP_SHELL = [
   "./modules/25-about-and-updates.js",
   "./modules/26-dynamic-calendar-v22.js",
   "./modules/27-faith-prayer-gratitude-wall-v22.js",
+  "./modules/28-speaking-studio-v23.js",
+  "./modules/29-visual-anki-vocab-v23.js",
   "./modules/98-v17-security-and-quota.js",
   "./modules/99-boot-scheduler.js"
 ];
@@ -107,7 +109,7 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
 
   /* Never intercept live AI or GitHub Sync API requests */
-  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com')) {
+  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('www.googleapis.com')) {
     return;
   }
 

@@ -1,3 +1,4 @@
+/* __V233_MP4_AI_TEACHER_TOP_AND_SB__ */
 /* =====================================================================
    MODULE 21: TELC A1-B2 TEACHER MODE (Core UI, Adaptive Timelines,
               Inline SVG Visual Diagrams, Video Player & Quick-Checks)
@@ -94,7 +95,7 @@
   }
 
   TELC.definePlugin('teachermode', {
-    label: '👩‍🏫 Teacher Mode',
+    label: '👩‍🏫 AI Teacher',
     group: '🎯 Exams & Roadmap',
     keywords: 'teacher tutor course lessons a1 a2 b1 b2 diagnostics curriculum tips video',
     pack: 'teacher-curriculum',
@@ -296,7 +297,7 @@
         var st = TELC.state, u = findUnit(st.tmActiveUnitId), idx = UNITS.indexOf(u);
         var isDn = !!(st.tmUnitDone || {})[u.id], vidOpen = !!openVideoMap[u.id];
         var dCfg = {
-          unitKey: 'tm_u_' + u.id, stateKey: 'tmDrillAnswers', source: 'Teacher Mode: ' + u.level + ' ' + u.title,
+          unitKey: 'tm_u_' + u.id, stateKey: 'tmDrillAnswers', source: 'AI Teacher: ' + u.level + ' ' + u.title,
           title: '✍️ 4-Point Teaching Check: ' + u.title,
           desc: 'Shaped directly to this lesson. Mistakes route automatically to your Corrections Vault & Visual Maps.',
           items: u.drills || [],
@@ -389,7 +390,7 @@
             '<div class="cd !p-2.5 flex flex-wrap items-center justify-between gap-2">' +
               '<div class="flex flex-wrap gap-1.5 m-rail">' + nav + '</div>' +
               '<span class="tg bg-emerald-100 text-emerald-900">👩‍🏫 DaF &amp; telc Examiner Coach</span></div>' +
-            stage + (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('teachermode', '👩‍🏫 Teacher Mode') : '') + '</div>';
+            stage + (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('teachermode', '👩‍🏫 AI Teacher') : '') + '</div>';
         }
       };
     }

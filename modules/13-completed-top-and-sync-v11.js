@@ -21,6 +21,9 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    vocabViewMode: 1, vocabDeckFilter: 1, vocabFocusIdx: 1, vocabFlipStyle: 1, vocabPage: 1, vocabQuery: 1,
+    speakingSubTab: 1, spkShowEnAndSlots: 1, spkActiveTier: 1, spkActiveScenId: 1,
+    spkStepIdx: 1, spkRoleplayMap: 1, spkActiveCapId: 1, spkLibFilter: 1, spkLibQuery: 1,
     oralLiveSession: 1,
     activeTab: 1, lastPrimaryTab: 1, settingsSubTab: 1, studySubTab: 1,
     selectedDayId: 1, v21CompletedExpanded: 1, v21SelectedCardId: 1, v21EditingTimeId: 1,
@@ -499,6 +502,93 @@
         else dgOut[fid] = deepClone(((Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0)) ? b : a);
       });
       merged.driveDigestMap = dgOut;
+    }
+
+    /* __V232_MP5_SPEAKING_SYNC__ */
+    /* 1. Speaking Academy Mastery Union (Mastered on Phone or PC stays Mastered everywhere) */
+    if (local.spkAcademyDone || remote.spkAcademyDone) {
+      var acDone = {};
+      Object.keys(otherState.spkAcademyDone || {}).forEach(function (k) { if (otherState.spkAcademyDone[k]) acDone[k] = true; });
+      Object.keys(mainState.spkAcademyDone || {}).forEach(function (k) { if (mainState.spkAcademyDone[k]) acDone[k] = true; });
+      merged.spkAcademyDone = acDone;
+    }
+
+    /* 2. Tombstone-Safe Merge for Custom & Captured Speaking Academy Lessons */
+    if (Array.isArray(local.spkCustomLessons) || Array.isArray(remote.spkCustomLessons)) {
+      var clById = {}, clTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.spkCustomLessons || [], mainState.spkCustomLessons || []).forEach(function (ls) {
+        if (!ls || !ls.id) return;
+        var prev = clById[ls.id];
+        if (!prev || (Number(ls.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) clById[ls.id] = deepClone(ls);
+      });
+      var clArr = Object.keys(clById).map(function (id) { return clById[id]; })
+        .filter(function (ls) { return !ls.deleted || (Number(ls.updatedAt) || 0) > clTomb; });
+      clArr.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+      merged.spkCustomLessons = clArr.slice(0, 30);
+    }
+
+    /* 3. Tombstone-Safe Merge for "Everyday Speak" Captured Sessions (Phone <-> PC) */
+    if (Array.isArray(local.everydaySpeakSessions) || Array.isArray(remote.everydaySpeakSessions)) {
+      var esById = {}, esTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.everydaySpeakSessions || [], mainState.everydaySpeakSessions || []).forEach(function (s) {
+        if (!s || !s.id) return;
+        var prev = esById[s.id];
+        if (!prev || (Number(s.updatedAt || s.ts) || 0) >= (Number(prev.updatedAt || prev.ts) || 0)) {
+          esById[s.id] = deepClone(s);
+        }
+      });
+      var esArr = Object.keys(esById).map(function (id) { return esById[id]; })
+        .filter(function (s) { return !s.deleted || (Number(s.updatedAt || s.ts) || 0) > esTomb; });
+      esArr.sort(function (a, b) { return (Number(b.updatedAt || b.ts) || 0) - (Number(a.updatedAt || a.ts) || 0); });
+      merged.everydaySpeakSessions = esArr.slice(0, 35);
+    }
+
+    /* 4. Slot-Swap & Session Cloze Answers */
+    if (local.spkSlotAnswers || remote.spkSlotAnswers) {
+      merged.spkSlotAnswers = Object.assign({}, otherState.spkSlotAnswers || {}, mainState.spkSlotAnswers || {});
+    }
+    if (local.spkCapClozeAnswers || remote.spkCapClozeAnswers) {
+      merged.spkCapClozeAnswers = Object.assign({}, otherState.spkCapClozeAnswers || {}, mainState.spkCapClozeAnswers || {});
+    }
+
+    /* __V233_MP5_ORBIT_AND_SYNC__ */
+    /* 1. Per-Card Anki SM-2 Spaced-Repetition Merge (Latest review timestamp per card wins!) */
+    if (local.vocabSrsMap || remote.vocabSrsMap) {
+      var srsOut = {}, srsKeys = Object.keys(Object.assign({}, remote.vocabSrsMap || {}, local.vocabSrsMap || {}));
+      srsKeys.forEach(function (wid) {
+        var a = (otherState.vocabSrsMap || {})[wid], b = (mainState.vocabSrsMap || {})[wid];
+        if (!a) srsOut[wid] = deepClone(b);
+        else if (!b) srsOut[wid] = deepClone(a);
+        else srsOut[wid] = deepClone(((Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0)) ? b : a);
+      });
+      merged.vocabSrsMap = srsOut;
+    }
+
+    /* 2. Tombstone-Safe Merge for AI-Teacher & Speech-Capture Harvested Anki Cards */
+    if (Array.isArray(local.vocabCustomDeck) || Array.isArray(remote.vocabCustomDeck)) {
+      var vcByKey = {}, vcTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.vocabCustomDeck || [], mainState.vocabCustomDeck || []).forEach(function (w) {
+        if (!w || !w.sg) return;
+        var k = String(w.sg).trim().toLowerCase();
+        var prev = vcByKey[k];
+        if (!prev || (Number(w.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) vcByKey[k] = deepClone(w);
+      });
+      var vcArr = Object.keys(vcByKey).map(function (k) { return vcByKey[k]; })
+        .filter(function (w) { return !w.deleted || (Number(w.updatedAt) || 0) > vcTomb; });
+      vcArr.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+      merged.vocabCustomDeck = vcArr.slice(0, 160);
+    }
+
+    /* 3. Words in Orbit & Custom Spoken Sentences Merge */
+    if (Array.isArray(local.vocabOrbitIds) || Array.isArray(remote.vocabOrbitIds)) {
+      var orbSeen = {}, orbOut = [];
+      [].concat(mainState.vocabOrbitIds || [], otherState.vocabOrbitIds || []).forEach(function (id) {
+        if (id && !orbSeen[id] && orbOut.length < 8) { orbSeen[id] = 1; orbOut.push(id); }
+      });
+      merged.vocabOrbitIds = orbOut;
+    }
+    if (local.vocabCustomSentence || remote.vocabCustomSentence) {
+      merged.vocabCustomSentence = Object.assign({}, otherState.vocabCustomSentence || {}, mainState.vocabCustomSentence || {});
     }
 
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();

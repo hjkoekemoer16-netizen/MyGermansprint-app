@@ -139,7 +139,7 @@
     if (vc && typeof vc === 'object') {
       var drHtml = '';
       if (Array.isArray(vc.drills) && vc.drills.length) {
-        var cCfg = { unitKey: 'tm_vault_clinic', stateKey: 'tmVaultDrillAnswers', source: 'Teacher Mode: Vault Clinic', title: '🔧 5-Item Blind-Spot Repair Drill: ' + (vc.title || 'Targeted Fix'), desc: 'Shaped directly around your recurring Vault mistakes.', items: vc.drills };
+        var cCfg = { unitKey: 'tm_vault_clinic', stateKey: 'tmVaultDrillAnswers', source: 'AI Teacher: Vault Clinic', title: '🔧 5-Item Blind-Spot Repair Drill: ' + (vc.title || 'Targeted Fix'), desc: 'Shaped directly around your recurring Vault mistakes.', items: vc.drills };
         DE.activeConfigs.tm_vault_clinic = cCfg;
         drHtml = DE.renderFillList(cCfg);
       }
@@ -266,7 +266,7 @@
       };
 
       if (!wTxt && !sTxt) { finalize(null); return; }
-      var sys = 'You are a Senior DaF & telc A1-B2 Placement Teacher. Return ONLY valid JSON: {"estBand":"CEFR placement summary","wScore":number,"sScore":number,"teacherNote":"2 concise coaching sentences","weakCategories":["Cases|Articles|Conjugation|Gender & Plural|Word Order|Prepositions|Vocabulary"],"wUpgradeTagged":"5-color upgraded email ({m:...} {f:...} {n:...} {p:...} {y:...})","sUpgradeTagged":"5-color upgraded spoken lines","corrections":[{"category":"Word Order|Cases|Articles|Conjugation|Prepositions|Vocabulary","original":"exact error","correctedTagged":"5-color fix","correctedPlain":"plain fix","quizPrompt":"sentence with ___","quizAnswer":"exact word(s)","explanation":"1-line rule"}]}';
+      var sys = 'You are a Senior DaF & telc A1–C1 & Engineering/VDE Fachsprache Placement Teacher. Return ONLY valid JSON: {"estBand":"CEFR placement summary","wScore":number,"sScore":number,"teacherNote":"2 concise coaching sentences","weakCategories":["Cases|Articles|Conjugation|Gender & Plural|Word Order|Prepositions|Vocabulary"],"wUpgradeTagged":"5-color upgraded email ({m:...} {f:...} {n:...} {p:...} {y:...})","sUpgradeTagged":"5-color upgraded spoken lines","corrections":[{"category":"Word Order|Cases|Articles|Conjugation|Prepositions|Vocabulary","original":"exact error","correctedTagged":"5-color fix","correctedPlain":"plain fix","quizPrompt":"sentence with ___","quizAnswer":"exact word(s)","explanation":"1-line rule"}]}';
       TELC.callAI({ taskId: 'tm-diag-ai', expectJson: true, temp: 0.25, maxTokens: 2200, system: sys, prompt: 'Grammar Ladder: ' + gRight + '/' + gram.length + '\nWriting (Sie-email, 3 Leitpunkte):\n' + (wTxt || '(none)') + '\nSpeaking (60s transcript):\n' + (sTxt || '(none)') }, function (json) {
         finalize(json && typeof json === 'object' ? json : null);
       });
@@ -278,7 +278,7 @@
       var summary = active.length
         ? active.map(function (c, i) { return (i + 1) + '. [' + c.category + ', ' + (c.repeatCount || 1) + 'x] ❌ ' + c.original + ' -> ✅ ' + c.correctedPlain; }).join('\n')
         : 'No active errors logged yet — teach the top 3 telc B1 Sprachbausteine & Brief traps (weil vs. deshalb, sich freuen auf vs. über, Dativ Plural -n).';
-      var sys = 'You are an expert DaF & telc B1/B2 Teacher running a 2-minute Blind-Spot Clinic. Return ONLY valid JSON: {"title":"concise clinic title","diagnosis":"<95 words explaining the root pattern clearly","goldenRule":"1-sentence memory hook","examplesTagged":["3 short 5-color German examples using {m:...} {f:...} {n:...} {p:...} {y:...}"],"drills":[{"id":"vc1","cat":"Cases|Articles|Conjugation|Word Order|Prepositions|Vocabulary","cue":"short hint","q":"German cloze sentence with ___","accepted":["exact answer"],"tagged":"full 5-color sentence","why":"1-line rule"}]} (provide 5 drills).';
+      var sys = 'You are an expert DaF & telc A2·B1 → C1 & Fachsprache Teacher running a 2-minute Blind-Spot Clinic. Return ONLY valid JSON: {"title":"concise clinic title","diagnosis":"<95 words explaining the root pattern clearly","goldenRule":"1-sentence memory hook","examplesTagged":["3 short 5-color German examples using {m:...} {f:...} {n:...} {p:...} {y:...}"],"drills":[{"id":"vc1","cat":"Cases|Articles|Conjugation|Word Order|Prepositions|Vocabulary","cue":"short hint","q":"German cloze sentence with ___","accepted":["exact answer"],"tagged":"full 5-color sentence","why":"1-line rule"}]} (provide 5 drills).';
       TELC.callAI({ taskId: 'tm-vault-ai', expectJson: true, temp: 0.3, maxTokens: 2200, system: sys, prompt: 'Learner Vault Mistakes:\n' + summary }, function (json, err) {
         if (err === 'NO_KEY') { TELC.openAiModal(); return; }
         if (json && typeof json === 'object' && Array.isArray(json.drills)) {
@@ -405,7 +405,7 @@
     if (cust && Array.isArray(cust.items) && cust.items.length) {
       var cKey = 'tm_cust_' + u.id;
       var cCfg = {
-        unitKey: cKey, stateKey: 'tmCustomDrillAns', source: 'Teacher Mode: ' + u.level + ' ' + u.title,
+        unitKey: cKey, stateKey: 'tmCustomDrillAns', source: 'AI Teacher: ' + u.level + ' ' + u.title,
         title: cust.title || ('🎯 Custom Shaped Drill: ' + u.title),
         desc: cust.note || 'Tailored to this teaching unit and your Corrections Vault.',
         items: cust.items
@@ -469,7 +469,7 @@
     var q = (questionText || '').trim();
     if (!u || !q) { TELC.showToast('Enter a Question', 'Type a question or tap one of the 3 prompt chips.', false); return; }
 
-    var sys = 'You are a concise, encouraging German as a Foreign Language (DaF) Teacher & licensed telc A1-B2 Examiner. Answer in plain English in under 95 words, directly addressing the student\'s question on unit "' + u.level + ' ' + u.title + '". Return ONLY valid JSON: {"answer":"clear explanation + exam tip","examplesTagged":["3 short German example sentences with 5-color tags {m:der N} {f:die N} {n:das N} {p:die Pl} {y:verb/ending}"]}';
+    var sys = 'You are a concise, encouraging German as a Foreign Language (DaF) Teacher & licensed telc A1–C1 & Engineering/VDE Fachsprache Examiner. Answer in plain English in under 95 words, directly addressing the student\'s question on unit "' + u.level + ' ' + u.title + '". Return ONLY valid JSON: {"answer":"clear explanation + exam tip","examplesTagged":["3 short German example sentences with 5-color tags {m:der N} {f:die N} {n:das N} {p:die Pl} {y:verb/ending}"]}';
     TELC.callAI({ taskId: 'tm-tutor-ai', expectJson: true, temp: 0.3, maxTokens: 1200, system: sys, prompt: 'Lesson Summary: ' + u.summary + '\nStudent Question: ' + q }, function (json, err) {
       TELC.state.tmTutorDraft = '';
       if (json && typeof json === 'object' && json.answer) {
@@ -503,7 +503,7 @@
       if (!u) return;
       var activeVault = (TELC.state.correctionsLog || []).filter(function (c) { return c && !c.mastered; })
         .slice(0, 6).map(function (c) { return '[' + c.category + '] ❌ ' + c.original + ' -> ✅ ' + c.correctedPlain; }).join('\n');
-      var sys = 'You are a DaF & telc A1-B2 Drill Architect. Create 6 practical German cloze items (everyday family, work, housing & exam contexts) combining the active lesson rule with the student\'s Vault weaknesses. Return ONLY valid JSON: {"title":"short drill title","note":"1-line coaching focus","items":[{"cat":"' + u.cat + '","cue":"short grammar/word hint","q":"German sentence with ___","accepted":["exact answer"],"tagged":"full sentence with 5-color tags {m:...} {f:...} {n:...} {p:...} {y:...}","why":"1-line rule"}]}';
+      var sys = 'You are a DaF & telc A1–C1 & Engineering/VDE Fachsprache Drill Architect. Create 6 practical German cloze items (everyday family, work, housing & exam contexts) combining the active lesson rule with the student\'s Vault weaknesses. Return ONLY valid JSON: {"title":"short drill title","note":"1-line coaching focus","items":[{"cat":"' + u.cat + '","cue":"short grammar/word hint","q":"German sentence with ___","accepted":["exact answer"],"tagged":"full sentence with 5-color tags {m:...} {f:...} {n:...} {p:...} {y:...}","why":"1-line rule"}]}';
       var prompt = 'Unit: ' + u.level + ' #' + u.num + ' — ' + u.title + '\nRule: ' + u.summary + '\nStudent Vault Mistakes:\n' + (activeVault || '(None active — focus on top telc exam traps for this unit)');
       TELC.callAI({ taskId: 'tm-shape-ai', expectJson: true, temp: 0.35, maxTokens: 2200, system: sys, prompt: prompt }, function (json, err) {
         if (err === 'NO_KEY') { TELC.openAiModal(); return; }
@@ -568,46 +568,64 @@
   }
   /* === TELC_TEACHER_PART4_END === */
   /* __V228_MP6_HOLISTIC_TEACHER__ */
+  /* __V233_MP4_AI_TEACHER_TOP_AND_SB__ */
   var holUi = { targetMod: 'auto' };
   var HOL_MOD_NAMES = {
-    auto:'🎯 Auto-Pick Top Weakness', grammar:'⚡ Daily AI Grammar', verbs:'🔥 Verb Mastery',
-    sentbuilder:'🧱 Sentence Builder', cloze:'🧪 Interactive Exam Cloze', write:'✍️ 25m Exam Brief',
-    oral:'🎙️ Oral & Langua Card', drills:'🛠️ Vault Repair Cards'
+    auto:        '🎯 Auto-Pick Highest-ROI Training',
+    vocab:       '🎨 Visual Anki Vocab (Time-Sized + C1 Fach)',
+    lessons:     '🧩 SB Signal Lessons (Exam + C1 Connectors)',
+    grammar:     '⚡ Daily AI Grammar',
+    verbs:       '🔥 Verb Mastery',
+    sentbuilder: '🧱 Sentence Builder',
+    cloze:       '🧪 Interactive Exam Cloze',
+    write:       '✍️ 25m Exam Brief',
+    oral:        '🎙️ Oral & Speaking Studio',
+    drills:      '🛠️ Vault Repair Cards'
   };
 
   function buildPaceContext() {
-    var dObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : { id:TELC.state.selectedDayId || '2026-12-21', label:'Today' };
-    var cfg = TELC.getDayConfig ? TELC.getDayConfig(dObj) : { studyMin:240 };
+    var st = TELC.state;
+    var dObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : { id: st.selectedDayId || '2026-12-28', label: 'Today' };
+    var cfg = TELC.getDayConfig ? TELC.getDayConfig(dObj) : { studyMin: 240 };
     var met = TELC.StudyTelemetry ? TELC.StudyTelemetry.getMetrics(dObj.id) : { activeMin:0, drillsToday:0, avg7d:null, outMin:0, repMin:0, inpMin:0, actVault:0, mastVault:0, doneMods:0, partMods:0 };
-    var prof = TELC.v22GetPacingProfile ? TELC.v22GetPacingProfile() : { daysLeft:18, span:27, phase:1, mode:{ label:'Sprint' } };
+    var goalProf = TELC.GoalEngine ? TELC.GoalEngine.getProfile() : { shortBadge:'A2·B1 → C1', daysToExam:19, primaryLabel:'telc A2·B1' };
     var wk = TELC.v19AnalyzeWeaknesses ? TELC.v19AnalyzeWeaknesses() : { ranked:[] };
     var topW = (wk.ranked && wk.ranked[0]) ? wk.ranked[0] : null;
     var planMin = dObj.isLifeOnly ? 0 : (Number(cfg.studyMin) || 240);
     var totSplit = Math.max(1, met.outMin + met.repMin + met.inpMin);
     var splitStr = (met.outMin + met.repMin + met.inpMin) > 0
-      ? (Math.round(met.outMin*100/totSplit) + '/' + Math.round(met.repMin*100/totSplit) + '/' + Math.round(met.inpMin*100/totSplit))
+      ? (Math.round(met.outMin * 100 / totSplit) + '/' + Math.round(met.repMin * 100 / totSplit) + '/' + Math.round(met.inpMin * 100 / totSplit))
       : '60/25/15 target';
-    return { dObj:dObj, planMin:planMin, met:met, prof:prof, wk:wk, topW:topW, splitStr:splitStr };
+
+    /* Track SB Signal Lessons & Visual Anki Vocab queue status */
+    var coreLessons = (TELC._coreRef && TELC._coreRef.lessons) || [];
+    var sbDoneCnt = coreLessons.filter(function (l) { return (st.sbLessonDone || {})[l.id]; }).length;
+    var vocPlan = (TELC.VocabStudio && TELC.VocabStudio.buildTodayAiQueue) ? TELC.VocabStudio.buildTodayAiQueue() : { cards:[], dueCount:0, budgetMin:20 };
+
+    return {
+      dObj: dObj, planMin: planMin, met: met, goalProf: goalProf, wk: wk, topW: topW, splitStr: splitStr,
+      sbDoneCnt: sbDoneCnt, sbTotalCnt: coreLessons.length || 10,
+      vocDue: vocPlan.dueCount || 0, vocQueueLen: (vocPlan.cards || []).length, vocMin: vocPlan.budgetMin || 20
+    };
   }
 
   TELC.runTeacherPaceDebrief = function () {
     if (TELC.isBusy('tm-debrief-ai')) return;
     var ctx = buildPaceContext(), st = TELC.state, m = ctx.met;
     var topDesc = ctx.topW ? (ctx.topW.cat + ' (' + ctx.topW.count + ' items)') : 'Clean Vault';
-    var fb = 'Pace Check: ' + m.activeMin + '/' + ctx.planMin + 'm logged today (' + m.drillsToday + ' graded drills' + (m.avg7d != null ? ', ' + m.avg7d + '% 7d accuracy' : '') + '). ' +
-      (ctx.prof.daysLeft >= 0 ? ctx.prof.daysLeft + 'd to Exam — ' : '') + 'Priority focus: ' + topDesc + ' while keeping 60% active Brief/Oral output.';
+    var fb = 'Goal ' + ctx.goalProf.shortBadge + ': ' + m.activeMin + '/' + ctx.planMin + 'm today • Anki Due: ' + ctx.vocDue + ' • SB Signals: ' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + ' • Priority: ' + topDesc + '.';
     if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
-      st.studyPaceNote = { ts:Date.now(), dayId:ctx.dObj.id, note:fb, recMod:(ctx.topW && ctx.topW.target.sub) || 'write' };
+      st.studyPaceNote = { ts: Date.now(), dayId: ctx.dObj.id, note: fb, recMod: ctx.vocDue > 4 ? 'vocab' : ((ctx.topW && ctx.topW.target.sub) || 'lessons') };
       TELC.saveState(true); if (TELC.renderCurrentScope) TELC.renderCurrentScope();
       return;
     }
-    var sys = 'You are the Head telc Deutsch B1/B2 Coach reviewing real-time study telemetry. Return ONLY JSON: {"note":"2 crisp, encouraging sentences analyzing pace vs planned minutes, 7d accuracy, 60/25/15 output balance, and next high-ROI action (<55 words)","recMod":"grammar|verbs|sentbuilder|cloze|write|oral|drills"}.';
-    var pr = 'Day: ' + ctx.dObj.label + ' | Exam in: ' + ctx.prof.daysLeft + 'd | Active Study Today: ' + m.activeMin + '/' + ctx.planMin + 'm (' + m.drillsToday + ' graded drills, ' + m.doneMods + ' completed modules, ' + m.partMods + ' partial) | 7-Day Accuracy: ' + (m.avg7d != null ? m.avg7d + '%' : 'n/a') + ' | Actual Out/Rep/Inp Split: ' + ctx.splitStr + ' | Vault: ' + m.actVault + ' active / ' + m.mastVault + ' mastered | Top Weakness: ' + topDesc;
-    TELC.callAI({ taskId:'tm-debrief-ai', expectJson:true, maxTokens:700, system:sys, prompt:pr }, function (js) {
+    var sys = 'You are the Standfest Head AI Teacher orchestrating the learner\'s full study ecosystem (Visual Anki Vocab, SB Signal Lessons, Grammar, Verbs, Sentence Builder, Cloze, 25m Briefe & Speaking Studio) toward ' + ctx.goalProf.shortBadge + '. Return ONLY JSON: {"note":"2 crisp, encouraging sentences analyzing today\'s pace, Anki/SB Signal progress, 60/25/15 balance, and highest-ROI next step (<58 words)","recMod":"vocab|lessons|grammar|verbs|sentbuilder|cloze|write|oral|drills"}.';
+    var pr = 'Goal: ' + ctx.goalProf.shortBadge + ' | Study Today: ' + m.activeMin + '/' + ctx.planMin + 'm (' + m.drillsToday + ' drills) | 7d Acc: ' + (m.avg7d != null ? m.avg7d + '%' : 'n/a') + ' | Split: ' + ctx.splitStr + ' | Anki Vocab Queue: ' + ctx.vocQueueLen + ' cards (' + ctx.vocDue + ' due) | SB Signal Lessons Mastered: ' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + ' | Vault: ' + m.actVault + ' active | Top Weakness: ' + topDesc;
+    TELC.callAI({ taskId: 'tm-debrief-ai', expectJson: true, maxTokens: 700, system: sys, prompt: pr }, function (js) {
       st.studyPaceNote = {
-        ts:Date.now(), dayId:ctx.dObj.id,
-        note:(js && js.note) ? String(js.note) : fb,
-        recMod:(js && js.recMod && HOL_MOD_NAMES[js.recMod]) ? js.recMod : ((ctx.topW && ctx.topW.target.sub) || 'write')
+        ts: Date.now(), dayId: ctx.dObj.id,
+        note: (js && js.note) ? String(js.note) : fb,
+        recMod: (js && js.recMod && HOL_MOD_NAMES[js.recMod]) ? js.recMod : 'vocab'
       };
       TELC.saveState(true);
       TELC.showToast('👩‍🏫 AI Teacher Pace Debrief Updated', st.studyPaceNote.note, false);
@@ -616,57 +634,73 @@
   };
 
   TELC.assignHolisticTraining = function (forcedMod) {
-    if (TELC.isBusy('tm-holistic-ai')) return;
+    if (TELC.isBusy('tm-holistic-ai') || TELC.isBusy('voc-anki-ai')) return;
     if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
     var ctx = buildPaceContext(), st = TELC.state, SS = TELC.StudySource;
     var pick = (forcedMod && forcedMod !== 'auto') ? forcedMod : (holUi.targetMod !== 'auto' ? holUi.targetMod : '');
     if (!pick) {
-      if (ctx.met.outMin === 0 && ctx.met.drillsToday >= 2) pick = (ctx.dObj.idx % 2 === 0) ? 'write' : 'oral';
-      else if (ctx.topW) pick = ctx.topW.target.sub === 'vocab' ? 'grammar' : ctx.topW.target.sub;
+      if (ctx.met.inpMin === 0 && ctx.vocDue >= 4) pick = 'vocab';
+      else if (ctx.sbDoneCnt < Math.ceil(ctx.sbTotalCnt * 0.6) && ctx.topW && /Word Order|Prepositions|Cases/.test(ctx.topW.cat)) pick = 'lessons';
+      else if (ctx.met.outMin === 0 && ctx.met.drillsToday >= 2) pick = (ctx.dObj.idx % 2 === 0) ? 'write' : 'oral';
+      else if (ctx.topW) pick = ctx.topW.target.sub;
       else pick = 'cloze';
     }
-    var topCat = ctx.topW ? ctx.topW.cat : 'Word Order & Cases';
+
+    /* Direct AI Teacher Vocab Curation & Queue Launch */
+    if (pick === 'vocab' && TELC.VocabStudio && typeof TELC.VocabStudio.assignAiVocabBatch === 'function') {
+      st.activeTab = 'study'; st.lastPrimaryTab = 'study'; st.studySubTab = 'vocab';
+      TELC.saveState(); TELC.renderMain();
+      TELC.VocabStudio.assignAiVocabBatch('');
+      return;
+    }
+
+    var topCat = ctx.topW ? ctx.topW.cat : 'Connectors, Cases & C1 Fachsprache';
     var vaultLines = (st.correctionsLog || []).filter(function (c) { return c && !c.mastered; }).slice(0, 6)
-      .map(function (c) { return '[' + c.category + '] ❌ ' + c.original + ' -> ✅ ' + c.correctedPlain; }).join('\n') || 'Focus on B1 Nebensatz Verb-End, Dativ Plural -n, Wechselpräpositionen & Sie-Briefe.';
+      .map(function (c) { return '[' + c.category + '] ❌ ' + c.original + ' -> ✅ ' + c.correctedPlain; }).join('\n') || 'Focus on A2-B1 exam certainty + B2/C1 connectors & DIN VDE / Engineering precision.';
     var srcTag = '👩‍🏫 AI Teacher Assigned (' + topCat + ')';
 
     var schemas = {
-      grammar: 'Create 8 targeted telc B1/B2 grammar cloze items repairing the student\'s Vault errors. Return ONLY JSON: {"items":[{"cat":"Cases|Articles|Conjugation","lvl":"B1-B2","q":"German sentence with ___","cue":"base word + hint","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line rule"}]}',
-      verbs: 'Create 8 targeted telc B1/B2 verb conjugation/Perfekt/Modal cloze items. Return ONLY JSON: {"part":"p1|p2|p3|p4|p5|p6","items":[{"cat":"Conjugation","q":"German sentence with ___","cue":"infinitive + tense hint","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line verb rule"}]}',
+      lessons: 'Create 1 high-impact SB Signal Lesson bridging A2-B1 exam certainty with B2/C1 & Engineering/VDE signals (use **bold** around German signal words). Return ONLY JSON: {"label":"Teacher Signal","title":"Signal Lesson Title","signal":"Core decision rule with **bold** signal words","traps":["⚠️ Trap 1 with **bold**","⚠️ Trap 2"],"examples":[{"lvl":"A2·B1 Exam","de":"5-color sentence {m:..}{f:..}{n:..}{p:..}{y:..}","en":"English"},{"lvl":"B1 Family","de":"...","en":"..."},{"lvl":"B2 VDE/SPS","de":"...","en":"..."},{"lvl":"C1 Eng.","de":"...","en":"..."}],"quiz":[{"q":"German cloze with ___","opts":["a","b","c"],"ans":0,"why":"1-line signal"}]} (4 examples, 4 quiz items)',
+      grammar: 'Create 8 targeted German grammar cloze items repairing Vault errors & compounding Orbit words. Return ONLY JSON: {"items":[{"cat":"Cases|Articles|Conjugation","lvl":"B1-C1","q":"German sentence with ___","cue":"base word + hint","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line rule"}]}',
+      verbs: 'Create 8 targeted German verb conjugation/Perfekt/Modal/Passiv cloze items. Return ONLY JSON: {"part":"p1|p2|p3|p4|p5|p6","items":[{"cat":"Conjugation","q":"German sentence with ___","cue":"infinitive + tense hint","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line verb rule"}]}',
       sentbuilder: 'Create 6 scrambled-tile German word-order challenges repairing connector & bracket errors. Return ONLY JSON: {"items":[{"cat":"Word Order","cue":"Rule hint","q":"Combine/build instruction","tiles":["scrambled","tokens","."],"accepted":["Correct German sentence."],"tagged":"5-color tagged sentence","why":"1-line rule"}]}',
-      cloze: 'Create 1 interactive 6-gap telc B1/B2 Sprachbausteine email with markers {{1}}..{{6}}. Return ONLY JSON: {"title":"telc Sprachbausteine: <topic>","emailWithMarkers":"Sehr geehrte ... {{1}} ... {{6}} ...","gaps":[{"num":1,"opts":["a","b","c"],"ans":0,"cat":"Word Order|Prepositions|Cases","cue":"clause with ___","why":"1-line signal"}]}',
-      write: 'Create 1 official-style 25m telc B1/B2 email writing task forcing active use of repaired structures. Return ONLY JSON: {"lvl":"B1/B2 Exam Assignment","title":"German topic title","desc":"2-sentence German stimulus","pts":["Leitpunkt 1","Leitpunkt 2","Leitpunkt 3","Leitpunkt 4"]}',
-      oral: 'Create 1 official-style telc B1/B2 oral speaking card (Teil 2 or Teil 3). Return ONLY JSON: {"cat":"teil2|teil3","title":"Teil X: <topic>","cue":"German quote or planning task","pts":["Point 1","Point 2","Point 3"],"rm":["Redemittel 1...","Redemittel 2...","Redemittel 3..."]}',
+      cloze: 'Create 1 interactive 6-gap telc Sprachbausteine email with markers {{1}}..{{6}}. Return ONLY JSON: {"title":"telc Sprachbausteine: <topic>","emailWithMarkers":"Sehr geehrte ... {{1}} ... {{6}} ...","gaps":[{"num":1,"opts":["a","b","c"],"ans":0,"cat":"Word Order|Prepositions|Cases","cue":"clause with ___","why":"1-line signal"}]}',
+      write: 'Create 1 official-style 25m email writing task forcing active use of repaired structures & Orbit words. Return ONLY JSON: {"lvl":"AI Teacher Exam Brief","title":"German topic title","desc":"2-sentence German stimulus","pts":["Leitpunkt 1","Leitpunkt 2","Leitpunkt 3","Leitpunkt 4"]}',
+      oral: 'Create 1 official-style oral speaking card (Teil 2 or Teil 3). Return ONLY JSON: {"cat":"teil2|teil3","title":"Teil X: <topic>","cue":"German quote or planning task","pts":["Point 1","Point 2","Point 3"],"rm":["Redemittel 1...","Redemittel 2...","Redemittel 3..."]}',
       drills: 'Create 4 active-production Repair Cards from the student\'s Vault mistakes. Return ONLY JSON: {"items":[{"tag":"Vault Repair","title":"Card Title","rule":"1-line rule","ex":"5-color example","task":"Write 3 German sentences..."}]}'
     };
 
     TELC.callAI({
-      taskId:'tm-holistic-ai', expectJson:true, maxTokens:1900,
-      system:'You are the Holistic DaF & telc B1/B2 AI Teacher assigning bespoke homework for 42yo dad in Germany. ' + (schemas[pick] || schemas.grammar),
-      prompt:'Top Weakness: ' + topCat + ' | Pace: ' + ctx.met.activeMin + '/' + ctx.planMin + 'm today.\nActive Vault Mistakes:\n' + vaultLines
+      taskId: 'tm-holistic-ai', expectJson: true, maxTokens: 2100,
+      system: 'You are the Standfest Holistic AI Teacher assigning bespoke homework for a 42yo multidisciplinary engineer & DIN VDE installation electrician, father of 3 boys in Bremen. ' + (schemas[pick] || schemas.grammar),
+      prompt: 'Top Weakness: ' + topCat + ' | SB Signals Mastered: ' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + ' | Pace: ' + ctx.met.activeMin + '/' + ctx.planMin + 'm today.\nActive Vault Mistakes:\n' + vaultLines
     }, function (js, err) {
       if (err === 'NO_KEY') { TELC.openAiModal(); return; }
       if (!js || typeof js !== 'object') { TELC.showToast('AI Teacher Notice', err || 'Could not build assignment — please retry.', false); return; }
       var ok = false;
-      if (pick === 'grammar' && Array.isArray(js.items) && js.items.length) {
-        var gClean = js.items.map(function (x, i) { delete (st.gramAnswers||{})['gai_'+i]; return { id:'gai_'+i, cat:x.cat||topCat, lvl:x.lvl||'B1-B2', meta:'Teacher #' + (i+1), q:String(x.q||''), cue:String(x.cue||''), accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
+      if (pick === 'lessons' && js.title && Array.isArray(js.quiz)) {
+        var lid = 'sbai_tm_' + Date.now();
+        var lObj = { id:lid, label:js.label||topCat, title:String(js.title), signal:String(js.signal||''), traps:js.traps||[], examples:js.examples||[], quiz:js.quiz.slice(0,4), src:srcTag };
+        st.sbAiLesson = lObj; if (SS) SS.assign('lessons', srcTag, lObj.title, true, lObj); ok = true;
+      } else if (pick === 'grammar' && Array.isArray(js.items) && js.items.length) {
+        var gClean = js.items.map(function (x, i) { delete (st.gramAnswers||{})['gai_'+i]; return { id:'gai_'+i, cat:x.cat||topCat, lvl:x.lvl||'B1-C1', meta:'AI Teacher #' + (i+1), q:String(x.q||''), cue:String(x.cue||''), accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
         if (gClean.length) { st.gramAiItems = gClean; st.gramAiSource = srcTag; if (SS) SS.assign('grammar', srcTag, topCat, true, gClean); delete TELC.aiOutputs.grades.gram_core; delete TELC.aiOutputs.cells.gram_core; ok = true; }
       } else if (pick === 'verbs' && Array.isArray(js.items) && js.items.length) {
         var pt = /^p[1-6]$/.test(js.part || '') ? js.part : 'p5';
-        var vClean = js.items.map(function (x, i) { var id = 'vai_' + pt + '_' + i; delete (st.verbDrillAnswers||{})[id]; return { id:id, cat:'Conjugation', meta:'Teacher #' + (i+1), q:String(x.q||''), cue:String(x.cue||''), accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
+        var vClean = js.items.map(function (x, i) { var id = 'vai_' + pt + '_' + i; delete (st.verbDrillAnswers||{})[id]; return { id:id, cat:'Conjugation', meta:'AI Teacher #' + (i+1), q:String(x.q||''), cue:String(x.cue||''), accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
         if (vClean.length) { st.verbSubTab = pt; st.verbAiSets = st.verbAiSets || {}; st.verbAiSets[pt] = vClean; if (SS) SS.assign('verbs', srcTag, topCat, true, { part:pt, items:vClean }); delete TELC.aiOutputs.grades['vai_'+pt]; delete TELC.aiOutputs.cells['vai_'+pt]; ok = true; }
       } else if (pick === 'sentbuilder' && Array.isArray(js.items) && js.items.length) {
-        var sClean = js.items.map(function (x, i) { var id = 'sai_' + i; delete (st.sbArchAnswers||{})[id]; return { id:id, cat:'Word Order', meta:'Teacher #' + (i+1), cue:String(x.cue||''), q:String(x.q||''), tiles:Array.isArray(x.tiles)?x.tiles.map(String):[], accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
+        var sClean = js.items.map(function (x, i) { var id = 'sai_' + i; delete (st.sbArchAnswers||{})[id]; return { id:id, cat:'Word Order', meta:'AI Teacher #' + (i+1), cue:String(x.cue||''), q:String(x.q||''), tiles:Array.isArray(x.tiles)?x.tiles.map(String):[], accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
         if (sClean.length) { st.sbTrainerSubTab = 'arch'; st.sbAiChallenges = sClean; if (SS) SS.assign('sentbuilder', srcTag, topCat, true, sClean); delete TELC.aiOutputs.grades.sb_arch; delete TELC.aiOutputs.cells.sb_arch; ok = true; }
       } else if (pick === 'cloze' && TELC.compileClozeJson) {
         var comp = TELC.compileClozeJson(js);
         if (comp) { comp.src = srcTag; st.clozeAiData = comp; st.sbClozeAnswers = {}; delete TELC.aiOutputs.grades.cloze; if (SS) SS.assign('cloze', srcTag, comp.title, true, comp); ok = true; }
       } else if (pick === 'write' && js.title && Array.isArray(js.pts)) {
-        var wObj = { id:'wai_tm_' + Date.now(), lvl:js.lvl||'B1/B2 Teacher Brief', title:String(js.title), desc:String(js.desc||''), pts:js.pts.slice(0,4).map(String), src:srcTag };
+        var wObj = { id:'wai_tm_' + Date.now(), lvl:js.lvl||'AI Teacher Brief', title:String(js.title), desc:String(js.desc||''), pts:js.pts.slice(0,4).map(String), src:srcTag };
         st.writeAiPrompt = wObj; if (SS) SS.assign('write', srcTag, wObj.title, true, wObj); delete TELC.aiOutputs.grades.brief; ok = true;
       } else if (pick === 'oral' && js.title) {
         /* __V229_MP5_MOCK_ORAL_LIVE__ */ var oObj = { id:'oai_tm_' + Date.now(), cat:js.cat||'teil2', lvls:[st.oralExamLevel||'B1'], title:String(js.title), cue:String(js.cue||''), pts:(js.pts||[]).map(String), rm:(js.rm||[]).slice(0,4).map(String), src:srcTag };
-        st.oralAiPrompt = oObj; if (SS) SS.assign('oral', srcTag, oObj.title, true, oObj); ok = true;
+        st.oralAiPrompt = oObj; if (SS) SS.assign('oral', srcTag, oObj.title, true, oObj); st.speakingSubTab = 'exam'; ok = true;
       } else if (pick === 'drills' && Array.isArray(js.items) && js.items.length) {
         var dClean = js.items.map(function (c, i) { var id = 'rcai_' + i; delete st.drillTexts[id]; delete st.drillDone[id]; return { id:id, tag:String(c.tag||topCat), title:String(c.title||'Repair'), rule:String(c.rule||''), ex:String(c.ex||''), task:String(c.task||'') }; });
         st.drillsAiCards = dClean; if (SS) SS.assign('drills', srcTag, topCat, true, dClean); ok = true;
@@ -680,45 +714,70 @@
 
   TELC.renderCommandPaceStrip = function () {
     var ctx = buildPaceContext(), m = ctx.met, pn = TELC.state.studyPaceNote;
-    var noteTxt = (pn && pn.note) ? pn.note : ('Top repair target: ' + (ctx.topW ? (ctx.topW.cat + ' → ' + ctx.topW.target.subName) : 'Balanced 60/25/15 B1 Lock') + '.');
+    var noteTxt = (pn && pn.note) ? pn.note : ('Goal: ' + ctx.goalProf.shortBadge + ' • Top target: ' + (ctx.topW ? (ctx.topW.cat + ' → ' + ctx.topW.target.subName) : 'Anki Vocab + 60% Speaking/Briefe') + '.');
     return '<div class="v228-pace-strip pt-2 mt-2 border-t border-indigo-200/80 space-y-1.5 text-[11px]">' +
       '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<span class="tg bg-slate-900 text-amber-300">🎓 STUDY PACE &amp; TELEMETRY</span>' +
-          '<span class="tg bg-white border border-slate-200 text-slate-800">⏱️ Today: ' + m.activeMin + ' / ' + ctx.planMin + 'm (' + m.drillsToday + ' Drills)</span>' +
-          (m.avg7d != null ? '<span class="tg ' + (m.avg7d >= 75 ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-950') + '">🎯 7d Acc: ' + m.avg7d + '%</span>' : '') +
-          '<span class="tg bg-indigo-50 text-indigo-900">⚖️ Split: ' + esc(ctx.splitStr) + '</span>' +
-          '<span class="tg ' + (m.actVault ? 'bg-rose-50 text-rose-900' : 'bg-emerald-50 text-emerald-900') + '">🔧 Vault: ' + m.actVault + ' active / ' + m.mastVault + ' fixed</span>' +
+          '<span class="tg bg-slate-900 text-amber-300">👩‍🏫 AI TEACHER &amp; PACE</span>' +
+          '<span class="tg bg-indigo-100 text-indigo-950">' + esc(ctx.goalProf.shortBadge) + '</span>' +
+          '<span class="tg bg-white border border-slate-200 text-slate-800">⏱️ ' + m.activeMin + '/' + ctx.planMin + 'm • 🃏 ' + ctx.vocDue + ' Due</span>' +
+          '<span class="tg bg-violet-50 text-violet-900">🧩 SB: ' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + '</span>' +
+          '<span class="tg ' + (m.actVault ? 'bg-rose-50 text-rose-900' : 'bg-emerald-50 text-emerald-900') + '">🔧 Vault: ' + m.actVault + '</span>' +
         '</div>' +
         '<div class="flex flex-wrap items-center gap-1">' +
-          '<button type="button" data-act="tm-pace-debrief" class="bg !py-0.5 !px-2 !text-[11px]">' + (TELC.isBusy('tm-debrief-ai') ? '⏳ Debriefing...' : '👩‍🏫 AI Pace Debrief') + '</button>' +
-          '<button type="button" data-act="tm-holistic-assign" data-mod="auto" class="bp !py-0.5 !px-2.5 !text-[11px]">' + (TELC.isBusy('tm-holistic-ai') ? '⏳ Assigning...' : '🎯 Assign AI Homework') + '</button>' +
+          '<button type="button" data-act="tm-pace-debrief" class="bg !py-0.5 !px-2 !text-[11px]">' + (TELC.isBusy('tm-debrief-ai') ? '⏳…' : '📊 Pace Debrief') + '</button>' +
+          '<button type="button" data-act="tm-holistic-assign" data-mod="auto" class="bp !py-0.5 !px-2.5 !text-[11px]">' + (TELC.isBusy('tm-holistic-ai') ? '⏳…' : '🎯 Assign AI Homework') + '</button>' +
         '</div></div>' +
       '<div class="text-slate-700 font-medium">👩‍🏫 ' + esc(noteTxt) + '</div></div>';
   };
 
   TELC.teacherHooks.renderHolisticBar = function () {
     var ctx = buildPaceContext(), m = ctx.met, pn = TELC.state.studyPaceNote;
-    return '<div class="cd !border-indigo-400 bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 text-white space-y-2.5">' +
+    var LB = TELC.LexiconBus, orbit = LB ? LB.getOrbitWords() : [];
+    return '<div class="cd !border-indigo-400 bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 text-white space-y-3">' +
       '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-amber-400 text-slate-950">👩‍🏫 HOLISTIC AI TEACHER ORCHESTRATOR</span>' +
-          '<span class="tg bg-slate-800 text-indigo-200 border border-slate-700">⏱️ ' + m.activeMin + '/' + ctx.planMin + 'm Today • ' + m.drillsToday + ' Drills</span>' +
-          (m.avg7d != null ? '<span class="tg bg-emerald-900/80 text-emerald-200 border border-emerald-600/40">7d Acc: ' + m.avg7d + '%</span>' : '') +
-          '<span class="tg bg-slate-800 text-slate-200 border border-slate-700">Split: ' + esc(ctx.splitStr) + '</span></div>' +
-          '<h4 class="text-xs sm:text-sm font-extrabold mt-1">Dispatch Protected AI Homework Across Any Study Hub Module</h4></div>' +
+        '<div><div class="flex flex-wrap items-center gap-1.5">' +
+          '<span class="tg bg-amber-400 text-slate-950">👩‍🏫 AI TEACHER COMMAND HUB (DEFAULT)</span>' +
+          '<button type="button" data-act="tm-open-goal-set" class="tg bg-emerald-900/85 text-emerald-200 border border-emerald-500/40 cursor-pointer hover:bg-emerald-800" title="Configure Exam Dates &amp; C1 Goal in Settings">' + esc(ctx.goalProf.shortBadge) + ' ⚙️</button>' +
+          '<span class="tg bg-slate-800 text-indigo-200 border border-slate-700">⏱️ ' + m.activeMin + '/' + ctx.planMin + 'm • 🧩 SB Signals ' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + '</span>' +
+          (m.avg7d != null ? '<span class="tg bg-slate-800 text-emerald-300 border border-slate-700">7d Acc: ' + m.avg7d + '%</span>' : '') + '</div>' +
+          '<h4 class="text-sm sm:text-base font-extrabold mt-1">Orchestrating Your Exam Priority, C1 + Engineering/VDE Fachsprache &amp; Words in Orbit</h4></div>' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
           '<select id="tm-hol-mod" class="sl !bg-slate-800 !text-white !border-slate-700 !py-1 !text-xs">' +
             Object.keys(HOL_MOD_NAMES).map(function (k) { return '<option value="' + k + '" ' + (holUi.targetMod === k ? 'selected' : '') + '>' + esc(HOL_MOD_NAMES[k]) + '</option>'; }).join('') +
           '</select>' +
-          '<button type="button" data-act="tm-holistic-assign" class="ba !py-1.5 !px-3">' + (TELC.isBusy('tm-holistic-ai') ? '⏳ Creating Homework...' : '🎯 Assign &amp; Open Training') + '</button>' +
-          '<button type="button" data-act="tm-pace-debrief" class="bg !bg-slate-800 !text-slate-100 !border-slate-700 !py-1.5 !px-2.5">' + (TELC.isBusy('tm-debrief-ai') ? '⏳...' : '📊 Pace Debrief') + '</button></div></div>' +
-      (pn && pn.note ? '<div class="p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs text-slate-200">👩‍🏫 <strong>Teacher Debrief:</strong> ' + esc(pn.note) + '</div>' : '') +
+          '<button type="button" data-act="tm-holistic-assign" class="ba !py-1.5 !px-3">' + (TELC.isBusy('tm-holistic-ai') ? '⏳ Creating…' : '🎯 Assign &amp; Open') + '</button>' +
+          '<button type="button" data-act="tm-pace-debrief" class="bg !bg-slate-800 !text-slate-100 !border-slate-700 !py-1.5 !px-2.5">' + (TELC.isBusy('tm-debrief-ai') ? '⏳…' : '📊 Debrief') + '</button></div></div>' +
+      /* Quick 3-Card Guided Launch Strip (Anki Vocab + SB Signal Lesson + Speaking Studio) */
+      '<div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">' +
+        '<div class="p-2.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between gap-2">' +
+          '<div><div class="font-extrabold text-amber-300">🎨 1. Visual Anki Vocab (' + ctx.vocMin + 'm)</div><div class="text-[11px] text-slate-300">' + ctx.vocQueueLen + ' Time-Sized Cards (' + ctx.vocDue + ' Due)</div></div>' +
+          '<button type="button" data-act="study-sub" data-sub="vocab" class="bp !py-1 !px-2.5 !text-[11px] shrink-0">Open &rarr;</button></div>' +
+        '<div class="p-2.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between gap-2">' +
+          '<div><div class="font-extrabold text-violet-200">🧩 2. SB Signal Lessons</div><div class="text-[11px] text-slate-300">' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + ' Mastered + AI Signals</div></div>' +
+          '<button type="button" data-act="study-sub" data-sub="lessons" class="bp !py-1 !px-2.5 !text-[11px] shrink-0">Open &rarr;</button></div>' +
+        '<div class="p-2.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between gap-2">' +
+          '<div><div class="font-extrabold text-emerald-200">🎙️ 3. Speaking &amp; VDE Academy</div><div class="text-[11px] text-slate-300">6 Tiers + Speech Capture Lab</div></div>' +
+          '<button type="button" data-act="study-sub" data-sub="oral" class="bp !py-1 !px-2.5 !text-[11px] shrink-0">Open &rarr;</button></div>' +
+      '</div>' +
+      (orbit.length ? '<div class="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">' +
+        '<span class="font-extrabold text-amber-300">🔄 Today&rsquo;s Words in Orbit:</span>' +
+        orbit.slice(0, 6).map(function (ow) {
+          return '<span class="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 font-bold text-white">' + esc(LB.formatWordDisplay(ow)) + '</span>';
+        }).join('') + '</div>' : '') +
+      (pn && pn.note ? '<div class="p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs text-slate-200">👩‍🏫 <strong>AI Teacher Note:</strong> ' + esc(pn.note) + '</div>' : '') +
     '</div>';
   };
 
   TELC.registerActions({
     'tm-holistic-assign': function (el) { TELC.assignHolisticTraining(el && el.getAttribute('data-mod')); },
-    'tm-pace-debrief': function () { TELC.runTeacherPaceDebrief(); }
+    'tm-pace-debrief': function () { TELC.runTeacherPaceDebrief(); },
+    'tm-open-goal-set': function () {
+      TELC.state.lastPrimaryTab = 'study';
+      TELC.state.activeTab = 'settings';
+      TELC.state.settingsSubTab = 'goal';
+      TELC.saveState(); TELC.renderMain();
+    }
   });
   document.addEventListener('change', function (ev) {
     if (ev.target && ev.target.id === 'tm-hol-mod') holUi.targetMod = ev.target.value || 'auto';

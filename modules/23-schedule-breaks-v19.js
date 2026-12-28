@@ -79,7 +79,7 @@
 
   /* __V221_MULTI_LINKS__ */
   var SUB_LBLS = {
-    teachermode:'👩‍🏫 Teacher →', mockexams:'🏛️ Mock Exam →', vgm:'📘 Visual Maps →', grammar:'⚡ Grammar →',
+    teachermode:'👩‍🏫 AI Teacher →', mockexams:'🏛️ Mock Exam →', vgm:'📘 Visual Maps →', grammar:'⚡ Grammar →',
     verbs:'🔥 Verbs →', sentbuilder:'🧱 Sentences →', vocab:'🎨 Vocab →', lessons:'🧩 SB Lessons →',
     cloze:'🧪 Cloze →', drills:'🛠️ 7 Cards →', write:'✍️ Briefe →', oral:'🎙️ Oral →', corrections:'🔧 Vault →', roadmap:'🗺️ Roadmap →'
   };
@@ -514,13 +514,19 @@
         b.manualAnchor = true; b.manualOverride = true; b.manualAnchorMin = manMin;
       }
 
+      /* __V233_MP2_TODAY_NOW_RECLAIM__ */
       if (b.isDone) {
         b.status = 'COMPLETED';
+        b.completedAhead = Boolean(ov.completedAhead);
         b.startMin = typeof ov.frozenStartMin === 'number' ? ov.frozenStartMin : (typeof b.targetStartMin === 'number' ? b.targetStartMin : wakeMin);
-        b.dur = typeof ov.frozenDur === 'number' ? Math.max(5, Math.round(ov.frozenDur)) : b.dur;
+        b.dur = typeof ov.frozenDur === 'number' ? Math.max(0, Math.round(ov.frozenDur)) : b.dur;
+        b.freedMin = Math.max(0, (b.baseDur || 0) - b.dur);
         b.endMin = b.startMin + b.dur;
         if (ov.splitRemDur) b.title = b.title.replace(/\s*\(Part \d\/\d\)$/, '') + ' (Part 1/2)';
-        locked.push({ start:b.startMin, end:b.endMin, id:b.id, kind:'COMPLETED', title:b.title, isBreak:b.cardType==='BUFFER_BREAK' });
+        /* Only occupy timeline window for actual elapsed pre-completion time — freed minutes open immediately! */
+        if (!b.completedAhead && b.dur > 0) {
+          locked.push({ start:b.startMin, end:b.endMin, id:b.id, kind:'COMPLETED', title:b.title, isBreak:b.cardType==='BUFFER_BREAK' });
+        }
       } else if (b.skipped) {
         b.status = 'SKIPPED'; b.dur = 0; b.startMin = wakeMin; b.endMin = wakeMin;
       } else if (ov.manualOverrun) {
@@ -599,7 +605,18 @@
     completed.sort(function (a, b) { return a.startMin - b.startMin; });
     if (isToday) { active.forEach(function (b) { if (nowM >= b.startMin && nowM < b.endMin) nowWin = b; }); if (nowWin) nowWin.isNow = true; }
 
-    var lastAct = active.length ? active[active.length - 1] : (completed.length ? completed[completed.length - 1] : null);
+    var freedTodayMin = 0;
+    completed.forEach(function (b) { if (!b.zone && b.freedMin > 0) freedTodayMin += b.freedMin; });
+    skipped.forEach(function (b) { if (!b.zone && b.baseDur > 0) freedTodayMin += b.baseDur; });
+    var freeScanStart = isToday ? Math.max(wakeMin, getSnapNowMin()) : wakeMin;
+    var busyPreMin = 0;
+    active.forEach(function (b) {
+      if (!b.zone && b.startMin < cutoffMin && b.endMin > freeScanStart) {
+        busyPreMin += (Math.min(cutoffMin, b.endMin) - Math.max(freeScanStart, b.startMin)) + (b.cardType === 'BUFFER_BREAK' ? 0 : bounds.effGapMin);
+      }
+    });
+    var preDinnerFreeMin = Math.max(0, (cutoffMin - freeScanStart) - busyPreMin);
+        var lastAct = active.length ? active[active.length - 1] : (completed.length ? completed[completed.length - 1] : null);
     var eod = lastAct ? lastAct.endMin : wakeMin, firstP = active[0] || null;
     var hasAnyOv = Boolean(flowCur || Object.prototype.hasOwnProperty.call(st.dayTransitionMin||{}, d.id) || finalCards.some(function (b) { return b.hasOverride; }));
     var lateNeed = Boolean(isToday && !completed.length && !flowCur && !(st.lateStartDismissed && st.lateStartDismissed[d.id]) && nowM > wakeMin + 30 && nowM < cutoffMin - 60);
@@ -613,7 +630,7 @@
         churchSlot:c.churchSlot||'early', postLunchOn:!!c.postLunchBoys, postLunchMin:Number(c.postLunchMin)||30,
         kindleEveOn:c.kindleEveOn!==false, kindleEveMin:Number(c.kindleEveMin)||20, eveDevoMin:eveDevoDur,
         gapMin:baseGap, effGapMin:bounds.effGapMin, wakeMin:wakeMin, bedMin:bedMin, bedHm:c.bedTime||'22:15',
-        studyCutoffMin:cutoffMin, studyCutoffHm:m2hm(cutoffMin), coachQuiet:Boolean(d.isLifeOnly || isHolMode),
+        studyCutoffMin:cutoffMin, studyCutoffHm:m2hm(cutoffMin), freedTodayMin:freedTodayMin, preDinnerFreeMin:preDinnerFreeMin, coachQuiet:Boolean(d.isLifeOnly || isHolMode),
         endOfDayMin:eod, endOfDayLabel:m2hmLabel(eod), spillMin:eod - bedMin, driftMin:(isToday && firstP) ? (nowM - firstP.startMin) : 0,
         firstPending:firstP, activeCount:active.length + completed.length, completedCount:completed.length,
         skippedCount:skipped.length, deferredCount:deferred.length, hasAnyOverride:hasAnyOv, lateStartPromptNeeded:lateNeed
@@ -879,26 +896,52 @@
     /* Q11 + Q12(A): Independent Part 1/2 & Part 2/2 Checkboxes + Instant Early-Finish Pull & OVERRUN Rescue */
     'toggle-block': function (el) {
       var d = curDay(), id = d.id, rawBid = el.getAttribute('data-bid');
-      var sch = solve(d), blk = sch.allBlocks.filter(function (x) { return x.id === rawBid; })[0];
+      var sch = solve(d), prevDefCnt = (sch.deferredBlocks || []).length;
+      var blk = sch.allBlocks.filter(function (x) { return x.id === rawBid; })[0];
       TELC.state.dayBlocksDone[id] = TELC.state.dayBlocksDone[id] || {};
       var nextDone = !TELC.state.dayBlocksDone[id][rawBid];
       TELC.state.dayBlocksDone[id][rawBid] = nextDone;
       if (rawBid === 'fam_eve_sanctuary') { delete TELC.state.dayBlocksDone[id].dinner; delete TELC.state.dayBlocksDone[id].faith_fam_devo; }
-      var ov = getOv(id, rawBid, true);
+      var ov = getOv(id, rawBid, true), freedNow = 0;
       if (nextDone && blk && !blk.skipped) {
         var snap = getSnapNowMin();
-        ov.frozenStartMin = blk.startMin;
-        ov.frozenDur = (sch.meta.isToday && snap > blk.startMin + 5 && snap < blk.endMin - 5) ? Math.max(5, snap - blk.startMin) : blk.dur;
         ov.completedAtMin = snap;
+        if (!blk.zone && (!sch.meta.isToday || snap <= blk.startMin + 2)) {
+          /* Completed ahead of scheduled window -> release 100% of its scheduled slot! */
+          ov.completedAhead = true;
+          ov.frozenStartMin = sch.meta.isToday ? snap : blk.startMin;
+          ov.frozenDur = 0;
+          freedNow = blk.dur;
+        } else if (!blk.zone && sch.meta.isToday && snap < blk.endMin - 3) {
+          /* Completed early mid-block -> freeze actual elapsed time & release unused remainder! */
+          delete ov.completedAhead;
+          ov.frozenStartMin = blk.startMin;
+          ov.frozenDur = Math.max(5, snap - blk.startMin);
+          freedNow = Math.max(0, blk.dur - ov.frozenDur);
+          /* Pull flow cursor up if nothing else was holding it back */
+          if (TELC.state.dayFlowCursor && TELC.state.dayFlowCursor[id] && TELC.state.dayFlowCursor[id].startMin > snap) {
+            TELC.state.dayFlowCursor[id].startMin = snap;
+          }
+        } else {
+          delete ov.completedAhead;
+          ov.frozenStartMin = blk.startMin;
+          ov.frozenDur = blk.dur;
+        }
         if (blk.splitPart === '1/2' && blk.splitRemDur) ov.splitRemDur = blk.splitRemDur;
       } else {
-        delete ov.frozenStartMin; delete ov.frozenDur; delete ov.completedAtMin;
+        delete ov.frozenStartMin; delete ov.frozenDur; delete ov.completedAtMin; delete ov.completedAhead;
         if (!nextDone && ov.splitRemDur) { delete ov.splitRemDur; delete TELC.state.dayBlocksDone[id][rawBid + '__part2']; }
       }
       if (rawBid === 'faith') { TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id].faith = nextDone; }
       if (rawBid === 'fam_eve_sanctuary') { TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id].family = nextDone; }
       if (rawBid === 'faith_eve_devo') { TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; TELC.state.dayHabits[id].sleep = nextDone; }
-      TELC.saveState(true); TELC.renderMain();
+      TELC.saveState(true);
+      var afterSch = solve(d), rescuedN = Math.max(0, prevDefCnt - (afterSch.deferredBlocks || []).length);
+      TELC.renderMain();
+      if (nextDone && (freedNow >= 5 || rescuedN > 0)) {
+        TELC.showToast('🟢 +' + freedNow + 'm Time Released!',
+          rescuedN > 0 ? ('Auto-rescued ' + rescuedN + ' item(s) from Overrun into your freed window!') : 'Freed minutes are now open for extra tasks or earlier blocks.', false);
+      }
     },
     'apply-preset': function (el) {
       var p = PRESETS[el.getAttribute('data-preset')], d = curDay(); if (!p) return;
@@ -931,8 +974,17 @@
     'v221-catch-from': function () { catchBack(curDay()); },
     'sched-skip': function (el) {
       var d = curDay(), clean = baseId(el.getAttribute('data-bid')), rc = findRecurring(clean);
-      if (rc) { removeBonusBlock(d.id, clean, true); } else { var ov = getOv(d.id, clean, true); ov.skipped = !ov.skipped; delete ov.manualOverrun; TELC.saveState(true); }
+      var beforeSch = solve(d), prevDef = (beforeSch.deferredBlocks || []).length;
+      var blk = beforeSch.allBlocks.filter(function (x) { return baseId(x.id) === clean; })[0];
+      var wasSkipped = Boolean(blk && blk.skipped), releasedM = (!wasSkipped && blk) ? (blk.dur || blk.baseDur || 0) : 0;
+      if (rc) { removeBonusBlock(d.id, clean, true); }
+      else { var ov = getOv(d.id, clean, true); ov.skipped = !ov.skipped; delete ov.manualOverrun; TELC.saveState(true); }
+      var afterSch = solve(d), rescued = Math.max(0, prevDef - (afterSch.deferredBlocks || []).length);
       TELC.renderMain();
+      if (!wasSkipped && releasedM > 0) {
+        TELC.showToast('⏭️ Skipped • +' + releasedM + 'm Freed',
+          rescued > 0 ? ('Auto-slotted ' + rescued + ' waiting Overrun item(s) into the freed time!') : ('+' + releasedM + 'm open before ' + afterSch.meta.studyCutoffHm + ' — add a task or pull work forward.'), false);
+      }
     },
     'sched-reset-card': function (el) {
       var d = curDay(), bid = el.getAttribute('data-bid'), ovm = getOvMap(d.id, false);

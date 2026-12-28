@@ -169,6 +169,13 @@
       if (tid === 'fam-ai') return { pillar: 'Family', tier: (opts.useSearch || pLen > 340 || /60m\+/.test(pr)) ? 'BALANCED' : 'FAST', minThink: !opts.useSearch, label: 'Combined Family Activity' };
       if (/^(me-gen-exam|me-ai-examiner|tm-diag-ai|tm-vault-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'DEEP', label: tid };
       /* __V229_MP1_ORAL_BANK__ */
+      /* __V232_MP1_SPEAKING_ROUTER__ */
+      if (tid === 'spk-cap-diarize') return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'Multimodal Speech Diarizer' };
+      if (/^(spk-acad-turn|spk-acad-check)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Speaking Academy Coach' };
+      if (/^(spk-acad-gen|spk-acad-solo)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'Speaking Lesson Architect' };
+      /* __V233_MP1_GOAL_LEXICON_PREWARM__ */
+      if (tid === 'voc-pron-ai') return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Pronunciation & Accent Coach' };
+      if (/^(voc-anki-ai|sb-lesson-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'AI Teacher Lexicon & Signal Architect' };
       if (/^(oral-turn-ai|oral-onboard-ai|oral-hint-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Live Partner Turn' };
       if (/^(gdrive-digest-ai|gdrive-teach-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'Drive Visual Teacher' };
       if (/^(oral-phase3-ai|oral-rm-ai)$/.test(tid)) return { pillar: 'German Study', tier: wc > 480 ? 'DEEP' : 'BALANCED', label: 'Oral Phase-3 Examiner' };
@@ -274,9 +281,12 @@
         delete TELC.aiTasks[tid];
         try { onDone(payload, errMsg); } finally { if (TELC.renderCurrentScope) TELC.renderCurrentScope(); }
       };
-      var sysText = String(opts.system || '') + (TELC.state.aiCoachNote ? '\nLearner Preference: ' + TELC.state.aiCoachNote : '');
+      var goalCtx = (route.pillar === 'German Study' && TELC.GoalEngine && !/^(ai-ping|oral-turn-ai)$/.test(tid)) ? ('\n' + TELC.GoalEngine.getProfile().promptDirective) : '';
+      var orbitCtx = (route.pillar === 'German Study' && TELC.LexiconBus && /^(gram-ai|verb-ai-|sb-arch-ai|cloze-ai|brief-ai|oral-ai|sb-lesson-ai|spk-acad-gen|tm-holistic-ai|tm-shape-ai)/.test(tid)) ? TELC.LexiconBus.getOrbitPromptContext() : '';
+      var sysText = String(opts.system || '') + goalCtx + orbitCtx + (TELC.state.aiCoachNote ? '\nLearner Preference: ' + TELC.state.aiCoachNote : '');
       var t0 = performance.now(), refreshed404 = false, chain = candidateChainForTier(route.tier);
-      var timeoutMs = route.tier === 'DEEP' ? 45000 : (route.tier === 'BALANCED' ? 20000 : 14000);
+      var hasMedia = Boolean(Array.isArray(opts.mediaParts) && opts.mediaParts.length);
+      var timeoutMs = hasMedia ? 65000 : (route.tier === 'DEEP' ? 45000 : (route.tier === 'BALANCED' ? 20000 : 14000));
 
       function runOnModel(idx, fbStep, noSearch) {
         var modelId = chain[idx] || chain[0];
@@ -452,7 +462,7 @@
 
       return timerHtml + '<div class="space-y-3">' +
         '<div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center"><h2 class="text-base font-extrabold">⚙️ Standfest Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>' +
-        '<div class="flex flex-wrap gap-1.5">' + /* __V230_MP2_ICONS_AND_BRAND__ */ [['ai','✨ AI Settings'],['theme','🎨 Theme & Brand'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="flex flex-wrap gap-1.5">' + /* __V230_MP2_ICONS_AND_BRAND__ */ [['ai','✨ AI Settings'],['goal','🎯 Exam & C1 Goal'],['theme','🎨 Theme & Brand'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div class="cd space-y-4">' +
           '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-t-0 border-b border-slate-100">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +

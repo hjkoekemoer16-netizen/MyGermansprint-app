@@ -167,7 +167,7 @@
     }
 
     TELC.registerDefaults({
-      activeTab: 'command', lastPrimaryTab: 'command', studySubTab: 'roadmap', settingsSubTab: 'ai',
+      activeTab: 'command', lastPrimaryTab: 'command', studySubTab: 'teachermode', settingsSubTab: 'ai',
       selectedDayId: detectDay(), chimeEnabled: true, geminiKey: '', geminiModel: 'gemini-2.5-flash', aiCoachNote: '',
       dayConfigs: {}, dayBlocksDone: {}, dayBlockOrders: {}, dayBlockOverrides: {}, dayTransitionMin: {}, dayHabits: {}, dayNotes: {},
       phaseChecks: {}, mapDone: {}, mapFlag: {}, sb70Count: 0, sb40Count: 0, storiesCount: 0, smallTalkCount: 0,
@@ -803,7 +803,7 @@
               (b.hasOverride ? '<button type="button" data-act="sched-reset-card" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px]">↺ Reset Card</button>' : '') + '</div></div>';
 
         /* __V227_MP4_CMD_UI__ */
-        return '<div draggable="' + (!dn && b.cardType !== 'HARD_ANCHOR' ? 'true' : 'false') + '" data-done="' + (dn?'1':'0') + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
+        return '<div draggable="' + (!dn && b.cardType !== 'HARD_ANCHOR' ? 'true' : 'false') + '" data-done="' + (dn?'1':'0') + '" data-now="' + (b.isNow?'1':'0') + '" data-startmin="' + (b.startMin||0) + '" data-endmin="' + (b.endMin||0) + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
             '<div class="flex items-start gap-2.5 min-w-0">' +
               '<button type="button" data-act="toggle-block" data-bid="' + esc(b.id) + '" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold shrink-0 ' + (dn ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent') + '">&check;</button>' +
@@ -819,7 +819,7 @@
                 (b.splitPart ? '<span class="tg bg-violet-100 text-violet-900 border border-violet-300">✂️ Part ' + esc(b.splitPart) + '</span>' : '') +
                 (b.isRecurring ? '<span class="tg bg-slate-100 text-slate-800 border border-slate-300">🔁 ' + (b.repeat === 'daily' ? 'Daily' : 'Weekly') + '</span>' : '') +
                 (b.isFinalCard ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">🙏 Final Day Anchor</span>' : '') +
-                (dn ? '<span class="tg bg-emerald-100 text-emerald-800">✓ Completed</span>' : '') +
+                (dn ? '<span class="tg bg-emerald-100 text-emerald-800">✓ Completed' + (b.freedMin > 0 ? ' (+' + b.freedMin + 'm freed)' : '') + '</span>' : '') +
               '</div><div class="text-sm font-bold mt-0.5 ' + (dn ? 'line-through text-slate-400' : '') + '">' + esc(b.title) + '</div><div class="text-xs text-slate-500">' + esc(b.detail) + '</div></div></div>' +
             '<div class="flex flex-wrap items-center justify-end gap-1 self-end sm:self-center sm:max-w-[60%]">' +
               (b.isUserCard && (b.kind === 'appt' || b.kind === 'task') && !dn ? '<button type="button" data-act="v227-edit-card" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !border-indigo-300 !text-indigo-900">' + (TELC.icon ? TELC.icon('edit') : '✏️') + '<span>Edit</span></button>' : '') +
@@ -870,7 +870,7 @@
 
       return renderTimerBanner() + lateBanner +
         '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Teacher, Grammar, Verbs, Sentences &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div><div class="flex flex-wrap gap-1.5">' +
-          [['teachermode','👩‍🏫 Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) { return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>'; }).join('') + '</div></div>' +
+          [['teachermode','👩‍🏫 AI Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) { return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>'; }).join('') + '</div></div>' +
         (actCorrs ? '<div class="bg-violet-950 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span><strong class="text-amber-300">🔧 25% Repair Radar:</strong> ' + actCorrs + ' active correction(s) ready for Re-Drill.</span><button type="button" data-act="open-corrections" class="ba !py-1 !px-3">🔄 Re-Drill Now &rarr;</button></div>' : '') +
         '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd flex flex-col justify-between gap-3"><div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
           (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
@@ -887,10 +887,22 @@
             '<div class="sc"><div class="font-bold flex justify-between"><span>Wake/Bed</span><label class="text-[11px]"><input type="checkbox" data-cfg-bool="anchorMeals" ' + (cfg.anchorMeals ? 'checked' : '') + '/> Soft Anchors</label></div><div class="flex gap-1 mt-1"><input type="time" value="' + esc(cfg.wakeTime) + '" data-cfg="wakeTime" class="in !px-1.5" /><input type="time" value="' + esc(cfg.bedTime) + '" data-cfg="bedTime" class="in !px-1.5" /></div></div></div>') +
         '</section>' +
         '<section class="cd !p-3 space-y-2 ' + (meta.spillMin > 0 ? '!border-rose-300 bg-rose-50/30' : '!border-slate-200') + '"><div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"><div class="space-y-1"><div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span><span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + m2hm(getNowMin()) + ')</span>' + driftBadge + spillBadge + '</div><p class="text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p></div>' +
-          '<div class="flex flex-wrap items-center gap-1.5 shrink-0"><button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume Now</button><button type="button" data-act="sched-catch-back" class="ba">⚡ Catch Back (Fit ' + esc(meta.studyCutoffHm) + ')</button><label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' + [0,5,10,15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') + '</select></label>' +
+          '<div class="flex flex-wrap items-center gap-1.5 shrink-0"><button type="button" data-act="v233-jump-today-now" class="bp !py-1 !px-2.5 !text-[11px]" title="Jump to Today and scroll straight to the current time slot">🎯 ' + (meta.isToday ? 'Jump to NOW' : 'Today &amp; NOW') + '</button>' + '<button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume Now</button><button type="button" data-act="sched-catch-back" class="ba">⚡ Catch Back (Fit ' + esc(meta.studyCutoffHm) + ')</button><label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' + [0,5,10,15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') + '</select></label>' +
           (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') + '</div></div>' +
           '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70"><span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">+ Schedule Actions:</span><button type="button" data-act="v227-qa-open" data-mode="appt" class="br !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('plusCal') : '📅') + '<span>+ Add Appointment</span></button><button type="button" data-act="v227-qa-open" data-mode="task" class="bp !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('plusChk') : '✅') + '<span>+ Add Task</span></button><button type="button" data-act="v20-add-break" data-dur="10" class="bg !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('coffee') : '☕') + '<span>+10m Break</span></button><button type="button" data-act="v20-add-break" data-dur="15" class="bg !py-1 !px-2.5 !text-[11px]">🌿 +15m Break</button><span class="text-slate-300 mx-0.5">|</span><button type="button" data-act="v20-add-teach" data-dur="30" class="bg !py-1 !px-2 !text-[11px] !text-indigo-800">👩‍🏫 +30m Teacher</button><button type="button" data-act="v20-add-drill" data-dur="30" class="bg !py-1 !px-2 !text-[11px] !text-amber-900">🎯 +30m Drills</button><button type="button" data-act="v20-add-vocab" data-dur="20" class="bg !py-1 !px-2 !text-[11px]">🎨 +20m Vocab</button></div>' + (TELC.DaySolver && TELC.DaySolver.renderQuickAddDrawer ? TELC.DaySolver.renderQuickAddDrawer() : '') + '</section>' +
         compDrawer +
+        ((!d.isLifeOnly && ((meta.freedTodayMin || 0) >= 10 || (meta.preDinnerFreeMin || 0) >= 20))
+          ? '<div class="cd !p-3 !border-emerald-300 bg-emerald-50/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+              '<div><span class="tg bg-emerald-600 text-white mr-1.5">🟢 +' + Math.max(meta.preDinnerFreeMin || 0, meta.freedTodayMin || 0) + 'm FREE WINDOW</span>' +
+              '<strong>' + ((meta.freedTodayMin || 0) > 0 ? ('Reclaimed +' + meta.freedTodayMin + 'm from early/skipped blocks &bull; ') : '') +
+              (meta.preDinnerFreeMin || 0) + 'm unscheduled capacity before ' + esc(meta.studyCutoffHm) + '.</strong>' +
+              (defList.length ? ' Tap <em>Compress &amp; Fit</em> on Overrun or add a task:' : ' Add an extra task, bonus study, or rest:') + '</div>' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp !py-1 !px-2.5 !text-[11px]">✅ + Add Task</button>' +
+                '<button type="button" data-act="v20-add-teach" data-dur="25" class="bg !py-1 !px-2 !text-[11px] !border-indigo-300 !text-indigo-900">👩‍🏫 +25m AI Teacher</button>' +
+                '<button type="button" data-act="v20-add-vocab" data-dur="15" class="bg !py-1 !px-2 !text-[11px] !border-emerald-300 !text-emerald-900">🎨 +15m Anki Vocab</button>' +
+              '</div></div>'
+          : '') +
         '<section class="space-y-2">' + activeHtml + skippedHtml + '</section>';
     };
 
@@ -1156,29 +1168,69 @@
       return { cur: list[idx], ok: cat + '-' + idx, cat: cat, isAi: false, list: list, idx: idx };
     }
     if (TELC.StudySource) {
+      TELC.StudySource.restoreHandlers.lessons = function (slot) { if (slot && slot.payload) TELC.state.sbAiLesson = JSON.parse(JSON.stringify(slot.payload)); };
       TELC.StudySource.restoreHandlers.cloze = function (slot) { if (slot && slot.payload) { TELC.state.clozeAiData = JSON.parse(JSON.stringify(slot.payload)); TELC.state.sbClozeAnswers = {}; } };
       TELC.StudySource.restoreHandlers.drills = function (slot) { if (slot && slot.payload) TELC.state.drillsAiCards = JSON.parse(JSON.stringify(slot.payload)); };
       TELC.StudySource.restoreHandlers.oral = function (slot) { if (slot && slot.payload) TELC.state.oralAiPrompt = JSON.parse(JSON.stringify(slot.payload)); };
     }
 
+    function resolveActiveSbLesson(st) {
+      var SS = TELC.StudySource, hasAi = Boolean(st.sbAiLesson && st.sbAiLesson.title);
+      var m = SS ? SS.get('lessons') : { override: false, preview: false };
+      if (hasAi && !(m.override && m.preview)) return { act: st.sbAiLesson, isAi: true };
+      var cLes = CORE.lessons.filter(function (l) { return l.cat === st.activeSbCat; });
+      var hit = cLes.filter(function (l) { return l.id === st.activeSbLesson; })[0] || cLes[0] || CORE.lessons[0];
+      return { act: hit, isAi: false, cLes: cLes };
+    }
+
     TELC.studyModules.lessons = { id: 'lessons', label: '🧩 SB Signal Lessons', render: function () {
-      var st = TELC.state, cats = [['cat1','1. Connectors'],['cat2','2. Time/Cond.'],['cat3','3. Verb+Prep'],['cat4','4. Rel/Inf'],['cat5','5. Cases/Pairs']];
-      var cLes = CORE.lessons.filter(function (l) { return l.cat === st.activeSbCat; }), act = cLes.filter(function (l) { return l.id === st.activeSbLesson; })[0] || cLes[0];
-      return '<div class="space-y-3"><div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">' + cats.map(function (c) { return '<button type="button" data-act="sb-cat" data-cid="' + c[0] + '" class="p-2 rounded-xl border text-xs font-extrabold ' + (st.activeSbCat === c[0] ? 'border-violet-600 bg-violet-50 text-violet-950' : 'bg-white border-slate-200') + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="flex flex-wrap justify-between gap-2"><div class="flex flex-wrap gap-1.5">' + cLes.map(function (l) { return '<button type="button" data-act="sb-les" data-lid="' + l.id + '" class="' + (l.id === act.id ? 'bd' : 'bg') + '">' + (st.sbLessonDone[l.id] ? '✓ ' : '') + esc(l.label) + '</button>'; }).join('') + '</div><button type="button" data-act="tog-sbles" data-lid="' + act.id + '" class="' + (st.sbLessonDone[act.id] ? 'bp !bg-emerald-600' : 'bg') + '">' + (st.sbLessonDone[act.id] ? '✓ Mastered' : 'Mark Mastered') + '</button></div>' +
-        '<div class="cd space-y-3.5"><h3 class="text-base font-extrabold">' + esc(act.title) + '</h3><div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs leading-relaxed">' + fmtBold(act.signal) + '</div>' +
-        '<div class="space-y-1.5">' + act.traps.map(function (t) { return '<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs">' + fmtBold(t) + '</div>'; }).join('') + '</div>' +
-        '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + act.examples.map(function (e) {
-          var plain = String(e.de || '').replace(/\*\*/g, '');
-          return '<div class="sc space-y-1"><div class="flex items-center justify-between gap-1"><span class="tg bg-indigo-100 text-indigo-800">' + esc(e.lvl) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(plain, 'Listen') : '') + '</div><div class="text-xs font-bold">' + fmtBold(e.de) + '</div><div class="text-[11px] text-slate-500">' + esc(e.en) + '</div></div>';
-        }).join('') + '</div>' +
-        '<div class="pt-2 border-t border-slate-100 space-y-2"><div class="flex justify-between items-center"><span class="text-xs font-extrabold text-indigo-700">2-Question Signal Check</span><button type="button" data-act="grade-sbq" data-lid="' + act.id + '" class="bp">' + (TELC.isBusy('sbq-'+act.id) ? '⏳...' : '✨ Grade & Log Corrections') + '</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + act.quiz.map(function (q, qi) {
-          var qk = act.id + '-' + qi, pk = Object.prototype.hasOwnProperty.call(st.sbQuizAnswers, qk) ? st.sbQuizAnswers[qk] : null;
-          return '<div class="sc space-y-1.5"><div class="text-xs font-bold">' + (qi+1) + '. ' + esc(q.q) + '</div><div class="flex flex-wrap gap-1.5">' + q.opts.map(function (o, oi) {
-            var cls = pk === null ? 'bg' : q.ans === oi ? 'bp !bg-emerald-600' : pk === oi ? 'br' : 'bg opacity-60';
-            return '<button type="button" data-act="sbq-pick" data-qk="' + qk + '" data-oi="' + oi + '" class="' + cls + '">' + esc(o) + '</button>';
-          }).join('') + '</div>' + (pk !== null ? '<div class="text-[11px] font-semibold ' + (pk === q.ans ? 'text-emerald-800' : 'text-rose-800') + '">' + esc(q.why) + '</div>' : '') + '</div>';
-        }).join('') + '</div>' + (TELC.aiOutputs.grades['sbq_'+act.id] || '') + '</div></div>' +
+      var st = TELC.state, SS = TELC.StudySource;
+      var hasAi = Boolean(st.sbAiLesson && st.sbAiLesson.title);
+      var isLocked = SS ? SS.isLocked('lessons', hasAi) : false;
+      var dis = isLocked ? ' disabled style="opacity:.48;cursor:not-allowed"' : '';
+      var cats = [['cat1','1. Connectors'],['cat2','2. Time/Cond.'],['cat3','3. Verb+Prep'],['cat4','4. Rel/Inf'],['cat5','5. Cases/Pairs']];
+      var res = resolveActiveSbLesson(st), act = res.act;
+      var cLes = res.cLes || CORE.lessons.filter(function (l) { return l.cat === st.activeSbCat; });
+      var mastCnt = CORE.lessons.filter(function (l) { return st.sbLessonDone[l.id]; }).length;
+
+      var banner = SS ? SS.renderBanner({
+        mod: 'lessons', hasCustom: hasAi, count: hasAi ? ((act.quiz || []).length + ' checks') : '',
+        fallbackCustomSrc: (st.sbAiLesson && st.sbAiLesson.src) || '👩‍🏫 AI Teacher Signal Lesson',
+        builtInLabel: 'Built-In Signal Lessons (' + mastCnt + '/' + CORE.lessons.length + ' Mastered)',
+        hint: 'Controlled by 👩‍🏫 AI Teacher — master A2·B1 Sprachbausteine signals & C1/Fachsprache connectors.',
+        clearAct: 'sb-rst-ai'
+      }) : '';
+
+      return '<div class="space-y-3">' +
+        '<div class="cd space-y-2.5">' + banner +
+          '<div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">' + cats.map(function (c) {
+            var on = !res.isAi && st.activeSbCat === c[0];
+            return '<button type="button" data-act="sb-cat" data-cid="' + c[0] + '" class="p-2 rounded-xl border text-xs font-extrabold ' + (on ? 'border-violet-600 bg-violet-50 text-violet-950' : 'bg-white border-slate-200') + '"' + dis + '>' + c[1] + '</button>';
+          }).join('') + '</div>' +
+          '<div class="flex flex-wrap justify-between items-center gap-2">' +
+            '<div class="flex flex-wrap gap-1.5">' + (!res.isAi ? cLes.map(function (l) {
+              return '<button type="button" data-act="sb-les" data-lid="' + l.id + '" class="' + (l.id === act.id ? 'bd' : 'bg') + '"' + dis + '>' + (st.sbLessonDone[l.id] ? '✓ ' : '') + esc(l.label) + '</button>';
+            }).join('') : '<span class="tg bg-indigo-100 text-indigo-900">✨ ' + esc(act.label || 'AI Signal Unit') + '</span>') + '</div>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="lessons" class="ba">🔓 Unlock Built-In Lessons</button>'
+                        : '<button type="button" data-act="sb-gen-ai" class="ba">' + (TELC.isBusy('sb-lesson-ai') ? '⏳ Authoring…' : '✨ AI Signal Lesson (Exam + C1 Fach)') + '</button>') +
+              '<button type="button" data-act="tog-sbles" data-lid="' + esc(act.id) + '" class="' + (st.sbLessonDone[act.id] ? 'bp !bg-emerald-600' : 'bg') + '">' + (st.sbLessonDone[act.id] ? '✓ Mastered' : 'Mark Mastered') + '</button>' +
+            '</div></div></div>' +
+        '<div class="cd space-y-3.5"><h3 class="text-base font-extrabold">' + esc(act.title) + '</h3>' +
+          '<div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs leading-relaxed">' + fmtBold(act.signal) + '</div>' +
+          '<div class="space-y-1.5">' + (act.traps || []).map(function (t) { return '<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs">' + fmtBold(t) + '</div>'; }).join('') + '</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + (act.examples || []).map(function (e) {
+            var plain = TELC.stripColorTags(String(e.de || '').replace(/\*\*/g, ''));
+            return '<div class="sc space-y-1"><div class="flex items-center justify-between gap-1"><span class="tg bg-indigo-100 text-indigo-800">' + esc(e.lvl) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(plain, 'Listen HD') : '') + '</div><div class="text-xs font-bold">' + (e.de && /\{[mfnpy]:/.test(e.de) ? TELC.highlightDE(e.de) : fmtBold(e.de)) + '</div><div class="text-[11px] text-slate-500">' + esc(e.en) + '</div></div>';
+          }).join('') + '</div>' +
+          '<div class="pt-2 border-t border-slate-100 space-y-2"><div class="flex justify-between items-center"><span class="text-xs font-extrabold text-indigo-700">' + (act.quiz || []).length + '-Question Signal Check</span><button type="button" data-act="grade-sbq" data-lid="' + esc(act.id) + '" class="bp">' + (TELC.isBusy('sbq-' + act.id) ? '⏳...' : '✨ Grade &amp; Log Corrections') + '</button></div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + (act.quiz || []).map(function (q, qi) {
+            var qk = act.id + '-' + qi, pk = Object.prototype.hasOwnProperty.call(st.sbQuizAnswers, qk) ? st.sbQuizAnswers[qk] : null;
+            return '<div class="sc space-y-1.5"><div class="text-xs font-bold">' + (qi + 1) + '. ' + esc(q.q) + '</div><div class="flex flex-wrap gap-1.5">' + (q.opts || []).map(function (o, oi) {
+              var cls = pk === null ? 'bg' : q.ans === oi ? 'bp !bg-emerald-600' : pk === oi ? 'br' : 'bg opacity-60';
+              return '<button type="button" data-act="sbq-pick" data-qk="' + esc(qk) + '" data-oi="' + oi + '" class="' + cls + '">' + esc(o) + '</button>';
+            }).join('') + '</div>' + (pk !== null ? '<div class="text-[11px] font-semibold ' + (pk === q.ans ? 'text-emerald-800' : 'text-rose-800') + '">' + esc(q.why) + '</div>' : '') + '</div>';
+          }).join('') + '</div>' + (TELC.aiOutputs.grades['sbq_' + act.id] || '') + '</div></div>' +
         (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('lessons', '🧩 SB Signal Lessons') : '') + '</div>';
     }};
 
@@ -1360,6 +1412,7 @@
             '<button type="button" data-act="start-timer" data-dur="25" data-lbl="telc Brief (25:00)" class="bd w-full">⏱️ Start 25:00 Brief Clock</button></div>' +
           '<div class="lg:col-span-2 cd space-y-2.5">' +
             '<div class="flex flex-wrap justify-between items-center gap-2">' + TELC.umlautBar() + '<span id="write-wc" class="tg ' + (wc >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700') + ' !text-xs">' + wc + ' words (Target 80–120)</span></div>' +
+            /* __V233_MP5_ORBIT_AND_SYNC__ */ (TELC.LexiconBus && TELC.LexiconBus.renderOrbitStrip ? TELC.LexiconBus.renderOrbitStrip(dr, '🔄 Ecosystem Compounding: Weave 2–3 Orbit Words into Your Brief', '#write-ed') : '') +
             '<textarea id="write-ed" rows="10" placeholder="Sehr geehrte Damen und Herren, / Liebe(r) ..." class="ta !text-sm">' + esc(dr) + '</textarea>' +
             '<div class="flex flex-wrap justify-between gap-2"><div class="flex flex-wrap gap-1.5"><button type="button" data-act="save-brief" class="bg">💾 Save Draft</button><button type="button" data-act="copy-brief" class="bg">📋 Copy</button>' + (dr.trim() && TELC.ttsBtn ? TELC.ttsBtn(dr, 'Read My Draft') : '') + '</div><button type="button" data-act="grade-brief" class="bp">' + (TELC.isBusy('brief') ? '⏳ Grading...' : '✨ Grade Brief &amp; Save History') + '</button></div>' +
             (TELC.aiOutputs.grades['brief_' + wp.id] || TELC.aiOutputs.grades.brief || '') +
@@ -1370,16 +1423,18 @@
     }};
 
     /* __V229_MP2_ORAL_ENGINE__ */
+    /* __V2313_ORAL_FAST_MIC_AND_GUIDED_ANSWERS__ */
     (function initOralStudioEngine() {
       var ui = {
         mode: 'live', draft: '', interim: '', howToOpen: false, howToQ: '', howToRes: null,
-        micOn: false, sr: null, silenceTimer: null, revTurns: {},
+        micOn: false, micReady: false, warmStream: null, sr: null, silenceTimer: null,
+        autoResumeAfterTts: false, hintsLoading: false, revTurns: {},
         printOpen: false, prepOpen: false, languaOpen: false
       };
 
       var PARTNERS = {
-        lukas: { id:'lukas', name:'Lukas', icon:'👨', voice:'Charon', role:'dein deutscher Gesprächspartner und Mitkandidat' },
-        julia: { id:'julia', name:'Julia', icon:'👩', voice:'Kore',   role:'deine deutsche Gesprächspartnerin und Mitkandidatin' }
+        lukas: { id:'lukas', name:'Lukas', icon:'👨', voice:'Charon', bio:'Du bist Lukas (34, Logistikplaner aus Bremen-Schwachhausen, gehst gern an der Weser joggen und hast einen Hund). Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' },
+        julia: { id:'julia', name:'Julia', icon:'👩', voice:'Kore',   bio:'Du bist Julia (32, Physiotherapeutin aus Bremen-Findorff, fährst gern Rad im Bürgerpark und kochst gern). Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' }
       };
 
       function getPartner() {
@@ -1413,7 +1468,6 @@
         return { cur:cur, ok:lvl + '_' + cat + '_' + (cur.id || idx), cat:cat, lvl:lvl, isAi:false, list:list, idx:idx };
       }
 
-      /* Strict Voice & TTS Sanitizer: strips markdown, bullets, stage directions & symbols */
       function sanitizeSpokenDE(raw) {
         var s = String(raw || '').replace(/```[\s\S]*?```/g, ' ')
           .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1')
@@ -1425,7 +1479,6 @@
         return s.replace(/^["„“]+|["”]+$/g, '').trim();
       }
 
-      /* Cutoff-Recovery Detector: checks if learner got cut off mid-clause or on a connector/preposition */
       function isCutoffInput(raw) {
         var t = String(raw || '').trim();
         if (!t) return false;
@@ -1437,28 +1490,113 @@
         return wc <= 2 && !/[.!?]$/.test(t) && !/^(ja|nein|genau|stimmt|okay|klar|danke|tschüss|hallo|moin)\b/i.test(t);
       }
 
+      /* Rich Beginner-Friendly Complete-Answer Fallback Prompts (2-3 full sentences + full EN translation) */
       function defaultHintsFor(lvl, cat, cur) {
-        var rms = (cur && Array.isArray(cur.rm) ? cur.rm : []).slice(0, 2).map(function (r) {
-          return { de: r.replace(/…|\.\.\./g, '').trim(), en: 'Topic Redemittel starter' };
-        });
-        var extra = cat === 'teil3'
-          ? { de: 'Was hältst du davon, wenn wir uns die Aufgaben aufteilen?', en: 'Propose splitting tasks' }
-          : cat === 'teil2'
-            ? { de: 'Da ist schon was dran, aber aus meiner Erfahrung sehe ich das etwas anders.', en: 'Agree partly & give your view' }
-            : { de: 'Und wie sieht das eigentlich bei dir im Alltag aus?', en: 'Natural counter-question to partner' };
-        rms.push(extra);
-        return rms.slice(0, 3);
+        if (cat === 'teil3') {
+          return [
+            {
+              de: 'Ja, das ist eine super Idee! Lass uns gern am Samstagvormittag um zehn Uhr losgehen, weil unser Baby da am besten gelaunt ist. Falls es regnet, könnten wir stattdessen ins Hallenbad oder ins Museum gehen — was meinst du?',
+              en: 'Complete Proposal + Rain Plan: "Yes, that\'s a great idea! Let\'s head out Saturday morning at 10 because our baby is in the best mood then. If it rains, we could go to the indoor pool or museum instead — what do you think?"'
+            },
+            {
+              de: 'Am Samstag klappt es bei mir leider erst ab Mittag, weil unsere beiden älteren Jungs morgens noch Sport haben. Ich kann aber sehr gern mit dem Auto fahren und Getränke sowie Snacks für alle mitbringen. Passt dir dreizehn Uhr?',
+              en: 'Complete Time Negotiation + Task Offer: "On Saturday I can unfortunately only make it from noon, because our two older boys have sports in the morning. But I\'d gladly drive and bring drinks and snacks for everyone. Does 1 PM suit you?"'
+            },
+            {
+              de: 'Das klingt nach einem richtig guten Plan, dann halten wir das genauso fest! Ich kümmere mich um die Tickets und schreibe dir am Freitagabend noch kurz eine Nachricht. Sollen wir uns direkt vor dem Eingang treffen?',
+              en: 'Complete Agreement + Follow-Up: "That sounds like a really good plan, let\'s lock it in just like that! I\'ll take care of the tickets and send you a quick message Friday evening. Shall we meet right in front of the entrance?"'
+            }
+          ];
+        }
+        if (cat === 'teil2') {
+          return [
+            {
+              de: 'Ich stimme dieser Aussage teilweise zu, weil ich das als Vater von drei Söhnen jeden Tag zu Hause erlebe. Einerseits ist es im Alltag enorm praktisch, aber andererseits braucht man klare Regeln. Wie siehst du das aus deiner eigenen Erfahrung?',
+              en: 'Complete Balanced Opinion: "I partly agree with this statement because as a father of three sons I experience this every day at home. On one hand it\'s super practical in daily life, but on the other hand you need clear rules. How do you see it from your own experience?"'
+            },
+            {
+              de: 'Ehrlich gesagt sehe ich das ein bisschen anders, denn für Familien spart das unter der Woche extrem viel Zeit und Stress. Natürlich gibt es auch Nachteile, trotzdem überwiegen für mich die Vorteile. Machst du das im Alltag genauso oder eher nicht?',
+              en: 'Complete Polite Counter-View: "Honestly I see that a bit differently, because for families it saves a ton of time and stress during the week. Of course there are downsides too, yet for me the advantages outweigh them. Do you do it the same way in daily life or not really?"'
+            },
+            {
+              de: 'Da sprichst du einen wichtigen Punkt an! Bei uns in der Familie versuchen wir immer, eine gesunde Mischung zu finden, damit niemand zu kurz kommt. Glaubst du, dass sich das in Zukunft noch stärker verändern wird?',
+              en: 'Complete Agreement + Extension Question: "You\'re raising an important point there! In our family we always try to find a healthy balance so nobody misses out. Do you think this will change even more in the future?"'
+            }
+          ];
+        }
+        return [
+          {
+            de: 'Hallo! Ich wohne mit meiner Frau und unseren drei Jungs in Bremen-Burglesum, ganz in der Nähe vom Knoops Park. Im Moment mache ich ein Sabbatical, damit ich intensiv Deutsch für meine Prüfung lernen kann. Und was machst du beruflich oder in deiner Freizeit?',
+            en: 'Complete Personal Introduction: "Hello! I live with my wife and our three boys in Bremen-Burglesum, very close to Knoops Park. Right now I\'m taking a sabbatical so I can study German intensively for my exam. And what do you do for work or in your free time?"'
+          },
+          {
+            de: 'Bei uns zu Hause ist mit zwei großen Söhnen und einem fünf Monate alten Baby natürlich immer viel los! Zum Ausgleich gehe ich gern im Knoops Park spazieren oder trainiere zu Hause am Crosstrainer. Wie entspannst du dich denn nach einem langen Tag?',
+            en: 'Complete Family & Routine Answer: "At our home things are naturally always lively with two older sons and a five-month-old baby! For balance I like going for walks in Knoops Park or working out at home on the cross-trainer. How do you relax after a long day?"'
+          },
+          {
+            de: 'Mir macht das Deutschlernen gerade richtig Spaß, vor allem wenn ich frei sprechen und neue Redemittel ausprobieren kann. Mein Ziel ist es, im Januar die telc-Prüfung sicher zu bestehen. Seit wann wohnst du eigentlich schon hier in Bremen?',
+            en: 'Complete German-Learning Answer: "I\'m really enjoying learning German right now, especially when I can speak freely and try out new phrases. My goal is to confidently pass the telc exam in January. How long have you actually been living here in Bremen?"'
+          }
+        ];
+      }
+
+      function getFullSpokenDraft() {
+        var inp = document.getElementById('oral-live-in');
+        var domVal = inp ? String(inp.value || '').trim() : '';
+        var memVal = ((ui.draft || '').trim() + ' ' + (ui.interim || '').trim()).trim();
+        return domVal.length >= memVal.length ? domVal : memVal;
+      }
+
+      function releaseWarmStream() {
+        if (ui.warmStream) {
+          try { ui.warmStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+          ui.warmStream = null;
+        }
+      }
+
+      /* Keeps hardware mic stream warm during active sessions so 0 opening words get cut off! */
+      function ensureWarmMicStream(cb) {
+        if (ui.warmStream) {
+          var live = ui.warmStream.getAudioTracks && ui.warmStream.getAudioTracks()[0];
+          if (live && live.readyState === 'live') { if (cb) cb(); return; }
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { if (cb) cb(); return; }
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          ui.warmStream = stream;
+          if (cb) cb();
+        }).catch(function () { if (cb) cb(); });
       }
 
       function speakPartnerTurn(txt) {
         if (!txt || !TELC.StudioTTS) return;
-        TELC.StudioTTS.speak(txt, getPartner().voice);
+        TELC.StudioTTS.speak(txt, getPartner().voice, function () {
+          /* Hands-Free Continuous Loop: Auto-open user's mic right after Lukas/Julia finishes speaking! */
+          if (ui.autoResumeAfterTts && TELC.state && TELC.state.oralHandsFree && !ui.micOn) {
+            ui.autoResumeAfterTts = false;
+            setTimeout(function () {
+              if (TELC.state.oralHandsFree && !ui.micOn && !TELC.isBusy('oral-turn-ai')) {
+                startMicCapture();
+              }
+            }, 220);
+          }
+        });
       }
 
-      function stopMic(keepTimer) {
-        if (!keepTimer && ui.silenceTimer) { clearTimeout(ui.silenceTimer); ui.silenceTimer = null; }
-        ui.micOn = false; ui.interim = '';
-        if (ui.sr) { try { ui.sr.onend = null; ui.sr.stop(); } catch (e) {} ui.sr = null; }
+      function stopMic(preserveStream) {
+        if (ui.silenceTimer) { clearTimeout(ui.silenceTimer); ui.silenceTimer = null; }
+        /* Flush any unfinalized interim speech into draft BEFORE stopping so zero words are ever lost! */
+        if (ui.interim && ui.interim.trim()) {
+          ui.draft = ((ui.draft || '').trim() + ' ' + ui.interim.trim()).trim() + ' ';
+          ui.interim = '';
+          var inp = document.getElementById('oral-live-in');
+          if (inp) inp.value = ui.draft;
+        }
+        ui.micOn = false; ui.micReady = false;
+        if (ui.sr) {
+          try { ui.sr.onend = null; ui.sr.onerror = null; ui.sr.stop(); } catch (e) {}
+          ui.sr = null;
+        }
+        if (!preserveStream) releaseWarmStream();
       }
 
       function scheduleHandsFreeSend() {
@@ -1466,78 +1604,181 @@
         if (!TELC.state.oralHandsFree) return;
         ui.silenceTimer = setTimeout(function () {
           ui.silenceTimer = null;
-          if (String(ui.draft || '').trim().length >= 3 && !TELC.isBusy('oral-turn-ai')) {
+          var fullTxt = getFullSpokenDraft();
+          if (fullTxt.length >= 3 && !TELC.isBusy('oral-turn-ai')) {
             stopMic(true);
-            sendUserTurn();
+            ui.autoResumeAfterTts = true;
+            sendUserTurn(fullTxt);
           }
-        }, 2500);
+        }, 2600);
+      }
+
+      function updateMicBadgeDom() {
+        var btn = document.querySelector('[data-act="oral-live-mic"]');
+        if (!btn) return;
+        if (!ui.micOn) {
+          btn.className = 'bd !py-1.5 !px-3';
+          btn.textContent = '🎙️ Speak (de-DE)';
+        } else if (!ui.micReady) {
+          btn.className = 'ba !py-1.5 !px-3 animate-pulse';
+          btn.textContent = '🟡 Mic Warming…';
+        } else {
+          btn.className = 'bp !bg-emerald-600 !py-1.5 !px-3';
+          btn.textContent = '🟢 Speak Now (Tap to Pause)';
+        }
+      }
+
+      function startMicCapture() {
+        var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Rec) { TELC.showToast('Mic Dictation Unavailable', 'Type your German turn in the box below or use Chrome/Edge.', false); return; }
+        if (TELC.StudioTTS) { TELC.StudioTTS.stop(); TELC.StudioTTS.warmUp(); }
+        stopMic(true);
+        ui.micOn = true; ui.micReady = false;
+        updateMicBadgeDom();
+
+        ensureWarmMicStream(function () {
+          if (!ui.micOn) return;
+          try {
+            var r = new Rec();
+            r.lang = 'de-DE'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+            ui.sr = r;
+
+            r.onaudiostart = function () {
+              ui.micReady = true;
+              updateMicBadgeDom();
+            };
+
+            r.onresult = function (ev) {
+              ui.micReady = true;
+              var addFinal = '', inter = '';
+              for (var i = ev.resultIndex; i < ev.results.length; i++) {
+                if (ev.results[i].isFinal) addFinal += ev.results[i][0].transcript + ' ';
+                else inter += ev.results[i][0].transcript;
+              }
+              if (addFinal.trim()) ui.draft = ((ui.draft || '').trim() + ' ' + addFinal.trim()).trim() + ' ';
+              ui.interim = inter;
+              var inp = document.getElementById('oral-live-in');
+              if (inp) inp.value = ((ui.draft || '') + (inter || '')).trimStart();
+              if (addFinal.trim() || inter.trim()) scheduleHandsFreeSend();
+            };
+
+            r.onerror = function (ev) {
+              var code = (ev && ev.error) || '';
+              /* Ignore benign 'no-speech' timeout — let onend seamlessly restart listening! */
+              if (code === 'no-speech') return;
+              stopMic(false);
+              if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+            };
+
+            r.onend = function () {
+              /* Commit any trailing interim words before restarting so zero syllables are dropped */
+              if (ui.interim && ui.interim.trim()) {
+                ui.draft = ((ui.draft || '').trim() + ' ' + ui.interim.trim()).trim() + ' ';
+                ui.interim = '';
+                var inp = document.getElementById('oral-live-in');
+                if (inp) inp.value = ui.draft;
+              }
+              /* Keep restarting smoothly even when Auto-Send is ON until silenceTimer actually fires! */
+              if (ui.micOn && !TELC.isBusy('oral-turn-ai')) {
+                try { r.start(); return; } catch (e) {
+                  setTimeout(function () {
+                    if (ui.micOn && !TELC.isBusy('oral-turn-ai')) startMicCapture();
+                  }, 150);
+                  return;
+                }
+              }
+              ui.micOn = false; ui.micReady = false; ui.sr = null;
+              updateMicBadgeDom();
+            };
+
+            r.start();
+          } catch (e) {
+            stopMic(false);
+            if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          }
+        });
       }
 
       function toggleMic() {
-        var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!Rec) { TELC.showToast('Mic Dictation Unavailable', 'Type your German turn in the box below or use Chrome/Edge.', false); return; }
-        if (ui.micOn) { stopMic(false); if (TELC.renderCurrentScope) TELC.renderCurrentScope(); return; }
-        if (TELC.StudioTTS) TELC.StudioTTS.stop();
-        stopMic(false);
-        try {
-          var r = new Rec();
-          r.lang = 'de-DE'; r.continuous = true; r.interimResults = true;
-          ui.sr = r; ui.micOn = true;
-          r.onresult = function (ev) {
-            var addFinal = '', inter = '';
-            for (var i = ev.resultIndex; i < ev.results.length; i++) {
-              if (ev.results[i].isFinal) addFinal += ev.results[i][0].transcript + ' ';
-              else inter += ev.results[i][0].transcript;
-            }
-            if (addFinal.trim()) ui.draft = ((ui.draft || '').trim() + ' ' + addFinal.trim()).trim() + ' ';
-            ui.interim = inter;
-            var inp = document.getElementById('oral-live-in');
-            if (inp) inp.value = (ui.draft + (inter ? inter : '')).trimStart();
-            if (addFinal.trim() || inter.trim()) scheduleHandsFreeSend();
-          };
-          r.onerror = function () { stopMic(false); if (TELC.renderCurrentScope) TELC.renderCurrentScope(); };
-          r.onend = function () {
-            if (ui.micOn && !TELC.state.oralHandsFree) {
-              try { r.start(); return; } catch (e) {}
-            }
-            ui.micOn = false; ui.sr = null;
-            if (TELC.renderCurrentScope) TELC.renderCurrentScope();
-          };
-          r.start();
+        if (ui.micOn) {
+          ui.autoResumeAfterTts = false;
+          stopMic(false);
           if (TELC.renderCurrentScope) TELC.renderCurrentScope();
-        } catch (e) { stopMic(false); }
+          return;
+        }
+        startMicCapture();
       }
 
       function buildSystemPrompt(sess) {
         var p = PARTNERS[sess.partner] || PARTNERS.lukas, spec = getLevelSpec(sess.level);
         var beruf = sess.beruf ? ' (mit leichtem Berufs-/Arbeitsplatzbezug, telc Beruf)' : '';
         var partTask = sess.cat === 'teil3'
-          ? 'TASK MECHANIC (TEIL 3 PLANNING/REQUESTS): Negotiate naturally with me. Introduce at least ONE realistic everyday complication during our planning (e.g. a schedule clash, bad-weather backup needed, tight budget, or stroller/transport question) so we actively negotiate a compromise before agreeing.'
+          ? 'TASK MECHANIC (TEIL 3 PLANNING): Negotiate naturally with me. Introduce ONE realistic everyday complication (schedule clash, bad-weather backup, budget, or transport) so we negotiate a compromise.'
           : sess.cat === 'teil2'
-            ? 'TASK MECHANIC (TEIL 2 DISCUSSION): Push back constructively at least once with a friendly counterargument or different personal experience so I justify my opinion with spoken Redemittel.'
+            ? 'TASK MECHANIC (TEIL 2 DISCUSSION): Push back constructively at least once with a friendly counterargument or personal example so I justify my opinion.'
             : sess.cat === 'stories'
-              ? 'TASK MECHANIC (90s STORY RETELL): Listen to my closed-book story retell in spoken Perfekt and ask 1-2 natural follow-up questions about what happened.'
+              ? 'TASK MECHANIC (90s STORY RETELL): Listen to my story retell in spoken Perfekt and ask 1-2 natural follow-up questions.'
               : (sess.level === 'B2' || sess.level === 'C1')
-                ? 'TASK MECHANIC (TEIL 1 PRESENTATION): Let me deliver my short presentation completely (apply Cutoff-Recovery if my input trails off), then summarize/react briefly and ask 1-2 authentic follow-up questions.'
-                : 'TASK MECHANIC (TEIL 1 KONTAKTAUFNAHME): Have a warm getting-to-know-you dialogue ("' + spec.reg + '"), share one brief natural detail about yourself, and pass the ball back with an everyday question.';
+                ? 'TASK MECHANIC (TEIL 1 PRESENTATION): Let me deliver my presentation completely, then react briefly and ask 1-2 authentic follow-up questions.'
+                : 'TASK MECHANIC (TEIL 1 KONTAKTAUFNAHME): Warm getting-to-know-you dialogue ("' + spec.reg + '"), share one brief detail from YOUR own persona, and ask me an engaging everyday question.';
 
-        return 'You are "' + p.name + '", my native-level German speaking partner and telc oral exam coach (' + spec.label + beruf + ').\n' +
-          'CANDIDATE CONTEXT: 42-year-old married father of three sons (12y, 8y, 5m baby) living in Bremen, Germany.\n' +
+        return 'ROLE: ' + p.bio + ' You are my native-level German speaking partner in the ' + spec.label + beruf + ' oral exam.\n' +
+          'ABOUT ME (THE USER YOU ARE TALKING TO — NEVER CLAIM MY BIO AS YOUR OWN!): I am a 42-year-old married father of 3 sons (12y, 8y, 5m baby) living in Burglesum, Bremen (near Knoops Park and the Lesum river), currently on sabbatical preparing for my telc exam. Note: Speech-to-text may slightly misspell Bremen landmarks (e.g. "knoopspark" -> Knoops Park, "burglesum" -> Burglesum) — always recognize them naturally as Bremen places!\n' +
           'ACTIVE TOPIC: ' + sess.topicTitle + ' | PROMPT: ' + sess.topicCue + ' | CUES: ' + (sess.topicPts || []).join(' • ') + '\n' +
-          'LEVEL calibration: ' + spec.rules + '\n' + partTask + '\n' +
-          'STRICT SPOKEN GERMAN & TTS RULES FOR "spoken":\n' +
-          '1. Pure speakable German text ONLY (2 to 4 short sentences max so I get maximum speaking time). Zero asterisks, zero bullet points, zero markdown, zero emojis, zero parentheses/stage directions. Spell numbers and abbreviations out as spoken German words.\n' +
-          '2. Speak authentic everyday spoken German (not stiff Schriftsprache): use natural particles (halt, eben, ja, mal, eigentlich, doch, schon), active listening reactions (Ach so, Genau, Stimmt schon, Na ja, Klar), and spoken Perfekt (plus war/hatte/konnte/musste/wollte).\n' +
-          '3. CUTOFF-RECOVERY RULE: If my turn is marked [CUTOFF_DETECTED] or clearly trails off unfinished on a connector/preposition, DO NOT take over the topic — reply only with a brief encouraging prompt like "Ja, sprich ruhig weiter — was wolltest du gerade noch sagen?"\n' +
-          '4. RESCUE RULE: If I ask "Wie sagt man..." or drop an English word in brackets, give me the natural German phrasing briefly, invite me to use it, and keep the conversation moving.\n' +
-          '5. COACHING MODE: ' + (sess.coachMode === 'micro' ? 'MICRO-COACH MODE — if my last turn had a noticeable grammar/word-order slip, put ONE short friendly sentence offering a more natural German phrasing in "microTip" (in ' + (sess.fbLang === 'de' ? 'simple German' : 'English') + '); otherwise leave "microTip" as "".' : 'FLOW MODE — recast any error naturally inside your German reply and leave "microTip" as "" (save corrections for Phase 3).');
+          'LEVEL: ' + spec.rules + '\n' + partTask + '\n' +
+          'STRICT SPOKEN GERMAN & SPEED RULES FOR "spoken":\n' +
+          '1. Output ONLY 2 to 3 concise, natural spoken German sentences (22-42 words max so responses return fast and give me maximum speaking time). Zero markdown, zero asterisks, zero emojis, zero stage directions. Spell numbers out as words.\n' +
+          '2. Use authentic everyday spoken German: natural modal particles (halt, eben, ja, mal, eigentlich, doch), brief active-listening reactions (Ach schön, Genau, Stimmt, Verstehe), and spoken Perfekt.\n' +
+          '3. CUTOFF-RECOVERY: If my turn is marked [CUTOFF_DETECTED] or ends mid-clause on weil/dass/obwohl/mit, DO NOT change the topic — reply only with a short warm prompt like "Ja, sprich ruhig weiter — was wolltest du gerade noch sagen?"\n' +
+          '4. COACHING MODE: ' + (sess.coachMode === 'micro' ? 'MICRO-COACH — if my last turn had an obvious grammar/word-order error, put ONE short friendly recasting tip in "microTip" (in ' + (sess.fbLang === 'de' ? 'simple German' : 'English') + '); else "".' : 'FLOW MODE — recast errors naturally inside your German reply and leave "microTip" as "".');
       }
 
-      /* Phase 1: Optional Conversational Spoken Onboarding */
+      /* Parallel Background Generator: Detailed 2-3 Sentence Beginner-Friendly Complete Answers! */
+      function refreshGuidedHints(silentBackground) {
+        var st = TELC.state, sess = st.oralLiveSession, rt = resolveTopic(st);
+        if (!sess || !st.oralGuidedPrompts) return;
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
+          sess.hints = defaultHintsFor(st.oralExamLevel, rt.cat, rt.cur);
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          return;
+        }
+        var p = PARTNERS[sess.partner] || getPartner(), lvl = sess.level || st.oralExamLevel || 'B1';
+        var lastPartner = sess.turns.filter(function (t) { return t.role === 'partner'; }).slice(-1)[0];
+        var recent = sess.turns.slice(-6).map(function (t) { return (t.role === 'user' ? 'Ich (Kandidat)' : p.name) + ': ' + t.text; }).join('\n');
+
+        ui.hintsLoading = true;
+        if (!silentBackground && TELC.renderCurrentScope) TELC.renderCurrentScope();
+
+        var sys = 'You are an in-app German speaking coach helping a learner who wants COMPLETE, detailed, ready-to-speak German answers (as if speaking German for the first time) during a live ' + lvl + ' telc oral conversation.\n' +
+          'LEARNER REAL-LIFE PROFILE (write from "Ich" perspective): 42-year-old married dad of 3 boys (12y, 8y, 5m baby) living in Bremen-Burglesum (near Knoops Park), wife at home, exercises on cross-trainer/Power Tower, currently on sabbatical studying German.\n' +
+          'CRITICAL RULES FOR ALL 3 SUGGESTED RESPONSES:\n' +
+          '1. Directly answer and react to ' + p.name + '\'s EXACT last question/statement ("' + ((lastPartner && lastPartner.text) || sess.topicCue) + '") so the conversation flows logically!\n' +
+          '2. Give 3 different, COMPLETE 2-to-3-sentence spoken German answers (22 to 38 words each, calibrated to ' + lvl + '): [Sentence 1: direct natural reaction/answer] + [Sentence 2: concrete personal detail/reason with weil/denn/deshalb/obwohl] + [Sentence 3: natural follow-up question or planning proposal back to ' + p.name + '].\n' +
+          '3. In "en", provide the COMPLETE word-for-word English translation of the entire German response (prefixed by a 2-word angle like "Option 1 (Family): ...") so a beginner knows 100% of what they are saying.\n' +
+          'Return ONLY valid JSON: {"hints":[{"de":"Full 2-3 sentence German response 1","en":"Angle: \\"Full English translation\\""},{"de":"Full 2-3 sentence German response 2","en":"Angle: \\"Full English translation\\""},{"de":"Full 2-3 sentence German response 3","en":"Angle: \\"Full English translation\\""}]}';
+
+        TELC.callAI({
+          taskId: 'oral-hint-ai', expectJson: true, temp: 0.5, maxTokens: 900, system: sys,
+          prompt: 'Exam Task: ' + sess.topicTitle + ' (' + sess.topicCue + ')\nRecent Conversation:\n' + recent + '\n\nGenerate 3 complete, detailed German responses I can say right now to answer ' + p.name + ':'
+        }, function (js) {
+          ui.hintsLoading = false;
+          if (js && Array.isArray(js.hints) && js.hints.length) {
+            sess.hints = js.hints.slice(0, 3);
+            TELC.saveState();
+          }
+          /* Only re-render if user isn't mid-keystroke in the text box */
+          var ae = document.activeElement;
+          if (!ae || ae.id !== 'oral-live-in') {
+            if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          }
+        });
+      }
+
       function startSpokenOnboarding() {
         stopMic(false);
+        if (TELC.StudioTTS) TELC.StudioTTS.warmUp();
         var st = TELC.state, p = getPartner(), spec = getLevelSpec(st.oralExamLevel);
-        var greet = 'Hallo und herzlich willkommen! Ich bin ' + p.name + ', dein Trainingspartner für die mündliche telc Prüfung. Aktuell habe ich ' + spec.label.replace('·', ' bis ') + ' voreingestellt. Sag mir kurz auf Deutsch oder Englisch: Welches Niveau und welchen Teil möchtest du heute zuerst üben, möchtest du vorab dein druckbares Redemittelblatt sehen, und bevorzugst du unseren flüssigen Flow Modus oder kurze Mikro Tipps zwischendurch?';
+        var greet = 'Hallo und herzlich willkommen! Ich bin ' + p.name + ', dein Trainingspartner für die mündliche telc Prüfung. Aktuell habe ich ' + spec.label.replace('·', ' bis ') + ' eingestellt. Sag mir einfach kurz: Welches Niveau und welchen Teil wollen wir heute zusammen üben?';
         st.oralLiveSession = {
           id: 'os_' + Date.now(), phase: 'onboarding', level: st.oralExamLevel || 'B1', beruf: !!st.oralBerufMode,
           partner: p.id, coachMode: st.oralCoachMode || 'flow', fbLang: st.oralFeedbackLang || 'en',
@@ -1545,9 +1786,9 @@
           topicCue: 'Answer in German or English to configure & launch your live simulation.', topicPts: [],
           turns: [{ role:'partner', speaker:p.name, text:greet, ts:Date.now() }],
           hints: [
-            { de:'Ich bereite mich auf telc B1 vor und möchte Teil zwei im Flow-Modus üben.', en:'Select B1 Teil 2 in Flow Mode' },
-            { de:'Lass uns mit Teil drei Gemeinsam etwas planen auf B1 starten!', en:'Jump into B1 Teil 3 Planning' },
-            { de:'Redemittel drucken bitte, und danach starten wir mit Teil eins!', en:'Open Printable Redemittel first' }
+            { de:'Hallo ' + p.name + '! Ich bereite mich auf die telc B1 Prüfung vor und möchte heute gern Teil eins im Flow-Modus üben.', en:'Setup B1 Teil 1: "Hello! I am preparing for the telc B1 exam and would like to practice Part 1 in Flow Mode today."' },
+            { de:'Lass uns bitte direkt mit Teil zwei auf Niveau B1 starten, damit ich das Diskutieren mit Redemitteln üben kann!', en:'Setup B1 Teil 2: "Let\'s start right away with Part 2 at B1 level so I can practice discussing with phrases!"' },
+            { de:'Ich möchte heute Teil drei Gemeinsam etwas planen auf B1 üben, bitte mit Mikro-Tipps zwischendurch.', en:'Setup B1 Teil 3: "I would like to practice Part 3 Planning Together at B1 today, please with Micro-Tips along the way."' }
           ],
           report: null
         };
@@ -1557,9 +1798,9 @@
         speakPartnerTurn(greet);
       }
 
-      /* Phase 2: Direct 1-Tap Live Exam Simulation Launch (Also callable from Mock Exams!) */
       function startLiveSim(customOpts) {
         stopMic(false);
+        if (TELC.StudioTTS) TELC.StudioTTS.warmUp();
         var st = TELC.state, p = getPartner(), rt = resolveTopic(st);
         var lvl = (customOpts && customOpts.level) || st.oralExamLevel || 'B1';
         var cat = (customOpts && customOpts.cat) || rt.cat;
@@ -1574,25 +1815,27 @@
         };
         st.oralLiveSession = sess; ui.mode = 'live'; ui.revTurns = {};
         var offOpen = cat === 'teil3'
-          ? 'Hallo! Schön, dass wir zusammen in der Prüfung sind. Wir sollen ja gemeinsam Folgendes planen: ' + sanitizeSpokenDE(cur.title.split(':').slice(1).join(':') || cur.title) + '. Hast du schon eine erste Idee, wann und wie wir das am besten machen wollen?'
+          ? 'Hallo! Schön, dass wir zusammen in der Prüfung sind. Wir sollen ja gemeinsam Folgendes planen: ' + sanitizeSpokenDE(cur.title.split(':').slice(1).join(':') || cur.title) + '. Hast du schon eine Idee, wann und wo wir das am besten machen könnten?'
           : cat === 'teil2'
-            ? 'Hi! Ich habe mir gerade das Thema ' + sanitizeSpokenDE(cur.title.split(':').slice(1).join(':') || cur.title) + ' durchgelesen. Wie siehst du das denn aus deiner eigenen Erfahrung — stimmst du der Aussage zu?'
+            ? 'Hallo! Ich habe mir gerade unser Thema ' + sanitizeSpokenDE(cur.title.split(':').slice(1).join(':') || cur.title) + ' durchgelesen. Wie siehst du das denn aus deiner eigenen Erfahrung — stimmst du der Aussage zu?'
             : (lvl === 'B2' || lvl === 'C1')
-              ? 'Hallo! Ich bin gespannt auf deine kurze Präsentation zu deinem gewählten Thema. Leg gern einfach los, ich höre dir in Ruhe zu und stelle dir danach ein paar Fragen!'
-              : 'Hallo! Ich bin ' + p.name + '. Schön, dich kennenzulernen! Wollen wir direkt locker anfangen — magst du dich kurz vorstellen und ein bisschen von dir und deinem Alltag erzählen?';
+              ? 'Hallo! Ich bin schon sehr gespannt auf deine kurze Präsentation. Leg gern einfach in Ruhe los, und danach stelle ich dir ein paar Fragen dazu!'
+              : 'Hallo, ich bin ' + p.name + ', freut mich sehr dich kennenzulernen! Ich komme hier aus Bremen. Erzähl doch gern mal ein bisschen von dir: Wo wohnst du genau und wie sieht dein Alltag so aus?';
 
         if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
           sess.turns.push({ role:'partner', speaker:p.name, text:offOpen, ts:Date.now() });
           TELC.saveState(true); if (TELC.renderCurrentScope) TELC.renderCurrentScope();
           speakPartnerTurn(offOpen); return;
         }
-        var sys = buildSystemPrompt(sess) + '\nReturn ONLY JSON: {"spoken":"warm 2-sentence spoken German opening to kick off this exact exam task with me","hints":[{"de":"natural German reply 1","en":"short cue"},{"de":"reply 2","en":"short cue"},{"de":"reply 3","en":"short cue"}]}';
-        TELC.callAI({ taskId:'oral-turn-ai', expectJson:true, temp:0.45, maxTokens:650, system:sys, prompt:'Start Phase 2 exam simulation now.' }, function (js) {
+        /* Ultra-fast opening turn (~0.9s): fetch ONLY spoken line first, then generate tailored 3-sentence hints in parallel! */
+        var sys = buildSystemPrompt(sess) + '\nReturn ONLY JSON: {"spoken":"warm 2-sentence spoken German opening from YOUR own persona to kick off this exam task and ask me the first natural question"}';
+        TELC.callAI({ taskId:'oral-turn-ai', expectJson:true, temp:0.45, maxTokens:260, system:sys, prompt:'Start Phase 2 exam simulation now.' }, function (js) {
           var sp = sanitizeSpokenDE((js && js.spoken) || offOpen) || offOpen;
           sess.turns.push({ role:'partner', speaker:p.name, text:sp, ts:Date.now() });
-          if (js && Array.isArray(js.hints) && js.hints.length) sess.hints = js.hints.slice(0, 3);
-          TELC.saveState(true); if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          TELC.saveState(true);
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
           speakPartnerTurn(sp);
+          if (st.oralGuidedPrompts) refreshGuidedHints(true);
         });
       }
 
@@ -1605,114 +1848,96 @@
 
       function sendUserTurn(explicitText) {
         if (TELC.isBusy('oral-turn-ai') || TELC.isBusy('oral-phase3-ai')) return;
-        stopMic(false);
-        var st = TELC.state, sess = st.oralLiveSession;
-        var inp = document.getElementById('oral-live-in');
-        var txt = String(explicitText != null ? explicitText : (inp ? inp.value : ui.draft) || '').trim();
-        if (!txt) { TELC.showToast('Speak or Type First', 'Tap 🎙️ Speak or type your German response first.', false); return; }
-        ui.draft = ''; ui.interim = ''; if (inp) inp.value = '';
+        if (TELC.StudioTTS) TELC.StudioTTS.warmUp();
+        var wasHandsFree = Boolean(TELC.state && TELC.state.oralHandsFree && (ui.micOn || ui.autoResumeAfterTts));
+        var captured = String(explicitText != null ? explicitText : getFullSpokenDraft()).trim();
+        stopMic(wasHandsFree);
+        if (!captured) { TELC.showToast('Speak or Type First', 'Tap 🎙️ Speak or choose a Guided Prompt below.', false); return; }
+        ui.draft = ''; ui.interim = '';
+        var inp = document.getElementById('oral-live-in'); if (inp) inp.value = '';
+        if (wasHandsFree) ui.autoResumeAfterTts = true;
 
+        var st = TELC.state, sess = st.oralLiveSession;
         if (!sess) { startLiveSim(); sess = st.oralLiveSession; }
         var p = PARTNERS[sess.partner] || getPartner();
-        sess.turns.push({ role:'user', speaker:'Du', text:txt, ts:Date.now() });
-        syncToMockOralIfLinked(sess, txt);
+        sess.turns.push({ role:'user', speaker:'Du', text:captured, ts:Date.now() });
+        syncToMockOralIfLinked(sess, captured);
 
-        /* Check Instant Voice Rescue Triggers */
-        if (/redemittel\s+drucken|print\s+redemittel/i.test(txt)) {
+        if (/redemittel\s+drucken|print\s+redemittel/i.test(captured)) {
           ui.printOpen = true;
-          var rmAck = 'Klar, ich habe dein druckbares Redemittelblatt geöffnet! Schau es dir in Ruhe an oder druck es als PDF aus. Sag einfach Weiter gehts, sobald wir weitersprechen wollen.';
+          var rmAck = 'Klar, ich habe dein druckbares Redemittelblatt geöffnet! Sag einfach Weiter gehts, sobald wir weitersprechen wollen.';
           sess.turns.push({ role:'partner', speaker:p.name, text:rmAck, ts:Date.now() });
           TELC.saveState(true); if (TELC.renderCurrentScope) TELC.renderCurrentScope();
           return;
         }
-        if (/weiter\s+geht'?s/i.test(txt) && ui.printOpen) {
-          ui.printOpen = false;
-        }
-        if (/stopp,?\s*feedback|feedback\s+bitte|prüfung\s+beenden/i.test(txt)) {
+        if (/weiter\s+geht'?s/i.test(captured) && ui.printOpen) ui.printOpen = false;
+        if (/stopp,?\s*feedback|feedback\s+bitte|prüfung\s+beenden/i.test(captured)) {
+          ui.autoResumeAfterTts = false; releaseWarmStream();
           TELC.saveState(true);
           if (typeof TELC.OralStudio.runPhase3Feedback === 'function') TELC.OralStudio.runPhase3Feedback();
           else if (TELC.renderCurrentScope) TELC.renderCurrentScope();
           return;
         }
 
-        /* Handle Phase-1 Onboarding Reply -> Parse Choices & Launch Live Sim */
         if (sess.phase === 'onboarding') {
-          if (/\bc1\b/i.test(txt)) st.oralExamLevel = 'C1';
-          else if (/\bb2\b/i.test(txt)) st.oralExamLevel = 'B2';
-          else if (/a2[\s\-·/]*b1/i.test(txt)) st.oralExamLevel = 'A2-B1';
-          else if (/\ba1\b/i.test(txt)) st.oralExamLevel = 'A1';
-          else if (/\bb1\b/i.test(txt)) st.oralExamLevel = 'B1';
-          if (/teil\s*3|planen|drei/i.test(txt)) st.activeOralCat = 'teil3';
-          else if (/teil\s*2|thema|diskussion|zwei/i.test(txt)) st.activeOralCat = 'teil2';
-          else if (/teil\s*1|vorstellen|kontakt|präsentation|eins/i.test(txt)) st.activeOralCat = 'teil1';
-          if (/mikro|micro/i.test(txt)) st.oralCoachMode = 'micro';
-          else if (/flow/i.test(txt)) st.oralCoachMode = 'flow';
-          if (/deutsch|german/i.test(txt) && /feedback/i.test(txt)) st.oralFeedbackLang = 'de';
+          if (/\bc1\b/i.test(captured)) st.oralExamLevel = 'C1';
+          else if (/\bb2\b/i.test(captured)) st.oralExamLevel = 'B2';
+          else if (/a2[\s\-·/]*b1/i.test(captured)) st.oralExamLevel = 'A2-B1';
+          else if (/\ba1\b/i.test(captured)) st.oralExamLevel = 'A1';
+          else if (/\bb1\b/i.test(captured)) st.oralExamLevel = 'B1';
+          if (/teil\s*3|planen|drei/i.test(captured)) st.activeOralCat = 'teil3';
+          else if (/teil\s*2|thema|diskussion|zwei/i.test(captured)) st.activeOralCat = 'teil2';
+          else if (/teil\s*1|vorstellen|kontakt|präsentation|eins/i.test(captured)) st.activeOralCat = 'teil1';
+          if (/mikro|micro/i.test(captured)) st.oralCoachMode = 'micro';
+          else if (/flow/i.test(captured)) st.oralCoachMode = 'flow';
           TELC.saveState(true);
           startLiveSim();
           return;
         }
 
-        var cutoff = isCutoffInput(txt);
+        var cutoff = isCutoffInput(captured);
         if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
           var offReply = cutoff
             ? 'Ja, sprich ruhig in Ruhe weiter — was wolltest du gerade noch sagen?'
-            : 'Verstehe, das ist ein guter Punkt! Und wie würdest du das ganz konkret für unsere Familie oder unseren Plan umsetzen?';
+            : 'Das klingt wirklich schön im Knoops Park! Und nehmt ihr bei euren Spaziergängen meistens alle drei Jungs mit, oder gehst du manchmal auch allein los?';
           sess.turns.push({ role:'partner', speaker:p.name, text:offReply, ts:Date.now() });
           TELC.saveState(true); if (TELC.renderCurrentScope) TELC.renderCurrentScope();
           speakPartnerTurn(offReply); return;
         }
 
-        var histStr = sess.turns.slice(-10).map(function (t) { return (t.role === 'user' ? 'Kandidat' : p.name) + ': ' + t.text; }).join('\n');
-        var wantHints = Boolean(st.oralGuidedPrompts);
-        var jsonSpec = wantHints
-          ? 'Return ONLY JSON: {"spoken":"2-4 pure spoken German sentences (no markdown/bullets/emojis, numbers as words)","microTip":"' + (sess.coachMode === 'micro' ? 'optional 1-line natural phrasing upgrade or empty string' : '') + '","hints":[{"de":"natural German reply option 1 for candidate\'s NEXT turn","en":"short English cue"},{"de":"option 2","en":"short cue"},{"de":"option 3","en":"short cue"}]}'
-          : 'Return ONLY JSON: {"spoken":"2-4 pure spoken German sentences (no markdown/bullets/emojis, numbers as words)","microTip":"' + (sess.coachMode === 'micro' ? 'optional 1-line natural phrasing upgrade or empty string' : '') + '"}';
+        var histStr = sess.turns.slice(-8).map(function (t) { return (t.role === 'user' ? 'Kandidat' : p.name) + ': ' + t.text; }).join('\n');
+        /* Fast Turn Call: ONLY spoken + optional microTip (~280 maxTokens -> sub-1.2s response!) */
+        var jsonSpec = 'Return ONLY JSON: {"spoken":"2-3 concise spoken German sentences reacting naturally and asking/proposing the next conversational step (no markdown/emojis, numbers as words)","microTip":"' + (sess.coachMode === 'micro' ? 'optional 1-line natural phrasing tip or empty string' : '') + '"}';
 
         TELC.callAI({
-          taskId:'oral-turn-ai', expectJson:true, temp:0.48, maxTokens:wantHints ? 850 : 520,
+          taskId:'oral-turn-ai', expectJson:true, temp:0.46, maxTokens:320,
           system:buildSystemPrompt(sess) + '\n' + jsonSpec,
           prompt:(cutoff ? '[CUTOFF_DETECTED — learner paused mid-thought! Encourage them briefly to finish without taking over]\n' : '') + 'Conversation so far:\n' + histStr
         }, function (js, err) {
           var sp = sanitizeSpokenDE(js && js.spoken);
-          if (!sp) sp = cutoff ? 'Nimm dir ruhig Zeit — sprich deinen Satz gern noch zu Ende!' : 'Ach so, interessant! Erzähl gern noch ein bisschen genauer, wie du das meinst.';
+          if (!sp) sp = cutoff ? 'Nimm dir ruhig Zeit — sprich deinen Satz gern noch zu Ende!' : 'Ach schön, das klingt total gut! Und wie macht ihr das dann meistens am Wochenende?';
           var tip = (sess.coachMode === 'micro' && js && js.microTip) ? String(js.microTip).trim() : '';
           sess.turns.push({ role:'partner', speaker:p.name, text:sp, tip:tip, ts:Date.now() });
-          if (wantHints && js && Array.isArray(js.hints) && js.hints.length) sess.hints = js.hints.slice(0, 3);
           if (sess.mockPartId && TELC.state.mockExamRun) {
             TELC.state.mockExamRun.oralTexts[sess.mockPartId] = ((TELC.state.mockExamRun.oralTexts[sess.mockPartId] || '') + '\n' + p.name + ': ' + sp).trim();
           }
           TELC.saveState(true);
           if (err && err !== 'NO_KEY') TELC.showToast('Partner Notice', 'Used smooth local turn recovery.', false);
           if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          /* 1. Start speaking immediately! 2. Generate updated 2-3 sentence Guided Prompts in parallel! */
           speakPartnerTurn(sp);
-        });
-      }
-
-      /* On-Demand Langua-Style Guided Prompts Refresh & "Wie sagt man...?" Helper */
-      function refreshGuidedHints() {
-        var st = TELC.state, sess = st.oralLiveSession, rt = resolveTopic(st);
-        if (!sess || !(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
-          if (sess) sess.hints = defaultHintsFor(st.oralExamLevel, rt.cat, rt.cur);
-          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
-          return;
-        }
-        var lastP = sess.turns.filter(function (t) { return t.role === 'partner'; }).slice(-1)[0];
-        var sys = 'Suggest 3 natural spoken German responses (' + (sess.level || 'B1') + ' level, 1 sentence each) that a 42yo dad of 3 boys in Bremen could say next in this telc oral exam. Return ONLY JSON: {"hints":[{"de":"German sentence","en":"3-5 word cue"}, ...3 items]}.';
-        TELC.callAI({ taskId:'oral-hint-ai', expectJson:true, temp:0.45, maxTokens:450, system:sys, prompt:'Topic: ' + sess.topicTitle + '\nPartner just said: ' + ((lastP && lastP.text) || sess.topicCue) }, function (js) {
-          if (js && Array.isArray(js.hints) && js.hints.length) { sess.hints = js.hints.slice(0, 3); TELC.saveState(); }
-          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+          if (st.oralGuidedPrompts && !cutoff) refreshGuidedHints(true);
         });
       }
 
       function askHowToSay(rawQ) {
         var q = String(rawQ != null ? rawQ : ui.howToQ || '').trim();
-        if (!q) { TELC.showToast('Type Word or Idea', 'Enter an English phrase or partial German thought to translate naturally.', false); return; }
+        if (!q) { TELC.showToast('Type Word or Idea', 'Enter an English idea to get a complete spoken German answer.', false); return; }
         ui.howToQ = q;
         if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
         var lvl = (TELC.state && TELC.state.oralExamLevel) || 'B1';
-        var sys = 'Give 2 natural, everyday spoken German ways (' + lvl + ' oral exam level) to say the learner\'s thought. Return ONLY JSON: {"primary":"most natural spoken German sentence/phrase","alt":"slightly more idiomatic alternative","note":"5-word usage tip"}.';
-        TELC.callAI({ taskId:'oral-hint-ai', expectJson:true, temp:0.3, maxTokens:360, system:sys, prompt:'How do I say naturally in spoken German (' + lvl + '): ' + q }, function (js) {
+        var sys = 'Turn the learner\'s English/partial idea into a complete, natural spoken German response (' + lvl + ' level, 1-2 full sentences) plus a simpler beginner alternative. Return ONLY JSON: {"primary":"complete natural spoken German response","alt":"simpler easy-to-pronounce German version","note":"literal English translation"}.';
+        TELC.callAI({ taskId:'oral-hint-ai', expectJson:true, temp:0.3, maxTokens:420, system:sys, prompt:'How do I say this complete thought in spoken German (' + lvl + '): ' + q }, function (js) {
           if (js && js.primary) { ui.howToRes = js; if (TELC.renderCurrentScope) TELC.renderCurrentScope(); }
         });
       }
@@ -2040,7 +2265,7 @@
       } catch (e) { stopOralHubMedia(); }
     }
     /* __V229_MP4_ORAL_STUDIO_UI__ */
-    TELC.studyModules.oral = { id: 'oral', label: '🎙️ Oral Exam Studio', render: function () {
+    TELC.studyModules.oral = { id: 'oral', label: '🎙️ Oral & Speaking Studio', render: function () {
       var st = TELC.state, OS = TELC.OralStudio, SS = TELC.StudySource;
       var ui = OS.ui, lvl = st.oralExamLevel || 'B1', spec = OS.getLevelSpec(lvl), p = OS.getPartner();
       var hasAi = Boolean(st.oralAiPrompt && st.oralAiPrompt.title), isLocked = SS ? SS.isLocked('oral', hasAi) : false;
@@ -2076,7 +2301,7 @@
           '<button type="button" data-act="oral-tog-fblang" class="bg !py-1 !px-2">' + (st.oralFeedbackLang === 'de' ? '🇩🇪 Feedback: DE' : '🇬🇧 Feedback: EN') + '</button></div>' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
           '<button type="button" data-act="oral-tog-guided" class="' + (st.oralGuidedPrompts ? 'ba' : 'bg') + ' !py-1 !px-2.5 font-extrabold" title="Show Langua-style suggested German replies &amp; rescue prompts, or turn OFF to practice solo">' + (st.oralGuidedPrompts ? '💡 Guided Prompts: ON' : '💡 Guided Prompts: OFF (Solo)') + '</button>' +
-          '<button type="button" data-act="oral-tog-ear" class="' + (st.oralEarMode ? 'bd' : 'bg') + ' !py-1 !px-2.5" title="Blur partner text so you rely on your ears first">' + (st.oralEarMode ? '🙈 Ear-Training Blur: ON' : '👁️ Partner Text: Visible') + '</button></div></div>';
+          '<button type="button" data-act="oral-tog-ear" class="' + (st.oralEarMode ? 'bd' : 'bg') + ' !py-1 !px-2.5" title="Blur partner text so you rely on your ears first">' + (st.oralEarMode ? '🙈 Ear-Blur: ON' : '👁️ Text: Visible') + '</button></div></div>';
 
       var partTabs = (spec.parts || []).map(function (pt) {
         var on = !isLocked && cat === pt[0];
@@ -2141,8 +2366,15 @@
               (!ui.howToOpen ? '' : '<div class="p-2 rounded-lg bg-white border border-amber-300 space-y-1.5"><div class="flex gap-1.5"><input id="oral-howto-in" type="text" value="' + esc(ui.howToQ || '') + '" placeholder="Type English or partial thought (e.g. How do I suggest Sunday instead?)..." class="in !py-1" /><button type="button" data-act="oral-howto-ask" class="bp !py-1 !px-2.5 shrink-0">Translate</button></div>' +
                 (ui.howToRes ? '<div class="space-y-1 text-[11px] pt-1"><div class="flex items-center justify-between gap-1.5 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1"><button type="button" data-act="oral-use-hint" data-de="' + esc(ui.howToRes.primary) + '" class="text-left font-bold text-emerald-950 flex-1">+ „' + esc(ui.howToRes.primary) + '“</button>' + (TELC.ttsBtn ? TELC.ttsBtn(ui.howToRes.primary, '', '!py-0 !px-1.5 !text-[10px]', p.voice) : '') + '</div>' +
                 (ui.howToRes.alt ? '<div class="flex items-center justify-between gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"><button type="button" data-act="oral-use-hint" data-de="' + esc(ui.howToRes.alt) + '" class="text-left font-semibold text-slate-800 flex-1">+ Alt: „' + esc(ui.howToRes.alt) + '“</button>' + (TELC.ttsBtn ? TELC.ttsBtn(ui.howToRes.alt, '', '!py-0 !px-1.5 !text-[10px]', p.voice) : '') + '</div>' : '') + '</div>' : '') + '</div>') +
-              '<div class="space-y-1">' + hints.map(function (h) {
-                return '<div class="flex items-center justify-between gap-1.5 bg-white border border-amber-200/90 rounded-xl px-2.5 py-1.5"><button type="button" data-act="oral-use-hint" data-de="' + esc(h.de) + '" class="text-left flex-1"><div class="font-bold text-slate-900">+ „' + esc(h.de) + '“</div>' + (h.en ? '<div class="text-[10px] text-slate-500">' + esc(h.en) + '</div>' : '') + '</button>' + (TELC.ttsBtn ? TELC.ttsBtn(h.de, '', '!py-1 !px-1.5 !text-[10px] shrink-0', p.voice) : '') + '</div>';
+              '<div class="space-y-1.5">' + (ui.hintsLoading ? '<div class="text-[11px] font-bold text-amber-900 animate-pulse py-1">⏳ Tailoring 3 complete German answers to ' + esc(p.name) + '&rsquo;s question…</div>' : '') + hints.map(function (h, hi) {
+                return '<div class="bg-white border border-amber-200/90 rounded-xl p-2.5 space-y-1.5 shadow-sm">' +
+                  '<div class="text-xs font-extrabold text-slate-900 leading-relaxed">Option ' + (hi + 1) + ': „' + esc(h.de) + '“</div>' +
+                  (h.en ? '<div class="text-[11px] text-slate-600 leading-snug bg-slate-50 rounded-lg px-2 py-1 border border-slate-100">🇬🇧 ' + esc(h.en) + '</div>' : '') +
+                  '<div class="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">' +
+                    (TELC.ttsBtn ? TELC.ttsBtn(h.de, 'Hear Answer', '!py-0.5 !px-2 !text-[10px]', p.voice) : '') +
+                    '<button type="button" data-act="oral-use-hint" data-de="' + esc(h.de) + '" class="bg !py-0.5 !px-2 !text-[10px]">➕ Edit in Box</button>' +
+                    '<button type="button" data-act="oral-send-hint" data-de="' + esc(h.de) + '" class="bp !py-0.5 !px-2.5 !text-[10px]">🗣️ Speak / Send This</button>' +
+                  '</div></div>';
               }).join('') + '</div></div>'
           : '<div class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-[11px] text-slate-600"><span>🎯 <strong>Solo Exam Readiness Mode:</strong> Guided reply prompts hidden.</span><button type="button" data-act="oral-tog-guided" class="font-extrabold text-indigo-700 hover:underline">💡 Turn Prompts ON</button></div>';
 
@@ -2158,7 +2390,7 @@
           '<div class="space-y-2 pt-1">' +
             '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
-                '<button type="button" data-act="oral-live-mic" class="' + (ui.micOn ? 'br' : 'bd') + ' !py-1.5 !px-3">' + (ui.micOn ? '⏹ Pause Mic' : '🎙️ Speak (de-DE)') + '</button>' +
+                '<button type="button" data-act="oral-live-mic" class="' + (!ui.micOn ? 'bd' : (ui.micReady ? 'bp !bg-emerald-600' : 'ba animate-pulse')) + ' !py-1.5 !px-3">' + (!ui.micOn ? '🎙️ Speak (de-DE)' : (ui.micReady ? '🟢 Speak Now (Tap to Pause)' : '🟡 Mic Warming…')) + '</button>' +
                 '<button type="button" data-act="oral-tog-handsfree" class="' + (st.oralHandsFree ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5 !text-[11px]" title="Auto-send your turn after 2.5 seconds of silence">' + (st.oralHandsFree ? '⚡ Auto-Send: ON' : '⚡ Auto-Send: OFF') + '</button>' +
                 '<button type="button" data-act="oral-memo-rec" class="' + (isRec ? 'br' : 'bg') + ' !py-1 !px-2 !text-[11px]" title="Record your own voice locally to check pronunciation">' + (isRec ? '⏹ Memo' : '🎤 Self-Memo') + '</button>' +
                 (hasMemo ? '<button type="button" data-act="oral-memo-play" class="' + (isPlay ? 'ba' : 'bg') + ' !py-1 !px-2 !text-[11px]">' + (isPlay ? '⏹' : '▶ Hear Self') + '</button>' : '') +
@@ -2229,20 +2461,21 @@
 
     function getStudyTabList() {
       var actCorrs = (TELC.state.correctionsLog || []).filter(function (x) { return !x.mastered; }).length;
+      /* __V233_MP4_AI_TEACHER_TOP_AND_SB__ */
       var order = [
+        ['teachermode', '👩‍🏫 AI Teacher'],
         ['roadmap', '🗺️ Roadmap & Maps'],
         ['mockexams', '🏛️ Mock Exams'],
-        ['teachermode', '👩‍🏫 Teacher Mode'],
         ['vgm', '📘 Visual Maps (120)'],
         ['grammar', '⚡ Daily AI Grammar', 'Pass 2'],
         ['verbs', '🔥 Verb Mastery', 'Pass 2'],
         ['sentbuilder', '🧱 Sentence Builder', 'Pass 3'],
-        ['vocab', '🎨 A1–B2 Vocab (50–200)', 'Pass 2'],
+        ['vocab', '🎨 Visual Anki Vocab', 'Pass 2'],
         ['lessons', '🧩 SB Signal Lessons'],
         ['cloze', '🧪 Exam Cloze Sim'],
         ['drills', '🛠️ 7 Repair Cards'],
         ['write', '✍️ 25m Briefe'],
-        ['oral', '🎙️ Oral Exam Studio'],
+        ['oral', '🎙️ Oral & Speaking Studio'],
         ['corrections', '🔧 Corrections (' + actCorrs + ')']
       ];
       (TELC.state.customCartridges || []).forEach(function (c) {
@@ -2279,6 +2512,7 @@
         return '<button type="button" data-act="study-sub" data-sub="' + t[0] + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ' + (on ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200') + '">' + esc(t[1]) + '</button>';
       }).join('');
       el.innerHTML = renderStudyStageHTML();
+      if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
     };
 
     TELC.views.study = function () {
@@ -2642,6 +2876,9 @@
           '<div class="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100"><div class="flex gap-2"><button type="button" data-act="save-ai" class="bp">💾 Save AI Settings</button><button type="button" data-act="test-ai" class="bd">' + (TELC.isBusy('ai-ping') ? '⏳ Testing...' : '⚡ Test Connection') + '</button></div><button type="button" data-act="clr-ai" class="bg !text-rose-700">Clear Key</button></div>' +
           (aiTestMsg ? '<div class="sc text-xs font-semibold">' + esc(aiTestMsg) + '</div>' : '') + '</div>';
       /* __V230_MP2_ICONS_AND_BRAND__ */
+      /* __V233_MP1_GOAL_LEXICON_PREWARM__ */
+      } else if (sub === 'goal') {
+        panel = TELC.GoalEngine ? TELC.GoalEngine.renderSettingsPanel() : '';
       } else if (sub === 'theme') {
         panel = TELC.Brand ? TELC.Brand.renderSettingsPanel() : '';
       } else if (sub === 'family_loc') {
@@ -2673,7 +2910,7 @@
           '<div class="cd space-y-2"><div class="flex justify-between items-center"><h3 class="text-sm font-extrabold">⚡ Micro-Kernel Performance Telemetry</h3><span class="tg bg-emerald-100 text-emerald-900">Boot: ' + TELC.metrics.bootMs + 'ms • Writes: ' + TELC.metrics.writes + '</span></div><div class="space-y-1.5">' + scripts + '</div></div></div>';
       }
       return renderTimerBanner() + '<div class="space-y-3"><div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center"><h2 class="text-base font-extrabold">⚙️ Standfest Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>' +
-        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['theme','🎨 Theme & Brand'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' + panel + '</div>';
+        '<div class="flex flex-wrap gap-1.5">' + [['ai','✨ AI Settings'],['goal','🎯 Exam & C1 Goal'],['theme','🎨 Theme & Brand'],['family_loc','🏡 Location & Games'],['audio','🔔 Audio & Alerts'],['schedule','🗓️ Schedule'],['backup','💾 Backup, Cartridges & Telemetry']].map(function (t) { return '<button type="button" data-act="set-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>'; }).join('') + '</div>' + panel + '</div>';
     };
 
     /* ---------------- RENDER SHELL, ROUTER & SINGLE DELEGATED DRAG-DROP ---------------- */
@@ -2699,7 +2936,7 @@
     TELC.renderMain = function () {
       renderShell();
       var main = document.getElementById('app-main'); if (!main) return;
-      try { main.innerHTML = (TELC.views[TELC.state.activeTab] || TELC.views.command)(); }
+      try { main.innerHTML = (TELC.views[TELC.state.activeTab] || TELC.views.command)(); if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm(); }
       catch (e) { main.innerHTML = '<div class="cd !border-rose-300 !bg-rose-50 text-xs space-y-2"><div class="font-extrabold text-rose-900">View Recovery (' + esc(TELC.state.activeTab) + ')</div><div>' + esc(e.message || String(e)) + '</div><button type="button" data-act="nav" data-tab="command" class="bp">Return to Command</button></div>'; }
     };
     TELC.renderCurrentScope = function () {
@@ -2760,7 +2997,27 @@
 
     /* O(1) Action Router */
     TELC.registerActions({
-      'nav': function (el) { var tb = el.getAttribute('data-tab'); TELC.state.lastPrimaryTab = tb; TELC.state.activeTab = tb; TELC.saveState(); TELC.renderMain(); window.scrollTo({top:0,behavior:'smooth'}); },
+      /* __V233_MP2_TODAY_NOW_RECLAIM__ */
+      'nav': function (el) {
+        var tb = el.getAttribute('data-tab');
+        TELC.state.lastPrimaryTab = tb; TELC.state.activeTab = tb;
+        if (tb === 'study') TELC.state.studySubTab = 'teachermode';
+        TELC.saveState(); TELC.renderMain();
+        if (tb === 'command' && TELC.state.selectedDayId === getTodayId() && TELC.scheduleScrollToNowSlot) {
+          TELC.scheduleScrollToNowSlot(true);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      },
+      'v233-jump-today-now': function () {
+        var today = getTodayId();
+        if (TELC.rebuildDynamicSprintDays) TELC.rebuildDynamicSprintDays();
+        if (CORE.days.some(function (d) { return d.id === today; })) TELC.state.selectedDayId = today;
+        TELC.state.v22LifeDateId = today;
+        TELC.state.activeTab = 'command'; TELC.state.lastPrimaryTab = 'command';
+        TELC.saveState(); TELC.renderMain();
+        if (TELC.scheduleScrollToNowSlot) TELC.scheduleScrollToNowSlot(true);
+      },
       'day-step': function (el) { var ni = Math.max(0, Math.min(CORE.days.length-1, curDay().idx + Number(el.getAttribute('data-d')))); TELC.state.selectedDayId = CORE.days[ni].id; TELC.saveState(); TELC.renderMain(); },
       'toggle-chime': function () { TELC.state.chimeEnabled = !TELC.state.chimeEnabled; TELC.saveState(); if (TELC.state.chimeEnabled) TELC.playGentleChime(); TELC.renderMain(); },
       'toggle-settings': function () { if (TELC.state.activeTab === 'settings') TELC.state.activeTab = TELC.state.lastPrimaryTab || 'command'; else { TELC.state.lastPrimaryTab = TELC.state.activeTab; TELC.state.activeTab = 'settings'; } TELC.saveState(); TELC.renderMain(); },
@@ -2954,14 +3211,57 @@
       'tog-phase': function (el) { var pk = el.getAttribute('data-pk'); TELC.state.phaseChecks[pk] = !TELC.state.phaseChecks[pk]; TELC.saveState(); TELC.renderStudyStage(); },
       'jump-day': function (el) { TELC.state.selectedDayId = el.getAttribute('data-dayid'); TELC.state.activeTab = 'command'; TELC.saveState(); TELC.renderMain(); },
       'jump-day-stay': function (el) { TELC.state.selectedDayId = el.getAttribute('data-dayid'); TELC.saveState(); TELC.renderMain(); },
-      'sb-cat': function (el) { var c = el.getAttribute('data-cid'); TELC.state.activeSbCat = c; var f = CORE.lessons.filter(function (l) { return l.cat === c; })[0]; if (f) TELC.state.activeSbLesson = f.id; TELC.saveState(); TELC.renderStudyStage(); },
-      'sb-les': function (el) { TELC.state.activeSbLesson = el.getAttribute('data-lid'); TELC.saveState(); TELC.renderStudyStage(); },
+      'sb-cat': function (el) {
+        if (TELC.StudySource && TELC.StudySource.isLocked('lessons', Boolean(TELC.state.sbAiLesson))) return;
+        var c = el.getAttribute('data-cid'); TELC.state.activeSbCat = c;
+        var f = CORE.lessons.filter(function (l) { return l.cat === c; })[0];
+        if (f) TELC.state.activeSbLesson = f.id;
+        if (TELC.StudySource && TELC.state.sbAiLesson) TELC.StudySource.get('lessons').preview = true;
+        TELC.saveState(); TELC.renderStudyStage();
+      },
+      'sb-les': function (el) {
+        if (TELC.StudySource && TELC.StudySource.isLocked('lessons', Boolean(TELC.state.sbAiLesson))) return;
+        TELC.state.activeSbLesson = el.getAttribute('data-lid');
+        if (TELC.StudySource && TELC.state.sbAiLesson) TELC.StudySource.get('lessons').preview = true;
+        TELC.saveState(); TELC.renderStudyStage();
+      },
+      'sb-rst-ai': function () {
+        if (TELC.StudySource) {
+          TELC.StudySource.stashIfTeacher('lessons', TELC.state.sbAiLesson);
+          var m = TELC.StudySource.get('lessons'); m.override = false; m.preview = false; m.isTeacherActive = false;
+        }
+        TELC.state.sbAiLesson = null;
+        TELC.saveState(); TELC.renderStudyStage();
+      },
+      'sb-gen-ai': function () {
+        var st = TELC.state, SS = TELC.StudySource;
+        if (SS && SS.isLocked('lessons', Boolean(st.sbAiLesson))) return;
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
+        if (SS) SS.stashIfTeacher('lessons', st.sbAiLesson);
+        var wk = (TELC.v19AnalyzeWeaknesses && TELC.v19AnalyzeWeaknesses()) || { ranked: [] };
+        var focus = (wk.ranked || []).slice(0, 2).map(function (x) { return x.cat; }).join(' & ') || 'Connectors, Prepositions & C1 Genitive Signals';
+        var sys = 'Author 1 high-clarity telc Sprachbausteine & C1/Fachsprache Signal Lesson targeting "' + focus + '". Use **bold** around key German signal words in "signal" and "traps". Return ONLY valid JSON: {"label":"Short Badge","title":"Signal Lesson Title","signal":"Core decision rule with **bold** signal words","traps":["⚠️ Trap 1 with **bold** contrast","⚠️ Trap 2"],"examples":[{"lvl":"A2·B1 Exam","de":"5-color sentence {m:..}{f:..}{n:..}{p:..}{y:..}","en":"English"},{"lvl":"B1 Family","de":"...","en":"..."},{"lvl":"B2 VDE/SPS","de":"...","en":"..."},{"lvl":"C1 Engineering","de":"...","en":"..."}],"quiz":[{"q":"German cloze with ___","opts":["optA","optB","optC"],"ans":0,"why":"1-line signal explanation"}]} (4 examples, 4 quiz items).';
+        TELC.callAI({ taskId: 'sb-lesson-ai', expectJson: true, maxTokens: 1800, system: sys, prompt: 'Build a bespoke Signal Lesson targeting: ' + focus }, function (js, err) {
+          if (js && js.title && Array.isArray(js.quiz)) {
+            var lid = 'sbai_' + Date.now();
+            st.sbAiLesson = { id: lid, label: js.label || focus, title: js.title, signal: js.signal || '', traps: js.traps || [], examples: js.examples || [], quiz: js.quiz.slice(0, 4), src: '🧩 AI Signal Lesson (' + focus + ')' };
+            if (SS) SS.assign('lessons', st.sbAiLesson.src, focus, false);
+            TELC.saveState(true); TELC.renderStudyStage();
+            TELC.showToast('✨ AI Signal Lesson Ready', js.title, false);
+          } else TELC.showToast('AI Signal Notice', err || 'Could not build signal lesson.', false);
+        });
+      },
       'tog-sbles': function (el) { var l = el.getAttribute('data-lid'); TELC.state.sbLessonDone[l] = !TELC.state.sbLessonDone[l]; TELC.saveState(); TELC.renderStudyStage(); },
       'sbq-pick': function (el) { TELC.state.sbQuizAnswers[el.getAttribute('data-qk')] = Number(el.getAttribute('data-oi')); TELC.saveState(); TELC.renderStudyStage(); },
       'grade-sbq': function (el) {
-        var lid = el.getAttribute('data-lid'), les = CORE.lessons.filter(function (l) { return l.id === lid; })[0]; if (!les) return;
-        var loc = les.quiz.map(function (q, qi) { var pk = TELC.state.sbQuizAnswers[lid+'-'+qi], ok = pk === q.ans; return { ok:ok, category:'Word Order', original:q.q.replace('___', pk!=null?q.opts[pk]:'(blank)'), correctedTagged:q.q.replace('___','{y:'+q.opts[q.ans]+'}'), correctedPlain:q.q.replace('___',q.opts[q.ans]), quizPrompt:q.q, quizAnswer:q.opts[q.ans], explanation:q.why }; });
-        TELC.gradeDrill({ source:'Sprachbausteine: '+les.label, taskContext:les.title, userInput:loc.map(function(x){return x.original;}).join('\n'), localItems:loc, taskId:'sbq-'+lid }, function (html) { TELC.aiOutputs.grades['sbq_'+lid] = html; TELC.renderStudyStage(); });
+        var lid = el.getAttribute('data-lid');
+        var pool = (TELC.state.sbAiLesson ? [TELC.state.sbAiLesson] : []).concat(CORE.lessons);
+        var les = pool.filter(function (l) { return l && l.id === lid; })[0]; if (!les) return;
+        var loc = (les.quiz || []).map(function (q, qi) {
+          var pk = TELC.state.sbQuizAnswers[lid + '-' + qi], ok = pk === q.ans;
+          return { ok: ok, category: 'Word Order', original: q.q.replace('___', pk != null ? q.opts[pk] : '(blank)'), correctedTagged: q.q.replace('___', '{y:' + q.opts[q.ans] + '}'), correctedPlain: q.q.replace('___', q.opts[q.ans]), quizPrompt: q.q, quizAnswer: q.opts[q.ans], explanation: q.why };
+        });
+        TELC.gradeDrill({ mod: 'lessons', source: 'Sprachbausteine: ' + (les.label || les.title), taskContext: les.title, userInput: loc.map(function (x) { return x.original; }).join('\n'), localItems: loc, taskId: 'sbq-' + lid }, function (html) { TELC.aiOutputs.grades['sbq_' + lid] = html; TELC.renderStudyStage(); });
       },
       'rst-cloze': function () { TELC.state.sbClozeAnswers = {}; delete TELC.aiOutputs.grades.cloze; TELC.saveState(); TELC.renderStudyStage(); },
       'cloze-rst-ai': function () {
@@ -3135,11 +3435,16 @@
       'oral-refresh-hints': function () { TELC.OralStudio.refreshGuidedHints(); },
       'oral-howto-tog': function () { TELC.OralStudio.ui.howToOpen = !TELC.OralStudio.ui.howToOpen; TELC.renderStudyStage(); },
       'oral-howto-ask': function () { var inp = document.getElementById('oral-howto-in'); TELC.OralStudio.askHowToSay(inp ? inp.value : ''); },
+      'oral-tog-fastvoice': function () { if (TELC.StudioTTS && TELC.StudioTTS.toggleFastLocal) TELC.StudioTTS.toggleFastLocal(); },
       'oral-use-hint': function (el) {
         var de = el.getAttribute('data-de') || '', OS = TELC.OralStudio;
         OS.ui.draft = ((OS.ui.draft || '').trim() + ' ' + de).trim() + ' ';
         var inp = document.getElementById('oral-live-in');
         if (inp) { inp.value = OS.ui.draft; inp.focus(); } else TELC.renderStudyStage();
+      },
+      'oral-send-hint': function (el) {
+        var de = el.getAttribute('data-de') || '';
+        if (de) TELC.OralStudio.sendUserTurn(de);
       },
       'oral-cat': function (el) {
         if (TELC.StudySource && TELC.StudySource.isLocked('oral', Boolean(TELC.state.oralAiPrompt))) return;
@@ -3765,6 +4070,7 @@
       if (t.hasAttribute('data-de-in')) { var sk = t.getAttribute('data-de-in'); st[sk] = st[sk]||{}; st[sk][t.getAttribute('data-de-id')] = t.value; TELC.saveState(); }
       else if (t.id === 'write-ed') {
         st.writeDrafts[resolveActiveBrief(st).id] = t.value; TELC.saveState();
+        if (TELC.LexiconBus && TELC.LexiconBus.refreshOrbitDomForInput) TELC.LexiconBus.refreshOrbitDomForInput(t);
         var wc = t.value.trim() ? t.value.trim().split(/\s+/).length : 0, b = document.getElementById('write-wc');
         if (b) { b.textContent = wc + ' words (Target 80–120)'; b.className = 'tg !text-xs ' + (wc >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'); }
       } else if (t.id === 'oral-ed') { st.oralNotes[TELC.OralStudio.resolveTopic(st).ok] = t.value; TELC.saveState(); }
@@ -3861,6 +4167,40 @@
       var timerActive = Boolean(TELC.activeTimer && TELC.activeTimer.mode && TELC.activeTimer.running);
       if (timerActive || TELC.snoozedAlerts.length > 0 || (_tickCount % 30 === 1)) tickClock();
     }
+    /* Smooth Auto-Scroll to Current Clock Time Slot (`NOW` or Next Active Card) */
+    var _initialNowScrolled = false;
+    TELC.scrollToNowSlot = function () {
+      if (!TELC.state || TELC.state.activeTab !== 'command' || TELC.state.selectedDayId !== getTodayId()) return false;
+      var target = document.querySelector('.sched-card[data-now="1"][data-done="0"]');
+      if (!target) {
+        var nowM = getNowMin();
+        var cards = Array.prototype.slice.call(document.querySelectorAll('.sched-card[data-done="0"]'));
+        for (var i = 0; i < cards.length; i++) {
+          if ((Number(cards[i].getAttribute('data-endmin')) || 0) >= nowM) {
+            target = cards[i]; break;
+          }
+        }
+      }
+      if (!target) return false;
+      var hdr = document.querySelector('header.sticky');
+      var topNav = document.getElementById('top-nav-wrap');
+      var pBar = document.getElementById('phone-calendar-bar');
+      var off = (hdr ? hdr.offsetHeight : 88) + ((topNav && topNav.offsetHeight > 0 && window.getComputedStyle(topNav).position === 'sticky') ? topNav.offsetHeight : 0) + ((pBar && pBar.offsetHeight > 0) ? 8 : 16);
+      var destY = Math.max(0, target.getBoundingClientRect().top + window.pageYOffset - off);
+      window.scrollTo({ top: destY, behavior: 'smooth' });
+      target.classList.add('ring-2', 'ring-indigo-500');
+      setTimeout(function () { target.classList.remove('ring-2', 'ring-indigo-500'); }, 2000);
+      return true;
+    };
+
+    TELC.scheduleScrollToNowSlot = function (force) {
+      if (!force && _initialNowScrolled) return;
+      _initialNowScrolled = true;
+      requestAnimationFrame(function () {
+        setTimeout(function () { TELC.scrollToNowSlot(); }, 75);
+      });
+    };
+
     TELC.boot = function () { tickClock(); setInterval(smartTick, 1000); };
     TELC.boot();
   })();

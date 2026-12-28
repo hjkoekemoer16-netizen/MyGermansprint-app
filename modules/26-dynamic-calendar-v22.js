@@ -350,6 +350,105 @@
     }
   });
 
+  /* __V233_MP2_TODAY_NOW_RECLAIM__ */
+  var SESS_TODAY_KEY = 'telc_sess_today_synced_v233';
+  var LS_TODAY_KEY = 'telc_last_today_iso_v233';
+  var _userPickedCustomDateInSession = false;
+
+  TELC.markManualDateBrowse = function () { _userPickedCustomDateInSession = true; };
+
+  TELC.syncToTodayOnOpen = function (fromHydrate) {
+    var today = isoToday(), st = TELC.state;
+    if (!st) return false;
+    var sessVal = '', lsVal = '';
+    try {
+      if (window.sessionStorage) sessVal = window.sessionStorage.getItem(SESS_TODAY_KEY) || '';
+      if (window.localStorage) lsVal = window.localStorage.getItem(LS_TODAY_KEY) || '';
+    } catch (e) {}
+
+    var isColdSessionOpen = (sessVal !== today);
+    var isNewCalendarDay = (lsVal !== today);
+    if (!isColdSessionOpen && !isNewCalendarDay && !(fromHydrate && !_userPickedCustomDateInSession)) {
+      return false;
+    }
+
+    TELC.rebuildDynamicSprintDays();
+    var matchToday = CORE.days.filter(function (d) { return d.id === today; })[0];
+    var changed = false;
+    if (matchToday && st.selectedDayId !== today && !_userPickedCustomDateInSession) {
+      st.selectedDayId = today;
+      changed = true;
+    }
+    if (st.v22LifeDateId !== today && !_userPickedCustomDateInSession) {
+      st.v22LifeDateId = today;
+      changed = true;
+    }
+
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem(SESS_TODAY_KEY, today);
+      if (window.localStorage) window.localStorage.setItem(LS_TODAY_KEY, today);
+    } catch (e) {}
+
+    if (changed) {
+      /* Save locally with skipSync=true so passive daily roll-forward never dirties Cloud Sync */
+      TELC.saveState(true, true);
+    }
+    return changed;
+  };
+
+  /* Top-level hydrateState wrapper so Cloud Sync pulls on startup don't revert Today back to yesterday */
+  if (typeof TELC.hydrateState === 'function' && !TELC.hydrateState._v233TodayWrapped) {
+    var _origHydrate26 = TELC.hydrateState;
+    var _wrappedHydrate26 = function (incoming) {
+      var res = _origHydrate26.call(TELC, incoming);
+      try {
+        TELC.rebuildDynamicSprintDays();
+        TELC.syncToTodayOnOpen(true);
+      } catch (e) {}
+      return res;
+    };
+    _wrappedHydrate26._v233TodayWrapped = true;
+    TELC.hydrateState = _wrappedHydrate26;
+  }
+
+  /* Track explicit manual date browsing during this session so manual inspection won't snap back */
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t && (t.id === 'day-select' || t.hasAttribute('data-v22-life-date'))) {
+      _userPickedCustomDateInSession = (t.value !== isoToday());
+    }
+  }, true);
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'day-step' || act === 'jump-day' || act === 'jump-day-stay' || act === 'v22-life-step' || act === 'v22-preview-day1') {
+      _userPickedCustomDateInSession = true;
+    } else if (act === 'v22-life-today' || act === 'v233-jump-today-now') {
+      _userPickedCustomDateInSession = false;
+    }
+  }, true);
+
+  /* Midnight / Morning Wake-Up Check when returning to an already-open PWA tab */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      var lastLs = '';
+      try { if (window.localStorage) lastLs = window.localStorage.getItem(LS_TODAY_KEY) || ''; } catch (e) {}
+      if (lastLs && lastLs !== isoToday()) {
+        _userPickedCustomDateInSession = false;
+        if (TELC.syncToTodayOnOpen(false)) {
+          TELC.renderMain();
+          if (TELC.scheduleScrollToNowSlot) TELC.scheduleScrollToNowSlot(true);
+        }
+      }
+    }
+  });
+
   TELC.rebuildDynamicSprintDays();
-  try { TELC.renderMain(); } catch (e) {}
+  TELC.syncToTodayOnOpen(false);
+  try {
+    TELC.renderMain();
+    if (TELC.scheduleScrollToNowSlot) TELC.scheduleScrollToNowSlot(true);
+  } catch (e) {}
 })();

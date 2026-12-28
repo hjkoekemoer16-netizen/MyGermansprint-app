@@ -400,9 +400,37 @@
     TELC.registerDefaults({ studySourceMeta: {}, studyGradeHistory: [], studySessionLog: {}, studyPaceNote: null });
 
     /* A. Study-Wide Gemini Studio AI Voice Engine (Offline IndexedDB WAV Cache — 0 KB Cloud Sync) */
+    /* __V2313_FAST_ANTICLIP_TTS__ */
     (function initStudioTTS() {
-      var LS_CFG = 'telc_studio_tts_cfg_v1', st = { ctx:null, node:null, rate:1, busyKey:'', playKey:'', queue:[] };
-      try { var sv = window.localStorage && JSON.parse(window.localStorage.getItem(LS_CFG) || '{}'); if (sv.rate === 0.85) st.rate = 0.85; } catch (e) {}
+      var LS_CFG = 'telc_studio_tts_cfg_v1';
+      var st = { ctx:null, node:null, rate:1, fastLocal:false, busyKey:'', playKey:'', queue:[], onQueueDone:null, memBuf:{} };
+      try {
+        var sv = window.localStorage && JSON.parse(window.localStorage.getItem(LS_CFG) || '{}');
+        if (sv.rate === 0.85) st.rate = 0.85;
+        st.fastLocal = false; /* v23.3: Enforce HD Studio AI Voices everywhere (offline WebSpeech fallback only) */
+      } catch (e) {}
+
+      function saveCfg() {
+        try { if (window.localStorage) window.localStorage.setItem(LS_CFG, JSON.stringify({ rate:st.rate, fastLocal:st.fastLocal })); } catch (e) {}
+      }
+
+      function ensureWarmAudioCtx(cb) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) { if (cb) cb(null); return null; }
+        if (!st.ctx) st.ctx = new Ctx();
+        var fire = function () {
+          try {
+            var sil = st.ctx.createBuffer(1, 128, st.ctx.sampleRate || 24000);
+            var src = st.ctx.createBufferSource();
+            src.buffer = sil; src.connect(st.ctx.destination); src.start(0);
+          } catch (e) {}
+          if (cb) cb(st.ctx);
+        };
+        if (st.ctx.state === 'suspended') st.ctx.resume().then(fire).catch(fire);
+        else fire();
+        return st.ctx;
+      }
+
       function idbTts(mode, fn) {
         if (!window.indexedDB) { fn(null); return; }
         var rq = window.indexedDB.open('telc_studio_tts_v1', 1);
@@ -410,25 +438,38 @@
         rq.onsuccess = function (e) { try { fn(e.target.result.transaction('clips', mode).objectStore('clips')); } catch (err) { fn(null); } };
         rq.onerror = function () { fn(null); };
       }
+
       function cleanDe(raw) {
         return stripTags(String(raw || '')).replace(/\[[^\]]*\]/g, '').replace(/❌[^→\n]+→/g, '').replace(/✅/g, '')
           .replace(/\s*\((?:ENG|EN|e\.g\.|Nom|Akk|Dat|Gen|Pl|Wo\?|Wohin\?)[^)]*\)/gi, '').replace(/___+/g, ' ').replace(/\s+/g, ' ').trim();
       }
+
       function clipKey(txt, voice) {
-        var s = (voice || 'Kore') + '::' + txt.toLowerCase(), h = 2166136261;
+        var s = 'v2_' + (voice || 'Kore') + '::' + txt.toLowerCase(), h = 2166136261;
         for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
         return (voice || 'Kore') + '_' + (h >>> 0).toString(36) + '_' + txt.length;
       }
+
+      /* Prepends 320ms of clean digital silence so OS / Bluetooth hardware NEVER clips "Hallo"! */
       function pcm2wav(b64, mime) {
         var bin = atob(String(b64 || '').replace(/\s+/g, '')), len = bin.length, pcm = new Uint8Array(len);
         for (var i = 0; i < len; i++) pcm[i] = bin.charCodeAt(i);
         if (/wav|mpeg|mp3|ogg/i.test(mime || '')) return pcm.buffer;
-        var m = /rate=(\d+)/i.exec(mime || ''), sr = m ? Number(m[1]) : 24000, wav = new ArrayBuffer(44 + len), v = new DataView(wav);
+        var m = /rate=(\d+)/i.exec(mime || ''), sr = m ? Number(m[1]) : 24000;
+        var leadSamples = Math.round(sr * 0.32), tailSamples = Math.round(sr * 0.08);
+        var leadBytes = leadSamples * 2, tailBytes = tailSamples * 2;
+        var totalLen = leadBytes + len + tailBytes;
+        var wav = new ArrayBuffer(44 + totalLen), v = new DataView(wav);
         var wr = function (o, s) { for (var j = 0; j < s.length; j++) v.setUint8(o + j, s.charCodeAt(j)); };
-        wr(0, 'RIFF'); v.setUint32(4, 36 + len, true); wr(8, 'WAVE'); wr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-        v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); wr(36, 'data'); v.setUint32(40, len, true);
-        new Uint8Array(wav, 44).set(pcm); return wav;
+        wr(0, 'RIFF'); v.setUint32(4, 36 + totalLen, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        wr(36, 'data'); v.setUint32(40, totalLen, true);
+        /* Bytes 44 .. 44+leadBytes are already 0x00 silence */
+        new Uint8Array(wav, 44 + leadBytes).set(pcm);
+        return wav;
       }
+
       function syncBtns() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-act="studio-tts"]'), function (b) {
           var t = cleanDe(b.getAttribute('data-txt')), v = b.getAttribute('data-v') || 'Kore', k = clipKey(t, v);
@@ -438,80 +479,205 @@
           else b.innerHTML = ico('volume') + (lbl ? '<span>' + esc(lbl) + '</span>' : '');
         });
       }
+
       function stopAll(clearQ) {
-        if (clearQ !== false) st.queue = [];
+        if (clearQ !== false) { st.queue = []; st.onQueueDone = null; }
         if (st.node) { try { st.node.onended = null; st.node.stop(); } catch (e) {} st.node = null; }
         try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
         st.playKey = ''; st.busyKey = ''; syncBtns();
       }
-      function fallbackWebSpeech(txt, k, onEnd) {
-        if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
-        var u = new SpeechSynthesisUtterance(txt); u.lang = 'de-DE'; u.rate = 0.94 * st.rate;
+
+      function pickBestGermanLocalVoice(preferMale) {
+        if (!('speechSynthesis' in window)) return null;
         var vs = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^de/i.test(v.lang || ''); });
-        if (vs[0]) u.voice = vs[0];
+        if (!vs.length) return null;
+        vs.sort(function (a, b) {
+          var sa = (/natural|online|neural|google|premium/i.test(a.name) ? 10 : 0) + (preferMale && /conrad|stefan|markus|killian|male/i.test(a.name) ? 5 : (!preferMale && /katja|amala|hedda|anna|female/i.test(a.name) ? 5 : 0));
+          var sb = (/natural|online|neural|google|premium/i.test(b.name) ? 10 : 0) + (preferMale && /conrad|stefan|markus|killian|male/i.test(b.name) ? 5 : (!preferMale && /katja|amala|hedda|anna|female/i.test(b.name) ? 5 : 0));
+          return sb - sa;
+        });
+        return vs[0];
+      }
+
+      function fallbackWebSpeech(txt, k, voice, onEnd) {
+        if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        /* Leading space + slight 60ms delay prevents WebSpeech first-syllable clipping */
+        var u = new SpeechSynthesisUtterance(' ' + txt);
+        u.lang = 'de-DE'; u.rate = 0.96 * st.rate;
+        var bestV = pickBestGermanLocalVoice(voice === 'Charon');
+        if (bestV) u.voice = bestV;
         st.playKey = k; syncBtns();
-        u.onend = u.onerror = function () { st.playKey = ''; syncBtns(); if (onEnd) onEnd(); };
-        window.speechSynthesis.speak(u);
+        var done = false;
+        var fin = function () { if (done) return; done = true; st.playKey = ''; syncBtns(); if (onEnd) onEnd(); };
+        u.onend = fin; u.onerror = fin;
+        setTimeout(function () { try { window.speechSynthesis.speak(u); } catch (e) { fin(); } }, 60);
       }
+
       function playWavBuf(rawBuf, k, onEnd) {
-        var Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) { if (onEnd) onEnd(); return; }
-        if (!st.ctx) st.ctx = new Ctx(); if (st.ctx.state === 'suspended') st.ctx.resume();
-        st.ctx.decodeAudioData(rawBuf.slice(0), function (ab) {
-          stopAll(false);
-          var nd = st.ctx.createBufferSource(); nd.buffer = ab; nd.playbackRate.value = st.rate; nd.connect(st.ctx.destination);
-          st.node = nd; st.playKey = k; syncBtns();
-          nd.onended = function () { st.node = null; st.playKey = ''; syncBtns(); if (onEnd) onEnd(); };
-          nd.start(0);
-        }, function () { st.playKey = ''; syncBtns(); if (onEnd) onEnd(); });
+        ensureWarmAudioCtx(function (ctx) {
+          if (!ctx) { if (onEnd) onEnd(); return; }
+          ctx.decodeAudioData(rawBuf.slice(0), function (ab) {
+            stopAll(false);
+            var nd = ctx.createBufferSource();
+            nd.buffer = ab; nd.playbackRate.value = st.rate; nd.connect(ctx.destination);
+            st.node = nd; st.playKey = k; syncBtns();
+            nd.onended = function () { st.node = null; st.playKey = ''; syncBtns(); if (onEnd) onEnd(); };
+            nd.start(ctx.currentTime + 0.03);
+          }, function () { st.playKey = ''; syncBtns(); if (onEnd) onEnd(); });
+        });
       }
-      function speakOne(rawText, voice, onDone) {
+
+      /* Fetches or resolves WAV buffer into memory/IndexedDB (usable for parallel pre-fetching!) */
+      function resolveWavBuffer(txt, voice, cb) {
+        var k = clipKey(txt, voice);
+        if (st.memBuf[k]) { cb(st.memBuf[k], k); return; }
+        idbTts('readonly', function (store) {
+          var fetchNet = function () {
+            if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) || typeof TELC.callGeminiTTS !== 'function') {
+              cb(null, k); return;
+            }
+            var body = {
+              contents: [{ parts: [{ text: 'Lies diesen deutschen Satz natürlich, flüssig und freundlich vor: ' + txt }] }],
+              generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+            };
+            TELC.callGeminiTTS(body, function (d, err) {
+              var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
+              if (err || !inl || !inl.data) { cb(null, k); return; }
+              var wav = pcm2wav(inl.data, inl.mimeType || '');
+              st.memBuf[k] = wav;
+              idbTts('readwrite', function (ws) { if (ws) ws.put({ buf: wav, ts: Date.now() }, k); });
+              cb(wav, k);
+            });
+          };
+          if (!store) { fetchNet(); return; }
+          var g = store.get(k);
+          g.onsuccess = function () {
+            if (g.result && g.result.buf) { st.memBuf[k] = g.result.buf; cb(g.result.buf, k); }
+            else fetchNet();
+          };
+          g.onerror = fetchNet;
+        });
+      }
+
+      function speakOne(rawText, voice, onDone, forceInstant) {
         var txt = cleanDe(rawText); if (!txt) { if (onDone) onDone(); return; }
         var v = voice || (txt.length % 2 === 0 ? 'Kore' : 'Charon'), k = clipKey(txt, v);
         if (st.playKey === k || st.busyKey === k) { stopAll(true); return; }
         stopAll(false);
-        idbTts('readonly', function (store) {
-          var finishFetch = function () {
-            if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) || typeof TELC.callGeminiTTS !== 'function') {
-              fallbackWebSpeech(txt, k, onDone); return;
-            }
-            st.busyKey = k; syncBtns();
-            var body = { contents:[{ parts:[{ text:'Sprich diesen deutschen Satz klar, natürlich und akzentfrei auf Hochdeutsch vor:\n' + txt }] }],
-              generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:v } } } } };
-            TELC.callGeminiTTS(body, function (d, err) {
-              st.busyKey = '';
-              var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
-              if (err || !inl || !inl.data) { fallbackWebSpeech(txt, k, onDone); return; }
-              var wav = pcm2wav(inl.data, inl.mimeType || '');
-              idbTts('readwrite', function (ws) { if (ws) ws.put({ buf:wav, ts:Date.now() }, k); });
-              playWavBuf(wav, k, onDone);
-            });
-          };
-          if (!store) { finishFetch(); return; }
-          var g = store.get(k);
-          g.onsuccess = function () { if (g.result && g.result.buf) playWavBuf(g.result.buf, k, onDone); else finishFetch(); };
-          g.onerror = finishFetch;
+        if (st.fastLocal || forceInstant) {
+          fallbackWebSpeech(txt, k, v, onDone);
+          return;
+        }
+        st.busyKey = k; syncBtns();
+        resolveWavBuffer(txt, v, function (wav) {
+          st.busyKey = '';
+          if (wav) playWavBuf(wav, k, onDone);
+          else fallbackWebSpeech(txt, k, v, onDone);
         });
       }
+
+      function splitSentencesForStreaming(rawText) {
+        var clean = cleanDe(rawText);
+        if (!clean) return [];
+        var parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+        var chunks = [], acc = '';
+        parts.forEach(function (p) {
+          var s = p.trim(); if (!s) return;
+          /* Merge ultra-short 1-2 word greetings like "Hallo!" with sentence 2 so greeting flows naturally */
+          if (!acc && s.split(/\s+/).length <= 3) { acc = s; }
+          else if (acc) { chunks.push(acc + ' ' + s); acc = ''; }
+          else { chunks.push(s); }
+        });
+        if (acc) { if (chunks.length) chunks[0] = acc + ' ' + chunks[0]; else chunks.push(acc); }
+        return chunks;
+      }
+
       TELC.StudioTTS = {
-        speak: function (txt, voice) { st.queue = []; speakOne(txt, voice); },
-        playQueue: function (arr, voice) {
-          stopAll(true); st.queue = (arr || []).map(cleanDe).filter(Boolean);
-          var next = function () { if (!st.queue.length) return; var cur = st.queue.shift(); speakOne(cur, voice, function () { if (st.queue.length) setTimeout(next, 320); }); };
-          next();
+        warmUp: ensureWarmAudioCtx,
+        hasMemClip: function (rawDe, voice) { var t = cleanDe(rawDe); return t ? Boolean(st.memBuf[clipKey(t, voice || 'Kore')]) : false; },
+        hydrateOrFetchClip: function (rawDe, voice, allowNet, cb) {
+          var t = cleanDe(rawDe); if (!t) { if (cb) cb(false); return; }
+          var v = voice || 'Kore', k = clipKey(t, v);
+          if (st.memBuf[k]) { if (cb) cb(true, k); return; }
+          if (allowNet) { resolveWavBuffer(t, v, function (wav) { if (cb) cb(Boolean(wav), k); }); return; }
+          idbTts('readonly', function (store) {
+            if (!store) { if (cb) cb(false, k); return; }
+            var g = store.get(k);
+            g.onsuccess = function () {
+              if (g.result && g.result.buf) { st.memBuf[k] = g.result.buf; if (cb) cb(true, k); }
+              else if (cb) cb(false, k);
+            };
+            g.onerror = function () { if (cb) cb(false, k); };
+          });
+        },
+        isPlaying: function () { return Boolean(st.playKey || st.busyKey || st.queue.length); },
+        isFastLocal: function () { return Boolean(st.fastLocal); },
+        toggleFastLocal: function () {
+          st.fastLocal = !st.fastLocal; saveCfg();
+          TELC.showToast(st.fastLocal ? '⚡ Instant Local Voice: ON (~0.05s)' : '🎧 Studio AI Neural Voice: ON',
+            st.fastLocal ? 'Zero-wait OS neural German voice active for rapid conversation.' : 'Chunked parallel Gemini Studio voices active (with 320ms anti-clip pad).', false);
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+        },
+        speak: function (txt, voice, onDone) {
+          st.queue = []; st.onQueueDone = null;
+          var chunks = splitSentencesForStreaming(txt);
+          if (chunks.length > 1 && !st.fastLocal) {
+            this.playQueue(chunks, voice, onDone);
+          } else {
+            speakOne(txt, voice, onDone);
+          }
+        },
+        /* Parallel Pre-Fetch Streaming: Sentence 1 plays in ~0.8s while Sentence 2 downloads concurrently! */
+        playQueue: function (arr, voice, onAllDone) {
+          stopAll(true);
+          var list = (arr || []).map(cleanDe).filter(Boolean);
+          if (!list.length) { if (onAllDone) onAllDone(); return; }
+          var v = voice || 'Kore';
+          st.onQueueDone = onAllDone || null;
+          if (st.fastLocal) {
+            speakOne(list.join(' '), v, function () { var cb = st.onQueueDone; st.onQueueDone = null; if (cb) cb(); }, true);
+            return;
+          }
+          ensureWarmAudioCtx();
+          var readyBufs = new Array(list.length), fetched = new Array(list.length), idx = 0, cancelled = false;
+          var oldStop = stopAll;
+          list.forEach(function (sentence, i) {
+            resolveWavBuffer(sentence, v, function (wav) {
+              readyBufs[i] = wav; fetched[i] = true;
+            });
+          });
+          var playIdx = function (i) {
+            if (cancelled || i >= list.length) {
+              var doneCb = st.onQueueDone; st.onQueueDone = null;
+              if (doneCb) doneCb();
+              return;
+            }
+            var sentence = list[i], k = clipKey(sentence, v);
+            var waitReady = function () {
+              if (!fetched[i]) { st.busyKey = k; syncBtns(); setTimeout(waitReady, 45); return; }
+              st.busyKey = '';
+              if (readyBufs[i]) playWavBuf(readyBufs[i], k, function () { playIdx(i + 1); });
+              else fallbackWebSpeech(sentence, k, v, function () { playIdx(i + 1); });
+            };
+            waitReady();
+          };
+          playIdx(0);
         },
         stop: function () { stopAll(true); },
         getRate: function () { return st.rate; },
         toggleRate: function () {
           st.rate = st.rate === 1 ? 0.85 : 1;
           if (st.node) st.node.playbackRate.value = st.rate;
-          try { if (window.localStorage) window.localStorage.setItem(LS_CFG, JSON.stringify({ rate:st.rate })); } catch (e) {}
+          saveCfg();
           if (TELC.renderCurrentScope) TELC.renderCurrentScope();
         }
       };
+
       TELC.ttsBtn = function (rawDe, label, extraCls, voice) {
         var clean = cleanDe(rawDe); if (!clean) return '';
         var v = voice || 'Kore', lbl = label || '', ico = TELC.icon ? TELC.icon('volume') : '🔊';
-        return '<button type="button" data-act="studio-tts" data-txt="' + esc(clean) + '" data-v="' + esc(v) + '" data-lbl="' + esc(lbl) + '" class="bg !py-0.5 !px-2 !text-[11px] ' + (extraCls || '') + '" title="Play Gemini Studio AI Voice (Cached Offline)">' + ico + (lbl ? '<span>' + esc(lbl) + '</span>' : '') + '</button>';
+        return '<button type="button" data-act="studio-tts" data-txt="' + esc(clean) + '" data-v="' + esc(v) + '" data-lbl="' + esc(lbl) + '" class="bg !py-0.5 !px-2 !text-[11px] ' + (extraCls || '') + '" title="Play German Voice">' + ico + (lbl ? '<span>' + esc(lbl) + '</span>' : '') + '</button>';
       };
     })();
 
@@ -874,6 +1040,498 @@
           return res;
         };
       }
+    })();
+
+    /* __V233_MP1_GOAL_LEXICON_PREWARM__ */
+    TELC.registerDefaults({
+      studyGoalMode: 'dual',
+      primaryExamLevel: 'A2-B1',
+      runwayTargetLevel: 'C1-Fach',
+      fachFocusTracks: 'Installation Electrician (DIN VDE 0100), Electrical/Automation (SPS/PLC), Mechanical, Manufacturing/Quality (FMEA/8D), Software/Systems, Aerospace/Automotive',
+      vocabSrsMap: {},
+      vocabCustomDeck: [],
+      vocabOrbitIds: [],
+      vocabFlipStyle: 'auto',
+      sbAiLesson: null
+    });
+
+    /* 1. Smart Idle Background HD Audio Pre-Warmer (0ms UI impact, IndexedDB -> RAM + Top-4 Idle Net Pre-Fetch) */
+    (function initStudioAudioPrewarmer() {
+      var pwTimer = null, pwGen = 0, pwBusy = false, netFetchedSession = 0;
+
+      function anyAiTaskActive() {
+        return Object.keys(TELC.aiTasks || {}).length > 0 || Boolean(TELC.StudioTTS && TELC.StudioTTS.isPlaying && TELC.StudioTTS.isPlaying());
+      }
+
+      function markBtnWarmed(btn) {
+        if (btn && btn.classList && !btn.classList.contains('tts-prewarmed')) {
+          btn.classList.add('tts-prewarmed');
+        }
+      }
+
+      function runIdleScan(genId) {
+        if (genId !== pwGen || document.visibilityState === 'hidden' || !TELC.StudioTTS || !TELC.StudioTTS.hydrateOrFetchClip) return;
+        var btns = Array.prototype.slice.call(document.querySelectorAll('[data-act="studio-tts"]'));
+        if (!btns.length) return;
+
+        /* Pass 1: Hydrate any already-cached IndexedDB clips into RAM immediately (0 network calls!) */
+        var uncachedQueue = [], seen = {};
+        var vh = window.innerHeight || 900;
+        btns.forEach(function (b) {
+          var txt = b.getAttribute('data-txt') || '', v = b.getAttribute('data-v') || 'Kore';
+          if (!txt || txt.length > 260) return;
+          var sig = v + '::' + txt;
+          if (TELC.StudioTTS.hasMemClip(txt, v)) { markBtnWarmed(b); return; }
+          var rect = b.getBoundingClientRect ? b.getBoundingClientRect() : { top: 100 };
+          var inView = rect.top >= -120 && rect.top <= vh + 260;
+          TELC.StudioTTS.hydrateOrFetchClip(txt, v, false, function (inIdb) {
+            if (inIdb) {
+              markBtnWarmed(b);
+            } else if (inView && !seen[sig] && uncachedQueue.length < 4) {
+              seen[sig] = true;
+              uncachedQueue.push({ btn: b, txt: txt, v: v });
+            }
+          });
+        });
+
+        /* Pass 2: Gently pre-generate up to 4 visible focal clips 1-by-1 when idle & connected */
+        setTimeout(function () {
+          if (genId !== pwGen || pwBusy || !uncachedQueue.length || netFetchedSession >= 36) return;
+          if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) return;
+          pwBusy = true;
+          var idx = 0;
+          var nextClip = function () {
+            if (genId !== pwGen || idx >= uncachedQueue.length || document.visibilityState === 'hidden') {
+              pwBusy = false; return;
+            }
+            if (anyAiTaskActive()) {
+              setTimeout(nextClip, 1600); return;
+            }
+            var item = uncachedQueue[idx++];
+            netFetchedSession++;
+            TELC.StudioTTS.hydrateOrFetchClip(item.txt, item.v, true, function (ok) {
+              if (ok) markBtnWarmed(item.btn);
+              setTimeout(nextClip, 950);
+            });
+          };
+          nextClip();
+        }, 320);
+      }
+
+      if (TELC.StudioTTS) {
+        TELC.StudioTTS.schedulePrewarm = function () {
+          pwGen++;
+          var myGen = pwGen;
+          if (pwTimer) clearTimeout(pwTimer);
+          pwTimer = setTimeout(function () {
+            if (typeof window.requestIdleCallback === 'function') {
+              window.requestIdleCallback(function () { runIdleScan(myGen); }, { timeout: 1200 });
+            } else {
+              runIdleScan(myGen);
+            }
+          }, 480);
+        };
+      }
+    })();
+
+    /* 2. Dual-Horizon Exam & C1 + Fachsprache Goal Engine (`⚙️ Settings -> 🎯 Exam & C1 Goal`) */
+    (function initGoalEngine() {
+      var EXAM_SPECS = {
+        'A1':       { id:'A1',       label:'telc Deutsch A1',                        oralLvl:'A1',    cefrBand:'A1' },
+        'A2-B1':    { id:'A2-B1',    label:'telc Deutsch A2·B1 (Allgemein)',         oralLvl:'A2-B1', cefrBand:'A2–B1' },
+        'B1':       { id:'B1',       label:'telc Deutsch B1 (Zertifikat Deutsch)',   oralLvl:'B1',    cefrBand:'B1' },
+        'B2':       { id:'B2',       label:'telc Deutsch B2 (Allgemein)',            oralLvl:'B2',    cefrBand:'B2' },
+        'B2-Beruf': { id:'B2-Beruf', label:'telc Deutsch B2+ Beruf (Engineering)',   oralLvl:'B2',    cefrBand:'B2 Beruf' },
+        'C1':       { id:'C1',       label:'telc Deutsch C1 (Allgemein)',            oralLvl:'C1',    cefrBand:'C1' },
+        'C1-HS':    { id:'C1-HS',    label:'telc Deutsch C1 Hochschule / Fachberuf', oralLvl:'C1',    cefrBand:'C1' }
+      };
+      var RUNWAY_SPECS = {
+        'B2':      'B2 General & Workplace Fluency',
+        'C1':      'C1 Advanced Academic & Professional Mastery',
+        'C1-Fach': 'C1 Mastery + Engineering & DIN VDE Electrician Fachsprache'
+      };
+
+      function isoTodayLocal() {
+        var n = new Date();
+        return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+      }
+      function daysUntil(iso) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+        if (!m) return 19;
+        var a = new Date(), t0 = new Date(a.getFullYear(), a.getMonth(), a.getDate(), 12, 0, 0);
+        var t1 = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        return Math.round((t1.getTime() - t0.getTime()) / 86400000);
+      }
+
+      function getProfile() {
+        var st = TELC.state || {};
+        var mode = st.studyGoalMode || 'dual';
+        var exId = EXAM_SPECS[st.primaryExamLevel] ? st.primaryExamLevel : 'A2-B1';
+        var exSpec = EXAM_SPECS[exId];
+        var exDate = st.examDate || '2027-01-16';
+        var dLeft = daysUntil(exDate);
+        var rwKey = RUNWAY_SPECS[st.runwayTargetLevel] ? st.runwayTargetLevel : 'C1-Fach';
+        var rwLabel = RUNWAY_SPECS[rwKey];
+        var tracks = st.fachFocusTracks || 'DIN VDE 0100 Electrician, SPS/PLC Automation, Mechanical, Quality (FMEA/8D), Aero/Auto';
+
+        if (mode === 'general_c1') {
+          return {
+            mode: 'general_c1', primaryExam: 'C1', primaryLabel: 'General German & C1 Fachsprache',
+            examDate: '', daysToExam: null, primaryWeight: 50, stretchWeight: 50,
+            stretchLabel: rwLabel, autoGraduated: false,
+            shortBadge: '🧭 General A1→C1 + Fachsprache',
+            promptDirective: 'LEARNER GOAL: General German progression from current B1 base all the way to ' + rwLabel + ' (no fixed exam countdown). Blend everyday Bremen family German with technical engineering/electrician Fachsprache (' + tracks + ').'
+          };
+        }
+
+        if (mode === 'single_exam') {
+          return {
+            mode: 'single_exam', primaryExam: exId, primaryLabel: exSpec.label,
+            examDate: exDate, daysToExam: dLeft, primaryWeight: 100, stretchWeight: 0,
+            stretchLabel: exSpec.label, autoGraduated: false,
+            shortBadge: '🎯 ' + exId + ' (' + (dLeft >= 0 ? dLeft + 'd' : 'Done') + ')',
+            promptDirective: 'LEARNER GOAL: 100% focused preparation for ' + exSpec.label + ' on ' + exDate + ' (' + dLeft + ' days remaining).' + (/Beruf|C1/.test(exId) ? ' Include professional engineering & DIN VDE technical contexts.' : '')
+          };
+        }
+
+        /* Dual-Horizon Mode (Default): Primary Exam Priority -> Auto-Graduates the day after Exam Date! */
+        var graduated = (dLeft < 0);
+        if (graduated) {
+          return {
+            mode: 'dual', primaryExam: 'C1', primaryLabel: rwLabel,
+            examDate: exDate, daysToExam: dLeft, primaryWeight: 35, stretchWeight: 65,
+            stretchLabel: rwLabel, autoGraduated: true,
+            shortBadge: '🚀 Graduated → ' + rwKey,
+            promptDirective: 'LEARNER GOAL: Completed ' + exSpec.label + ' (' + exDate + ') and graduated to B2 -> ' + rwLabel + '! Teach idiomatic B2/C1 structures, Genitiv/nominalization connectors, and technical Fachsprache (' + tracks + ').'
+          };
+        }
+        var pWeight = dLeft <= 7 ? 90 : 80, sWeight = 100 - pWeight;
+        return {
+          mode: 'dual', primaryExam: exId, primaryLabel: exSpec.label,
+          examDate: exDate, daysToExam: dLeft, primaryWeight: pWeight, stretchWeight: sWeight,
+          stretchLabel: rwLabel, autoGraduated: false,
+          shortBadge: '🎯 ' + exId + ' (' + dLeft + 'd) → C1',
+          promptDirective: 'DUAL-HORIZON GOAL: Primary Exam Priority (' + pWeight + '% weight) is ' + exSpec.label + ' on ' + exDate + ' (' + dLeft + ' days left — lock in >80% pass certainty first!). Runway Stretch (' + sWeight + '% weight): weave in B2/C1 connectors and practical Engineering/DIN VDE Electrician Fachsprache (' + tracks + ') so vocabulary and grammar compound steadily toward C1.'
+        };
+      }
+
+      function renderSettingsPanel() {
+        var st = TELC.state, prof = getProfile();
+        var modes = [
+          ['dual', '🎯 Dual-Horizon: Exam Priority → C1 + Fachsprache (Recommended)', 'Prioritizes 80–90% on your upcoming telc exam date while compounding 10–20% B2/C1 & Engineering/VDE vocabulary, then auto-graduates to B2→C1 the day after your exam!'],
+          ['single_exam', '🏛️ Single Exam Target + Date (100% Exam Focus)', 'Dedicates 100% of AI Teacher lessons, Vocab, Briefe, Cloze & Oral drills strictly to one chosen telc exam and date.'],
+          ['general_c1', '🧭 General German & Engineering Fachsprache (No Exam Date)', 'Continuous A1 → C1 + workplace mastery without an exam countdown timer.']
+        ];
+        return '<div class="cd space-y-4">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">' +
+            '<div><span class="tg bg-indigo-600 text-white">🎯 AI TEACHER GOAL &amp; C1 FACHSPRACHE ENGINE</span>' +
+            '<h3 class="text-base font-extrabold text-slate-900 mt-1">Select Your Target Exam, Dates &amp; Long-Term C1 Runway</h3>' +
+            '<p class="text-xs text-slate-500">Controls 👩‍🏫 AI Teacher, Visual Anki Vocab, SB Signal Lessons, Briefe, Grammar, Verbs, Sentences &amp; Speaking Studio automatically.</p></div>' +
+            '<span class="tg bg-amber-100 text-amber-950 !text-xs">' + esc(prof.shortBadge) + '</span></div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">' +
+            modes.map(function (m) {
+              var on = (st.studyGoalMode || 'dual') === m[0];
+              return '<button type="button" data-act="ge-set-mode" data-m="' + m[0] + '" class="text-left p-3 rounded-2xl border-2 transition space-y-1 ' +
+                (on ? 'border-indigo-600 bg-indigo-50/75 ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300') + '">' +
+                '<div class="text-xs font-extrabold text-slate-900">' + esc(m[1]) + '</div>' +
+                '<p class="text-[11px] text-slate-600 leading-snug">' + esc(m[2]) + '</p></button>';
+            }).join('') +
+          '</div>' +
+          ((st.studyGoalMode || 'dual') === 'general_c1' ? '' :
+            '<div class="sc grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">' +
+              '<div><label class="font-extrabold block mb-1">Primary Exam Level</label><select id="ge-prim-lvl" class="sl w-full">' +
+                Object.keys(EXAM_SPECS).map(function (k) { return '<option value="' + k + '" ' + ((st.primaryExamLevel || 'A2-B1') === k ? 'selected' : '') + '>' + esc(EXAM_SPECS[k].label) + '</option>'; }).join('') +
+              '</select></div>' +
+              '<div><label class="font-extrabold block mb-1">Study Start Date</label><input id="ge-start-dt" type="date" value="' + esc(st.studyStartDate || '2026-12-21') + '" class="in font-mono" /></div>' +
+              '<div><label class="font-extrabold block mb-1">Exam Date</label><input id="ge-exam-dt" type="date" value="' + esc(st.examDate || '2027-01-16') + '" class="in font-mono" /></div>' +
+              '<div><label class="font-extrabold block mb-1">Exam Morning Time</label><input id="ge-exam-tm" type="time" value="' + esc(st.examTime || '08:30') + '" class="in font-mono" /></div>' +
+            '</div>') +
+          '<div class="sc grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">' +
+            '<div><label class="font-extrabold block mb-1">Long-Term Runway Ceiling</label><select id="ge-runway-lvl" class="sl w-full">' +
+              Object.keys(RUNWAY_SPECS).map(function (k) { return '<option value="' + k + '" ' + ((st.runwayTargetLevel || 'C1-Fach') === k ? 'selected' : '') + '>' + esc(RUNWAY_SPECS[k]) + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="lg:col-span-2"><label class="font-extrabold block mb-1">Your Engineering &amp; Electrician Fachsprache Domains</label>' +
+              '<input id="ge-fach-tracks" type="text" value="' + esc(st.fachFocusTracks || '') + '" placeholder="DIN VDE 0100, SPS/PLC, Mechanical, FMEA/8D, Software/Systems, Aero/Auto..." class="in" /></div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">' +
+            '<span class="text-slate-600"><strong>Active AI Teacher Directive:</strong> ' + esc(prof.primaryLabel) + (prof.daysToExam !== null ? (' (' + prof.primaryWeight + '% weight • ' + prof.daysToExam + 'd)') : '') + (prof.stretchWeight ? (' + ' + prof.stretchWeight + '% ' + esc(prof.stretchLabel)) : '') + '</span>' +
+            '<div class="flex gap-2"><button type="button" data-act="ge-save-goal" class="bp">💾 Save Goal &amp; Adapt AI Teacher</button>' +
+              '<button type="button" data-act="jump-study" data-sub="teachermode" class="bd">👩‍🏫 Open AI Teacher &rarr;</button></div></div>' +
+        '</div>';
+      }
+
+      TELC.GoalEngine = { EXAM_SPECS: EXAM_SPECS, RUNWAY_SPECS: RUNWAY_SPECS, getProfile: getProfile, renderSettingsPanel: renderSettingsPanel };
+
+      TELC.registerActions({
+        'ge-set-mode': function (el) {
+          TELC.state.studyGoalMode = el.getAttribute('data-m') || 'dual';
+          TELC.saveState(true); TELC.renderMain();
+        },
+        'ge-save-goal': function () {
+          var st = TELC.state;
+          var pl = document.getElementById('ge-prim-lvl'), sd = document.getElementById('ge-start-dt'), ed = document.getElementById('ge-exam-dt'), et = document.getElementById('ge-exam-tm');
+          var rl = document.getElementById('ge-runway-lvl'), ft = document.getElementById('ge-fach-tracks');
+          if (pl && EXAM_SPECS[pl.value]) {
+            st.primaryExamLevel = pl.value;
+            st.oralExamLevel = EXAM_SPECS[pl.value].oralLvl;
+            st.oralBerufMode = /Beruf/.test(pl.value);
+          }
+          if (sd && sd.value) st.studyStartDate = sd.value;
+          if (ed && ed.value) st.examDate = ed.value;
+          if (et && et.value) st.examTime = et.value;
+          if (rl && RUNWAY_SPECS[rl.value]) st.runwayTargetLevel = rl.value;
+          if (ft) st.fachFocusTracks = ft.value.trim();
+          if (st.tmLevelConfig) {
+            if (st.studyGoalMode === 'general_c1' || /B2|C1/.test(st.primaryExamLevel)) st.tmLevelConfig.B2.mode = 'focus';
+          }
+          if (typeof TELC.rebuildDynamicSprintDays === 'function') TELC.rebuildDynamicSprintDays();
+          TELC.saveState(true); TELC.renderMain();
+          TELC.showToast('🎯 Learning Goal Saved', getProfile().shortBadge + ' — AI Teacher & Study Hub adapted!', false);
+        }
+      });
+    })();
+
+    /* 3. Anki SM-2 Spaced-Repetition & Cross-Ecosystem "Words in Orbit" Bus (`TELC.LexiconBus`) */
+    (function initLexiconBus() {
+      var DAY_MS = 86400000, TEN_MIN_MS = 600000;
+
+      function getSrs(id) {
+        var map = (TELC.state && TELC.state.vocabSrsMap) || {};
+        return map[id] || null;
+      }
+
+      /* Preview Next Intervals Shown on the 4 Anki Buttons */
+      function previewIntervals(id) {
+        var rec = getSrs(id) || { reps: 0, ivlDays: 0, ease: 2.5 };
+        var r = Number(rec.reps) || 0, ivl = Number(rec.ivlDays) || 0, ease = Math.max(1.3, Number(rec.ease) || 2.5);
+        var hardD = r === 0 ? 1 : Math.max(1, Math.round(ivl * 1.2));
+        var goodD = r === 0 ? 1 : (r === 1 ? 3 : Math.max(hardD + 1, Math.round(ivl * ease)));
+        var easyD = r === 0 ? 4 : (r === 1 ? 7 : Math.max(goodD + 2, Math.round(ivl * ease * 1.35)));
+        var fmt = function (d) { return d >= 30 ? (Math.round(d / 30 * 10) / 10 + 'mo') : (d + 'd'); };
+        return {
+          again: { rating: 1, lbl: '1. Again', ivlText: '<10m', days: 0 },
+          hard:  { rating: 2, lbl: '2. Hard',  ivlText: fmt(hardD), days: hardD },
+          good:  { rating: 3, lbl: '3. Good',  ivlText: fmt(goodD), days: goodD },
+          easy:  { rating: 4, lbl: '4. Easy',  ivlText: fmt(easyD), days: easyD }
+        };
+      }
+
+      /* Apply Anki SM-2 Rating (1=Again, 2=Hard, 3=Good, 4=Easy) */
+      function rateCard(id, rating) {
+        var st = TELC.state;
+        st.vocabSrsMap = st.vocabSrsMap || {};
+        st.vocabMastered = st.vocabMastered || {};
+        var prev = st.vocabSrsMap[id] || { reps: 0, ivlDays: 0, ease: 2.5, lapses: 0 };
+        var p = previewIntervals(id), now = Date.now();
+        var reps = Number(prev.reps) || 0, ease = Math.max(1.3, Number(prev.ease) || 2.5), lapses = Number(prev.lapses) || 0;
+        var nextDays = 0, dueTs = now;
+
+        if (rating === 1) {
+          reps = 0; lapses += 1; ease = Math.max(1.3, ease - 0.2);
+          nextDays = 0; dueTs = now + TEN_MIN_MS;
+          st.vocabMastered[id] = false;
+        } else if (rating === 2) {
+          reps = Math.max(1, reps); ease = Math.max(1.3, ease - 0.15);
+          nextDays = p.hard.days; dueTs = now + nextDays * DAY_MS;
+          st.vocabMastered[id] = true;
+        } else if (rating === 3) {
+          reps += 1;
+          nextDays = p.good.days; dueTs = now + nextDays * DAY_MS;
+          st.vocabMastered[id] = true;
+        } else {
+          reps += 1; ease = Math.min(3.2, ease + 0.15);
+          nextDays = p.easy.days; dueTs = now + nextDays * DAY_MS;
+          st.vocabMastered[id] = true;
+        }
+
+        st.vocabSrsMap[id] = {
+          reps: reps, ivlDays: nextDays, ease: Math.round(ease * 100) / 100,
+          dueTs: dueTs, lapses: lapses, lastRating: rating, updatedAt: now
+        };
+        pushToOrbit(id);
+        TELC.saveState(true);
+        return st.vocabSrsMap[id];
+      }
+
+      function isDue(id, nowTs) {
+        var rec = getSrs(id);
+        return Boolean(rec && rec.dueTs && rec.dueTs <= (nowTs || Date.now()));
+      }
+
+      function pushToOrbit(id) {
+        if (!id) return;
+        var st = TELC.state;
+        var cur = Array.isArray(st.vocabOrbitIds) ? st.vocabOrbitIds.slice() : [];
+        cur = [id].concat(cur.filter(function (x) { return x !== id; })).slice(0, 8);
+        st.vocabOrbitIds = cur;
+      }
+
+      function resolveWordById(id) {
+        if (TELC.VocabStudio && typeof TELC.VocabStudio.findWord === 'function') {
+          var hit = TELC.VocabStudio.findWord(id);
+          if (hit) return hit;
+        }
+        var cust = ((TELC.state && TELC.state.vocabCustomDeck) || []).filter(function (w) { return w && !w.deleted && w.id === id; })[0];
+        return cust || null;
+      }
+
+      function getOrbitWords() {
+        var ids = (TELC.state && TELC.state.vocabOrbitIds) || [];
+        var out = ids.map(resolveWordById).filter(Boolean);
+        if (!out.length && TELC.VocabStudio && typeof TELC.VocabStudio.getDefaultOrbitWords === 'function') {
+          return TELC.VocabStudio.getDefaultOrbitWords();
+        }
+        return out;
+      }
+
+      function formatWordDisplay(w) {
+        if (!w) return '';
+        if (w.g === 'm') return 'der ' + w.sg;
+        if (w.g === 'f') return 'die ' + w.sg;
+        if (w.g === 'n') return 'das ' + w.sg;
+        if (w.g === 'p') return 'die ' + (w.pl || w.sg);
+        return w.sg;
+      }
+
+      function getOrbitPromptContext() {
+        var words = getOrbitWords().slice(0, 7);
+        if (!words.length) return '';
+        var list = words.map(function (w) {
+          return formatWordDisplay(w) + (w.pl && w.g !== 'x' && w.g !== 'p' ? ' (Pl: die ' + w.pl + ')' : '') + ' = ' + w.en;
+        }).join(' | ');
+        return '\nACTIVE "WORDS IN ORBIT" (Weave 2–3 of these words/structures naturally into generated examples, prompts, or drills so learning compounds across modules): ' + list;
+      }
+
+      /* Harvest New Vocabulary / Fachbegriffe from Speech Capture Lab or AI Teacher into Anki Deck */
+      function harvestWords(rawItems, sourceTag) {
+        if (!Array.isArray(rawItems) || !rawItems.length) return 0;
+        var st = TELC.state;
+        st.vocabCustomDeck = st.vocabCustomDeck || [];
+        var added = 0, now = Date.now();
+        rawItems.slice(0, 8).forEach(function (it, idx) {
+          if (!it || !it.sg) return;
+          var sgClean = String(it.sg).trim();
+          var exists = st.vocabCustomDeck.some(function (w) { return w && !w.deleted && w.sg.toLowerCase() === sgClean.toLowerCase(); });
+          if (exists) return;
+          var g = /^(m|f|n|p|x)$/.test(it.g || '') ? it.g : 'x';
+          var wid = 'vc_' + now + '_' + idx + '_' + Math.floor(Math.random() * 99);
+          st.vocabCustomDeck.unshift({
+            id: wid, rank: 500 + st.vocabCustomDeck.length + 1,
+            g: g, sg: sgClean, pl: String(it.pl || sgClean),
+            en: String(it.en || ''), cefr: String(it.cefr || 'B1–B2'),
+            dom: String(it.dom || 'fach'), cat: String(it.cat || sourceTag || 'Captured'),
+            s1: String(it.s1 || ''), s1En: String(it.s1En || ''),
+            s2: String(it.s2 || ''), s2En: String(it.s2En || ''),
+            src: sourceTag || '✨ AI Teacher', updatedAt: now, deleted: false
+          });
+          pushToOrbit(wid);
+          added++;
+        });
+        if (added) TELC.saveState(true);
+        return added;
+      }
+
+      TELC.LexiconBus = {
+        getSrs: getSrs,
+        previewIntervals: previewIntervals,
+        rateCard: rateCard,
+        isDue: isDue,
+        pushToOrbit: pushToOrbit,
+        getOrbitWords: getOrbitWords,
+        formatWordDisplay: formatWordDisplay,
+        getOrbitPromptContext: getOrbitPromptContext,
+        harvestWords: harvestWords
+      };
+    })();
+
+    /* __V233_MP5_ORBIT_AND_SYNC__ */
+    (function extendLexiconOrbitStrip() {
+      var LB = TELC.LexiconBus;
+      if (!LB) return;
+
+      function wordStem(w) {
+        var raw = String((w && w.sg) || '').split('(')[0].replace(/\+.*$/, '').trim().toLowerCase();
+        var first = raw.split(/\s+/)[0] || raw;
+        return first.length > 5 ? first.slice(0, first.length - 1) : first;
+      }
+
+      LB.isWordUsedInText = function (w, text) {
+        if (!w || !text) return false;
+        var low = String(text).toLowerCase();
+        var st = wordStem(w);
+        return Boolean(st && st.length >= 3 && low.indexOf(st) !== -1);
+      };
+
+      LB.renderOrbitStrip = function (draftText, titleText, targetInputSelector) {
+        var words = LB.getOrbitWords().slice(0, 6);
+        if (!words.length) return '';
+        var usedCnt = words.filter(function (w) { return LB.isWordUsedInText(w, draftText); }).length;
+        return '<div class="orbit-strip-box p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5 text-xs" data-orbit-target="' + esc(targetInputSelector || '') + '">' +
+          '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+            '<span class="font-extrabold text-indigo-950">' + esc(titleText || '🔄 Today\'s Words in Orbit (Tap + to insert or 🔊 to hear)') + '</span>' +
+            '<span class="orbit-used-cnt tg ' + (usedCnt > 0 ? 'bg-emerald-600 text-white' : 'bg-white border border-indigo-200 text-indigo-900') + '">' + usedCnt + '/' + words.length + ' Used</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            words.map(function (w) {
+              var used = LB.isWordUsedInText(w, draftText);
+              var disp = LB.formatWordDisplay(w);
+              var insTxt = w.g === 'x' ? w.sg.split('(')[0].replace(/\+.*$/, '').trim() : disp;
+              var gBadge = w.g === 'm' ? 'border-blue-300 bg-blue-50 text-blue-950'
+                : w.g === 'f' ? 'border-rose-300 bg-rose-50 text-rose-950'
+                : w.g === 'n' ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                : w.g === 'p' ? 'border-purple-300 bg-purple-50 text-purple-950'
+                : 'border-amber-300 bg-amber-50 text-amber-950';
+              return '<span data-orbit-stem="' + esc(wordStem(w)) + '" class="orbit-chip-item inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border font-bold transition ' +
+                (used ? 'bg-emerald-600 border-emerald-600 text-white' : gBadge) + '" title="' + esc(w.en || '') + '">' +
+                '<button type="button" data-act="orbit-ins" data-txt="' + esc(insTxt) + '" data-sel="' + esc(targetInputSelector || '') + '" class="text-left">' +
+                  '<span class="orbit-chk">' + (used ? '✓ ' : '+ ') + '</span>' + esc(disp) +
+                '</button>' +
+                (TELC.ttsBtn ? TELC.ttsBtn(insTxt, '', '!py-0 !px-1 !text-[9px] !bg-white/80 !text-slate-900', 'Charon') : '') +
+              '</span>';
+            }).join('') +
+          '</div></div>';
+      };
+
+      /* Live DOM updater so typing in #write-ed / #gram-free / #verb-journal ticks Orbit chips with 0 re-render lag */
+      LB.refreshOrbitDomForInput = function (inputEl) {
+        if (!inputEl || !inputEl.id) return;
+        var sel = '#' + inputEl.id, val = String(inputEl.value || '').toLowerCase();
+        var box = document.querySelector('.orbit-strip-box[data-orbit-target="' + sel + '"]');
+        if (!box) return;
+        var chips = box.querySelectorAll('.orbit-chip-item'), hits = 0;
+        Array.prototype.forEach.call(chips, function (ch) {
+          var st = ch.getAttribute('data-orbit-stem') || '';
+          var ok = Boolean(st && val.indexOf(st) !== -1);
+          if (ok) hits++;
+          var ck = ch.querySelector('.orbit-chk');
+          if (ck) ck.textContent = ok ? '✓ ' : '+ ';
+          ch.classList.toggle('!bg-emerald-600', ok);
+          ch.classList.toggle('!border-emerald-600', ok);
+          ch.classList.toggle('!text-white', ok);
+        });
+        var bdg = box.querySelector('.orbit-used-cnt');
+        if (bdg) bdg.textContent = hits + '/' + chips.length + ' Used';
+      };
+
+      TELC.registerActions({
+        'orbit-ins': function (el) {
+          var txt = el.getAttribute('data-txt') || '';
+          var sel = el.getAttribute('data-sel') || '';
+          var inp = (sel ? document.querySelector(sel) : null) || TELC.lastDeInput;
+          if (!inp || !document.body.contains(inp)) {
+            TELC.copyTextSafe(txt);
+            TELC.showToast('📋 Copied Orbit Word', '"' + txt + '" copied to clipboard.', false);
+            return;
+          }
+          var s = inp.selectionStart != null ? inp.selectionStart : inp.value.length;
+          var e = inp.selectionEnd != null ? inp.selectionEnd : inp.value.length;
+          var pad = (s > 0 && !/\s$/.test(inp.value.slice(0, s))) ? ' ' : '';
+          inp.value = inp.value.slice(0, s) + pad + txt + ' ' + inp.value.slice(e);
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.focus();
+          LB.refreshOrbitDomForInput(inp);
+        }
+      });
     })();
 
     TELC.metrics.bootMs = +(performance.now() - bootT0).toFixed(2);

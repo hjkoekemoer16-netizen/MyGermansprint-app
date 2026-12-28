@@ -42,6 +42,8 @@
       { id: 's_cl',  cat: 'Study Module', label: '🧪 Exam Cloze Simulator', kw: 'cloze gap fill email sprachbausteine', run: function () { navStudy('cloze'); } },
       { id: 's_dr',  cat: 'Study Module', label: '🛠️ 7 Core Repair Cards', kw: 'repair cards syntax collocations false friends', run: function () { navStudy('drills'); } },
       { id: 's_wr',  cat: 'Study Module', label: '✍️ 25-Minute Timed Briefe (Writing)', kw: 'writing briefe letters email leitpunkte complaint', run: function () { navStudy('write'); } },
+      { id: 's_spk_ac', cat: 'Speaking Studio', label: '🪜 Speaking Academy (Everyday → Engineering & VDE Fachsprache)', kw: 'speaking academy engineer electrician vde sps fmea standup interview fachsprache', run: function () { TELC.state.speakingSubTab = 'academy'; navStudy('oral'); } },
+      { id: 's_spk_cp', cat: 'Speaking Studio', label: '🎙️ Speech Capture Lab & Everyday Speak Library', kw: 'record capture conversation family diarization otter everyday speak monologue', run: function () { TELC.state.speakingSubTab = 'capture'; navStudy('oral'); } },
       { id: 's_or',  cat: 'Study Module', label: '🎙️ Oral Exam Studio (Live Lukas/Julia & Langua)', kw: 'oral speaking teil 1 2 3 stories redemittel', run: function () { navStudy('oral'); } },
       { id: 's_cr',  cat: 'Study Module', label: '🔧 Master Corrections & Active Repair Vault', kw: 'corrections mistakes errors vault redrill', run: function () { navStudy('corrections'); } },
       { id: 's_rm',  cat: 'Study Module', label: '🗺️ 27-Day Roadmap, Mind Maps & Mock Log', kw: 'roadmap calendar phases mind maps mock scores', run: function () { navStudy('roadmap'); } },
@@ -332,3 +334,60 @@
 
     ensureHeaderAndFloatingUi();
   })();
+
+/* __V233_MP4_AI_TEACHER_TOP_AND_SB__ */
+(function pinAiTeacherTopOfSidebar() {
+  var TELC = window.TELC;
+  if (!TELC) return;
+
+  function hoistAiTeacherInDom() {
+    if (!TELC.state || TELC.state.activeTab !== 'study') return;
+    var bar = document.getElementById('study-subbar');
+    if (bar) {
+      var tmBtn = bar.querySelector('[data-act="study-sub"][data-sub="teachermode"]');
+      if (tmBtn) {
+        var on = (TELC.state.studySubTab === 'teachermode');
+        tmBtn.innerHTML = '<span>👩‍🏫 AI Teacher</span>';
+        if (on) {
+          tmBtn.style.background = 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)';
+          tmBtn.style.color = '#ffffff';
+          tmBtn.style.borderColor = '#fbbf24';
+        } else {
+          tmBtn.style.background = '';
+          tmBtn.style.color = '';
+          tmBtn.style.borderColor = '';
+        }
+        /* If inside a grouped sidebar container, move AI Teacher above the very first group! */
+        var groupWrap = tmBtn.parentNode;
+        if (groupWrap && groupWrap !== bar && bar.firstElementChild !== tmBtn) {
+          bar.insertBefore(tmBtn, bar.firstElementChild);
+          tmBtn.classList.add('w-full', 'mb-1.5', 'justify-between');
+        } else if (groupWrap === bar && bar.firstElementChild !== tmBtn) {
+          bar.insertBefore(tmBtn, bar.firstElementChild);
+        }
+      }
+    }
+  }
+
+  /* Also ensure clicking top/bottom nav "Study" always resets studySubTab to "teachermode" */
+  document.addEventListener('click', function (ev) {
+    var navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-act="nav"][data-tab="study"]') : null;
+    if (navBtn && TELC.state) {
+      TELC.state.studySubTab = 'teachermode';
+    }
+  }, true);
+
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v233PinTm) {
+    var origRM = TELC.renderMain;
+    var wrapRM = function () { origRM.apply(TELC, arguments); hoistAiTeacherInDom(); };
+    wrapRM._v233PinTm = true;
+    TELC.renderMain = wrapRM;
+  }
+  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v233PinTm) {
+    var origRS = TELC.renderStudyStage;
+    var wrapRS = function () { origRS.apply(TELC, arguments); hoistAiTeacherInDom(); };
+    wrapRS._v233PinTm = true;
+    TELC.renderStudyStage = wrapRS;
+  }
+  setTimeout(hoistAiTeacherInDom, 60);
+})();

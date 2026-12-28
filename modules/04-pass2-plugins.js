@@ -1,3 +1,4 @@
+/* __V233_MP5_ORBIT_AND_SYNC__ */
 (function () {
     'use strict';
     var TELC = window.TELC, K = TELC.kit, esc = K.esc, DE = TELC.DrillEngine;
@@ -139,7 +140,7 @@
             }) : '';
             var dis = isLocked ? ' disabled style="opacity:.48;cursor:not-allowed"' : '';
             var extra = '<div class="sc space-y-1.5 mt-2"><label class="block text-xs font-extrabold text-slate-800">✍️ Active Production Bonus (Optional — Graded by AI alongside drill):</label>' +
-              '<textarea id="gram-free" rows="2" placeholder="Write 2–3 own German sentences applying Cases, Articles & Conjugation..." class="ta">' + esc(st.gramFreeText || '') + '</textarea></div>';
+              (TELC.LexiconBus && TELC.LexiconBus.renderOrbitStrip ? TELC.LexiconBus.renderOrbitStrip(st.gramFreeText || '', '🔄 Use 1–2 Orbit Words in Your Bonus Sentences', '#gram-free') : '') + '<textarea id="gram-free" rows="2" placeholder="Write 2–3 own German sentences applying Cases, Articles & Conjugation..." class="ta">' + esc(st.gramFreeText || '') + '</textarea></div>';
             var cfg = { unitKey:'gram_core', stateKey:'gramAnswers', source:'Grammar Drills', title:showBuiltIn ? ('⚡ Built-In Core Grammar — ' + selTag + ' (' + base.length + ' Items)') : ('✨ Active AI Grammar Set (' + base.length + ' Items)'), desc:'Fill the inflected article, noun case, or conjugated verb. Every error logs straight to your Corrections Vault.', items:base, freeText:st.gramFreeText, extraHtml:extra };
             DE.activeConfigs.gram_core = cfg;
             return '<div class="space-y-3">' + TELC.renderLegend() +
@@ -332,7 +333,7 @@
             TELC.state.vocabQuery = t.value; TELC.state.vocabPage = 0; TELC.saveState();
             if (vocTimer) clearTimeout(vocTimer);
             vocTimer = setTimeout(function () { var w = document.getElementById('vocab-grid-wrap'); if (w) w.innerHTML = renderGridOnly(); }, 140);
-          } else if (t.id === 'gram-free') { TELC.state.gramFreeText = t.value; TELC.saveState(); }
+          } else if (t.id === 'gram-free') { TELC.state.gramFreeText = t.value; TELC.saveState(); if (TELC.LexiconBus && TELC.LexiconBus.refreshOrbitDomForInput) TELC.LexiconBus.refreshOrbitDomForInput(t); }
           else if (t.id === 'vocab-free') { TELC.state.vocabDrillFree = t.value; TELC.saveState(); }
         });
 
@@ -545,7 +546,7 @@
             TELC.state.verb69Query = t.value; TELC.saveState();
             if (v69Timer) clearTimeout(v69Timer);
             v69Timer = setTimeout(function () { var tb = document.getElementById('verb69-tbody'); if (tb) tb.innerHTML = render69RowsOnly(); }, 140);
-          } else if (t.id === 'verb-journal') { TELC.state.verbPerfektJournal = t.value; TELC.saveState(); }
+          } else if (t.id === 'verb-journal') { TELC.state.verbPerfektJournal = t.value; TELC.saveState(); if (TELC.LexiconBus && TELC.LexiconBus.refreshOrbitDomForInput) TELC.LexiconBus.refreshOrbitDomForInput(t); }
         });
 
         return {
@@ -633,7 +634,7 @@
                     return '<label class="flex items-start gap-2 text-xs py-0.5 cursor-pointer"><input type="checkbox" data-act="verb-rout" data-rk="' + rk + '" ' + (on ? 'checked' : '') + ' /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(tx) + '</span></label>';
                   }).join('') + '</div>' +
                 '<div class="cd space-y-2"><div class="flex justify-between items-center"><h4 class="text-sm font-extrabold">✍️ 5-Sentence Perfekt Daily Journal</h4><button type="button" data-act="verb-grade-jrn" class="bp">' + (TELC.isBusy('verb-jrn') ? '⏳ Grading...' : '✨ Grade 5 Sentences') + '</button></div>' +
-                  '<textarea id="verb-journal" rows="4" placeholder="Write 5 German sentences in the Perfekt about your day (testing haben vs. sein + Partizip II)..." class="ta">' + esc(st.verbPerfektJournal || '') + '</textarea>' +
+                  (TELC.LexiconBus && TELC.LexiconBus.renderOrbitStrip ? TELC.LexiconBus.renderOrbitStrip(st.verbPerfektJournal || '', '🔄 Use 1–2 Orbit Words in Your Perfekt Journal', '#verb-journal') : '') + '<textarea id="verb-journal" rows="4" placeholder="Write 5 German sentences in the Perfekt about your day (testing haben vs. sein + Partizip II)..." class="ta">' + esc(st.verbPerfektJournal || '') + '</textarea>' +
                   (TELC.aiOutputs.grades.verb_jrn || '') + '</div></div>';
 
             return '<div class="space-y-3">' + TELC.renderLegend() + '<div class="cd !p-2.5 space-y-2">' + banner + '<div class="flex flex-wrap gap-1.5">' + nav + '</div></div>' +
