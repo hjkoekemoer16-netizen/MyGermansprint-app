@@ -176,6 +176,12 @@
       /* __V233_MP1_GOAL_LEXICON_PREWARM__ */
       /* __V234_MP3_GEISTESBLITZ_VAULT__ */
       if (/^(gb-anki-ai|gb-teach-explain|gb-teach-cloze|gb-teach-speak)$/.test(tid)) return { pillar: 'German Study', tier: tid === 'gb-teach-speak' ? 'BALANCED' : 'FAST', minThink: true, label: 'Geistesblitz Spark Architect' };
+      /* __V236_MP1_BIBLE_PLANS_BIBLEPROJECT__ */
+      if (tid === 'bp-norm-ai' || tid === 'bp-gen-ai') return { pillar: 'Faith & Devotional', tier: 'BALANCED', minThink: true, label: 'Bible Plan Architect & Normalizer' };
+      if (tid === 'soap-q-ai') return { pillar: 'Faith & Devotional', tier: 'FAST', minThink: true, label: 'Slot-Aware S.O.A.P. Reflection Coach' };
+      if (tid === 'fam-cand-ai') return { pillar: 'Family & Boys', tier: 'FAST', minThink: true, label: 'Time-Aware Family Activity Coach' };
+      if (tid === 'hoth-gen-ai') return { pillar: 'Family & Boys', tier: 'FAST', minThink: true, label: 'Habits of the Household Pastor' };
+      if (tid === 'trip-bremen-ai' || tid === 'trip-plan-ai') return { pillar: 'Family & Boys', tier: 'BALANCED', minThink: false, label: 'Bremen Trips & Budget Explorer' };
       if (tid === 'voc-pron-ai') return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Pronunciation & Accent Coach' };
       if (/^(voc-anki-ai|sb-lesson-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'AI Teacher Lexicon & Signal Architect' };
       if (/^(oral-turn-ai|oral-onboard-ai|oral-hint-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Live Partner Turn' };

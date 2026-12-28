@@ -463,8 +463,17 @@
       else rawSt = Math.max(0, c.studyMin === 0 ? 0 : Math.max(30, (holOv && Number(c.studyMin) <= 90) ? 240 : (Number(c.studyMin) || 240)));
     }
 
+    /* __V236_MP2_SOAP_TTS_MULTISLOT__ */
     var pre = [], eve = [], trLbl = st.bibleTranslation || 'ESV';
     var exSoft = Boolean(st.exProtected && c.anchorMeals !== false);
+    var BP23 = TELC.BiblePlans;
+    var mDevo = (BP23 && BP23.resolveSlot) ? BP23.resolveSlot(d, 'morning') : null;
+    var fDevo = (BP23 && BP23.resolveSlot) ? BP23.resolveSlot(d, 'family') : null;
+    var eDevo = (BP23 && BP23.resolveSlot) ? BP23.resolveSlot(d, 'evening') : null;
+    var mRef = (mDevo && mDevo.scripture) || d.scripture || 'Scripture';
+    var mTheme = (mDevo && mDevo.planId !== 'plan_default_sprint') ? (mDevo.badge + ' • ' + mDevo.title) : (d.devoTheme || 'Morning meditation');
+    var fRef = (fDevo && fDevo.scripture) || d.scripture || 'Scripture';
+    var eRef = (eDevo && eDevo.scripture) ? (eDevo.scripture + ' (' + eDevo.badge + ')') : '';
 
     if (workMode === 'work_std') {
       /* ==================== MODE 1: STANDARD WORK DAY (08:00–17:00) ==================== */
@@ -473,7 +482,7 @@
       var wLunDur = Math.max(30, Math.min(120, Number(c.lunchMin) || 60)), wLunE = Math.min(wEnd, wLunS + wLunDur);
       var bfHmStd = c.breakfastTime || '06:30';
       if ((Number(c.bibleMin) || 0) > 0) {
-        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||25, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning meditation before work' });
+        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||25, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+mRef+')', detail:mTheme });
       }
       pre.push({ id:'breakfast', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:bfHmStd, targetStartMin:hm2m(bfHmStd), dur:Number(c.breakfastMin)||30, jTab:'family', jLbl:'Family →', title:'Family Breakfast with Wife & Boys', detail:'Morning table before work ('+bfHmStd+')' });
       var stdDeMin = Math.max(0, c.studyMin !== undefined ? Number(c.studyMin) : 45);
@@ -502,7 +511,7 @@
       var tOutWork = Math.max(0, outTot - tFaith - tOutDe);
 
       if (tFaith > 0) {
-        pre.push({ id:'faith', cardType:'HARD_ANCHOR', priority:7, cat:'Train Faith', col:'amber', targetStartMin:outS, dur:tFaith, jTab:'faith', jLbl:'Faith →', title:'✝️☕ Outbound Train: Coffee, '+trLbl+' Scripture & Prayer', detail:(d.scripture||'Scripture')+' • Unhurried morning train devotional ('+m2hm(outS)+'–'+m2hm(outS+tFaith)+')' });
+        pre.push({ id:'faith', cardType:'HARD_ANCHOR', priority:7, cat:'Train Faith', col:'amber', targetStartMin:outS, dur:tFaith, jTab:'faith', jLbl:'Faith →', title:'✝️☕ Outbound Train: Coffee, '+trLbl+' Scripture & Prayer', detail:mRef+' • Unhurried morning train devotional ('+m2hm(outS)+'–'+m2hm(outS+tFaith)+')' });
       }
       if (tOutDe > 0) {
         pre.push({ id:'train_de_out', cardType:'HARD_ANCHOR', priority:7, cat:'Train German', col:'indigo', isStudy:true, studyKind:'rep', targetStartMin:outS + tFaith, dur:tOutDe, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'AI Teacher →', title:'🚆👩‍🏫 Outbound Train: German C1 & Eng. Fachsprache', detail:'Deep C1 & DIN VDE study block on train ('+tOutDe+'m)' });
@@ -525,7 +534,7 @@
       }
 
       if (tFaith === 0 && (Number(c.bibleMin) || 0) > 0) {
-        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||20, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Homecoming Reset', detail:d.devoTheme||'Post-commute Scripture meditation' });
+        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||20, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Homecoming Reset ('+mRef+')', detail:mTheme });
       }
       if ((Number(c.studyMin) || 0) > 0) {
         pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:5, allowSplit:true, scalable:true, floorDur:15, studyKind:'out', cat:'Extra German', col:'indigo', isStudy:true, dur:Number(c.studyMin), jTab:'study', jSub:'oral', jLbl:'Speaking →', title:'🎙️ Extra Home Speaking / Brief Practice', detail:'Optional post-commute output session' });
@@ -543,7 +552,7 @@
       var tOutS = hm2m(c.tripOutStart || '06:15'), tWorkS = Math.max(tOutS + 30, hm2m(c.tripWorkStart || '09:00'));
       var tWorkE = Math.max(tWorkS + 60, hm2m(c.tripWorkEnd || '17:30'));
       if ((Number(c.bibleMin) || 0) > 0) {
-        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||20, jTab:'faith', jLbl:'Faith →', title:trLbl+' Travel Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning travel meditation' });
+        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||20, jTab:'faith', jLbl:'Faith →', title:trLbl+' Travel Scripture & Prayer ('+mRef+')', detail:mTheme });
       }
       if (tOutS - wakeMin >= 35) {
         pre.push({ id:'breakfast', cardType:'FLOATING', priority:6, cat:'Meal', col:'emerald', isMeal:true, dur:Math.min(25, Number(c.breakfastMin)||20), jTab:'command', title:'☕ Early Dienstreise Breakfast & Prep', detail:'Before '+m2hm(tOutS)+' departure' });
@@ -588,7 +597,7 @@
     } else {
       /* ==================== SABBATICAL & FAMILY MODES ==================== */
       var earlyChurch = (isSun && !d.isExamDay && c.churchSlot !== 'late' && c.churchSlot !== 'none');
-      var faithBlk = { id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning meditation' };
+      var faithBlk = { id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+mRef+')', detail:mTheme };
       var bfHm = earlyChurch && hm2m(c.breakfastTime||'07:15') > 425 ? '07:00' : (c.breakfastTime||'07:15');
       var bfBlk = { id:'breakfast', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:bfHm, targetStartMin:hm2m(bfHm), dur:earlyChurch?Math.min(25,Number(c.breakfastMin)||25):(Number(c.breakfastMin)||30), jTab:'family', jLbl:'Family →', title:'Family Breakfast with Wife & Boys', detail:'Elastic Soft Anchor ('+bfHm+')' };
       if (earlyChurch && wakeMin + faithBlk.dur + bfBlk.dur + 5 > 450) pre.push(bfBlk, faithBlk); else pre.push(faithBlk, bfBlk);
@@ -702,7 +711,7 @@
         id:'fam_eve_sanctuary', cardType:'HARD_ANCHOR', priority:7, cat:'Hotel Family Call', col:'teal', zone:'eve',
         isProtectedSanctuary:true, targetStartMin:callS, dur:callDur, jTab:'family', jLbl:'Family →',
         title:'📞 ' + m2hm(callS) + ' Family Video Call & Devo with Wife & Boys',
-        detail:'Protected Dienstreise Sanctuary (' + callDur + 'm) • Catch up with Wife & 3 Boys + ' + (d.scripture || 'Scripture') + ' Devo'
+        detail:'Protected Dienstreise Sanctuary (' + callDur + 'm) • Catch up with Wife & 3 Boys + ' + fRef + ' Devo'
       });
     } else {
       eveUserAppts.forEach(function (ap) {
@@ -715,13 +724,13 @@
         id:'fam_eve_sanctuary', cardType:'HARD_ANCHOR', priority:7, cat:'Protected Sanctuary', col:'teal', zone:'eve',
         isProtectedSanctuary:true, targetStartMin:sancStart, dur:sancDur, jTab:'family', jLbl:'Family →',
         title:lateHomeTrip ? ('🏡 Late-Arrival Wife & Boys Check-In & Sanctuary') : ('🍽️🏡 Family Dinner, ' + (c.famDevoTime||'20:00') + ' Devo & Evening Sanctuary'),
-        detail:lateHomeTrip ? ('Homecoming Sanctuary (' + m2hm(sancStart) + '+) • Unwind with Wife & ' + (d.scripture||'Scripture') + ' Devo') : ('Immovable Protected Wall (' + (c.dinnerTime||'18:15') + '+) • Wife & Boys Dinner, ' + (d.scripture||'Scripture') + ' Devo & Bedtime')
+        detail:lateHomeTrip ? ('Homecoming Sanctuary (' + m2hm(sancStart) + '+) • Unwind with Wife & ' + fRef + ' Devo') : ('Immovable Protected Wall (' + (c.dinnerTime||'18:15') + '+) • Wife & Boys Dinner, ' + fRef + ' Devo & Bedtime')
       });
     }
     if (c.kindleEveOn !== false) {
       eve.push({ id:'kindle_eve', cardType:'FLOATING', priority:2, cat:'Wind-Down', col:'cyan', zone:'eve', isKindleEve:true, dur:kindleDur, jTab:'study', jSub:'oral', jLbl:'Stories →', title:'📖 Light Kindle German Story Reading', detail:'Optional post-sanctuary wind-down (auto-trims first if tight)' });
     }
-    eve.push({ id:'faith_eve_devo', cardType:'HARD_ANCHOR', priority:7, cat:'Final Anchor', col:'amber', zone:'eve', isFinalCard:true, targetStartMin:bedMin - eveDevoDur, dur:eveDevoDur, jTab:'faith', jLbl:'Evening Prayer →', title:'🙏 Evening Bible Devotional & Prayer', detail:'Final anchor of the day • Target sleep '+(c.bedTime||'22:15') });
+    eve.push({ id:'faith_eve_devo', cardType:'HARD_ANCHOR', priority:7, cat:'Final Anchor', col:'amber', zone:'eve', isFinalCard:true, targetStartMin:bedMin - eveDevoDur, dur:eveDevoDur, jTab:'faith', jLbl:'Evening Prayer →', title:'🙏 Evening Bible Devotional & Prayer' + (eDevo && eDevo.scripture ? (' (' + eDevo.scripture + ')') : ''), detail:(eRef ? (eRef + ' • ') : '') + 'Final anchor of the day • Target sleep '+(c.bedTime||'22:15') });
 
     /* Hydrate Overrides, Manual Anchors & Independent Split Completion */
     var allRaw = pre.concat(eve), locked = [];

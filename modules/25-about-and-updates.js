@@ -15,8 +15,9 @@
   /* __V2353_MP2_ABOUT_BACK_AND_VER__ */
   /* __V2354_MP1_RELEASE_VER__ */
   /* __V2355_HF1_VER__ */
-  var APP_VERSION = 'v23.5.5';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.5.4 — Sticky Phone Shuffle Controls, PC Always-Expanded Flow Bar & Teacher Task Sprint Jump)';
+  /* __V236_MP6_RELEASE_V2360__ */
+  var APP_VERSION = 'v23.6.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.6.0 — 3-Slot Bible Plans + S.O.A.P. + BibleProject + English TTS, Time-Aware Family Accept/Reject AI, Habits of the Household & Trips & Travel)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -126,6 +127,10 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>3-Slot Bible Plans, BibleProject, Podcasts, S.O.A.P. &amp; English TTS (v23.6):</strong> Independent or continuation reading plans across Morning, 20:00 Family &amp; Evening devotions, all-66-book in-app BibleProject video summaries &amp; guides, companion podcasts, Guided S.O.A.P. journaling, English TTS verse highlighting, AI Plan Creator &amp; GitHub Plan Scraper.</li>' +
+          '<li><strong>Time-Aware Family AI &amp; Accept/Reject Studio (v23.6):</strong> Per-person activity type pickers for Wife, Juandré, Divan &amp; Daniel, strict time-of-day/sunset/weather awareness, anti-cliché trope blacklist, and Confirm/Reject candidate preview staging.</li>' +
+          '<li><strong>Habits of the Household &amp; Shared-Years SVG Chart (v23.6):</strong> AI-assisted Bedtime Liturgies, Discipline as Discipleship, Spiritual-Formation Screentime Rules, Work/Play/Rest Rhythms, 18:15 Table Practices, and your custom Years Under the Same Roof SVG chart.</li>' +
+          '<li><strong>🗺️ Trips &amp; Travel Pillar (v23.6):</strong> Daily &amp; Monthly Bremen/Burglesum family activities sorted strictly from <strong>🟢 FREE (€0)</strong> to paid, plus the AI Day &amp; Weekend Trip Family-of-5 Itemized Budget Planner.</li>' +
           '<li><strong>Sticky Phone Shuffle Bar &amp; Sprint Jump (v23.5.4):</strong> Single-bar sticky <strong>🔀 SHUFFLE (↺ Reset &amp; ✓ Done)</strong> pill while scrolling on Phone, permanently expanded Zero-Pin Flow bar on PC, and instant <strong>👩‍🏫 + Teacher Task</strong> jump to your Balanced 4-Phase Sprint &amp; Pace card.</li>' +
           '<li><strong>Mobile Polish (v23.5.3):</strong> Auto-minimising Zero-Pin Flow bar on scroll, uniform slim 3+1 &amp; 1-line Icon-Only schedule action buttons, vertically draggable 💡 Geistesblitz edge tab, and 1-tap ← Back navigation in About &amp; Version.</li>' +
           '<li><strong>Touch Drag-and-Drop &ldquo;🔀 Shuffle Mode&rdquo;:</strong> Tap <strong>🔀 Shuffle</strong> (or hold any movable phone schedule card for 400ms) to condense your timeline into sleek 1-line rows and drag <strong>☰</strong> smoothly by thumb across fixed Hard Anchors.</li>' +

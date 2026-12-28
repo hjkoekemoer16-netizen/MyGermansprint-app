@@ -153,7 +153,7 @@
   };
   TELC.getActivePillarDay = function () {
     var tab = TELC.state && TELC.state.activeTab;
-    return (tab === 'faith' || tab === 'exercise' || tab === 'family') ? TELC.getLifeDayObj() : (TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : CORE.days[0]);
+    return (tab === 'faith' || tab === 'exercise' || tab === 'family' || tab === 'trips') ? TELC.getLifeDayObj() : (TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : CORE.days[0]);
   };
 
   /* __V235_MP2_LEAN_COMMAND_AND_CARDS__ */

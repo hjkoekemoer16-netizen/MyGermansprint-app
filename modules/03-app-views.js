@@ -185,7 +185,8 @@
       { id: 'faith', icon: '✝️', short: 'Faith', label: 'Faith' },
       { id: 'study', icon: '🎓', short: 'Study', label: 'German Study Hub' },
       { id: 'exercise', icon: '💪', short: 'Exercise', label: 'Exercise' },
-      { id: 'family', icon: '👨‍👩‍👦‍👦', short: 'Family', label: 'Family' }
+      { id: 'family', icon: '👨‍👩‍👦‍👦', short: 'Family', label: 'Family' },
+      { id: 'trips', icon: '🗺️', short: 'Trips', label: 'Trips & Travel' }
     ];
     /* __V234_MP2_STICKY_FLOW_AND_DAY_SETTINGS__ */
     var showFineTune = false, showKeyPlain = false, aiTestMsg = '', redrill = { active: false, ids: [], answers: {}, results: null };
@@ -1221,10 +1222,15 @@
                   return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1 !px-2.5 !text-[11px]">' + b[1] + '</button>';
                 }).join('') +
               '</div>' +
-              '<div class="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 flex items-center justify-between gap-2">' +
-                '<div class="min-w-0"><div class="text-[10px] font-extrabold uppercase text-amber-900">' + esc(d.scripture) + ' (' + esc(st.bibleTranslation||'ESV') + ')</div><div class="text-[11px] text-slate-700 truncate">' + esc(d.devoTheme) + '</div></div>' +
-                '<button type="button" data-act="nav" data-tab="faith" class="ba !py-1 !px-2.5 !text-[11px] shrink-0">Faith &rarr;</button>' +
-              '</div>' +
+              (function () {
+                var BP = TELC.BiblePlans, mS = BP ? BP.resolveSlot(d, 'morning') : null, fS = BP ? BP.resolveSlot(d, 'family') : null, eS = BP ? BP.resolveSlot(d, 'evening') : null;
+                var line1 = mS ? ('☀️ ' + mS.scripture + ' (' + (st.bibleTranslation||'ESV') + ')') : (d.scripture + ' (' + (st.bibleTranslation||'ESV') + ')');
+                var line2 = (fS && eS) ? ('👨‍👩‍👦‍👦 20:00 ' + fS.scripture + ' • 🌙 ' + eS.scripture) : d.devoTheme;
+                return '<div class="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 flex items-center justify-between gap-2">' +
+                  '<div class="min-w-0"><div class="text-[10px] font-extrabold uppercase text-amber-900 truncate">' + esc(line1) + '</div><div class="text-[11px] text-slate-700 truncate">' + esc(line2) + '</div></div>' +
+                  '<button type="button" data-act="nav" data-tab="faith" class="ba !py-1 !px-2.5 !text-[11px] shrink-0">Faith &rarr;</button>' +
+                '</div>';
+              })() +
             '</div>') +
         '</section>';
       } else {
@@ -1236,7 +1242,14 @@
             (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
             '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">Integrated Pre-Dinner Budget: ' + sch.split.out + 'm Output &bull; ' + sch.split.rep + 'm AI Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab (' + sch.split.total + 'm active)</p></div>' +
             '<div class="flex flex-wrap gap-1.5">' + habitDefs.map(function (p) { var on = !!hab[p[0]]; return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[2]) + '</button>'; }).join('') + '</div></div>' +
-            '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ' + esc(st.bibleTranslation||'ESV') + ' &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>';
+            (function () {
+              var BP = TELC.BiblePlans, mS = BP ? BP.resolveSlot(d, 'morning') : null, fS = BP ? BP.resolveSlot(d, 'family') : null, eS = BP ? BP.resolveSlot(d, 'evening') : null;
+              var trCode = st.bibleTranslation || 'ESV';
+              var subSlots = (fS && eS)
+                ? '<div class="text-[11px] text-slate-700 mt-1.5 space-y-0.5"><div><strong>👨‍👩‍👦‍👦 20:00 Family:</strong> ' + esc(fS.scripture) + '</div><div><strong>🌙 Evening:</strong> ' + esc(eS.scripture) + '</div></div>'
+                : ('<p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p>');
+              return '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s 3-Slot ' + esc(trCode) + ' &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">☀️ ' + esc(mS ? mS.scripture : d.scripture) + ' (' + esc(trCode) + ')</div>' + subSlots + '</div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>';
+            })();
       }
 
       return renderTimerBanner() + lateBanner + topOverviewHtml +
@@ -1445,35 +1458,50 @@
       setTimeout(function () { el.classList.remove('ring-2', 'ring-amber-400'); }, 1800);
     };
 
+    /* __V236_MP2_SOAP_TTS_MULTISLOT__ */
     TELC.views.faith = function () {
       var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d);
-      var BR = TELC.BibleReader, tr = (BR && BR.getTr) ? BR.getTr() : (st.bibleTranslation || 'ESV');
+      var BR = TELC.BibleReader, BP = TELC.BiblePlans;
+      if (BR && BR.syncDay) BR.syncDay(d);
+      var tr = (BR && BR.getTr) ? BR.getTr() : (st.bibleTranslation || 'ESV');
+
+      var mRes = (BP && BP.resolveSlot) ? BP.resolveSlot(d, 'morning') : { scripture: d.scripture, title: d.devoTheme, theme: d.esvSum, totalDays: 0, planId: 'plan_default_sprint' };
+      var fRes = (BP && BP.resolveSlot) ? BP.resolveSlot(d, 'family')  : { scripture: d.scripture, title: d.devoTheme, theme: d.devoTheme, totalDays: 0, planId: 'plan_default_sprint' };
+      var eRes = (BP && BP.resolveSlot) ? BP.resolveSlot(d, 'evening') : { scripture: d.scripture, title: d.devoTheme, theme: d.devoTheme, totalDays: 0, planId: 'plan_default_sprint' };
+      var isDefaultMorning = (mRes.planId === 'plan_default_sprint');
+
       var chips = [
-        'What is the historical & literary context of today\'s passage?',
-        'Which ' + tr + ' cross-references deepen today\'s theme?',
-        'How can I live this out today with my wife & three boys (12y, 8y, 5m)?',
-        'How does today\'s passage guard my mind against exam pressure?'
+        'What is the historical & literary context of ' + mRes.scripture + '?',
+        'Which ' + tr + ' cross-references deepen ' + mRes.scripture + '?',
+        'How can I live out ' + mRes.scripture + ' today with my wife, Juandré (12), Divan (8) & baby Daniel (5m)?',
+        'How does ' + mRes.scripture + ' guard my mind with steadfast peace in work & German study?'
       ];
+
       var bDone = (st.dayBlocksDone && st.dayBlocksDone[d.id]) || {};
       var doneMorn = Boolean((st.dayHabits[d.id] && st.dayHabits[d.id].faith) || bDone.faith);
       var doneFam = Boolean(bDone.faith_fam_devo), doneEve = Boolean(bDone.faith_eve_devo || (st.dayHabits[d.id] && st.dayHabits[d.id].sleep));
       var jrn = st.faithJournal[d.id] || { obs: '', app: '', prayer: (st.dayNotes[d.id] && st.dayNotes[d.id].prayer) || '' };
+      var mSoap = (BP && BP.getSoapRecord) ? BP.getSoapRecord(d.id, 'morning') : { keyVerse: '' };
+      var eSoap = (BP && BP.getSoapRecord) ? BP.getSoapRecord(d.id, 'evening') : { keyVerse: '' };
       var famD = (st.faithFamilyDevo && st.faithFamilyDevo[d.id]) || { notes: '', prayer: '', aiPrompt: '' };
       var eveD = (st.faithEveningDevo && st.faithEveningDevo[d.id]) || { gratitude: '', surrender: '', prayer: '' };
       var qa = getCleanFaithQA(d.id), isDeep = Boolean(TELC.aiCfg && TELC.aiCfg.faithAiDepth === 'deep');
       var streak = Object.keys(st.dayHabits || {}).filter(function (k) { return st.dayHabits[k] && st.dayHabits[k].faith; }).length;
       var famMin = Number(cfg.famDevoMin) || 20, eveMin = Number(cfg.eveDevoMin) || 15;
-      var defFamPrompt = 'Read 2–4 key verses from ' + d.scripture + ' (' + tr + ') aloud. Ask your 12yo & 8yo: "What stands out about God\'s character here, and how can our family practice \'' + d.devoTheme + '\' tomorrow?" Then pray briefly by name over your wife and all three boys (12y, 8y, 5m).';
+      var defFamPrompt = 'Read ' + fRes.scripture + ' (' + tr + ') aloud together. Ask Juandré (12y) & Divan (8y): "What stands out about Jesus & God\'s character here, and how can we live out \'' + (fRes.theme || fRes.title) + '\' as brothers tomorrow?" Close by praying by name over Mom, Juandré, Divan, and baby Daniel.';
+
       var togglePill = '<div class="inline-flex items-center rounded-xl border border-amber-300 bg-amber-50/80 p-0.5 text-[11px]">' +
         '<button type="button" data-act="faith-ai-depth" data-v="fast" class="px-2 py-0.5 rounded-lg font-extrabold ' + (!isDeep ? 'bg-amber-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Instant ~1–2s Flash model">⚡ Fast</button>' +
         '<button type="button" data-act="faith-ai-depth" data-v="deep" class="px-2 py-0.5 rounded-lg font-extrabold ' + (isDeep ? 'bg-indigo-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Deeper exegesis &amp; cross-reference synthesis">📖 Deep</button></div>';
 
-      var faithSecs = [['faith-sec-morning','☀️ 1. Morning Devotional'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family Devo'],['faith-sec-evening','🌙 3. Evening Prayer'],['faith-sec-wall','🙏 4. Prayer & Gratitude Wall']];
+      var studioOpen = Boolean(BP && BP.isStudioOpen && BP.isStudioOpen());
+      var faithSecs = [['faith-sec-morning','☀️ 1. Morning S.O.A.P.'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family Space'],['faith-sec-evening','🌙 3. Evening Devo'],['faith-sec-wall','🙏 4. Prayer & Gratitude Wall']];
       var jumpBar = isPhoneView()
         ? '<div class="cd !p-2 !border-amber-200 flex items-center justify-between gap-1.5 text-xs">' +
             '<select data-v235-faith-jump="1" aria-label="Jump to Faith Section" class="sl v235-mob-sel flex-1 min-w-0">' +
               faithSecs.map(function (j) { return '<option value="' + j[0] + '">' + j[1] + '</option>'; }).join('') +
             '</select>' +
+            '<button type="button" data-act="bp31-open-studio" class="' + (studioOpen ? 'bd' : 'ba') + ' !py-2 !px-2.5 !text-xs shrink-0">📚 Plans</button>' +
             (BR ? BR.renderTranslationBar(d) : '') +
           '</div>'
         : '<div class="cd !p-2.5 !border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
@@ -1482,63 +1510,144 @@
               [['faith-sec-morning','☀️ 1. Morning'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family'],['faith-sec-evening','🌙 3. Evening'],['faith-sec-wall','🙏 Prayer Wall']].map(function (j) {
                 return '<button type="button" data-act="faith-jump-sec" data-fsec="' + j[0] + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + j[1] + '</button>';
               }).join('') +
+              '<button type="button" data-act="bp31-open-studio" class="' + (studioOpen ? 'bd' : 'ba') + ' !py-1 !px-2.5 !text-[11px] font-extrabold">📚 Bible Plans Studio (AI &amp; GitHub)</button>' +
+              '<button type="button" data-act="hoth-jump-bridge" data-hsec="liturgies" class="bg !py-1 !px-2.5 !text-[11px] !border-teal-300 !text-teal-900 font-extrabold">🕯️ Household Habits &rarr;</button>' +
             '</div>' + (BR ? BR.renderTranslationBar(d) : '') + '</div>';
 
-      return renderTimerBanner() + jumpBar +
+      return renderTimerBanner() + jumpBar + (BP ? BP.renderStudioDrawer(d) : '') +
+        /* ==================== POSITION 1: MORNING S.O.A.P. DEVOTIONAL ==================== */
         '<section id="faith-sec-morning" class="faith-sec-anchor cd bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/40 !border-amber-200 space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><span class="tg bg-amber-200 text-amber-950 !text-xs">✝️ 1. Morning ' + esc(tr) + ' Bible Devotional • ' + esc(d.label + ' (' + d.shortDate + ')') + '</span><span class="tg bg-white border border-amber-200 text-slate-700">Completed: ' + streak + ' Days</span></div>' +
-          '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="Bible Devotional (' + esc(d.scripture) + ')" class="bd">▶ ' + (cfg.bibleMin||30) + 'm Timer</button><button type="button" data-act="toggle-habit" data-hk="faith" class="' + (doneMorn ? 'bp !bg-emerald-600' : 'bg') + '">' + (doneMorn ? '✓ Morning Faith Complete' : 'Mark Morning Complete') + '</button></div></div>' +
-          '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3"><div class="lg:col-span-2 space-y-2"><h2 class="text-lg font-extrabold">' + esc(d.scripture) + ' (' + esc(tr) + ') — ' + esc(d.devoTheme) + '</h2>' +
-            (BR ? BR.renderMorningReader(d) : '') +
-            '<div class="sc !bg-white"><div class="text-[10px] font-extrabold uppercase text-slate-500">Passage Core Truth</div><p class="text-xs sm:text-sm font-medium mt-0.5">' + esc(d.esvSum) + '</p></div>' +
-            '<div class="p-3 rounded-xl bg-indigo-950 text-white text-xs leading-relaxed"><div class="text-[10px] font-extrabold uppercase text-amber-300 mb-0.5">Husband &amp; Fatherhood Meditation</div>' + esc(d.esvMed) + '</div></div>' +
-            '<div class="sc !bg-white flex flex-col justify-between gap-2"><div><div class="text-[10px] font-extrabold uppercase text-slate-500">Historical Setting</div><p class="text-xs text-slate-700 mt-1">' + esc(d.esvCtx) + '</p></div>' +
-            (BR ? BR.renderCrossRefs(d) : '') + '</div></div></section>' +
-        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2.5"><h3 class="text-sm font-extrabold">✍️ Guided Morning Reflection Journal (' + esc(tr) + ')</h3>' +
-          [['obs','1. Observation & God\'s Character'],['app','2. Marriage & Fatherhood Application (Wife + 12y, 8y, 5m)'],['prayer','3. Written Prayer & Sabbatical Surrender']].map(function (f) {
-            return '<div><label class="block text-xs font-bold text-slate-700 mb-1">' + f[1] + '</label><textarea rows="2" data-fjrn="' + f[0] + '" class="ta">' + esc(jrn[f[0]] || '') + '</textarea></div>';
-          }).join('') + '</div>' +
-          /* __V223_FAITH_TOGGLE__ */ '<div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-1.5"><h3 class="text-sm font-extrabold">💬 Interactive ' + esc(tr) + ' Bible Study Q&amp;A</h3><div class="flex items-center gap-1.5">' + togglePill + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div></div>' +
-          (isPhoneView()
-            ? '<select data-v235-faith-chip="1" aria-label="Quick Bible Study Questions" class="sl v235-mob-sel w-full">' +
-                '<option value="">💡 Quick Study Questions (Select to Ask)…</option>' +
-                chips.map(function (q) {
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              '<span class="tg bg-amber-200 text-amber-950 !text-xs">☀️ 1. Morning ' + esc(tr) + ' Devotional • ' + esc(d.shortDate) + '</span>' +
+              '<span class="tg bg-white border border-amber-200 text-slate-700">Streak: ' + streak + 'd</span>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              (BP ? BP.renderCompleteStepBtn(d, 'morning', mRes) : '') +
+              '<button type="button" data-act="start-timer" data-dur="' + (cfg.bibleMin||30) + '" data-lbl="Morning Bible Devotional (' + esc(mRes.scripture) + ')" class="bd !py-1 !px-2.5">▶ ' + (cfg.bibleMin||30) + 'm</button>' +
+              '<button type="button" data-act="toggle-habit" data-hk="faith" class="' + (doneMorn ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneMorn ? '✓ Morning Done' : 'Mark Complete') + '</button>' +
+            '</div>' +
+          '</div>' +
+          (BP ? BP.renderSlotPlanBar(d, 'morning', mRes) : '') +
+          '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">' +
+            '<div class="lg:col-span-2 space-y-2">' +
+              '<h2 class="text-base sm:text-lg font-extrabold text-slate-900">' + esc(mRes.scripture) + ' (' + esc(tr) + ') — ' + esc(isDefaultMorning ? d.devoTheme : mRes.title) + '</h2>' +
+              (BR && BR.renderSlotReader ? BR.renderSlotReader(d, 'morning', mRes) : (BR ? BR.renderMorningReader(d) : '')) +
+              '<div class="sc !bg-white"><div class="text-[10px] font-extrabold uppercase text-slate-500">' + (isDefaultMorning ? 'Passage Core Truth' : 'Plan Theme &amp; Christocentric Focus') + '</div><p class="text-xs sm:text-sm font-medium mt-0.5">' + esc(isDefaultMorning ? d.esvSum : mRes.theme) + '</p></div>' +
+              (isDefaultMorning
+                ? '<div class="p-3 rounded-xl bg-indigo-950 text-white text-xs leading-relaxed"><div class="text-[10px] font-extrabold uppercase text-amber-300 mb-0.5">Husband &amp; Fatherhood Meditation</div>' + esc(d.esvMed) + '</div>'
+                : '') +
+            '</div>' +
+            '<div class="sc !bg-white flex flex-col justify-between gap-2">' +
+              '<div class="space-y-2">' +
+                '<div class="text-[10px] font-extrabold uppercase text-slate-500">' + (isDefaultMorning ? 'Historical Setting' : 'Active Plan Overview') + '</div>' +
+                '<p class="text-xs text-slate-700">' + esc(isDefaultMorning ? d.esvCtx : (mRes.planTitle + ' (' + mRes.badge + ') — Use the BibleProject video & book guide above for full literary structure and historical context.')) + '</p>' +
+                (BP ? BP.renderSlotQuestionsBox(d, 'morning', mRes) : '') +
+              '</div>' +
+              (isDefaultMorning && BR ? BR.renderCrossRefs(d) : '') +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+
+        /* ==================== MORNING GUIDED S.O.A.P. + AI STUDY Q&A ==================== */
+        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">' +
+          '<div class="cd space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<h3 class="text-sm font-extrabold">✍️ Guided Morning S.O.A.P. Journal (' + esc(mRes.scripture) + ')</h3>' +
+              '<span class="tg bg-amber-100 text-amber-950">S • O • A • P</span>' +
+            '</div>' +
+            '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-amber-500 text-slate-950 mr-1">S</span>Scripture — Key Verse or Phrase That Stood Out</label>' +
+              '<input type="text" data-fsoap-kv="morning" value="' + esc(mSoap.keyVerse || '') + '" placeholder="e.g., ' + esc(mRes.scripture) + ' — copy or note 1 anchoring verse..." class="in" /></div>' +
+            '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-indigo-600 text-white mr-1">O</span>Observation — What Do You Notice About God&rsquo;s Character &amp; Truth?</label>' +
+              '<textarea rows="2" data-fjrn="obs" placeholder="Key truths, promises, commands, or gospel connections..." class="ta">' + esc(jrn.obs || '') + '</textarea></div>' +
+            '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-emerald-600 text-white mr-1">A</span>Application — Wife, Juandré (12), Divan (8), Daniel (5m) &amp; Work/Study</label>' +
+              '<textarea rows="2" data-fjrn="app" placeholder="One concrete way to live this out today at home and work..." class="ta">' + esc(jrn.app || '') + '</textarea></div>' +
+            '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700"><span class="tg bg-violet-600 text-white mr-1">P</span>Prayer — Written Prayer Response</label>' +
+              '<button type="button" data-act="v221-wall-push" data-src="morn" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-800">+ Send to Faith Wall</button></div>' +
+              '<textarea rows="2" data-fjrn="prayer" placeholder="Lord, anchor my heart in Your Word today..." class="ta">' + esc(jrn.prayer || '') + '</textarea></div>' +
+          '</div>' +
+
+          '<div class="cd space-y-2.5">' +
+            '<div class="flex flex-wrap justify-between items-center gap-1.5"><h3 class="text-sm font-extrabold">💬 Interactive ' + esc(tr) + ' Study Q&amp;A (' + esc(mRes.scripture) + ')</h3><div class="flex items-center gap-1.5">' + togglePill + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div></div>' +
+            (isPhoneView()
+              ? '<select data-v235-faith-chip="1" aria-label="Quick Bible Study Questions" class="sl v235-mob-sel w-full">' +
+                  '<option value="">💡 Quick Study Questions on ' + esc(mRes.scripture) + '…</option>' +
+                  chips.map(function (q) {
+                    var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
+                    return '<option value="' + esc(q) + '">' + (cached ? '✓ ' : '+ ') + esc(q) + '</option>';
+                  }).join('') +
+                '</select>'
+              : '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + chips.map(function (q) {
                   var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
-                  return '<option value="' + esc(q) + '">' + (cached ? '✓ ' : '+ ') + esc(q) + '</option>';
-                }).join('') +
-              '</select>'
-            : '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + chips.map(function (q) {
-                var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
-                return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border ' + (cached ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-950') + ' text-[11px] font-bold">' + (cached ? '✓ ' : '+ ') + esc(q) + '</button>';
-              }).join('') + '</div>') +
-          '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(d.scripture) + ' (' + esc(tr) + ')..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
-          '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) {
-            var isHi = _hiQaNorm && normFaithQ(it.q) === _hiQaNorm;
-            return '<div class="sc space-y-1 ' + (isHi ? 'ring-2 ring-amber-400 !border-amber-400' : '') + '"><div class="flex justify-between items-start gap-2 text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><div class="flex items-center gap-1 shrink-0"><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? ('✨ ' + (it.tr ? esc(it.tr) + ' • ' : '') + (it.depth === 'deep' ? 'Deep' : 'AI') + (it.meta ? ' • ' + esc(it.meta) : '')) : '📘 Guide') + '</span><button type="button" data-act="faith-ask" data-force="1" data-q="' + esc(it.q) + '" class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-[10px]" title="Regenerate answer in place">🔄</button></div></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>';
-          }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Tap a prompt chip above or ask any ' + esc(tr) + ' Bible study question.</div>') + '</div></div></section>' +
+                  return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border ' + (cached ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-950') + ' text-[11px] font-bold">' + (cached ? '✓ ' : '+ ') + esc(q) + '</button>';
+                }).join('') + '</div>') +
+            '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(mRes.scripture) + ' (' + esc(tr) + ')..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
+            '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) {
+              var isHi = _hiQaNorm && normFaithQ(it.q) === _hiQaNorm;
+              return '<div class="sc space-y-1 ' + (isHi ? 'ring-2 ring-amber-400 !border-amber-400' : '') + '"><div class="flex justify-between items-start gap-2 text-xs font-extrabold"><span>Q: ' + esc(it.q) + '</span><div class="flex items-center gap-1 shrink-0"><span class="tg ' + (it.ai ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900') + '">' + (it.ai ? ('✨ ' + (it.tr ? esc(it.tr) + ' • ' : '') + (it.depth === 'deep' ? 'Deep' : 'AI') + (it.meta ? ' • ' + esc(it.meta) : '')) : '📘 Guide') + '</span><button type="button" data-act="faith-ask" data-force="1" data-q="' + esc(it.q) + '" class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-[10px]" title="Regenerate answer in place">🔄</button></div></div><div class="text-xs text-slate-700 whitespace-pre-wrap">' + esc(it.a) + '</div></div>';
+            }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Select a reflection question or ask anything about ' + esc(mRes.scripture) + '.</div>') + '</div>' +
+          '</div>' +
+        '</section>' +
+
+        /* ==================== POSITIONS 2 & 3: 20:00 FAMILY SPACE & EVENING DEVOTIONAL ==================== */
         '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mt-3.5">' +
           '<div id="faith-sec-family" class="faith-sec-anchor cd !border-teal-300 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/40 space-y-2.5">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-600 text-white">👨‍👩‍👦‍👦 2. 20:00 FAMILY DEVOTIONAL</span><span class="tg bg-amber-100 text-amber-950">⚓ ' + esc(cfg.famDevoTime||'20:00') + ' • ' + famMin + 'm</span></div>' +
-              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="start-timer" data-dur="' + famMin + '" data-lbl="20:00 Family Devotional & Prayer" class="bd !py-1 !px-2.5">▶ ' + famMin + 'm</button>' +
-              '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_fam_devo" class="' + (doneFam ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneFam ? '✓ 20:00 Complete' : 'Mark Complete') + '</button></div></div>' +
-            (BR ? BR.renderCompactDrawer(d, 'fam') : '') +
-            '<div class="sc !bg-white space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase text-teal-800">Wife &amp; Boys (12y, 8y, 5m) Table Guide — ' + esc(d.scripture) + ' (' + esc(tr) + ')</span>' +
-              '<button type="button" data-act="v221-faith-fam-ai" class="bg !py-0.5 !px-2 !text-[11px]">' + (TELC.isBusy('faith-fam-ai') ? '⏳...' : '✨ AI Table Question') + '</button></div>' +
-              '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">' + esc(famD.aiPrompt || defFamPrompt) + '</p></div>' +
-            '<div><label class="block text-xs font-bold text-slate-700 mb-1">Boys&rsquo; Questions &amp; Family Takeaway</label><textarea rows="2" data-ffam="notes" placeholder="Insights from your wife, 12yo &amp; 8yo tonight..." class="ta">' + esc(famD.notes || '') + '</textarea></div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<span class="tg bg-teal-600 text-white">👨‍👩‍👦‍👦 2. 20:00 FAMILY DEVOTIONAL SPACE</span>' +
+                '<span class="tg bg-amber-100 text-amber-950">⚓ ' + esc(cfg.famDevoTime||'20:00') + ' • ' + famMin + 'm</span>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                (BP ? BP.renderCompleteStepBtn(d, 'family', fRes) : '') +
+                '<button type="button" data-act="start-timer" data-dur="' + famMin + '" data-lbl="20:00 Family Devotional (' + esc(fRes.scripture) + ')" class="bd !py-1 !px-2.5">▶ ' + famMin + 'm</button>' +
+                '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_fam_devo" class="' + (doneFam ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneFam ? '✓ 20:00 Done' : 'Mark Complete') + '</button>' +
+              '</div>' +
+            '</div>' +
+            (BP ? BP.renderSlotPlanBar(d, 'family', fRes) : '') +
+            '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+              '<div class="text-xs font-extrabold text-teal-950">📖 ' + esc(fRes.scripture) + ' — ' + esc(fRes.title) + '</div>' +
+              '<button type="button" data-act="hoth-jump-bridge" data-hsec="liturgies" class="bg !py-0.5 !px-2 !text-[11px] !border-teal-300 !text-teal-900">🕯️ Bedtime Liturgies &rarr;</button>' +
+            '</div>' +
+            (BR && BR.renderSlotReader ? BR.renderSlotReader(d, 'family', fRes) : (BR ? BR.renderCompactDrawer(d, 'fam') : '')) +
+            '<div class="sc !bg-white space-y-1.5">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<span class="text-[10px] font-extrabold uppercase text-teal-800">Table Guide (Wife, Juandré 12y, Divan 8y &amp; Daniel 5m)</span>' +
+                '<button type="button" data-act="v221-faith-fam-ai" class="bg !py-0.5 !px-2 !text-[11px]">' + (TELC.isBusy('faith-fam-ai') ? '⏳...' : '✨ AI Table Guide') + '</button>' +
+              '</div>' +
+              '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">' + esc(famD.aiPrompt || defFamPrompt) + '</p>' +
+            '</div>' +
+            (BP ? BP.renderSlotQuestionsBox(d, 'family', fRes) : '') +
+            '<div><label class="block text-xs font-bold text-slate-700 mb-1">Boys&rsquo; Questions &amp; Family Takeaway</label><textarea rows="2" data-ffam="notes" placeholder="Insights from your wife, Juandré &amp; Divan tonight..." class="ta">' + esc(famD.notes || '') + '</textarea></div>' +
             '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700">Family Prayer Requests</label><button type="button" data-act="v221-wall-push" data-src="fam" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-800">+ Send to Faith Wall</button></div>' +
-              '<textarea rows="2" data-ffam="prayer" placeholder="Prayers lifted together as a family at 20:00..." class="ta">' + esc(famD.prayer || '') + '</textarea></div></div>' +
+              '<textarea rows="2" data-ffam="prayer" placeholder="Prayers lifted together as a family at 20:00..." class="ta">' + esc(famD.prayer || '') + '</textarea></div>' +
+          '</div>' +
+
           '<div id="faith-sec-evening" class="faith-sec-anchor cd !border-indigo-300 bg-gradient-to-br from-indigo-50/70 via-white to-amber-50/40 space-y-2.5">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-900 text-white">🙏 3. EVENING BIBLE DEVOTIONAL &amp; PRAYER</span><span class="tg bg-amber-100 text-amber-950">' + eveMin + 'm • Final Day Anchor</span></div>' +
-              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="start-timer" data-dur="' + eveMin + '" data-lbl="Evening Bible Devotional & Prayer" class="bd !py-1 !px-2.5">▶ ' + eveMin + 'm</button>' +
-              '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_eve_devo" class="' + (doneEve ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneEve ? '✓ Evening Complete' : 'Mark Complete') + '</button></div></div>' +
-            (BR ? BR.renderCompactDrawer(d, 'eve') : '') +
-            '<div class="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-amber-300">🌙 Peaceful Close (' + esc(cfg.bedTime||'22:15') + '):</strong> After optional light Kindle German reading, close screens in stillness with ' + esc(d.scripture) + ' (' + esc(tr) + ') — entrusting your marriage, boys, and exam preparation to the Lord before sleep (Psalm 4:8).</div>' +
-            '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700">1. Evening Gratitude &amp; Mercies Seen Today</label><button type="button" data-act="v221-wall-push" data-src="eve" class="bg !py-0.5 !px-2 !text-[11px] !text-amber-900">+ Send to Faith Wall</button></div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<span class="tg bg-indigo-900 text-white">🌙 3. EVENING DEVOTIONAL &amp; PRAYER</span>' +
+                '<span class="tg bg-amber-100 text-amber-950">' + eveMin + 'm • ' + esc(cfg.bedTime||'22:15') + '</span>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                (BP ? BP.renderCompleteStepBtn(d, 'evening', eRes) : '') +
+                '<button type="button" data-act="start-timer" data-dur="' + eveMin + '" data-lbl="Evening Devotional (' + esc(eRes.scripture) + ')" class="bd !py-1 !px-2.5">▶ ' + eveMin + 'm</button>' +
+                '<button type="button" data-act="v221-tog-faith-blk" data-bid="faith_eve_devo" class="' + (doneEve ? 'bp !bg-emerald-600' : 'bg') + ' !py-1 !px-2.5">' + (doneEve ? '✓ Evening Done' : 'Mark Complete') + '</button>' +
+              '</div>' +
+            '</div>' +
+            (BP ? BP.renderSlotPlanBar(d, 'evening', eRes) : '') +
+            '<div class="text-xs font-extrabold text-indigo-950">📖 ' + esc(eRes.scripture) + ' (' + esc(tr) + ') — ' + esc(eRes.title) + '</div>' +
+            (BR && BR.renderSlotReader ? BR.renderSlotReader(d, 'evening', eRes) : (BR ? BR.renderCompactDrawer(d, 'eve') : '')) +
+            '<div class="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-amber-300">🌙 Peaceful Close:</strong> ' + esc(eRes.theme || ('Close screens in stillness with ' + eRes.scripture + ' — entrusting your marriage, boys, and tomorrow to the Lord before sleep (Psalm 4:8).')) + '</div>' +
+            (BP ? BP.renderSlotQuestionsBox(d, 'evening', eRes) : '') +
+            '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-amber-500 text-slate-950 mr-1">S</span>Evening Key Verse / Anchoring Promise</label>' +
+              '<input type="text" data-fsoap-kv="evening" value="' + esc(eSoap.keyVerse || '') + '" placeholder="e.g., ' + esc(eRes.scripture) + ' — promise to rest on tonight..." class="in" /></div>' +
+            '<div><div class="flex items-center justify-between mb-1"><label class="text-xs font-bold text-slate-700"><span class="tg bg-indigo-600 text-white mr-1">O</span>Observation &amp; Evening Gratitude (Mercies Seen Today)</label><button type="button" data-act="v221-wall-push" data-src="eve" class="bg !py-0.5 !px-2 !text-[11px] !text-amber-900">+ Send to Faith Wall</button></div>' +
               '<textarea rows="2" data-feve="gratitude" placeholder="Three quiet mercies from God today..." class="ta">' + esc(eveD.gratitude || '') + '</textarea></div>' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-              '<div><label class="block text-xs font-bold text-slate-700 mb-1">2. Surrender &amp; Rest</label><textarea rows="2" data-feve="surrender" placeholder="Burdens or exam pressure handed over tonight..." class="ta">' + esc(eveD.surrender || '') + '</textarea></div>' +
-              '<div><label class="block text-xs font-bold text-slate-700 mb-1">3. Closing Night Prayer</label><textarea rows="2" data-feve="prayer" placeholder="Brief closing prayer before sleep..." class="ta">' + esc(eveD.prayer || '') + '</textarea></div></div></div>' +
+              '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-emerald-600 text-white mr-1">A</span>Surrender &amp; Rest</label><textarea rows="2" data-feve="surrender" placeholder="Burdens or unfinished tasks handed over tonight..." class="ta">' + esc(eveD.surrender || '') + '</textarea></div>' +
+              '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-violet-600 text-white mr-1">P</span>Closing Night Prayer</label><textarea rows="2" data-feve="prayer" placeholder="Brief closing prayer before sleep..." class="ta">' + esc(eveD.prayer || '') + '</textarea></div>' +
+            '</div>' +
+          '</div>' +
         '</section>';
     };
 
@@ -3163,7 +3272,7 @@
     /* __V225_FAMILY_HUB_VIEW__ */
     /* __V226_LOC_GAMES_SETTINGS__ */
     var DEF_HOME_LOC = { city:'Bremen', district:'Burglesum', postalCountry:'28717, Germany', radius:'local_15km', transport:'Car + Stroller/Carrier', localNotes:'', lat:53.167, lon:8.733, resolvedLabel:'Burglesum, Bremen', updatedAt:0 };
-    TELC.registerDefaults({ familyDailyPlans:{}, familyExtraTasks:{}, familyPinnedTasks:{}, familyComboHistory:{}, familyHomeLocation:DEF_HOME_LOC, familyBoardGames:[], familyComboFavorites:[] });
+    TELC.registerDefaults({ familyDailyPlans:{}, familyExtraTasks:{}, familyPinnedTasks:{}, familyComboHistory:{}, familyHomeLocation:DEF_HOME_LOC, familyBoardGames:[], familyComboFavorites:[], familyRejectedIdeas:[] });
 
     var WX_LS_KEY = 'telc_local_weather_v1', _wxBusy = false, _lastRandGame = '';
     var RAD_LABELS = { walk_15m:'Walking / Stroller (15–20m)', local_15km:'Local Area (10–15 km)', region_40km:'Regional Outing (30–45 km)' };
@@ -3259,55 +3368,430 @@
       }
     };
 
+    /* __V236_MP3_TIME_AWARE_FAMILY_STUDIO__ */
+    function calcMemberAgeBadge(dobIso, fallback) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dobIso || ''));
+      if (!m) return fallback;
+      var dob = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      var now = new Date();
+      var months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+      if (now.getDate() < dob.getDate()) months--;
+      if (months < 0) return fallback;
+      if (months < 24) return Math.max(1, months) + 'm';
+      var days = Math.round((now.getTime() - dob.getTime()) / 86400000);
+      return Math.floor((days + 20) / 365.25) + 'y';
+    }
+
+    var MEMBER_ACT_TYPES = {
+      wife: [
+        ['mixed',         '🎲 Mixed (Time-Smart)',          'Best practical relief or connection matched to the current hour'],
+        ['load_lift',     '🧹 Chore & Kitchen Load-Lift',   'Take a concrete household, kitchen, or logistics load completely off her plate'],
+        ['solo_rest',     '☕ Quiet Solo Break',            'Give her 30–45m of genuinely uninterrupted quiet rest while Dad owns all 3 boys'],
+        ['appreciation',  '💌 Encouragement & Gratitude',   'Specific spoken or written affirmation noticing her unseen sacrifices'],
+        ['marriage_conn', '💍 Marriage Catch-Up & Prayer',  'Unhurried 1-on-1 couch check-in, listening, and brief prayer together'],
+        ['evening_reset', '🕯️ Smooth Evening Transition',   'Own dinner cleanup, boys pajamas/teeth, or diaper station reset for a calm night']
+      ],
+      son12: [
+        ['mixed',         '🎲 Mixed (Time-Smart)',          'Age-calibrated activity for Juandré matched to current time & weather'],
+        ['talk_mentor',   '💬 1-on-1 Eye-Level Chat',       'Real conversation about his thoughts, school, friendships, or questions'],
+        ['strategy_tech', '♟️ Strategy, Logic & Tech',      'Chess, tactical card/board round, coding/engineering puzzle, or design'],
+        ['fitness_skill', '💪 Power Tower & Athletics',     'Friendly pull-up/dip/plank set, ball skill, or daylight bike/jog'],
+        ['project_cook',  '🛠️ Hands-On Project / Cooking',  'Team up on a real household fix, tool skill, or cooking component'],
+        ['affirm_lead',   '🙏 Character & Leadership',      'Affirm his maturity, brotherhood example, and pray for courage']
+      ],
+      son8: [
+        ['mixed',         '🎲 Mixed (Time-Smart)',          'Energetic, imaginative activity for Divan matched to current time & weather'],
+        ['build_create',  '🧱 Lego, Kapla & Invention',     'Speed-build challenge, marble/bridge engineering, drawing, or craft'],
+        ['active_game',   '⚡ Movement & Action Game',      'Indoor reflex/obstacle challenge or daylight outdoor ball/park sprint'],
+        ['story_riddle',  '📖 Story, Riddles & Humor',      'Cliffhanger adventure story, brain-teaser riddles, or curious Q&A'],
+        ['helper_mission','🎯 Special Helper Mission',      'Team up with Dad as co-chef, gear scout, or family game master'],
+        ['warmth_bless',  '🤗 Laughter & Bedtime Blessing', 'Playful wrestle/laugh, big hug, and specific spoken encouragement']
+      ],
+      baby5m: [
+        ['mixed',         '🎲 Mixed (Time-Smart)',          'Gentle bonding with Daniel + Mom-relief matched to the current hour'],
+        ['mom_shift',     '🍼 Full Diaper & Soothing Shift','Proactively own feeding burp, diaper change, and soothing so Mom exhales'],
+        ['playmat_sense', '🧸 Playmat & Tummy-Time',        'Eye-level floor play with smiles, reaching grasps, mirror, and textures'],
+        ['carrier_loop',  '🚼 Carrier / Stroller Walk',     'Calm front-carrier tour (daylight outdoor stroll or cozy house walk)'],
+        ['songs_talk',    '🎵 Songs & Gentle Chatter',      'Sing hymns/lullabies and narrate objects warmly in English & German'],
+        ['bedtime_calm',  '🌙 Evening Bath/Pajama & Blessing','Gentle evening wind-down hold and quiet prayer over his life']
+      ]
+    };
+
     var FAM_META = [
-      { key:'wife', short:'Wife', title:'💍 Wife — Marriage & Relief', badge:'First Ministry', role:'Wife & mother of 3 boys (needs practical load-lifting, uninterrupted rest break, and warm marriage connection)',
+      { key:'wife', short:'Wife', title:'💍 Wife — Marriage & Relief', badge:'First Ministry', dob:'',
+        role:'Wife & mother of 3 boys (Juandré 12y, Divan 8y, baby Daniel 5m) — needs practical load-lifting, real quiet breaks without nagging, and warm marriage connection',
         sets:[
-          [['Warm morning check-in & prayer together','Give her a 30–45m uninterrupted break (take all 3 boys)','Unhurried evening catch-up (phones away)'],'Ask her: "What is one thing I can take completely off your plate before dinner?"'],
-          [['Bring her a warm coffee/tea & specific word of gratitude','Handle kitchen reset + afternoon boys pickup/play solo','15m couch debrief listening without problem-solving'],'Send her a midday encouraging message thanking her for one unseen sacrifice today.'],
-          [['Pray specifically for her energy & peace this morning','Take the 5m baby + older boys out for 35m fresh air so she rests','Plan a cozy post-bedtime tea or dessert together'],'Ask: "How can I protect 30 quiet minutes just for you this afternoon?"'],
-          [['Morning hug & check how she slept with the baby','Own bedtime prep & teeth/pajamas for the 12yo & 8yo','Share 3 things you admire about her motherhood tonight'],'Leave a handwritten sticky note of encouragement where she will spot it.'],
-          [['Check schedule together over breakfast so there are zero surprises','Run a 40m Mom-Relief block (all 3 boys with Dad)','Close the evening with a calm 5-minute marriage prayer'],'Ask her what would make tomorrow feel lighter for her.']
+          [['Warm morning check-in & prayer together','Take Juandré, Divan & Daniel for 35m so she gets real quiet rest','Unhurried evening catch-up (phones away)'],'Ask her: "What is one thing I can take completely off your plate before 18:15 dinner?"'],
+          [['Reset the kitchen counter & prep baby bottle/diaper station','Own afternoon boys play & homework check solo','15m couch debrief listening without problem-solving'],'Thank her specifically for one unseen way she cared for Daniel and the older boys today.'],
+          [['Pray specifically for her energy & peace today','Handle dinner table clear-up & dishwasher load solo at 18:45','Plan a calm post-bedtime tea & conversation together'],'Ask: "Which 35-minute window today would feel best as quiet solo time for you?"'],
+          [['Check how she slept with Daniel & adjust today\'s expectations','Own bedtime teeth, pajamas & liturgies for Juandré & Divan','Share 3 specific things you admire about her motherhood'],'Write a 2-sentence appreciation note and leave it beside her mug or phone.'],
+          [['Review today\'s schedule together so there are zero surprises','Run a 40m Dad + 3 Boys block so she rests uninterrupted','Close the evening with a calm 3-minute marriage prayer'],'Ask her what would make tomorrow morning feel lighter for her.']
         ] },
-      { key:'son12', short:'12yo Son', title:'👦 12-Year-Old Son', badge:'12 Years', role:'12-year-old pre-teen son (thrives on respect, strategy games, fitness/Power Tower challenges, real conversation, and character affirmation)',
+      { key:'son12', short:'Juandré', title:'👦 Juandré — Pre-Teen Son', badge:'12y • 10.01.2015', dob:'2015-01-10',
+        role:'Juandré (12-year-old eldest son, born Jan 2015) — thrives on adult-level respect, strategy/logic, engineering curiosity, Power Tower fitness, and genuine 1-on-1 conversation',
         sets:[
-          [['1-on-1 eye-level conversation about his current interests','Strategy game, walk, or Power Tower set together','Specific affirmation of his character & maturity'],'Invite him for 10m on the Power Tower or a brisk walk and ask his opinion on weekend plans.'],
-          [['Ask what he is building, reading, or figuring out today','Friendly pull-up / push-up or logic challenge together','Thank him specifically for setting a strong example for his brothers'],'Let him teach or explain a tactic/topic he knows well while you listen with full attention.'],
-          [['15m 1-on-1 hot drink or evening chat without little-brother interruptions','Collaborate on a practical household/tech mini-project','Speak blessing over his growing wisdom & leadership at bedtime'],'Ask him: "What was the best or funniest part of your day?"'],
-          [['Quick chess/card round or outdoor ball/bike session','Ask his advice on a family outing or meal idea','Affirm his patience and kindness around the 5-month-old'],'Challenge him to a 2-round Power Tower + plank finisher together after your workout.'],
-          [['Check in on his friendships, goals, or questions eye-to-eye','Team up together to build or cook something fun','Remind him how proud you are to be his dad'],'Give him real ownership in choosing tonight\'s family game or walk route.']
+          [['1-on-1 eye-level chat about what he is thinking or building','Quick chess, strategy card round, or Power Tower set together','Affirm his maturity & example for Divan and baby Daniel'],'Invite Juandré to a 10-minute Power Tower or logic challenge and ask his input on weekend plans.'],
+          [['Ask his honest perspective on a current project or book','Teach him one practical engineering / electrical or household skill','Thank him specifically for how patiently he treats his younger brothers'],'Let Juandré explain a strategy or topic he enjoys while you listen with zero distractions.'],
+          [['15m 1-on-1 hot cocoa or couch chat without interruptions','Team up on preparing part of dinner or fixing something at home','Speak a bedtime blessing over his wisdom and courage'],'Ask Juandré: "What was the most interesting or challenging part of your day?"'],
+          [['2-round pull-up / push-up / plank challenge together','Ask his advice on a Bremen family outing or game night pick','Affirm his character growth & trustworthiness'],'Give Juandré real ownership in choosing tonight\'s table question or weekend route.'],
+          [['Check in on his friendships, goals, and questions eye-to-eye','Play a fast 20-minute 2-player strategy or trivia duel','Remind him clearly how proud you are to be his dad'],'Share one real-life lesson from your own engineering work and ask what he would do.']
         ] },
-      { key:'son8', short:'8yo Son', title:'👦 8-Year-Old Son', badge:'8 Years', role:'8-year-old son (high imagination, active hands-on play, Lego/building, park adventure, curious questions, humor, and big warmth)',
+      { key:'son8', short:'Divan', title:'👦 Divan — Builder & Explorer', badge:'8y • 10.08.2018', dob:'2018-08-10',
+        role:'Divan (8-year-old middle son, born Aug 2018) — high imagination, hands-on Lego/building, active games, riddles, big humor, and thrives on undivided Dad enthusiasm',
         sets:[
-          [['20m undivided active play, Lego/building, or park adventure','Storytelling, riddle, or curious Q&A together','Big hug, laughter & bedtime blessing'],'Give undivided enthusiasm for 20 focused minutes of hands-on play right after afternoon study.'],
-          [['Build a custom Lego/craft challenge or indoor obstacle course','Ask him 2 curious "would you rather" or adventure questions','Read or invent a 5-minute cliffhanger story at bedtime'],'Let him lead the game rules for 20 minutes while you play wholeheartedly on his level.'],
-          [['Outdoor sprint, ball game, or nature/neighborhood treasure walk','Draw, build, or experiment with something hands-on together','Affirm his creativity, joy & big heart before sleep'],'Start a 15-minute speed-build challenge where you each build a creation and swap stories.'],
-          [['Play his favorite board/card game or floor game together','Listen eagerly to his latest story, joke, or discovery','Warm shoulder squeeze, wrestle/laugh & nighttime prayer'],'Ask him to invent a fun challenge for the whole family before dinner.'],
-          [['Team up as "assistant chef" or helper on a fun task','20m energetic outdoor or living-room movement game','Tell him one specific moment today when he made you smile'],'Hide a small clue/riddle leading to a 20-minute Dad-and-8yo play mission.']
+          [['20m undivided Lego/building challenge or active floor game','Swap riddles, jokes, or a 5-minute adventure story','Big hug, laughter & bedtime liturgy blessing'],'Give Divan 20 focused minutes of hands-on building or active play where he sets the rules.'],
+          [['Design a paper-bridge, marble-run, or cushion-agility challenge','Ask him 2 fun "what would you invent" questions','Invent a cliffhanger 3-brother adventure story at bedtime'],'Start a 15-minute speed-build where you and Divan each build a vehicle and test it.'],
+          [['Recruit him as Dad\'s special co-chef or mission helper','Play a fast reflex, card, or target-toss game together','Affirm his creativity, kindness & joy before sleep'],'Tell Divan one specific moment today when his energy or kindness made you smile.'],
+          [['20m energetic ball/movement game or neighborhood scout mission','Listen eagerly to his latest discovery, drawing, or funny story','Warm shoulder squeeze & nighttime prayer together'],'Hide a 2-clue paper treasure note leading to a 15-minute Dad-and-Divan game.'],
+          [['Build a tower/structure together and test how much weight it holds','Practice a fun coordination or balance skill together','Remind him how deeply loved he is in God\'s family'],'Let Divan be the official referee or scorekeeper for tonight\'s family activity.']
         ] },
-      { key:'baby5m', short:'5m Baby', title:'👶 5-Month-Old Baby Boy', badge:'5 Months', role:'5-month-old baby boy (sensory bonding, tummy time, carrier/stroller fresh air, songs/smiles, and hands-on diaper/soothing relief for Mom)',
+      { key:'baby5m', short:'Daniel', title:'👶 Daniel — Baby Boy', badge:'5m • 13.07.2026', dob:'2026-07-13',
+        role:'Daniel (5-month-old baby boy, born July 2026) — sensory bonding, playmat tummy time, smiles/songs, front-carrier/stroller walks, and proactive diaper/soothing shifts to give Mom relief',
         sets:[
-          [['Carrier or stroller fresh-air walk so Mom rests','Tummy-time floor play with smiles, voices & songs','Hands-on diaper / burping / soothing relief shift'],'Pop him in the carrier/stroller for a 25m walk so Mom gets quiet rest while you get fresh air.'],
-          [['15m unhurried floor play: eye contact, gentle songs & grasping toys','Take the post-feed burping, diaper & cuddle shift solo','Evening calm carry & gentle lullaby/blessing before crib'],'Get down at eye level on the playmat for 10 slow minutes of smiles and baby chatter.'],
-          [['Front-carrier house tour or outdoor walk talking calmly to him','Sensory play with soft textures, mirror, or gentle rhythm','Handle evening bath/pajama/diaper prep to free up Mom'],'Hold him close in the carrier while doing a calm walk so Mom enjoys total quiet.'],
-          [['Morning cuddles & cheerful songs right after wake/feed','Supervised older-brothers + baby giggle moment on the rug','Own two full diaper & soothing transitions proactively today'],'Sing a simple German or English song softly while walking him around the room.'],
-          [['Stroller or carrier fresh-air loop in daylight','Supported sitting / tummy-time reach game on the mat','Quiet evening rock & prayer of gratitude over his life'],'Take him right after afternoon study so your wife gets an immediate exhale.']
+          [['15m eye-level playmat & tummy-time with smiles and gentle songs','Own two full diaper, burping & soothing shifts proactively','Calm evening hold & spoken blessing over his life'],'Get down at eye level on the playmat with Daniel for 12 unhurried minutes so Mom can rest.'],
+          [['Front-carrier walk (daylight outdoor loop or cozy room-to-room tour)','Gentle sensory play with crinkle/grasping toy & Dad\'s voice','Take the pre-dinner soothing & cuddle shift solo'],'Carry Daniel calmly in the sling/carrier while narrating objects in warm German & English.'],
+          [['Cheerful songs, facial expressions & baby giggles after feed','Supervise a sweet 5-minute big-brothers moment with Juandré & Divan','Handle evening pajama, sleep-sack & diaper prep'],'Take Daniel right after your afternoon block so your wife gets an immediate breather.'],
+          [['Supported lap bounce & gentle hymn humming together','Restock diapers, wipes & clean cloths before evening rush','Quiet rocking & prayer of gratitude before crib'],'Sing a slow hymn or psalm chorus over Daniel as the house winds down.'],
+          [['15m tummy-time reach & roll encouragement on the rug','Take the post-meal burp and upright cuddle shift','Speak Numbers 6:24–26 blessing softly over him at bedtime'],'Let Juandré and Divan make Daniel laugh on the playmat while you spot right beside him.']
         ] }
     ];
 
-    /* __V226_FAMILY_COMBO_UI__ */
     var COMBO_TYPES = [
-      ['mom_relief', '☕ Mom-Relief (Dad + 3 Boys)', 'Dad takes 12y, 8y & 5m baby so Wife gets uninterrupted quiet rest'],
-      ['local_area', '🗺️ Local Area / Outing',       'Weather-smart nearby outing, park, venue, or seasonal local happening'],
-      ['board_game', '🎲 Board Games',               'Play a random or manually chosen board game from our family shelf'],
-      ['surprise',   '✨ Surprise Mix',              'Weather-smart surprise + a randomised board game option from our shelf'],
-      ['indoor',     '🏠 Cozy Indoor',               'Warm indoor game, fort, or living-room challenge'],
-      ['outdoor',    '🌲 Outdoor / Fresh Air',       'Walk, park adventure, or outdoor explore with stroller/carrier'],
-      ['build',      '🛠️ Build & Creative',          'Lego, engineering challenge, craft, or kitchen project'],
-      ['faith_story','📖 Faith & Story',             'Gratitude game, character story, or family encouragement']
+      ['mom_relief', '☕ Mom-Relief (Dad + All 3 Boys)', 'Dad takes Juandré (12), Divan (8) & baby Daniel (5m) so Wife gets uninterrupted rest'],
+      ['local_area', '🗺️ Local Bremen / Burglesum Outing','Time- & weather-smart nearby park, library, pool, or venue for all 5'],
+      ['board_game', '🎲 Family Board Game',             'Play a random or chosen game from our shelf while Daniel joins beside us'],
+      ['surprise',   '✨ Time-Smart Surprise Mix',       'Fresh idea calibrated to current clock hour, daylight & live weather'],
+      ['indoor',     '🏠 Cozy Indoor Mission',           'Warm living-room challenge, quiz, or team game (ideal after dark / rain)'],
+      ['outdoor',    '🌲 Daylight Fresh-Air Loop',       'Walk, bike/scooter, or nature scout with stroller/carrier during daylight'],
+      ['build',      '🛠️ Engineering & Creative Build',  'Lego, Kapla, paper-bridge, or kitchen bake with Juandré & Divan'],
+      ['faith_story','📖 Family Story & Gratitude',      'Interactive Bible/character story, highs-and-lows, or blessing circle']
     ];
-    var COMBO_DURS = [[20,'⚡ 15–20m'],[35,'⏱️ 30–45m'],[60,'🌟 60m+ Outing']];
-    var famUi = { cType:'mom_relief', cDur:35, cIdx:{}, drafts:{}, autoTried:{}, bgPick:'random',
-      ownOpen:false, ownText:'', ownStar:false, editId:'', libOpen:false, libTab:'fav', libType:'ALL', libQ:'', favNoteId:'', delAskId:'' };
+    var COMBO_DURS = [[20,'⚡ 20m'],[35,'⏱️ 35m'],[60,'🌟 60m+']];
+
+    var TROPE_PATTERNS = [
+      ['knoops park',    /knoops\s*park/i],
+      ['blanket fort',   /blanket\s*fort|pillow\s*fort/i],
+      ['shadow theater', /shadow\s*theat/i],
+      ['hot bath',       /\b(hot|long|warm|bubble)\s+bath\b/i],
+      ['tea in bed',     /\b(mug|cup)\s+of\s+tea|tea\s+in\s+bed|brew\s+her\s+favorite\s+tea\b/i],
+      ['hide chocolate', /\b(hide|stash)\b[\s\S]{0,25}\bchocolate\b|\bfavorite\s+(?:german\s+)?chocolate\b/i],
+      ['wine & candles', /\b(glass\s+of\s+wine|light[\s\S]{0,20}candles)\b/i],
+      ['uninterrupted nap', /\buninterrupted\s+nap\b/i]
+    ];
+
+    /* Time-of-Day Safe Offline Curated Pool per Member (Used offline or if AI ever repeats a trope) */
+    var TIME_SAFE_POOL = {
+      wife: {
+        morning: [
+          'Pack the diaper caddy and clear the breakfast dishes solo so her morning starts unhurried.',
+          'Write a specific 2-line thank-you sticky note and leave it on her mirror before work/study.',
+          'Take Daniel for 25 minutes after his morning feed so she can get ready in total peace.',
+          'Ask over breakfast which single chore or errand you can completely own for her today.'
+        ],
+        midday: [
+          'Clear and wipe down the lunch counters solo while she enjoys 20 quiet minutes off her feet.',
+          'Take Daniel in the carrier for a 25-minute midday soothing shift so she gets a real break.',
+          'Send or speak a warm midday encouragement affirming one specific strength in her motherhood.',
+          'Prep afternoon fruit/snacks for Juandré and Divan ahead of time so she doesn\'t have to.'
+        ],
+        afternoon_day: [
+          'Take Juandré, Divan, and Daniel outside for 35 minutes of daylight air so she gets a quiet house.',
+          'Handle afternoon homework/reading check with the boys while she rests uninterrupted.',
+          'Fold and put away one full laundry load before 17:30 without being asked.',
+          'Restock Daniel\'s changing station and prep the 18:15 dinner table early.'
+        ],
+        afternoon_dark: [
+          'Clear the kitchen counters and set the 18:15 dinner table early so she walks into calm.',
+          'Run a 35-minute indoor Lego/card session downstairs with all 3 boys so she rests upstairs.',
+          'Fold a basket of laundry and tidy the entryway shoes/coats before dinner.',
+          'Take baby Daniel for his late-afternoon fussy window so she can exhale before dinner.'
+        ],
+        evening: [
+          'Own 100% of post-dinner dishes and kitchen reset while she relaxes off her feet.',
+          'Lead teeth, pajamas, and bedtime liturgies for Juandré and Divan from start to finish.',
+          'Handle Daniel\'s evening diaper, sleep-sack, and soothing settle so she can unwind.',
+          'Thank her aloud in front of the boys at dinner for how she cared for the family today.'
+        ],
+        night: [
+          'Sit together phones-away for 15 unhurried minutes to listen to her heart and pray together.',
+          'Quietly reset the living room and prep tomorrow\'s coffee/breakfast counter before bed.',
+          'Give her a 10-minute shoulder/neck rub while catching up calmly after the boys are asleep.',
+          'Pray aloud by name over her rest, peace, and tomorrow\'s rhythm before lights out.'
+        ]
+      },
+      son12: {
+        morning: [
+          'Check in eye-to-eye with Juandré for 5 focused minutes on his top goal for today.',
+          'Do a crisp 2-set morning pull-up or push-up wakeup challenge together.',
+          'Speak a brief word of confidence over Juandré\'s leadership as eldest brother today.'
+        ],
+        midday: [
+          'Play a fast 15-minute chess or tactical card round with Juandré after lunch.',
+          'Ask Juandré\'s opinion on a real engineering/tech topic over midday break.'
+        ],
+        afternoon_day: [
+          'Run a 15-minute Power Tower superset (pull-ups, dips, knee raises) side-by-side with Juandré.',
+          'Go for a brisk 25-minute daylight walk or bike loop 1-on-1 to talk about life and interests.',
+          'Team up with Juandré using real tools/multimeter to inspect or fix a household item.'
+        ],
+        afternoon_dark: [
+          'Challenge Juandré to a 20-minute chess, logic puzzle, or strategy duel indoors.',
+          'Invite Juandré to co-cook or season part of tonight\'s dinner side-by-side.',
+          'Do a 12-minute indoor Power Tower & plank finisher together before dinner.'
+        ],
+        evening: [
+          'Ask Juandré at the dinner table what made him think hardest today and listen deeply.',
+          'Share a 10-minute 1-on-1 evening debrief in his room and speak a father\'s blessing.'
+        ],
+        night: [
+          'Step into Juandré\'s room for a quiet 5-minute check-in and pray over his future and rest.'
+        ]
+      },
+      son8: {
+        morning: [
+          'Share a funny morning riddle with Divan at breakfast and cheer him on for the day.',
+          'Give Divan a high-five mission to spot 3 things to be thankful for today.'
+        ],
+        midday: [
+          'Do a 15-minute speed-sketch or paper-airplane distance test with Divan after lunch.',
+          'Swap 3 brain-teaser riddles with Divan during midday reset.'
+        ],
+        afternoon_day: [
+          'Head outside for 20 minutes of ball skills, tag, or nature-spotting with Divan.',
+          'Run a 20-minute Lego vehicle or bridge load-test challenge with Divan on the floor.'
+        ],
+        afternoon_dark: [
+          'Build a 20-minute indoor Lego/Kapla engineering challenge with Divan (he picks the theme!).',
+          'Recruit Divan as Dad\'s official sous-chef to prep salad/table for 18:15 dinner.',
+          'Set up a 15-minute hallway cup-target toss or balance game together indoors.'
+        ],
+        evening: [
+          'Tell Divan a 5-minute custom cliffhanger adventure story starring three brothers.',
+          'Give Divan a warm hug, affirm his creativity & big heart, and pray his bedtime liturgy.'
+        ],
+        night: [
+          'Check on Divan quietly and whisper a short scripture blessing over his sleep.'
+        ]
+      },
+      baby5m: {
+        morning: [
+          'Enjoy 12 minutes of cheerful morning smiles, songs, and playmat tummy-time with Daniel.',
+          'Own Daniel\'s morning diaper change and post-feed burp shift with warm chatter.'
+        ],
+        midday: [
+          'Carry Daniel in the front carrier for 20 calm minutes while humming softly.',
+          'Do 10 minutes of gentle grasping-toy and mirror discovery with Daniel on the rug.'
+        ],
+        afternoon_day: [
+          'Pop Daniel in the stroller or carrier for a 25-minute daylight fresh-air loop.',
+          'Sit on the floor with Daniel while Juandré and Divan make him giggle for 10 minutes.'
+        ],
+        afternoon_dark: [
+          'Take Daniel\'s late-afternoon witching-hour carry and soothing walk through the house.',
+          'Get down eye-to-eye on the playmat for 15 minutes of gentle German & English naming.'
+        ],
+        evening: [
+          'Handle Daniel\'s evening bath/warm wipe, fresh pajamas, and sleep-sack routine.',
+          'Rock Daniel quietly after his evening feed and speak Numbers 6:24–26 over him.'
+        ],
+        night: [
+          'Prep Daniel\'s night diaper/burp-cloth station neatly and pray quietly beside his crib.'
+        ]
+      }
+    };
+
+    var famUi = {
+      cType:'mom_relief', cDur:35, cIdx:{}, drafts:{}, autoTried:{}, bgPick:'random',
+      memTypes:{ wife:'mixed', son12:'mixed', son8:'mixed', baby5m:'mixed' },
+      stagedMember:{}, stagedCombo:null,
+      ownOpen:false, ownText:'', ownStar:false, editId:'',
+      libOpen:false, libTab:'fav', libType:'ALL', libQ:'', favNoteId:'', delAskId:''
+    };
+
+    function getTimeAndDaylightContext(d) {
+      var FL = TELC.FamLocGames;
+      var wx = FL ? FL.getWeather(true) : null;
+      var loc = FL ? FL.getLoc() : DEF_HOME_LOC;
+      var area = FL ? FL.areaLabel(loc) : 'Burglesum, Bremen';
+      var now = new Date();
+      var todayId = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      var isToday = (!d || d.id === todayId);
+      var hm = now.getHours() * 60 + now.getMinutes();
+      var hmStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      var mo = now.getMonth() + 1;
+      var defSunset = (mo === 12 || mo === 1) ? '16:20' : (mo === 11 || mo === 2) ? '17:15' : (mo >= 5 && mo <= 8) ? '21:15' : '19:15';
+      var sunsetHm = (wx && wx.sunset) ? wx.sunset : defSunset;
+      var sParts = sunsetHm.split(':');
+      var sunsetMin = (parseInt(sParts[0], 10) || 16) * 60 + (parseInt(sParts[1], 10) || 20);
+      var isAfterDark = isToday ? (hm >= sunsetMin - 10 || hm < 405) : false;
+      var wet = Boolean(wx && wx.wet);
+
+      var bucket = 'afternoon_day', label = '🌤️ Daytime', rule = '';
+      if (!isToday) {
+        bucket = wet ? 'afternoon_dark' : 'afternoon_day';
+        label = '🗓️ Planning for ' + (d ? d.shortDate : 'Selected Day');
+        rule = 'Date is ' + (d ? d.shortDate : '') + ' (planned ahead). Match weather if available and keep ideas fresh.';
+      } else if (hm >= 300 && hm < 690) {
+        bucket = 'morning';
+        label = '☀️ Morning (' + hmStr + ')';
+        rule = 'Current local time is ' + hmStr + ' (MORNING). Suggest ONLY morning-appropriate actions. DO NOT suggest bedtime, dinner cleanup, candles/wine, or night routines.';
+      } else if (hm >= 690 && hm < 870) {
+        bucket = 'midday';
+        label = '🌤️ Midday (' + hmStr + ')';
+        rule = 'Current local time is ' + hmStr + ' (MIDDAY). Suggest midday/early-afternoon actions. DO NOT suggest morning-in-bed coffee/tea or late-night routines.';
+      } else if (hm >= 870 && hm < 1080) {
+        if (isAfterDark) {
+          bucket = 'afternoon_dark';
+          label = '🌆 Late Afternoon • After Sunset (' + hmStr + ')';
+          rule = 'Current local time is ' + hmStr + ' and IT IS ALREADY DARK OUTSIDE (sunset was ' + sunsetHm + '). STRICTLY FORBID outdoor parks, woods, playgrounds, or Knoops Park! Focus on indoor home activities or pre-18:15 dinner relief.';
+        } else {
+          bucket = 'afternoon_day';
+          label = '🕓 Afternoon Daylight (' + hmStr + ' • 🌇 ' + sunsetHm + ')';
+          rule = 'Current local time is ' + hmStr + ' (AFTERNOON, daylight until ' + sunsetHm + '). ' + (wet ? 'Weather is wet/rainy — favor indoor or covered ideas.' : 'Daylight outdoor or indoor pre-dinner ideas both work.') + ' DO NOT suggest morning-in-bed routines.';
+        }
+      } else if (hm >= 1080 && hm < 1230) {
+        bucket = 'evening';
+        label = '🕯️ Evening Table & Sanctuary (' + hmStr + ' • Dark)';
+        rule = 'Current local time is ' + hmStr + ' (EVENING DINNER & BEDTIME WINDOW, dark outside). STRICTLY FORBID outdoor parks/walks or morning tasks! Focus ONLY on post-dinner relief, calm indoor family warmth, 20:00 devo, or bedtime prep.';
+      } else {
+        bucket = 'night';
+        label = '🌙 Quiet Post-Bedtime (' + hmStr + ' • Boys Asleep)';
+        rule = 'Current local time is ' + hmStr + ' (LATE EVENING / POST-BEDTIME — the 3 boys are asleep or in bed!). STRICTLY FORBID outdoor outings, active kids games, or daytime chores! Focus ONLY on quiet marriage connection, prayer, whisper blessing, or silent next-day prep.';
+      }
+
+      return {
+        isToday: isToday, hm: hm, hmStr: hmStr, sunsetHm: sunsetHm,
+        isAfterDark: isAfterDark, wet: wet, bucket: bucket,
+        badge: label, promptRule: rule, area: area, wxBadge: wx ? wx.badge : ''
+      };
+    }
+
+    function wordTokens(s) {
+      return String(s || '').toLowerCase()
+        .replace(/[^a-z0-9äöüß\s]/g, ' ')
+        .split(/\s+/)
+        .filter(function (w) { return w.length > 2 && !/^(the|and|for|her|his|him|you|our|with|while|from|into|that|this|now|get|gets|take|all|three|boys|son|wife|mom|dad)$/.test(w); });
+    }
+
+    function jaccardOverlap(a, b) {
+      var ta = wordTokens(a), tb = wordTokens(b);
+      if (!ta.length || !tb.length) return 0;
+      var setA = {}, setB = {}, inter = 0, union = 0;
+      ta.forEach(function (w) { setA[w] = 1; });
+      tb.forEach(function (w) { setB[w] = 1; });
+      Object.keys(setA).forEach(function (w) { union++; if (setB[w]) inter++; });
+      Object.keys(setB).forEach(function (w) { if (!setA[w]) union++; });
+      return union > 0 ? (inter / union) : 0;
+    }
+
+    function detectTropesInText(txt) {
+      var hits = [];
+      TROPE_PATTERNS.forEach(function (tp) {
+        if (tp[1].test(txt || '')) hits.push(tp[0]);
+      });
+      return hits;
+    }
+
+    function collectRecentHistoryAndTropes(d, optMemberKey) {
+      var st = TELC.state, texts = [], tropeMap = {};
+      var dayIds = Object.keys(Object.assign({}, st.familyExtraTasks || {}, st.familyDailyPlans || {}, st.familyComboHistory || {})).sort().slice(-6);
+      if (d && d.id && dayIds.indexOf(d.id) === -1) dayIds.push(d.id);
+
+      dayIds.forEach(function (id) {
+        var ext = (st.familyExtraTasks && st.familyExtraTasks[id]) || {};
+        var keys = optMemberKey ? [optMemberKey] : ['wife', 'son12', 'son8', 'baby5m'];
+        keys.forEach(function (k) {
+          (ext[k] || []).forEach(function (it) {
+            if (it && !it.deleted && it.text) texts.push(it.text);
+          });
+        });
+        var dp = st.familyDailyPlans && st.familyDailyPlans[id];
+        if (dp && dp.members) {
+          keys.forEach(function (k) {
+            if (dp.members[k] && Array.isArray(dp.members[k].tasks)) {
+              texts = texts.concat(dp.members[k].tasks);
+            }
+          });
+        }
+        ((st.familyComboHistory && st.familyComboHistory[id]) || []).forEach(function (c) {
+          if (c && !c.deleted && c.text) texts.push(c.text);
+        });
+      });
+
+      ((st.familyRejectedIdeas) || []).slice(0, 45).forEach(function (r) {
+        if (r && r.text && (!optMemberKey || !r.target || r.target === optMemberKey || r.target === 'combo')) {
+          texts.push(r.text);
+        }
+      });
+
+      texts.forEach(function (t) {
+        detectTropesInText(t).forEach(function (tr) { tropeMap[tr] = 1; });
+      });
+
+      return {
+        texts: texts.slice(-45),
+        bannedTropes: Object.keys(tropeMap)
+      };
+    }
+
+    function recordRejectedIdea(targetKey, text) {
+      if (!text) return;
+      var st = TELC.state;
+      st.familyRejectedIdeas = Array.isArray(st.familyRejectedIdeas) ? st.familyRejectedIdeas : [];
+      st.familyRejectedIdeas.unshift({
+        id: 'fr_' + Date.now() + '_' + Math.floor(Math.random() * 99),
+        target: targetKey || 'combo',
+        text: String(text).slice(0, 180),
+        tropes: detectTropesInText(text),
+        ts: Date.now()
+      });
+      if (st.familyRejectedIdeas.length > 60) st.familyRejectedIdeas.length = 60;
+      TELC.saveState();
+    }
+
+    function isCandidateBlocked(candText, historyObj, tCtx) {
+      var s = String(candText || '').trim();
+      if (!s) return true;
+      /* Hard daylight / time guard */
+      if (tCtx && (tCtx.isAfterDark || tCtx.bucket === 'evening' || tCtx.bucket === 'night')) {
+        if (/\b(knoops\s*park|playground|riverbank|woods\s+trail|drive\s+the\s+boys\s+to|stroller\s+loop\s+in\s+the\s+park)\b/i.test(s)) return true;
+      }
+      if (tCtx && tCtx.bucket !== 'morning' && /\btea\s+in\s+bed|coffee\s+in\s+bed|morning\s+wake\b/i.test(s)) return true;
+
+      var candTropes = detectTropesInText(s);
+      for (var i = 0; i < candTropes.length; i++) {
+        if (historyObj.bannedTropes.indexOf(candTropes[i]) !== -1) return true;
+      }
+      for (var j = 0; j < historyObj.texts.length; j++) {
+        if (jaccardOverlap(s, historyObj.texts[j]) >= 0.46) return true;
+      }
+      return false;
+    }
+
+    function pickTimeSafeFallback(mk, tCtx, historyObj) {
+      var memberPool = TIME_SAFE_POOL[mk] || TIME_SAFE_POOL.wife;
+      var bucketList = (memberPool[tCtx.bucket] || memberPool.afternoon_dark || []).slice();
+      var extraList = (memberPool.afternoon_dark || []).concat(memberPool.evening || []);
+      var all = bucketList.concat(extraList);
+      var fresh = all.filter(function (txt) { return !isCandidateBlocked(txt, historyObj, tCtx); });
+      var pool = fresh.length ? fresh : (bucketList.length ? bucketList : all);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function countCardDuplicates(extras, fChk) {
+      if (!Array.isArray(extras) || extras.length < 2) return 0;
+      var kept = [], dupCnt = 0;
+      /* Sort checked items first so we never delete a checked-off task */
+      var ordered = extras.filter(function (x) { return x && !x.deleted; }).slice().sort(function (a, b) {
+        return (fChk[b.id] ? 1 : 0) - (fChk[a.id] ? 1 : 0);
+      });
+      ordered.forEach(function (it) {
+        var isDup = kept.some(function (k) { return jaccardOverlap(it.text, k.text) >= 0.52; });
+        if (isDup) dupCnt++;
+        else kept.push(it);
+      });
+      return dupCnt;
+    }
 
     function dayHash(iso) { var s = String(iso || ''), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
     function getMemberPlan(d, mObj, mIdx) {
@@ -3336,25 +3820,48 @@
       return (FL ? FL.getFavorites() : []).filter(function (f) { return f.sig === s; })[0] || null;
     }
     function typeLabel(k) { var h = COMBO_TYPES.filter(function (t) { return t[0] === k; })[0]; return h ? h[1] : '🎯 Family Activity'; }
-    TELC._famHub = { FAM_META:FAM_META, COMBO_TYPES:COMBO_TYPES, COMBO_DURS:COMBO_DURS, ui:famUi, dayHash:dayHash,
-      getMemberPlan:getMemberPlan, getComboList:getComboList, getAllHistory:getAllHistory, findFav:findFav, typeLabel:typeLabel };
+
+    TELC._famHub = {
+      FAM_META:FAM_META, MEMBER_ACT_TYPES:MEMBER_ACT_TYPES, COMBO_TYPES:COMBO_TYPES, COMBO_DURS:COMBO_DURS,
+      ui:famUi, dayHash:dayHash, calcMemberAgeBadge:calcMemberAgeBadge,
+      getTimeAndDaylightContext:getTimeAndDaylightContext, collectRecentHistoryAndTropes:collectRecentHistoryAndTropes,
+      recordRejectedIdea:recordRejectedIdea, isCandidateBlocked:isCandidateBlocked,
+      pickTimeSafeFallback:pickTimeSafeFallback, jaccardOverlap:jaccardOverlap,
+      getMemberPlan:getMemberPlan, getComboList:getComboList, getAllHistory:getAllHistory, findFav:findFav, typeLabel:typeLabel
+    };
 
     TELC.views.family = function () {
       var st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay()), cfg = dayCfg(d), FL = TELC.FamLocGames;
       var fChk = st.familyChecks[d.id] || {}, pNotes = st.familyPersonNotes[d.id] || {}, done = !!(st.dayHabits[d.id] && st.dayHabits[d.id].family);
       var dayPlan = st.familyDailyPlans && st.familyDailyPlans[d.id], extDay = (st.familyExtraTasks && st.familyExtraTasks[d.id]) || {}, hid = extDay.hiddenBase || {};
       var pinnedAll = st.familyPinnedTasks || {}, autoOn = Boolean(TELC.aiCfg && TELC.aiCfg.famAutoAi);
-      var loc = FL ? FL.getLoc() : {}, areaLbl = FL ? FL.areaLabel(loc) : 'Local Area', wx = FL ? FL.getWeather(true) : null;
+      var loc = FL ? FL.getLoc() : {}, areaLbl = FL ? FL.areaLabel(loc) : 'Burglesum, Bremen', wx = FL ? FL.getWeather(true) : null;
       var actGames = FL ? FL.getGames(true) : [], allGames = FL ? FL.getGames(false) : [], favs = FL ? FL.getFavorites() : [], allHist = getAllHistory();
+      var tCtx = getTimeAndDaylightContext(d);
+      var ph = isPhoneView();
 
       if (autoOn && TELC.hasPersonalKey && TELC.hasPersonalKey() && !dayPlan && !famUi.autoTried[d.id] && !TELC.isBusy('fam-daily-plan')) {
         famUi.autoTried[d.id] = true;
         setTimeout(function () { if (TELC.actions['fam-ai-daily']) TELC.actions['fam-ai-daily'](null, null, true); }, 90);
       }
 
+      /* Optional Top Sub-Navigation Bridge for Micro-Patch 4 (Habits of the Household + Shared-Years Chart) */
+      var hothHeaderBridge = (TELC.HabitsHousehold && typeof TELC.HabitsHousehold.renderFamilyTopNav === 'function')
+        ? TELC.HabitsHousehold.renderFamilyTopNav(d)
+        : '';
+      if (TELC.HabitsHousehold && typeof TELC.HabitsHousehold.isDedicatedViewActive === 'function' && TELC.HabitsHousehold.isDedicatedViewActive()) {
+        return renderTimerBanner() + hothHeaderBridge + TELC.HabitsHousehold.renderActivePanel(d);
+      }
+
       var totTasks = 0, doneTasks = 0;
       var cardsHtml = FAM_META.map(function (m, mIdx) {
         var mk = m.key, plan = getMemberPlan(d, m, mIdx), pins = pinnedAll[mk] || [], extras = extDay[mk] || [], rows = [];
+        var liveAgeBadge = m.dob ? (calcMemberAgeBadge(m.dob, '') + ' • ' + m.dob.split('-').reverse().join('.')) : m.badge;
+        var actOpts = MEMBER_ACT_TYPES[mk] || MEMBER_ACT_TYPES.wife;
+        var curMemType = famUi.memTypes[mk] || 'mixed';
+        var staged = famUi.stagedMember[mk] || null;
+        var dupCount = countCardDuplicates(extras, fChk);
+
         pins.forEach(function (p) {
           if (!p || p.deleted) return;
           var on = !!fChk[p.id]; totTasks++; if (on) doneTasks++;
@@ -3371,22 +3878,79 @@
           var bdg = it.src === 'ai' ? '<span class="tg bg-indigo-100 text-indigo-800 !text-[9px]">✨ AI</span>' : '<span class="tg bg-teal-100 text-teal-900 !text-[9px]">✍️ Custom</span>';
           rows.push('<div class="flex items-start justify-between gap-1.5 py-0.5"><label class="flex items-start gap-2 text-xs cursor-pointer flex-1 min-w-0"><input type="checkbox" data-fchk="' + esc(it.id) + '" ' + (on ? 'checked' : '') + ' class="mt-0.5" /><span class="' + (on ? 'line-through text-slate-400' : 'font-medium') + '">' + esc(it.text) + ' ' + bdg + '</span></label><div class="flex items-center gap-0.5 shrink-0"><button type="button" data-act="fam-pin-text" data-m="' + mk + '" data-txt="' + esc(it.text) + '" class="text-[10px] text-slate-400 hover:text-amber-700 px-1" title="Pin daily">📌</button><button type="button" data-act="fam-del-task" data-m="' + mk + '" data-id="' + esc(it.id) + '" class="text-[10px] text-slate-400 hover:text-rose-600 px-1" title="Remove">&times;</button></div></div>');
         });
-        return '<div class="cd space-y-2"><div class="flex flex-wrap justify-between items-center gap-1.5"><div class="flex items-center gap-1.5"><h3 class="text-sm font-extrabold">' + m.title + '</h3><span class="tg bg-teal-50 text-teal-900 border border-teal-200">' + m.badge + '</span></div><button type="button" data-act="fam-mem-ai" data-m="' + mk + '" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-200 !text-indigo-800">' + (TELC.isBusy('fam-mem-' + mk) ? '⏳ Adding...' : '✨ + AI Activity') + '</button></div><div class="sc space-y-0.5">' + (rows.length ? rows.join('') : '<div class="text-xs text-slate-400 py-1">No tasks active — tap ✨ + AI Activity or add below.</div>') + '</div><div class="flex gap-1.5"><input type="text" data-fam-draft="' + mk + '" value="' + esc(famUi.drafts[mk] || '') + '" placeholder="Add own activity/task for ' + esc(m.short) + '..." class="in flex-1" /><button type="button" data-act="fam-add-task" data-m="' + mk + '" class="bp !py-1 !px-2.5 shrink-0">+ Add</button></div><div class="text-[11px] text-teal-950 bg-teal-50/70 p-2 rounded-xl"><strong>💡 Spotlight:</strong> ' + esc(plan.idea) + '</div><input type="text" data-fpnote="' + mk + '" value="' + esc(pNotes[mk]||'') + '" placeholder="Personal note, interest, or prayer for ' + esc(m.short) + '..." class="in" /></div>';
+
+        var stagedHtml = !staged ? '' :
+          '<div class="p-2.5 rounded-xl bg-indigo-50/90 border-2 border-indigo-400 space-y-2 text-xs">' +
+            '<div class="flex items-center justify-between gap-1.5">' +
+              '<span class="tg bg-indigo-600 text-white">✨ Candidate (' + esc(staged.typeLbl || 'Time-Smart') + ')</span>' +
+              '<span class="text-[10px] font-bold text-indigo-900 truncate">' + esc(staged.windowLbl || tCtx.badge) + '</span>' +
+            '</div>' +
+            '<div class="font-bold text-slate-900 leading-snug">' + esc(staged.text) + '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" data-act="fam-mem-accept" data-m="' + mk + '" class="bp !py-1 !px-2.5 !text-[11px]">✅ Accept &amp; Add</button>' +
+              '<button type="button" data-act="fam-mem-reject" data-m="' + mk + '" class="ba !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('fam-mem-' + mk) ? '⏳ Re-Rolling…' : '🔄 Reject &amp; Try Another') + '</button>' +
+              '<button type="button" data-act="fam-mem-dismiss" data-m="' + mk + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">✕</button>' +
+            '</div>' +
+          '</div>';
+
+        return '<div class="cd space-y-2">' +
+          '<div class="flex flex-wrap justify-between items-center gap-1.5">' +
+            '<div class="flex flex-wrap items-center gap-1.5"><h3 class="text-sm font-extrabold">' + m.title + '</h3><span class="tg bg-teal-50 text-teal-900 border border-teal-200">' + esc(liveAgeBadge) + '</span></div>' +
+            (dupCount > 0 ? '<button type="button" data-act="fam-dedupe-card" data-m="' + mk + '" class="ba !py-0.5 !px-2 !text-[10px]" title="Remove repeated items on this card">🧹 Clean ' + dupCount + ' Dup' + (dupCount > 1 ? 's' : '') + '</button>' : '') +
+          '</div>' +
+          /* Per-Member Activity Type Picker + Suggest Trigger */
+          '<div class="flex items-center gap-1.5">' +
+            '<select data-fam-mem-type="' + mk + '" aria-label="Activity Type for ' + esc(m.short) + '" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'flex-1 min-w-0 !py-1">' +
+              actOpts.map(function (o) {
+                return '<option value="' + o[0] + '" ' + (curMemType === o[0] ? 'selected' : '') + '>' + esc(o[1]) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<button type="button" data-act="fam-mem-ai" data-m="' + mk + '" class="bp !py-1.5 !px-3 !text-[11px] shrink-0">' +
+              (TELC.isBusy('fam-mem-' + mk) ? '⏳…' : '✨ Suggest') +
+            '</button>' +
+          '</div>' +
+          stagedHtml +
+          '<div class="sc space-y-0.5">' + (rows.length ? rows.join('') : '<div class="text-xs text-slate-400 py-1">No tasks active — choose a type above &amp; tap ✨ Suggest or add below.</div>') + '</div>' +
+          '<div class="flex gap-1.5"><input type="text" data-fam-draft="' + mk + '" value="' + esc(famUi.drafts[mk] || '') + '" placeholder="Add own activity/task for ' + esc(m.short) + '..." class="in flex-1" /><button type="button" data-act="fam-add-task" data-m="' + mk + '" class="bg !border-teal-300 !text-teal-950 !py-1 !px-2.5 shrink-0">+ Add</button></div>' +
+          '<div class="text-[11px] text-teal-950 bg-teal-50/70 p-2 rounded-xl"><strong>💡 Spotlight:</strong> ' + esc(plan.idea) + '</div>' +
+          '<input type="text" data-fpnote="' + mk + '" value="' + esc(pNotes[mk]||'') + '" placeholder="Personal note, interest, or prayer for ' + esc(m.short) + '..." class="in" />' +
+        '</div>';
       }).join('');
 
       var combos = getComboList(d), cPos = Math.max(0, Math.min(combos.length - 1, Number(famUi.cIdx[d.id]) || 0)), curCombo = combos[cPos] || null;
       var curFav = curCombo ? findFav(curCombo.type, curCombo.text) : null;
+      var stgCombo = famUi.stagedCombo;
+
       var bgBar = famUi.cType !== 'board_game' ? '' : '<div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
         '<div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-[210px]"><span class="font-extrabold text-indigo-950">🎲 Shelf Picker:</span>' +
         '<select id="fam-bg-sel" data-fam-bgsel="1" class="sl flex-1 min-w-[170px]"><option value="random" ' + (famUi.bgPick === 'random' ? 'selected' : '') + '>🎲 Pick Random Game from Our Shelf (' + actGames.length + ' active)</option>' +
         actGames.map(function (g) { return '<option value="' + esc(g.id) + '" ' + (famUi.bgPick === g.id ? 'selected' : '') + '>🎯 ' + esc(g.name) + ' (' + (g.durTag||35) + 'm • ' + esc(g.vibe||'Family') + ')</option>'; }).join('') + '</select></div>' +
-        '<div class="flex flex-wrap items-center gap-1"><button type="button" data-act="fam-bg-play-now" class="bd !py-1 !px-2.5 !text-[11px]" title="Start without waiting for AI">▶ Play Now</button><button type="button" data-act="fl-open-settings" class="bg !py-1 !px-2.5 !text-[11px]">⚙️ Manage Shelf (' + allGames.length + ')</button></div></div>';
+        '<div class="flex flex-wrap items-center gap-1"><button type="button" data-act="fam-bg-play-now" class="bd !py-1 !px-2.5 !text-[11px]" title="Start without waiting for AI">▶ Play Now</button><button type="button" data-act="fl-open-settings" class="bg !py-1 !px-2.5 !text-[11px]">⚙️ Shelf (' + allGames.length + ')</button></div></div>';
 
       var ownBar = !famUi.ownOpen ? '' : '<div class="p-2.5 rounded-xl bg-teal-50/80 border border-teal-300 space-y-2 text-xs">' +
         '<div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-teal-950">' + (famUi.editId ? '✏️ Edit Combined Activity' : ('✍️ Add Own Combined Idea (' + esc(typeLabel(famUi.cType)) + ' • ' + famUi.cDur + 'm)')) + '</span>' +
         '<label class="inline-flex items-center gap-1.5 font-bold text-amber-950 cursor-pointer"><input type="checkbox" data-fam-ownstar="1" ' + (famUi.ownStar ? 'checked' : '') + ' /> ⭐ Also save to "Do Again"</label></div>' +
         '<textarea id="fam-own-ta" data-fam-ownta="1" rows="2" placeholder="Write your own family outing, game twist, or Dad + 3 boys mission..." class="ta">' + esc(famUi.ownText || '') + '</textarea>' +
         '<div class="flex justify-end gap-1.5"><button type="button" data-act="fam-own-cancel" class="bg !py-1 !px-2.5">Cancel</button><button type="button" data-act="fam-own-save" class="bp !py-1 !px-3">💾 Save Activity</button></div></div>';
+
+      var stagedComboHtml = !stgCombo ? '' :
+        '<div class="p-3 rounded-xl bg-emerald-50/90 border-2 border-emerald-400 space-y-2 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="tg bg-emerald-600 text-white">✨ CANDIDATE ACTIVITY</span>' +
+              '<span class="tg bg-amber-100 text-amber-950">' + esc(typeLabel(stgCombo.type)) + ' • ' + (stgCombo.dur || 35) + 'm</span>' +
+              '<span class="text-[11px] font-bold text-emerald-950">' + esc(stgCombo.windowLbl || tCtx.badge) + '</span>' +
+            '</div>' +
+            (stgCombo.meta ? '<span class="text-[10px] font-mono text-slate-500">' + esc(stgCombo.meta) + '</span>' : '') +
+          '</div>' +
+          '<div class="text-slate-900 font-semibold leading-relaxed whitespace-pre-wrap">' + esc(stgCombo.text) + '</div>' +
+          '<div class="flex flex-wrap items-center gap-1.5 pt-1">' +
+            '<button type="button" data-act="fam-combo-accept" data-push="0" class="bp !py-1 !px-3">✅ Accept Activity</button>' +
+            '<button type="button" data-act="fam-combo-accept" data-push="1" class="bd !py-1 !px-3">➕ Accept &amp; Add to All 4 Cards</button>' +
+            '<button type="button" data-act="fam-combo-reject" class="ba !py-1 !px-3">' + (TELC.isBusy('fam-ai') ? '⏳ Re-Rolling…' : '🔄 Reject &amp; Try Another') + '</button>' +
+            '<button type="button" data-act="fam-combo-dismiss" class="bg !py-1 !px-2.5 !text-rose-700">✕ Dismiss</button>' +
+          '</div>' +
+        '</div>';
 
       var qLow = String(famUi.libQ || '').trim().toLowerCase(), tFlt = famUi.libType || 'ALL';
       var libList = (famUi.libTab === 'fav' ? favs : allHist).filter(function (it) {
@@ -3396,8 +3960,8 @@
       });
       var libDrawer = !famUi.libOpen ? '' : '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-300 space-y-2.5 text-xs">' +
         '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1">' +
-          '<button type="button" data-act="fam-lib-tab" data-tab="fav" class="' + (famUi.libTab === 'fav' ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again Favorites (' + favs.length + ')</button>' +
-          '<button type="button" data-act="fam-lib-tab" data-tab="hist" class="' + (famUi.libTab === 'hist' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">📜 Past History (' + allHist.length + ')</button></div>' +
+          '<button type="button" data-act="fam-lib-tab" data-tab="fav" class="' + (famUi.libTab === 'fav' ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again (' + favs.length + ')</button>' +
+          '<button type="button" data-act="fam-lib-tab" data-tab="hist" class="' + (famUi.libTab === 'hist' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">📜 History (' + allHist.length + ')</button></div>' +
           '<div class="flex flex-wrap items-center gap-1.5"><select data-fam-lib-type="1" class="sl !py-1 !px-2 !text-[11px]"><option value="ALL">All Types</option>' + COMBO_TYPES.map(function (t) { return '<option value="' + t[0] + '" ' + (tFlt === t[0] ? 'selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select>' +
           '<input type="text" data-fam-lib-q="1" value="' + esc(famUi.libQ) + '" placeholder="Search saved ideas..." class="in !w-40 !py-1" /></div></div>' +
         '<div class="space-y-1.5 max-h-64 overflow-y-auto">' + (libList.length ? libList.slice(0, 40).map(function (it) {
@@ -3418,16 +3982,23 @@
             (noteOpen ? '<div class="flex gap-1.5 pt-1"><input id="fam-fav-note-in" type="text" value="' + esc(it.note||'') + '" placeholder="Why we loved it / house rule or tip for next time..." class="in flex-1" /><button type="button" data-act="fam-fav-note-save" data-fid="' + esc(it.id) + '" class="bp !py-1 !px-2.5">Save</button></div>' : '') + '</div>';
         }).join('') : '<div class="text-center text-slate-400 py-4">' + (famUi.libTab === 'fav' ? 'Star any great combined activity with "☆ Do Again" to build your permanent family favorites shelf!' : 'No past combined activities match this filter yet.') + '</div>') + '</div></div>';
 
+      var activeModeDesc = (COMBO_TYPES.filter(function (x) { return x[0] === famUi.cType; })[0] || COMBO_TYPES[0])[2];
       var mems = CORE.days.map(function (x) { var t = st.dayNotes[x.id] && st.dayNotes[x.id].familyWin; return t ? { d:x, t:t } : null; }).filter(Boolean);
 
-      return renderTimerBanner() +
+      return renderTimerBanner() + hothHeaderBridge +
         '<section class="cd bg-gradient-to-br from-teal-50/80 via-white to-amber-50/40 !border-teal-200 space-y-3">' +
-          '<div class="flex flex-wrap justify-between items-start gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-teal-100 text-teal-900">👨‍👩‍👦‍👦 Wife &amp; 3 Sons (12y, 8y, 5m) • ' + (cfg.familyMin||150) + 'm</span><span class="tg bg-emerald-100 text-emerald-900">✓ ' + doneTasks + '/' + totTasks + ' Tasks</span>' +
-            '<button type="button" data-act="fl-open-settings" class="tg bg-sky-100 text-sky-950 border border-sky-200 cursor-pointer hover:bg-sky-200" title="Edit Home Location &amp; Board Games in Settings">📍 ' + esc(areaLbl) + (wx ? ' • ' + esc(wx.badge) : '') + '</button>' +
-            '<button type="button" data-act="fl-wx-refresh" class="px-1.5 py-0.5 rounded-full border border-sky-200 bg-white text-[10px] font-bold" title="Refresh local weather">🔄</button>' +
-            (dayPlan ? '<span class="tg bg-indigo-100 text-indigo-900">✨ AI Plan' + (dayPlan.aiMeta ? ' • ' + esc(dayPlan.aiMeta) : '') + '</span>' : '') + '</div>' +
-            '<h2 class="text-lg font-extrabold mt-1">Intentional Marriage &amp; Fatherhood Stewardship</h2></div>' +
-            (isPhoneView()
+          '<div class="flex flex-wrap justify-between items-start gap-2">' +
+            '<div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<span class="tg bg-teal-100 text-teal-900">👨‍👩‍👦‍👦 Wife, Juandré, Divan &amp; Daniel • ' + (cfg.familyMin||150) + 'm</span>' +
+                '<span class="tg bg-emerald-100 text-emerald-900">✓ ' + doneTasks + '/' + totTasks + ' Tasks</span>' +
+                '<span class="tg ' + (tCtx.isAfterDark ? 'bg-slate-800 text-amber-300' : 'bg-amber-100 text-amber-950') + '">' + esc(tCtx.badge) + '</span>' +
+                '<button type="button" data-act="fl-open-settings" class="tg bg-sky-100 text-sky-950 border border-sky-200 cursor-pointer hover:bg-sky-200" title="Edit Home Location &amp; Board Games in Settings">📍 ' + esc(areaLbl) + (wx ? ' • ' + esc(wx.badge) : '') + '</button>' +
+                '<button type="button" data-act="fl-wx-refresh" class="px-1.5 py-0.5 rounded-full border border-sky-200 bg-white text-[10px] font-bold" title="Refresh local weather">🔄</button>' +
+              '</div>' +
+              '<h2 class="text-base sm:text-lg font-extrabold mt-1">Intentional Marriage &amp; Fatherhood Stewardship</h2>' +
+            '</div>' +
+            (ph
               ? '<div class="w-full space-y-1.5">' +
                   '<div class="flex items-center gap-1.5">' +
                     '<button type="button" data-act="fam-ai-daily" class="bp flex-1 !py-1.5">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising…' : '✨ AI Refresh 4 Cards') + '</button>' +
@@ -3442,47 +4013,52 @@
                 '</div>'
               : '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="fam-ai-daily" class="bp">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising...' : '✨ AI Refresh 4 Cards') + '</button><button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button><button type="button" data-act="rough-night" class="ba">🌙 Rough Night</button><button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m</button><button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div>') +
           '</div>' +
-          '<div class="sc !bg-white/90 !border-teal-200 space-y-2">' +
-            (isPhoneView()
-              ? '<div class="space-y-2">' +
-                  '<div class="grid grid-cols-3 gap-1.5">' +
-                    '<select data-v235-fam-type="1" aria-label="Family Activity Type" class="sl v235-mob-sel col-span-2 min-w-0">' +
-                      COMBO_TYPES.map(function (tp) { return '<option value="' + tp[0] + '" ' + (famUi.cType === tp[0] ? 'selected' : '') + '>' + esc(tp[1]) + '</option>'; }).join('') +
-                    '</select>' +
-                    '<select data-v235-fam-dur="1" aria-label="Activity Duration" class="sl v235-mob-sel min-w-0">' +
-                      COMBO_DURS.map(function (dr) { return '<option value="' + dr[0] + '" ' + (famUi.cDur === dr[0] ? 'selected' : '') + '>' + esc(dr[1]) + '</option>'; }).join('') +
-                    '</select>' +
-                  '</div>' +
-                  '<div class="flex items-center gap-1.5">' +
-                    '<button type="button" data-act="fam-idea" class="bp flex-1 !py-1.5">' + (TELC.isBusy('fam-ai') ? '⏳ Generating…' : '✨ Generate Activity') + '</button>' +
-                    '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">✍️ Own</button>' +
-                    '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">⭐ ' + favs.length + '</button>' +
-                  '</div>' +
-                '</div>'
-              : '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-slate-800">🎯 Combined Family &amp; Multi-Boy Activity Generator</span>' +
-                  '<div class="flex flex-wrap items-center gap-1">' + COMBO_DURS.map(function (dr) { return '<button type="button" data-act="fam-combo-dur" data-dur="' + dr[0] + '" class="' + (famUi.cDur === dr[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + dr[1] + '</button>'; }).join('') +
-                  '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">✍️ + Own Idea</button>' +
-                  '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again (' + favs.length + ') &amp; 📜 (' + allHist.length + ')</button>' +
-                  '<button type="button" data-act="fam-idea" class="bp !py-1 !px-3">' + (TELC.isBusy('fam-ai') ? '⏳ Generating...' : '✨ Generate Combined Activity') + '</button></div></div>' +
-                '<div class="flex flex-wrap gap-1 m-rail">' + COMBO_TYPES.map(function (tp) { return '<button type="button" data-act="fam-combo-type" data-t="' + tp[0] + '" class="' + (famUi.cType === tp[0] ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + tp[1] + '</button>'; }).join('') + '</div>') +
-            bgBar + ownBar +
+
+          /* Redesigned Clean Combined Family & Brothers Studio (Phone & Desktop) */
+          '<div class="sc !bg-white/95 !border-teal-300 space-y-2.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+              '<div class="min-w-0">' +
+                '<span class="text-xs font-extrabold text-slate-900">🎯 Combined Family &amp; Brothers Activity Studio</span>' +
+                '<span class="hidden sm:inline text-[11px] text-slate-500 ml-2">— ' + esc(activeModeDesc) + '</span>' +
+              '</div>' +
+              '<div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 gap-0.5">' +
+                COMBO_DURS.map(function (dr) {
+                  var onD = (famUi.cDur === dr[0]);
+                  return '<button type="button" data-act="fam-combo-dur" data-dur="' + dr[0] + '" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition ' + (onD ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white') + '">' + dr[1] + '</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="flex flex-col sm:flex-row sm:items-center gap-1.5">' +
+              '<select data-v235-fam-type="1" aria-label="Combined Family Activity Mode" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'flex-1 min-w-0">' +
+                COMBO_TYPES.map(function (tp) {
+                  return '<option value="' + tp[0] + '" ' + (famUi.cType === tp[0] ? 'selected' : '') + '>' + esc(tp[1]) + '</option>';
+                }).join('') +
+              '</select>' +
+              '<div class="flex items-center gap-1.5 shrink-0">' +
+                '<button type="button" data-act="fam-idea" class="bp flex-1 sm:flex-initial !py-1.5 !px-3.5">' + (TELC.isBusy('fam-ai') ? '⏳ Suggesting…' : '✨ Suggest Idea') + '</button>' +
+                '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">✍️ Own</button>' +
+                '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">⭐ ' + (ph ? favs.length : ('Saved (' + favs.length + ')')) + '</button>' +
+              '</div>' +
+            '</div>' +
+            bgBar + ownBar + stagedComboHtml +
             (!curCombo ? '' : '<div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-amber-200 text-amber-950">' + esc(typeLabel(curCombo.type)) + ' • ' + (curCombo.dur||35) + 'm</span>' +
               (curCombo.src === 'user' ? '<span class="tg bg-teal-100 text-teal-900">✍️ Custom</span>' : curCombo.meta ? '<span class="tg bg-indigo-100 text-indigo-800">✨ ' + esc(curCombo.meta) + '</span>' : '') +
               (curFav ? '<span class="tg bg-emerald-100 text-emerald-900">Done ' + (curFav.timesDone||1) + '×</span>' : '') + '</div>' +
               '<div class="flex flex-wrap items-center gap-1">' +
                 (combos.length > 1 ? '<button type="button" data-act="fam-combo-nav" data-d="-1" class="bg !py-0.5 !px-2 !text-[11px]">◀</button><span class="text-[11px] font-bold px-1">' + (cPos + 1) + '/' + combos.length + '</span><button type="button" data-act="fam-combo-nav" data-d="1" class="bg !py-0.5 !px-2 !text-[11px]">▶</button>' : '') +
-                '<button type="button" data-act="fam-fav-tog" data-day="' + esc(d.id) + '" data-id="' + esc(curCombo.id) + '" class="' + (curFav ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + (curFav ? '⭐ Saved to Do Again' : '☆ Do Again') + '</button>' +
+                '<button type="button" data-act="fam-fav-tog" data-day="' + esc(d.id) + '" data-id="' + esc(curCombo.id) + '" class="' + (curFav ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + (curFav ? '⭐ Saved' : '☆ Do Again') + '</button>' +
                 (curCombo.type === 'board_game' ? '<button type="button" data-act="fam-bg-reroll" class="bg !py-0.5 !px-2 !text-[11px]" title="Pick a different random game">🎲 Re-Roll</button>' : '') +
                 '<button type="button" data-act="fam-combo-edit" data-idx="' + cPos + '" class="bg !py-0.5 !px-2 !text-[11px]" title="Edit text">✏️</button>' +
-                '<button type="button" data-act="start-timer" data-dur="' + (curCombo.dur||35) + '" data-lbl="' + esc(typeLabel(curCombo.type)) + '" class="bd !py-0.5 !px-2.5 !text-[11px]">▶ ' + (curCombo.dur||35) + 'm Timer</button>' +
-                '<button type="button" data-act="fam-combo-push" data-idx="' + cPos + '" class="bp !py-0.5 !px-2.5 !text-[11px]">➕ Add to Checklists</button></div></div>' +
+                '<button type="button" data-act="start-timer" data-dur="' + (curCombo.dur||35) + '" data-lbl="' + esc(typeLabel(curCombo.type)) + '" class="bd !py-0.5 !px-2.5 !text-[11px]">▶ ' + (curCombo.dur||35) + 'm</button>' +
+                '<button type="button" data-act="fam-combo-push" data-idx="' + cPos + '" class="bp !py-0.5 !px-2.5 !text-[11px]">➕ To 4 Cards</button></div></div>' +
               '<div class="text-slate-800 leading-relaxed whitespace-pre-wrap">' + esc(curCombo.text) + '</div>' +
               (curFav && curFav.note ? '<div class="text-[11px] text-amber-950 bg-white/80 border border-amber-200 rounded-lg px-2 py-1"><strong>💡 Family Tip:</strong> ' + esc(curFav.note) + '</div>' : '') + '</div>') +
             libDrawer +
-          '</div></section>' +
+          '</div>' +
+        '</section>' +
         '<section class="grid grid-cols-1 md:grid-cols-2 gap-3">' + cardsHtml + '</section>' +
-        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2"><h3 class="text-sm font-extrabold">📸 Today\'s Family Highlight (' + esc(d.shortDate) + ')</h3><textarea rows="3" data-fwin="1" placeholder="Favorite laugh, walk, or moment with your wife & boys today..." class="ta">' + esc((st.dayNotes[d.id]&&st.dayNotes[d.id].familyWin)||'') + '</textarea></div>' +
-          '<div class="cd space-y-2"><h3 class="text-sm font-extrabold">🗓️ Sabbatical Memories Timeline (' + mems.length + ')</h3><div class="space-y-1.5 max-h-48 overflow-y-auto">' + (mems.length ? mems.map(function (m) { return '<div class="sc text-xs"><strong>' + esc(m.d.label + ' • ' + m.d.shortDate) + ':</strong> ' + esc(m.t) + '</div>'; }).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Highlights logged on the left build your timeline here.</div>') + '</div></div></section>';
+        '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"><div class="cd space-y-2"><h3 class="text-sm font-extrabold">📸 Today\'s Family Highlight (' + esc(d.shortDate) + ')</h3><textarea rows="3" data-fwin="1" placeholder="Favorite laugh, walk, or moment with your wife, Juandré, Divan &amp; Daniel today..." class="ta">' + esc((st.dayNotes[d.id]&&st.dayNotes[d.id].familyWin)||'') + '</textarea></div>' +
+          '<div class="cd space-y-2"><h3 class="text-sm font-extrabold">🗓️ Family Memories Timeline (' + mems.length + ')</h3><div class="space-y-1.5 max-h-48 overflow-y-auto">' + (mems.length ? mems.map(function (m) { return '<div class="sc text-xs"><strong>' + esc(m.d.label + ' • ' + m.d.shortDate) + ':</strong> ' + esc(m.t) + '</div>'; }).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Highlights logged on the left build your timeline here.</div>') + '</div></div></section>';
     };
 
     /* ---------------- SEPARATE SETTINGS MENU (AI, Audio, Schedule, Backup & Telemetry) ---------------- */
@@ -4260,9 +4836,12 @@
           TELC.showToast('✓ Loaded from Saved Q&A', 'Instant cache recall — tap 🔄 on the card anytime to regenerate.', false);
           return;
         }
-        var off = '📖 ' + d.scripture + ' (' + tr + ' — ' + d.devoTheme + ')\n• Context: ' + d.esvCtx + '\n• Summary: ' + d.esvSum + '\n• Fatherhood Application: ' + d.esvMed + '\n• Cross-Refs: ' + d.esvRefs;
-        var sys = 'Warm orthodox Christian Bible study coach (' + tr + ' translation) for a 42yo husband and dad of 3 sons (12y, 8y, 5m) on German exam sabbatical. ' + (isDeep ? 'Provide rich historical/literary context, 2–3 synthesized ' + tr + ' cross-references, and thoughtful marriage & fatherhood application (<220 words)' : 'Explain context, ' + tr + ' cross-references, and practical application concisely (<130 words)') + ' without reproducing long copyrighted passages.';
-        TELC.callAI({ taskId:'faith-qa', maxTokens:isDeep ? 1400 : 650, system:sys, prompt:'Translation: ' + tr + '. Passage: '+d.scripture+' ('+d.devoTheme+'). Question: '+q }, function (txt, err) {
+        var mSlotQ = (TELC.BiblePlans && TELC.BiblePlans.resolveSlot) ? TELC.BiblePlans.resolveSlot(d, 'morning') : null;
+        var actScripture = (mSlotQ && mSlotQ.scripture) || d.scripture;
+        var actTheme = (mSlotQ && mSlotQ.planId !== 'plan_default_sprint') ? (mSlotQ.title + ' — ' + mSlotQ.theme) : d.devoTheme;
+        var off = '📖 ' + actScripture + ' (' + tr + ' — ' + actTheme + ')\n• Theme: ' + ((mSlotQ && mSlotQ.theme) || d.esvSum) + '\n• Fatherhood Application: ' + d.esvMed;
+        var sys = 'Warm orthodox Christian Bible study coach (' + tr + ' translation) for a 42yo husband and dad of 3 sons (Juandré 12y, Divan 8y, baby Daniel 5m) in Bremen. ' + (isDeep ? 'Provide rich historical/literary context, 2–3 synthesized ' + tr + ' cross-references, and thoughtful marriage & fatherhood application (<220 words)' : 'Explain context, ' + tr + ' cross-references, and practical application concisely (<130 words)') + ' without reproducing long copyrighted passages.';
+        TELC.callAI({ taskId:'faith-qa', maxTokens:isDeep ? 1400 : 650, system:sys, prompt:'Translation: ' + tr + '. Passage: ' + actScripture + ' (' + actTheme + '). Question: ' + q }, function (txt, err) {
           var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? (TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
           var entry = { q:q, a:txt || (hit && hit.a) || off, ai:Boolean((txt && !err) || (hit && hit.ai)), depth:isDeep ? 'deep' : 'fast', tr:tr, meta:meta || (hit && hit.meta) || '' };
           var curList = TELC.state.faithQA[d.id] = getCleanFaithQA(d.id);
@@ -4285,23 +4864,38 @@
       },
       'v221-faith-fam-ai': function () {
         var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay();
+        var fSlot = (TELC.BiblePlans && TELC.BiblePlans.resolveSlot) ? TELC.BiblePlans.resolveSlot(d, 'family') : null;
+        var fRef = (fSlot && fSlot.scripture) || d.scripture;
+        var fThm = (fSlot && (fSlot.theme || fSlot.title)) || d.devoTheme;
+        var tr = (TELC.BibleReader && TELC.BibleReader.getTr) ? TELC.BibleReader.getTr() : 'ESV';
         TELC.state.faithFamilyDevo = TELC.state.faithFamilyDevo || {};
         var rec = TELC.state.faithFamilyDevo[d.id] = TELC.state.faithFamilyDevo[d.id] || { notes:'', prayer:'', aiPrompt:'' };
-        var fb = 'Ask your 12yo & 8yo on ' + d.scripture + ': "Where do we see God\'s faithfulness in this passage, and what is one way we can encourage Mom tomorrow?" Close by praying together over your wife and 5m baby.';
-        TELC.callAI({ taskId:'faith-fam-ai', maxTokens:320, system:'Warm Christian dad coach for a 20:00 family devotional with wife and 3 sons (12y, 8y, 5m). Give 1 engaging question for the 12yo & 8yo + 1 short family prayer focus (<75 words) on today\'s ESV passage.', prompt:'Passage: '+d.scripture+' ('+d.devoTheme+').' }, function (txt) {
+        var fb = 'Ask Juandré (12y) & Divan (8y) on ' + fRef + ': "Where do we see God\'s faithfulness in this passage, and what is one way we can encourage Mom tomorrow?" Close by praying together over your wife, Juandré, Divan, and baby Daniel.';
+        TELC.callAI({ taskId:'faith-fam-ai', maxTokens:340, system:'Warm Christian dad coach for a 20:00 family devotional with wife and 3 sons: Juandré (12y), Divan (8y), and baby Daniel (5m). Give 1 engaging question for Juandré & Divan + 1 short family prayer focus (<80 words) on today\'s ' + tr + ' passage.', prompt:'Passage: ' + fRef + ' (' + fThm + ').' }, function (txt) {
           rec.aiPrompt = (txt && txt.trim()) ? txt.trim() : fb; TELC.saveState(true); TELC.renderMain();
         });
       },
       'v221-wall-push': function (el) {
         var d = TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay(), srcK = el.getAttribute('data-src');
-        var isFam = (srcK === 'fam');
-        var txt = isFam ? (((TELC.state.faithFamilyDevo||{})[d.id]||{}).prayer||'') : (((TELC.state.faithEveningDevo||{})[d.id]||{}).gratitude||'');
+        var isMorn = (srcK === 'morn'), isFam = (srcK === 'fam');
+        var txt = isMorn
+          ? (((TELC.state.faithJournal||{})[d.id]||{}).prayer||'')
+          : isFam
+            ? (((TELC.state.faithFamilyDevo||{})[d.id]||{}).prayer||'')
+            : (((TELC.state.faithEveningDevo||{})[d.id]||{}).gratitude||'');
         txt = String(txt).trim();
-        if (!txt) { TELC.showToast('Write Note First', isFam ? 'Write a family prayer request first.' : 'Write an evening gratitude note first.', false); return; }
+        if (!txt) { TELC.showToast('Write Note First', isMorn ? 'Write a Morning S.O.A.P. prayer first.' : isFam ? 'Write a family prayer request first.' : 'Write an evening gratitude note first.', false); return; }
+        var mRef = (TELC.BiblePlans && TELC.BiblePlans.resolveSlot) ? TELC.BiblePlans.resolveSlot(d, 'morning').scripture : d.scripture;
         TELC.state.faithWallEntries = TELC.state.faithWallEntries || [];
-        TELC.state.faithWallEntries.unshift({ id:'fw_'+Date.now()+'_'+Math.floor(Math.random()*999), dateId:d.id, kind:isFam?'prayer':'gratitude', tag:isFam?'3 Boys (12y, 8y, 5m)':'Praise & Mercy', title:isFam?'20:00 Family Devotional Prayer':'Evening Devotional Gratitude', body:txt, answered:false, answeredDate:'', answerNote:'', updatedAt:Date.now(), deleted:false });
+        TELC.state.faithWallEntries.unshift({
+          id:'fw_'+Date.now()+'_'+Math.floor(Math.random()*999), dateId:d.id,
+          kind:(isMorn || isFam) ? 'prayer' : 'gratitude',
+          tag:isMorn ? 'Marriage & Wife' : (isFam ? '3 Boys (12y, 8y, 5m)' : 'Praise & Mercy'),
+          title:isMorn ? ('Morning S.O.A.P. Prayer (' + mRef + ')') : (isFam ? '20:00 Family Devotional Prayer' : 'Evening Devotional Gratitude'),
+          body:txt, answered:false, answeredDate:'', answerNote:'', updatedAt:Date.now(), deleted:false
+        });
         TELC.saveState(true); TELC.renderMain();
-        TELC.showToast(isFam ? '🙏 Sent to Prayer Wall' : '🌿 Sent to Gratitude Wall', 'Saved to your 365-day Faith Wall below.', false);
+        TELC.showToast((isMorn || isFam) ? '🙏 Sent to Prayer Wall' : '🌿 Sent to Gratitude Wall', 'Saved to your 365-day Faith Wall below.', false);
       },
       'ex-mode': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()), c = dayCfg(d), lg = exLog(d, c); c.exerciseMode = lg.mode = el.getAttribute('data-mode'); c.exerciseMin = lg.min = Number(el.getAttribute('data-min'))||45; TELC.saveState(); TELC.renderMain(); },
       'ex-sleep': function (el) { var d = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()); exLog(d, dayCfg(d)).sleep = Number(el.getAttribute('data-v'))||4; delete TELC.state.exerciseAdvice[d.id]; TELC.saveState(); TELC.renderMain(); },
@@ -4354,6 +4948,7 @@
       'fl-bg-tog': function (el) { var id = el.getAttribute('data-id'); (TELC.state.familyBoardGames||[]).forEach(function (g) { if (g && g.id === id) { g.active = (g.active === false); g.updatedAt = Date.now(); } }); TELC.saveState(true); TELC.renderMain(); },
       'fl-bg-del': function (el) { var id = el.getAttribute('data-id'); (TELC.state.familyBoardGames||[]).forEach(function (g) { if (g && g.id === id) { g.deleted = true; g.updatedAt = Date.now(); } }); TELC.saveState(true); TELC.renderMain(); },
       /* __V225_FAMILY_ACTIONS__ */
+      /* __V236_MP3_TIME_AWARE_FAMILY_STUDIO__ */
       'fam-tog-auto-ai': function () {
         var next = !(TELC.aiCfg && TELC.aiCfg.famAutoAi);
         if (TELC.aiCfg) TELC.aiCfg.famAutoAi = next;
@@ -4370,14 +4965,14 @@
         if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { if (!isSilentAuto) TELC.openAiModal(); return; }
         var pNotes = st.familyPersonNotes[d.id] || {}, fChk = st.familyChecks[d.id] || {};
         var sleepSc = (st.exerciseLogs && st.exerciseLogs[d.id] && st.exerciseLogs[d.id].sleep) || 4;
-        var prevIds = Object.keys(st.familyDailyPlans || {}).sort().slice(-2);
-        var recentTxt = prevIds.map(function (pid) {
-          var mp = (st.familyDailyPlans[pid] && st.familyDailyPlans[pid].members) || {};
-          return Object.keys(mp).map(function (k) { return k + ': ' + ((mp[k].tasks || []).join('; ')); }).join(' | ');
-        }).join('\n');
-        var sys = 'Warm, practical Christian marriage & fatherhood coach for a 42yo dad in Germany with his wife and 3 sons (12y, 8y, 5m baby). Return ONLY valid JSON: {"wife":{"tasks":["task1","task2","task3"],"idea":"1-line spotlight tip"},"son12":{"tasks":["...3"],"idea":"..."},"son8":{"tasks":["...3"],"idea":"..."},"baby5m":{"tasks":["...3"],"idea":"..."}}. Keep each task concise (<13 words), specific, unplugged, and age-appropriate. Avoid repeating recent tasks.';
-        var pr = 'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | Planned Family Time: ' + (cfg.familyMin || 150) + 'm | Baby-Night Sleep: ' + sleepSc + '/5.\nPersonal Notes: ' + JSON.stringify(pNotes) + (recentTxt ? '\nAvoid repeating recent: ' + recentTxt : '') + (TELC.FamLocGames ? '\n' + TELC.FamLocGames.promptContext() : '');
-        TELC.callAI({ taskId:'fam-daily-plan', expectJson:true, temp:0.55, maxTokens:2200, system:sys, prompt:pr }, function (js, err) {
+        var tCtx = FH.getTimeAndDaylightContext(d);
+        var hist = FH.collectRecentHistoryAndTropes(d, '');
+        var sys = 'Warm, practical Christian marriage & fatherhood coach for a 42yo dad in Burglesum, Bremen with his wife and 3 sons: Juandré (12y), Divan (8y), and Daniel (5m baby). ' +
+          'TIME & DAYLIGHT RULE: ' + tCtx.promptRule + ' ' +
+          (hist.bannedTropes.length ? ('BANNED OVERUSED CLICHÉS (DO NOT MENTION): ' + hist.bannedTropes.join(', ') + '. ') : '') +
+          'Return ONLY valid JSON: {"wife":{"tasks":["task1","task2","task3"],"idea":"1-line spotlight tip"},"son12":{"tasks":["...3"],"idea":"..."},"son8":{"tasks":["...3"],"idea":"..."},"baby5m":{"tasks":["...3"],"idea":"..."}}. Keep each task concise (<14 words), concrete, unplugged, and distinct.';
+        var pr = 'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | Time Window: ' + tCtx.badge + ' | Planned Family Time: ' + (cfg.familyMin || 150) + 'm | Baby-Night Sleep: ' + sleepSc + '/5.\nPersonal Notes: ' + JSON.stringify(pNotes) + (hist.texts.length ? '\nDo NOT repeat recent tasks: ' + hist.texts.slice(-16).join(' ; ') : '') + (TELC.FamLocGames ? '\n' + TELC.FamLocGames.promptContext() : '');
+        TELC.callAI({ taskId:'fam-daily-plan', expectJson:true, temp:0.7, maxTokens:2200, system:sys, prompt:pr }, function (js, err) {
           if (!js || typeof js !== 'object' || !js.wife) {
             if (!isSilentAuto) TELC.showToast('Family AI Notice', err || 'Kept curated daily rotation.', false);
             return;
@@ -4398,38 +4993,120 @@
           var pKeys = Object.keys(st.familyDailyPlans).sort();
           while (pKeys.length > 21) delete st.familyDailyPlans[pKeys.shift()];
           TELC.saveState(true); TELC.renderMain();
-          if (!isSilentAuto) TELC.showToast('✨ 4 Family Cards Personalised', 'Checked items, custom tasks & pinned routines preserved.', false);
+          if (!isSilentAuto) TELC.showToast('✨ 4 Family Cards Personalised', 'Time-of-day & weather calibrated; checked items preserved.', false);
         });
       },
       'fam-mem-ai': function (el) {
-        var mk = el.getAttribute('data-m') || 'wife', tid = 'fam-mem-' + mk;
+        var mk = (el && el.getAttribute('data-m')) || 'wife', tid = 'fam-mem-' + mk;
         if (TELC.isBusy(tid)) return;
         var FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
-        var mIdx = 0, mObj = FH.FAM_META.filter(function (x, i) { if (x.key === mk) mIdx = i; return x.key === mk; })[0] || FH.FAM_META[0];
-        var plan = FH.getMemberPlan(d, mObj, mIdx), extDay = (st.familyExtraTasks && st.familyExtraTasks[d.id]) || {};
-        var existing = [].concat(plan.tasks, ((st.familyPinnedTasks && st.familyPinnedTasks[mk]) || []).map(function (x) { return x.text; }), (extDay[mk] || []).map(function (x) { return x.text; }));
+        var mObj = FH.FAM_META.filter(function (x) { return x.key === mk; })[0] || FH.FAM_META[0];
+        var tCtx = FH.getTimeAndDaylightContext(d);
+        var hist = FH.collectRecentHistoryAndTropes(d, mk);
+        var typeList = FH.MEMBER_ACT_TYPES[mk] || FH.MEMBER_ACT_TYPES.wife;
+        var pickedKey = FH.ui.memTypes[mk] || 'mixed';
+        var typeObj = typeList.filter(function (o) { return o[0] === pickedKey; })[0] || typeList[0];
+        /* When 'mixed' is selected, pick a concrete non-mixed category randomly so AI explores diverse angles! */
+        var effTypeObj = pickedKey === 'mixed'
+          ? typeList[1 + Math.floor(Math.random() * Math.max(1, typeList.length - 1))]
+          : typeObj;
         var note = (st.familyPersonNotes[d.id] && st.familyPersonNotes[d.id][mk]) || '';
-        var addExtra = function (txt, isAi) {
-          st.familyExtraTasks = st.familyExtraTasks || {};
-          st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
-          st.familyExtraTasks[d.id][mk] = st.familyExtraTasks[d.id][mk] || [];
-          st.familyExtraTasks[d.id][mk].push({ id:'ft_' + Date.now() + '_' + Math.floor(Math.random() * 999), text:txt, src:isAi ? 'ai' : 'user', updatedAt:Date.now() });
-          TELC.saveState(true); TELC.renderMain();
+
+        var stageCandidate = function (txt, isAi) {
+          FH.ui.stagedMember[mk] = {
+            text: txt,
+            src: isAi ? 'ai' : 'curated',
+            typeKey: effTypeObj[0],
+            typeLbl: effTypeObj[1].replace(/^[^\s]+\s+/, ''),
+            windowLbl: tCtx.badge
+          };
+          TELC.renderMain();
         };
-        var pickOffline = function () {
-          var pool = []; mObj.sets.forEach(function (s) { pool = pool.concat(s[0], [s[1]]); });
-          var fresh = pool.filter(function (t) { return existing.indexOf(t) === -1; });
-          return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : pool[0];
-        };
-        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { addExtra(pickOffline(), false); return; }
+
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
+          stageCandidate(FH.pickTimeSafeFallback(mk, tCtx, hist), false);
+          return;
+        }
+
+        var sys = 'Practical Christian husband & fatherhood coach in Burglesum, Bremen. Suggest ONE specific, fresh, actionable micro-activity (<17 words, plain single sentence, no quotes or bullets) for: ' + mObj.role + '.\n' +
+          'ACTIVITY FOCUS: ' + effTypeObj[1] + ' (' + effTypeObj[2] + ').\n' +
+          'STRICT TIME & DAYLIGHT CONSTRAINT: ' + tCtx.promptRule + '\n' +
+          'ANTI-CLICHÉ BAN: Never repeat or paraphrase any of these overused tropes: ' +
+          (hist.bannedTropes.length ? hist.bannedTropes.join(', ') + ', ' : '') +
+          'tea in bed, hide chocolate, blanket fort, shadow theater, long bath' + (tCtx.isAfterDark ? ', Knoops Park, outdoor parks' : '') + '.';
+
+        var pr = 'Date: ' + d.shortDate + ' | Local Clock: ' + tCtx.badge +
+          (tCtx.wxBadge ? (' | Weather: ' + tCtx.wxBadge) : '') +
+          (note ? (' | Dad Note: ' + note) : '') +
+          '\nAlready done / rejected (DO NOT REPEAT OR REWORD): ' + hist.texts.slice(-18).join(' | ');
+
         TELC.callAI({
-          taskId:tid, temp:0.65, maxTokens:180,
-          system:'Practical Christian husband & dad coach in Germany. Suggest ONE specific, actionable micro-activity or task (<16 words, plain text, no quotes or bullets) tailored strictly to: ' + mObj.role + '.',
-          prompt:'Date: ' + d.shortDate + (note ? ' | Dad Note: ' + note : '') + ' | ' + (TELC.FamLocGames ? TELC.FamLocGames.promptContext() + ' | ' : '') + 'Already on card (do NOT duplicate): ' + existing.join(' ; ')
+          taskId: 'fam-cand-ai',
+          temp: 0.85,
+          maxTokens: 160,
+          system: sys,
+          prompt: pr
         }, function (txt, err) {
-          var clean = String(txt || '').replace(/^[\s\-*•"']+|["'\s]+$/g, '').trim();
-          addExtra((clean && !err) ? clean : pickOffline(), Boolean(clean && !err));
+          var clean = String(txt || '').replace(/^[\s\-*•"']+|["'\s]+$/g, '').split('\n')[0].trim();
+          if (!clean || err || FH.isCandidateBlocked(clean, hist, tCtx)) {
+            stageCandidate(FH.pickTimeSafeFallback(mk, tCtx, hist), false);
+          } else {
+            stageCandidate(clean, true);
+          }
         });
+      },
+      'fam-mem-accept': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', FH = TELC._famHub, st = TELC.state;
+        var cand = FH.ui.stagedMember[mk];
+        if (!cand || !cand.text) return;
+        var d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        st.familyExtraTasks = st.familyExtraTasks || {};
+        st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
+        st.familyExtraTasks[d.id][mk] = st.familyExtraTasks[d.id][mk] || [];
+        st.familyExtraTasks[d.id][mk].push({
+          id: 'ft_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          text: cand.text,
+          src: 'ai',
+          updatedAt: Date.now()
+        });
+        delete FH.ui.stagedMember[mk];
+        TELC.saveState(true);
+        TELC.renderMain();
+        TELC.showToast('✅ Activity Added', 'Added to ' + mk.toUpperCase() + ' checklist for ' + d.shortDate + '.', false);
+      },
+      'fam-mem-reject': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', FH = TELC._famHub;
+        var cand = FH.ui.stagedMember[mk];
+        if (cand && cand.text) FH.recordRejectedIdea(mk, cand.text);
+        delete FH.ui.stagedMember[mk];
+        if (TELC.actions['fam-mem-ai']) TELC.actions['fam-mem-ai'](el);
+      },
+      'fam-mem-dismiss': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', FH = TELC._famHub;
+        var cand = FH.ui.stagedMember[mk];
+        if (cand && cand.text) FH.recordRejectedIdea(mk, cand.text);
+        delete FH.ui.stagedMember[mk];
+        TELC.renderMain();
+      },
+      'fam-dedupe-card': function (el) {
+        var mk = el.getAttribute('data-m') || 'wife', FH = TELC._famHub, st = TELC.state;
+        var d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var list = (st.familyExtraTasks && st.familyExtraTasks[d.id] && st.familyExtraTasks[d.id][mk]) || [];
+        if (list.length < 2) return;
+        var fChk = (st.familyChecks && st.familyChecks[d.id]) || {};
+        var ordered = list.filter(function (x) { return x && !x.deleted; }).slice().sort(function (a, b) {
+          return (fChk[b.id] ? 1 : 0) - (fChk[a.id] ? 1 : 0);
+        });
+        var kept = [], removed = 0;
+        ordered.forEach(function (it) {
+          var dup = kept.some(function (k) { return FH.jaccardOverlap(it.text, k.text) >= 0.52; });
+          if (dup) removed++;
+          else kept.push(it);
+        });
+        st.familyExtraTasks[d.id][mk] = kept;
+        TELC.saveState(true);
+        TELC.renderMain();
+        TELC.showToast('🧹 Cleaned ' + removed + ' Duplicate(s)', 'Kept unique & checked items intact.', false);
       },
       'fam-add-task': function (el) {
         var mk = el.getAttribute('data-m') || 'wife', FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
@@ -4493,9 +5170,10 @@
         var shortTxt = String(item.text || '').split('\n')[0].slice(0, 96) + (String(item.text || '').length > 96 ? '…' : '');
         st.familyExtraTasks = st.familyExtraTasks || {};
         var dayMap = st.familyExtraTasks[d.id] = st.familyExtraTasks[d.id] || {};
-        var targets = item.type === 'mom_relief' ? [['wife','☕ Enjoy ' + (item.dur||35) + 'm uninterrupted quiet rest (Dad has all 3 boys)'],['son12',shortTxt],['son8',shortTxt],['baby5m',shortTxt]]
+        var targets = item.type === 'mom_relief'
+          ? [['wife','☕ Enjoy ' + (item.dur||35) + 'm uninterrupted quiet rest (Dad has Juandré, Divan & Daniel)'],['son12',shortTxt],['son8',shortTxt],['baby5m',shortTxt]]
           : [['wife',shortTxt],['son12',shortTxt],['son8',shortTxt],['baby5m',shortTxt]];
-        targets.forEach(function ( pair, idx) {
+        targets.forEach(function (pair, idx) {
           dayMap[pair[0]] = dayMap[pair[0]] || [];
           dayMap[pair[0]].push({ id:'ft_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 99), text:pair[1], src:'ai', updatedAt:Date.now() });
         });
@@ -4550,7 +5228,7 @@
         var g = ui.bgPick !== 'random' ? games.filter(function (x) { return x.id === ui.bgPick; })[0] : null;
         if (!g) g = FL.pickRandomGame(ui.cDur);
         var dur = Number(g.durTag) || ui.cDur || 35, now = Date.now();
-        var txt = '🎲 Board Game Session: ' + g.name + ' (' + dur + 'm • ' + (g.vibe||'Family') + ') — 12yo & 8yo set up the board while 5m baby joins nearby on the playmat or in the carrier!';
+        var txt = '🎲 Board Game Session: ' + g.name + ' (' + dur + 'm • ' + (g.vibe||'Family') + ') — Juandré & Divan set up the board while baby Daniel joins nearby on the playmat!';
         st.familyComboHistory = st.familyComboHistory || {};
         var arr = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice();
         arr.unshift({ id:'fc_' + now, type:'board_game', dur:dur, text:txt, gameName:g.name, src:'user', meta:'Shelf Pick', updatedAt:now, deleted:false });
@@ -4608,10 +5286,13 @@
       },
       'fam-idea': function () {
         if (TELC.isBusy('fam-ai')) return;
-        var FH = TELC._famHub, FL = TELC.FamLocGames, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var FH = TELC._famHub, FL = TELC.FamLocGames, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
         var tp = FH.COMBO_TYPES.filter(function (x) { return x[0] === FH.ui.cType; })[0] || FH.COMBO_TYPES[0], dur = FH.ui.cDur || 35;
-        var loc = FL ? FL.getLoc() : {}, area = FL ? FL.areaLabel(loc) : 'Bremen', wx = FL ? FL.getWeather(true) : null, ctx = FL ? FL.promptContext() : '';
+        var tCtx = FH.getTimeAndDaylightContext(d);
+        var hist = FH.collectRecentHistoryAndTropes(d, '');
+        var loc = FL ? FL.getLoc() : {}, area = FL ? FL.areaLabel(loc) : 'Burglesum, Bremen', wx = FL ? FL.getWeather(true) : null, ctx = FL ? FL.promptContext() : '';
         var games = FL ? FL.getGames(true) : [], chosenGame = null, bonusGame = null;
+
         if (tp[0] === 'board_game') {
           if (!games.length) { TELC.showToast('Add Your Board Games First', 'Opening Settings → 🏡 Location & Games so you can add your shelf!', false); if (TELC.actions['fl-open-settings']) TELC.actions['fl-open-settings'](); return; }
           chosenGame = FH.ui.bgPick !== 'random' ? games.filter(function (g) { return g.id === FH.ui.bgPick; })[0] : null;
@@ -4619,43 +5300,122 @@
         } else if (tp[0] === 'surprise' && games.length && FL) {
           bonusGame = FL.pickRandomGame(dur);
         }
+
+        var darkOrWet = Boolean(tCtx.isAfterDark || tCtx.wet || tCtx.bucket === 'evening' || tCtx.bucket === 'night');
         var wxHint = wx ? (' [' + wx.badge + ']') : '';
         var offMap = {
-          mom_relief: '☕ Mom-Relief Mission (' + dur + 'm' + wxHint + '): Pop your 5m baby in the carrier/stroller and lead your 12yo & 8yo on a ' + (wx && wx.wet ? 'cozy indoor card tournament & snack mission' : 'brisk neighborhood scout walk around ' + area) + ' so Mom enjoys uninterrupted quiet!',
-          local_area: '🗺️ Local Area Outing (' + dur + 'm • ' + area + wxHint + '): ' + (wx && wx.wet ? 'Visit a covered local spot (library, indoor pool, or cozy café/museum near ' + area + ')' : 'Explore a nearby park or river/woods trail around ' + (loc.localNotes || area)) + ' with stroller/carrier for the 5m baby and a landmark challenge for the 12yo & 8yo.',
-          board_game: '🎲 Family Board Game (' + dur + 'm): Play "' + (chosenGame ? chosenGame.name : 'Family Favorite') + '"! Let the 12yo & 8yo set up teams or a fun house twist while the 5m baby relaxes right beside you on the playmat.',
-          surprise: '✨ Option A (' + dur + 'm' + wxHint + '): Living-room adventure fort & hot drinks with Wife and all 3 boys.' + (bonusGame ? '\n🎲 Option B (Random Shelf Pick): Pull "' + bonusGame.name + '" (' + (bonusGame.durTag||35) + 'm) off your game shelf for a family round!' : ''),
-          indoor: '🏠 Cozy Indoor Game (' + dur + 'm): Team charades or table challenge (12yo & 8yo vs. Parents) while 5m baby enjoys tummy-time beside you.',
-          outdoor: '🌲 Fresh-Air Loop (' + dur + 'm • ' + area + wxHint + '): ' + (wx && wx.wet ? 'Rain-jacket puddle & umbrella walk (carrier under cover) followed by warm tea!' : 'Stroller/carrier walk around ' + area + ' — 12yo navigates, 8yo spots 5 nature finds.'),
-          build: '🛠️ Build Challenge (' + dur + 'm): Lego/craft bridge or tower challenge for the 12yo & 8yo (judged by Mom & Dad) with 5m baby on the mat.',
-          faith_story: '📖 Gratitude & Story Circle (' + dur + 'm): Share one mercy from today, co-invent a 3-brother adventure story, and close with a short family blessing.'
+          mom_relief: '☕ Mom-Relief Mission (' + dur + 'm • ' + tCtx.badge + '): ' + (darkOrWet
+            ? 'Run a downstairs Lego bridge & card tournament with Juandré (12) and Divan (8) while baby Daniel (5m) plays on the rug right beside you — Mom gets ' + dur + 'm of closed-door quiet rest!'
+            : 'Pop Daniel (5m) in the front carrier and lead Juandré & Divan on a brisk neighborhood compass/landmark walk around ' + area + ' so Mom gets ' + dur + 'm of quiet house peace!'),
+          local_area: '🗺️ Local Bremen Outing (' + dur + 'm • ' + area + wxHint + '): ' + (darkOrWet
+            ? 'Head to a warm indoor Bremen-Nord / Bremen venue (Stadtbibliothek Vegesack/Am Wall, Freizeitbad Vegesack warm baby pool, or Universum) — stroller/baby-change ready!'
+            : 'Daylight family loop around ' + area + ' — Juandré & Divan lead route navigation while Daniel rides comfortably in the stroller/carrier.'),
+          board_game: '🎲 Family Board Game (' + dur + 'm): Play "' + (chosenGame ? chosenGame.name : 'Family Shelf Pick') + '"! Juandré & Divan set up a team or handicap twist while Daniel relaxes right beside the table on his playmat.',
+          surprise: '✨ Time-Smart Option A (' + dur + 'm • ' + tCtx.badge + '): ' + (darkOrWet ? 'Kitchen waffle/toastie team challenge + table trivia round with Juandré & Divan (Daniel in high-chair/playmat).' : 'Daylight backyard/street scooter & stopwatch relay with Juandré & Divan while Daniel watches from the carrier.') +
+            (bonusGame ? ('\n🎲 Option B (Shelf Pick): Pull "' + bonusGame.name + '" (' + (bonusGame.durTag||35) + 'm) off your shelf!') : ''),
+          indoor: '🏠 Indoor Team Mission (' + dur + 'm): Paper-tower load test or charades/trivia tournament (Juandré & Divan vs. Parents) while Daniel enjoys tummy-time beside you.',
+          outdoor: darkOrWet
+            ? '🌆 After-Dark / Rain Pivot (' + dur + 'm): Since it is dark/wet outside (' + tCtx.hmStr + '), run a 10-minute flashlight balcony/porch weather observation + warm indoor hallway target relay!'
+            : '🌲 Daylight Fresh-Air Loop (' + dur + 'm • ' + area + '): Stroller/carrier walk before ' + tCtx.sunsetHm + ' sunset — Juandré tracks pace, Divan spots 5 nature/architecture details.',
+          build: '🛠️ Engineering & Build Challenge (' + dur + 'm): Span a 40cm gap between two chairs using Lego, Kapla, or folded paper to hold a toy car — Juandré & Divan engineer, Daniel watches nearby.',
+          faith_story: '📖 Story & Gratitude Circle (' + dur + 'm): Share High/Low/God\'s Mercy from today, co-tell a 3-brother courage story, and pray a brief blessing over Mom, Juandré, Divan & Daniel.'
         };
-        var prev = FH.getComboList(d).map(function (x) { return x.text; }).slice(0, 3).join(' | ');
-        var saveCombo = function (txt, meta) {
-          st.familyComboHistory = st.familyComboHistory || {};
-          var arr = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice(), now = Date.now();
-          arr.unshift({ id:'fc_' + now, type:tp[0], dur:dur, text:txt, gameName:chosenGame ? chosenGame.name : '', src:'ai', meta:meta||'', updatedAt:now, deleted:false });
-          if (arr.length > 10) arr.length = 10;
-          var dKeys = Object.keys(st.familyComboHistory).sort(); while (dKeys.length > 35) delete st.familyComboHistory[dKeys.shift()];
-          st.familyIdea[d.id] = txt; FH.ui.cIdx[d.id] = 0;
-          TELC.saveState(true); TELC.renderMain();
+
+        var stageCombo = function (txt, meta) {
+          FH.ui.stagedCombo = {
+            type: tp[0],
+            dur: dur,
+            text: txt,
+            gameName: chosenGame ? chosenGame.name : '',
+            meta: meta || '',
+            windowLbl: tCtx.badge
+          };
+          TELC.renderMain();
         };
-        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { saveCombo(offMap[tp[0]] || offMap.mom_relief, ''); return; }
+
+        if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
+          stageCombo(offMap[tp[0]] || offMap.mom_relief, 'Curated Time-Smart');
+          return;
+        }
+
         var extraSpec = tp[0] === 'board_game' && chosenGame
-          ? ('Chosen Board Game from our shelf: "' + chosenGame.name + '" (' + (chosenGame.vibe||'Family') + '). Design a fun ' + dur + 'm family setup/team twist for our 12yo & 8yo, how Wife joins or rests, and how 5m baby is included nearby.')
+          ? ('Chosen Board Game from our shelf: "' + chosenGame.name + '" (' + (chosenGame.vibe||'Family') + '). Design a fun ' + dur + 'm family setup/team twist for Juandré (12) & Divan (8), how Wife joins or rests, and how baby Daniel (5m) is included nearby.')
           : tp[0] === 'surprise' && bonusGame
-            ? ('Give TWO crisp options (<95 words total): Option A = a weather-smart surprise activity; Option B = playing our randomised shelf board game "' + bonusGame.name + '" with a fun family twist!')
+            ? ('Give TWO crisp options (<95 words total): Option A = a time-of-day & weather-smart activity; Option B = playing our randomised shelf board game "' + bonusGame.name + '" with a fun brother twist!')
             : tp[0] === 'local_area'
-              ? ('Suggest a real, specific family-friendly venue, park, seasonal happening, or outing in/around ' + area + ' matched to today\'s live weather and stroller/carrier practicality for our 5m baby + 12yo & 8yo.')
-              : ('Match today\'s live weather in ' + area + ' and explain how 12yo, 8yo, and 5m baby (carrier/stroller/playmat) participate.');
+              ? ('Suggest a real, open, time-appropriate family venue or outing in/around ' + area + ' matched strictly to current clock time (' + tCtx.badge + '), live weather, and stroller/carrier practicality for baby Daniel (5m) + Juandré (12) & Divan (8). If after sunset/evening, ONLY suggest open indoor evening-appropriate spots or planning tomorrow\'s outing!')
+              : ('Match current time (' + tCtx.badge + ') & weather in ' + area + ' and explain how Juandré (12), Divan (8), and baby Daniel (5m) participate.');
+
+        var sys = 'Practical Christian dad coach in Burglesum, Bremen with wife and 3 sons: Juandré (12y), Divan (8y), and Daniel (5m baby). Suggest a ' + dur + '-minute activity (<90 words) for mode "' + tp[1] + '". ' +
+          'STRICT TIME & DAYLIGHT RULE: ' + tCtx.promptRule + ' ' +
+          (hist.bannedTropes.length ? ('DO NOT use overused clichés: ' + hist.bannedTropes.join(', ') + ', blanket fort, shadow theater. ') : 'Avoid clichés like blanket fort or shadow theater. ') +
+          extraSpec;
+
         TELC.callAI({
-          taskId:'fam-ai', useSearch:(tp[0] === 'local_area'), temp:0.65, maxTokens:(dur >= 60 || bonusGame || tp[0] === 'local_area') ? 520 : 340,
-          system:'Practical Christian dad coach with wife and 3 sons (12y, 8y, 5m baby). Suggest a ' + dur + '-minute activity (<95 words) for mode "' + tp[1] + '". ' + extraSpec,
-          prompt:'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | ' + ctx + (prev ? ' | Do not repeat: ' + prev : '')
+          taskId: 'fam-ai',
+          useSearch: (tp[0] === 'local_area'),
+          temp: 0.78,
+          maxTokens: (dur >= 60 || bonusGame || tp[0] === 'local_area') ? 520 : 340,
+          system: sys,
+          prompt: 'Date: ' + d.shortDate + (d.isHoliday ? ' (' + d.holidayName + ')' : '') + ' | Clock: ' + tCtx.badge + ' | ' + ctx + (hist.texts.length ? ' | Do NOT repeat: ' + hist.texts.slice(-10).join(' | ') : '')
         }, function (txt, err) {
-          var meta = (txt && !err && TELC.aiCfg && TELC.aiCfg.lastModel) ? ((tp[0] === 'local_area' ? '🔍 ' : '') + TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
-          saveCombo((txt && !err) ? txt.trim() : (offMap[tp[0]] || offMap.mom_relief), meta);
+          var clean = (txt && !err) ? txt.trim() : '';
+          var meta = (clean && TELC.aiCfg && TELC.aiCfg.lastModel) ? ((tp[0] === 'local_area' ? '🔍 ' : '') + TELC.aiCfg.lastModel + ' • ' + ((TELC.aiCfg.lastMs || 0) / 1000).toFixed(1) + 's') : '';
+          if (!clean || FH.isCandidateBlocked(clean, hist, tCtx)) {
+            stageCombo(offMap[tp[0]] || offMap.mom_relief, 'Time-Safe Fallback');
+          } else {
+            stageCombo(clean, meta);
+          }
         });
+      },
+      'fam-combo-accept': function (el) {
+        var FH = TELC._famHub, st = TELC.state, d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : curDay());
+        var cand = FH.ui.stagedCombo;
+        if (!cand || !cand.text) return;
+        var alsoPush = (el && el.getAttribute('data-push') === '1');
+        var now = Date.now();
+        st.familyComboHistory = st.familyComboHistory || {};
+        var arr = st.familyComboHistory[d.id] = (st.familyComboHistory[d.id] || FH.getComboList(d)).slice();
+        arr.unshift({
+          id: 'fc_' + now,
+          type: cand.type,
+          dur: cand.dur,
+          text: cand.text,
+          gameName: cand.gameName || '',
+          src: 'ai',
+          meta: cand.meta || '',
+          updatedAt: now,
+          deleted: false
+        });
+        if (arr.length > 10) arr.length = 10;
+        var dKeys = Object.keys(st.familyComboHistory).sort();
+        while (dKeys.length > 35) delete st.familyComboHistory[dKeys.shift()];
+        st.familyIdea[d.id] = cand.text;
+        FH.ui.cIdx[d.id] = 0;
+        FH.ui.stagedCombo = null;
+        TELC.saveState(true);
+        if (alsoPush && TELC.actions['fam-combo-push']) {
+          TELC.actions['fam-combo-push']({ getAttribute: function () { return '0'; } });
+        } else {
+          TELC.renderMain();
+          TELC.showToast('✅ Combined Activity Accepted', 'Saved to today\'s Family Studio card.', false);
+        }
+      },
+      'fam-combo-reject': function () {
+        var FH = TELC._famHub;
+        if (FH.ui.stagedCombo && FH.ui.stagedCombo.text) {
+          FH.recordRejectedIdea('combo', FH.ui.stagedCombo.text);
+        }
+        FH.ui.stagedCombo = null;
+        if (TELC.actions['fam-idea']) TELC.actions['fam-idea']();
+      },
+      'fam-combo-dismiss': function () {
+        var FH = TELC._famHub;
+        if (FH.ui.stagedCombo && FH.ui.stagedCombo.text) {
+          FH.recordRejectedIdea('combo', FH.ui.stagedCombo.text);
+        }
+        FH.ui.stagedCombo = null;
+        TELC.renderMain();
       },
       'export-json': function () {
         TELC.SafeStorage.flushAll();
@@ -4737,6 +5497,10 @@
         if (emHit && TELC.actions['ex-mode']) {
           TELC.actions['ex-mode']({ getAttribute: function (a) { return a === 'data-mode' ? emHit[0] : (a === 'data-min' ? String(emHit[1]) : ''); } });
         }
+      }
+      else if (t.hasAttribute('data-fam-mem-type')) {
+        var mkSel = t.getAttribute('data-fam-mem-type');
+        if (mkSel && TELC._famHub) TELC._famHub.ui.memTypes[mkSel] = t.value || 'mixed';
       }
       else if (t.hasAttribute('data-v235-fam-type')) {
         TELC._famHub.ui.cType = t.value || 'mom_relief';

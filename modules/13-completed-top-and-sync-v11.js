@@ -651,6 +651,98 @@
       merged.geistesblitzIdeas = gbArr.slice(0, 260);
     }
 
+    /* __V236_MP6_SYNC_MERGES__ */
+    var v236TombCutoff = Date.now() - 45 * 86400000;
+    function mergeTombstoneArray(arrA, arrB, cap) {
+      var byId = {};
+      [].concat(arrA || [], arrB || []).forEach(function (it) {
+        if (!it || !it.id) return;
+        var prev = byId[it.id];
+        if (!prev || (Number(it.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+          byId[it.id] = deepClone(it);
+        }
+      });
+      var out = Object.keys(byId).map(function (id) { return byId[id]; })
+        .filter(function (it) { return !it.deleted || (Number(it.updatedAt) || 0) > v236TombCutoff; });
+      out.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+      return out.slice(0, cap || 120);
+    }
+
+    /* 1. Multi-Slot Bible Plans, Completed Days, S.O.A.P. Key Verses & Media Overrides */
+    if (Array.isArray(local.faithBiblePlans) || Array.isArray(remote.faithBiblePlans)) {
+      merged.faithBiblePlans = mergeTombstoneArray(otherState.faithBiblePlans, mainState.faithBiblePlans, 80);
+    }
+    if (local.faithPlanDoneDays || remote.faithPlanDoneDays) {
+      var pdOut = {};
+      Object.keys(Object.assign({}, otherState.faithPlanDoneDays || {}, mainState.faithPlanDoneDays || {})).forEach(function (pid) {
+        pdOut[pid] = Object.assign({}, (otherState.faithPlanDoneDays || {})[pid] || {}, (mainState.faithPlanDoneDays || {})[pid] || {});
+      });
+      merged.faithPlanDoneDays = pdOut;
+    }
+    if (local.faithSoapEntries || remote.faithSoapEntries) {
+      var spOut = {};
+      Object.keys(Object.assign({}, otherState.faithSoapEntries || {}, mainState.faithSoapEntries || {})).sort().slice(-60).forEach(function (dId) {
+        var oDay = (otherState.faithSoapEntries && otherState.faithSoapEntries[dId]) || {};
+        var mDay = (mainState.faithSoapEntries && mainState.faithSoapEntries[dId]) || {};
+        spOut[dId] = {};
+        ['morning', 'family', 'evening'].forEach(function (sl) {
+          if (oDay[sl] || mDay[sl]) {
+            spOut[dId][sl] = Object.assign({}, deepClone(oDay[sl] || {}), deepClone(mDay[sl] || {}));
+          }
+        });
+      });
+      merged.faithSoapEntries = spOut;
+    }
+    if (local.faithBpVideoOverrides || remote.faithBpVideoOverrides) {
+      merged.faithBpVideoOverrides = Object.assign({}, otherState.faithBpVideoOverrides || {}, mainState.faithBpVideoOverrides || {});
+    }
+    if (local.faithPlanPodcastOverrides || remote.faithPlanPodcastOverrides) {
+      merged.faithPlanPodcastOverrides = Object.assign({}, otherState.faithPlanPodcastOverrides || {}, mainState.faithPlanPodcastOverrides || {});
+    }
+
+    /* 2. Habits of the Household Playbook & Shared-Years Chart Config */
+    if (Array.isArray(local.hothItems) || Array.isArray(remote.hothItems)) {
+      merged.hothItems = mergeTombstoneArray(otherState.hothItems, mainState.hothItems, 120);
+    }
+    if (local.hothSharedYearsCfg || remote.hothSharedYearsCfg) {
+      var lCh = local.hothSharedYearsCfg, rCh = remote.hothSharedYearsCfg;
+      var winCh = !lCh ? rCh : !rCh ? lCh : ((Number(rCh.updatedAt) || 0) > (Number(lCh.updatedAt) || 0) ? rCh : ((Number(lCh.updatedAt) || 0) > (Number(rCh.updatedAt) || 0) ? lCh : mainState.hothSharedYearsCfg));
+      if (winCh) merged.hothSharedYearsCfg = deepClone(winCh);
+    }
+
+    /* 3. Trips & Travel Bremen Explorer & Saved Getaway Itineraries */
+    if (Array.isArray(local.tripsDiscoveredLocal) || Array.isArray(remote.tripsDiscoveredLocal)) {
+      merged.tripsDiscoveredLocal = mergeTombstoneArray(otherState.tripsDiscoveredLocal, mainState.tripsDiscoveredLocal, 120);
+    }
+    if (Array.isArray(local.tripsDiscoveredGetaways) || Array.isArray(remote.tripsDiscoveredGetaways)) {
+      merged.tripsDiscoveredGetaways = mergeTombstoneArray(otherState.tripsDiscoveredGetaways, mainState.tripsDiscoveredGetaways, 80);
+    }
+    if (Array.isArray(local.tripsSavedItems) || Array.isArray(remote.tripsSavedItems)) {
+      merged.tripsSavedItems = mergeTombstoneArray(otherState.tripsSavedItems, mainState.tripsSavedItems, 120);
+    }
+
+    /* 4. Rejected Suggestion Anti-Repetition Logs */
+    if (Array.isArray(local.familyRejectedIdeas) || Array.isArray(remote.familyRejectedIdeas)) {
+      var frSeen = {}, frOut = [];
+      [].concat(mainState.familyRejectedIdeas || [], otherState.familyRejectedIdeas || []).forEach(function (r) {
+        if (!r || !r.text) return;
+        var sig = (r.target || '') + '::' + String(r.text).toLowerCase();
+        if (!frSeen[sig]) { frSeen[sig] = 1; frOut.push(deepClone(r)); }
+      });
+      frOut.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+      merged.familyRejectedIdeas = frOut.slice(0, 60);
+    }
+    if (Array.isArray(local.hothRejectedLog) || Array.isArray(remote.hothRejectedLog)) {
+      var hrSeen = {}, hrOut = [];
+      [].concat(mainState.hothRejectedLog || [], otherState.hothRejectedLog || []).forEach(function (r) {
+        if (!r || !r.summary) return;
+        var sig = (r.sec || '') + '::' + String(r.summary).toLowerCase();
+        if (!hrSeen[sig]) { hrSeen[sig] = 1; hrOut.push(deepClone(r)); }
+      });
+      hrOut.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+      merged.hothRejectedLog = hrOut.slice(0, 35);
+    }
+
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();
     merged._lastModifiedDevice = remoteIsNewer
       ? (remote._lastModifiedDevice || 'Cloud')

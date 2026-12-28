@@ -459,7 +459,7 @@
       var t = ev.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
 
-      var tabMap = { '1': 'command', '2': 'faith', '3': 'study', '4': 'exercise', '5': 'family' };
+      var tabMap = { '1': 'command', '2': 'faith', '3': 'study', '4': 'exercise', '5': 'family', '6': 'trips' };
       if (tabMap[ev.key]) {
         ev.preventDefault();
         TELC.state.lastPrimaryTab = tabMap[ev.key];
