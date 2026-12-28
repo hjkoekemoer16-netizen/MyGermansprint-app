@@ -241,10 +241,11 @@
     if (refDt.getMonth() + 1 < bMonth || (refDt.getMonth() + 1 === bMonth && refDt.getDate() < bDay)) {
       yearsCompleted--;
     }
+    /* __V2371_HF1_AGE_TRANSITION_FMT__ */
     yearsCompleted = Math.max(0, yearsCompleted);
     var curAgeLabel = (member.kind === 'anniversary')
-      ? (yearsCompleted + 'y married')
-      : (monthsLived >= 0 && monthsLived < 24 ? (Math.max(0, monthsLived) + 'm') : (yearsCompleted + 'y'));
+      ? (yearsCompleted + 'y')
+      : (monthsLived >= 0 && monthsLived < 12 ? (Math.max(0, monthsLived) + 'm') : (yearsCompleted + 'y'));
 
     /* Next occurrence on or after refDt */
     var candYear = refDt.getFullYear();
@@ -255,8 +256,12 @@
     }
     var daysUntil = Math.round((nextDt.getTime() - refDt.getTime()) / 86400000);
     var upcomingYears = Math.max(1, candYear - bYear);
+    var nextAgeLabel = upcomingYears + 'y';
     var nextIso = toIso(nextDt);
     var prepKey = candYear + '_' + member.id;
+    var transitionCompact = (daysUntil === 0)
+      ? ('🎉 ' + nextAgeLabel + ' TODAY!')
+      : (curAgeLabel + ' → ' + nextAgeLabel + ' in ' + daysUntil + 'd' + (daysUntil <= 30 ? (member.kind === 'anniversary' ? ' 💍' : ' 🎂') : ''));
 
     return {
       member: member,
@@ -266,6 +271,8 @@
       mmdd: String(bMonth).padStart(2, '0') + '-' + String(bDay).padStart(2, '0'),
       dobDe: fmtDeDate(member.dob),
       curAgeLabel: curAgeLabel,
+      nextAgeLabel: nextAgeLabel,
+      transitionCompact: transitionCompact,
       upcomingYears: upcomingYears,
       upcomingOrd: ordinal(upcomingYears),
       targetYear: candYear,
@@ -431,20 +438,21 @@
         if (!em) return;
         fm.short = em.name;
         fm.dob = em.dob;
-        var ageLbl = TELC._famHub.calcMemberAgeBadge ? TELC._famHub.calcMemberAgeBadge(em.dob, '') : '';
+        var tlNow = computeMemberTimeline(em);
         var deDob = fmtDeDate(em.dob);
+        var transBadge = tlNow ? (tlNow.transitionCompact + ' • ' + deDob) : deDob;
         if (fm.key === 'wife') {
           fm.title = '💍 ' + em.name + ' — Marriage & Relief';
-          fm.badge = (ageLbl ? (ageLbl + ' • ') : '') + deDob;
+          fm.badge = transBadge;
         } else if (fm.key === 'son12') {
           fm.title = '👦 ' + em.name + ' — ' + (em.role || 'Eldest Son');
-          fm.badge = (ageLbl ? (ageLbl + ' • ') : '') + deDob;
+          fm.badge = transBadge;
         } else if (fm.key === 'son8') {
           fm.title = '👦 ' + em.name + ' — ' + (em.role || 'Middle Son');
-          fm.badge = (ageLbl ? (ageLbl + ' • ') : '') + deDob;
+          fm.badge = transBadge;
         } else if (fm.key === 'baby5m') {
           fm.title = '👶 ' + em.name + ' — ' + (em.role || 'Baby Son');
-          fm.badge = (ageLbl ? (ageLbl + ' • ') : '') + deDob;
+          fm.badge = transBadge;
         }
         if (em.interests) {
           fm.role = em.name + ' (' + (em.role || fm.key) + ', born ' + deDob + ') — interests: ' + em.interests + (em.favTreat ? (' • loves: ' + em.favTreat) : '');
@@ -835,9 +843,9 @@
           '<select data-fb34-mem-sel="1" aria-label="Select Family Member" class="sl v235-mob-sel w-full">' +
             timelines.map(function (tl) {
               var m = tl.member;
-              var tag = tl.isToday ? '🎉 TODAY!' : (tl.daysUntil <= 30 ? ('🎂 in ' + tl.daysUntil + 'd!') : ('in ' + tl.daysUntil + 'd'));
+              var shortNm = (m.kind === 'anniversary' && m.name.length > 22) ? 'Wedding Anniversary' : m.name;
               return '<option value="' + esc(m.id) + '" ' + (m.id === ui.selectedId ? 'selected' : '') + '>' +
-                esc(m.icon + ' ' + m.name + ' (' + tl.dobDe + ' • ' + tl.curAgeLabel + ' • ' + tag + ')') +
+                esc(m.icon + ' ' + shortNm + ': ' + tl.transitionCompact + ' (' + tl.dobDe + ')') +
               '</option>';
             }).join('') +
           '</select>' +
@@ -863,11 +871,11 @@
                 '<div class="flex items-center justify-between gap-1.5">' +
                   '<span class="text-xs font-extrabold text-slate-900 truncate">' + esc(m.icon + ' ' + m.name) + '</span>' +
                   '<span class="tg ' + (tl.isToday ? 'bg-emerald-600 text-white' : tl.in30Window ? (ready ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-400 text-slate-950') : 'bg-slate-100 text-slate-700') + '">' +
-                    (tl.isToday ? '🎉 TODAY!' : ('in ' + tl.daysUntil + 'd')) +
+                    esc(tl.transitionCompact) +
                   '</span>' +
                 '</div>' +
-                '<div class="text-[11px] text-slate-600 font-semibold">' + esc(m.role || 'Family') + ' &bull; ' + esc(tl.dobDe) + ' (' + esc(tl.curAgeLabel) + ')</div>' +
-                '<div class="text-[10px] text-indigo-800 font-bold">Next: ' + esc(tl.nextDe) + ' &rarr; ' + (m.kind === 'anniversary' ? (tl.upcomingOrd + ' Anniv.') : ('Turns ' + tl.upcomingYears)) + (ready ? ' ✓ Ready' : '') + '</div>' +
+                '<div class="text-[11px] text-slate-600 font-semibold">' + esc(m.role || 'Family') + ' &bull; ' + (m.kind === 'anniversary' ? 'Married ' : 'Born ') + esc(tl.dobDe) + '</div>' +
+                '<div class="text-[10px] text-indigo-800 font-bold">Now ' + esc(tl.curAgeLabel) + ' &rarr; ' + esc(tl.nextAgeLabel) + ' in ' + tl.daysUntil + ' days (' + esc(tl.nextDe) + ')' + (ready ? ' ✓ Ready' : '') + '</div>' +
               '</button>';
             }).join('') +
           '</div>' +
@@ -878,7 +886,7 @@
         '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">' +
           '<div>' +
             '<div class="text-sm font-extrabold text-slate-900">' + esc(selMember.icon + ' Edit Profile & Wishlist — ' + selMember.name) + '</div>' +
-            (selTl ? '<div class="text-[11px] text-slate-500">Current: <strong>' + esc(selTl.curAgeLabel) + '</strong> &bull; Next: <strong>' + esc(selTl.nextDe) + '</strong> (' + (selMember.kind === 'anniversary' ? (selTl.upcomingOrd + ' Anniversary') : ('Turns ' + selTl.upcomingYears)) + ' in ' + selTl.daysUntil + ' days)</div>' : '') +
+            (selTl ? '<div class="text-[11px] text-slate-500">Now <strong>' + esc(selTl.curAgeLabel) + '</strong> &rarr; <strong>' + esc(selTl.nextAgeLabel) + ' in ' + selTl.daysUntil + ' days</strong> (' + esc(selTl.nextDe) + ')</div>' : '') +
           '</div>' +
           (!selMember.builtin
             ? (ui.delAskId === selMember.id

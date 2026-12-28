@@ -3369,17 +3369,19 @@
     };
 
     /* __V236_MP3_TIME_AWARE_FAMILY_STUDIO__ */
+    /* __V2371_HF1_EXACT_AGE_BADGE__ */
     function calcMemberAgeBadge(dobIso, fallback) {
       var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dobIso || ''));
       if (!m) return fallback;
-      var dob = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      var by = Number(m[1]), bm = Number(m[2]), bd = Number(m[3]);
       var now = new Date();
-      var months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
-      if (now.getDate() < dob.getDate()) months--;
+      var months = (now.getFullYear() - by) * 12 + (now.getMonth() - (bm - 1));
+      if (now.getDate() < bd) months--;
       if (months < 0) return fallback;
-      if (months < 24) return Math.max(1, months) + 'm';
-      var days = Math.round((now.getTime() - dob.getTime()) / 86400000);
-      return Math.floor((days + 20) / 365.25) + 'y';
+      if (months < 12) return Math.max(0, months) + 'm';
+      var yrs = now.getFullYear() - by;
+      if ((now.getMonth() + 1) < bm || ((now.getMonth() + 1) === bm && now.getDate() < bd)) yrs--;
+      return Math.max(0, yrs) + 'y';
     }
 
     var MEMBER_ACT_TYPES = {
@@ -3856,7 +3858,7 @@
       var totTasks = 0, doneTasks = 0;
       var cardsHtml = FAM_META.map(function (m, mIdx) {
         var mk = m.key, plan = getMemberPlan(d, m, mIdx), pins = pinnedAll[mk] || [], extras = extDay[mk] || [], rows = [];
-        var liveAgeBadge = m.dob ? (calcMemberAgeBadge(m.dob, '') + ' • ' + m.dob.split('-').reverse().join('.')) : m.badge;
+        var liveAgeBadge = (TELC.FamilyBirthdays && m.badge && m.badge.indexOf('→') !== -1) ? m.badge : (m.dob ? (calcMemberAgeBadge(m.dob, '') + ' • ' + m.dob.split('-').reverse().join('.')) : m.badge);
         var actOpts = MEMBER_ACT_TYPES[mk] || MEMBER_ACT_TYPES.wife;
         var curMemType = famUi.memTypes[mk] || 'mixed';
         var staged = famUi.stagedMember[mk] || null;

@@ -17,7 +17,8 @@
   /* __V2355_HF1_VER__ */
   /* __V236_MP6_RELEASE_V2360__ */
   /* __V237_MP6_RELEASE_V2370__ */
-  var APP_VERSION = 'v23.7.0';
+  /* __V2371_HF1_VER__ */
+  var APP_VERSION = 'v23.7.1';
   var APP_BUILD_LABEL = 'Modular PWA (v23.7.0 — 5-Domain Grouped Settings Hub, Family Enrollment & 30-Day Birthday AI, Split Day/Night Themes + Open-Source Scraper, Mobile Background Push & Google Calendar Two-Way Sync)';
 
   function getLoadedCounts() {
