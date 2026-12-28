@@ -339,7 +339,7 @@
               '<p class="text-xs leading-relaxed font-semibold text-slate-800">' + esc(u.examTip) + '</p></div>' +
               '<div class="flex flex-wrap gap-1.5 pt-2 border-t border-amber-200/70">' +
                 '<button type="button" data-act="gd-open-map" data-code="' + esc(u.vgm) + '" data-title="' + esc('Map ' + u.vgm + ' — ' + u.title) + '" class="ba !text-xs">🖼️ Drive Visual PDF (Map ' + esc(u.vgm) + ')</button>' +
-                <button type="button" data-act="vgm-open-map" data-code="' + esc(u.vgm) + '" class="bg !text-xs">📘 Open Visual Map ' + esc(u.vgm) + '</button>' +
+                '<button type="button" data-act="vgm-open-map" data-code="' + esc(u.vgm) + '" class="bg !text-xs">📘 Open Visual Map ' + esc(u.vgm) + '</button>' +
                 '<button type="button" data-act="tm-open-hub" data-sub="' + esc(u.hubSub) + '" class="bd !text-xs">' + esc(u.hubLabel) + ' →</button>' +
               '</div></div>' +
 
