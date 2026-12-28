@@ -12,8 +12,8 @@
 
   /* __V234_MP5_RELEASE_V2340__ */
   /* __V235_MP5_RELEASE_V2350__ */
-  var APP_VERSION = 'v23.5.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.5.0 — Lean Mobile UX Overhaul, Smart Native Dropdowns, Ultra-Clean Phone Header & Touch Shuffle Mode)';
+  var APP_VERSION = 'v23.5.1';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.5.1 — Lean Mobile UX Overhaul, Smart Native Dropdowns, Ultra-Clean Phone Header & Touch Shuffle Mode)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

@@ -391,12 +391,19 @@
   }
 
   function renderTimeAwareCoachBanner() {
-    if (TELC.state.activeTab !== 'command') return;
+    /* __V2351_HF1_COACH_CUTOFFHM__ */
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
     var dayId = getDayId();
     if (!dayId) return;
 
     var old = document.getElementById('v19-coach-banner');
     if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var curSolved = (TELC.DaySolver && TELC.getCurrentDayObj)
+      ? ((TELC.DaySolver.getLastSolved && TELC.DaySolver.getLastSolved(dayId)) || TELC.DaySolver.solve(TELC.getCurrentDayObj()))
+      : null;
+    if (curSolved && curSolved.meta && curSolved.meta.coachQuiet) return;
+    var cutoffHm = (curSolved && curSolved.meta && curSolved.meta.studyCutoffHm) || '18:15';
 
     var dismissed = TELC.state.v19DismissedSug || {};
     var analysis = TELC.v19AnalyzeWeaknesses();
