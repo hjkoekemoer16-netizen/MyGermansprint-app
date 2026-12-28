@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v23.7.1-23701';
+const CACHE_NAME = 'telc-sprint-pwa-v23.7.2-23703';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -253,9 +253,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  /* __V2372_HF2_SW_VERSION_SAFE__ */
   if (url.origin === self.location.origin || RUNTIME_CDN_HOSTS.includes(url.hostname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
+        const reqVer = url.searchParams.get('v') || '';
+        const swStamp = CACHE_NAME.replace(/^telc-sprint-pwa-/, '');
+        const versionMismatch = Boolean(
+          reqVer && swStamp && reqVer !== swStamp && url.pathname.includes('/modules/')
+        );
+        if (versionMismatch) {
+          try { self.registration.update(); } catch (e) {}
+          return fetch(req, { cache: 'no-cache' });
+        }
         const cached = await cache.match(req, { ignoreSearch: true });
         if (cached) return cached;
         const netRes = await fetch(req);
