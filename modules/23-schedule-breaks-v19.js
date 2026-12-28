@@ -1579,10 +1579,13 @@
   }
 
   function runDragAutoScroll() {
+    /* __V2354_MP1_DRAG_SCROLL_CLEARANCE__ */
     if (!shufState.dragging) { shufState.scrollRaf = null; return; }
     var vh = window.innerHeight || document.documentElement.clientHeight || 700;
+    var fc = document.getElementById('v2353-flow-card');
+    var topLim = fc ? Math.max(136, Math.round(fc.getBoundingClientRect().bottom + 26)) : 136;
     var y = shufState.lastY, edge = 76, delta = 0;
-    if (y < edge + 60) delta = -Math.max(3, Math.round(((edge + 60) - y) * 0.16));
+    if (y < topLim) delta = -Math.max(3, Math.round((topLim - y) * 0.16));
     else if (y > vh - edge) delta = Math.max(3, Math.round((y - (vh - edge)) * 0.16));
     if (delta !== 0) {
       window.scrollBy(0, delta);

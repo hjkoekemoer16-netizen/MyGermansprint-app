@@ -627,7 +627,7 @@
       pCard.id = 'v19-coach-banner';
       pCard.className = 'cd !border-indigo-300 bg-indigo-50/35 my-2.5';
       pCard.innerHTML = stripHtml.replace('pt-2 mt-2 border-t border-amber-300/60 ', '') + (TELC.renderCommandPaceStrip ? TELC.renderCommandPaceStrip() : '');
-      var anc = document.getElementById('v21-completed-bar') || document.querySelector('.sched-card');
+      var anc = document.getElementById('v21-completed-bar') || document.getElementById('v235-shuffle-panel') || document.querySelector('.sched-card');
       if (anc && anc.parentNode) anc.parentNode.insertBefore(pCard, anc);
     }
   }
@@ -637,4 +637,129 @@
   TELC.renderMain = function () { _v22PrevRender(); try { renderV22BannerOverlay(); } catch (e) { console.warn('[v22-p2]', e); } };
   setTimeout(function () { try { renderV22BannerOverlay(); } catch (e) {} }, 400);
 
+})();
+
+/* __V2354_MP1_TEACHER_TASK_SPRINT_JUMP__ */
+(function initV2354TeacherTaskSprintJump() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+  var esc = TELC.kit.esc;
+
+  function isPhoneDevice() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
+
+  function ensureBalancedSprintBannerMounted() {
+    var existing = document.getElementById('v19-coach-banner');
+    if (existing) return existing;
+    if (!TELC.state || TELC.state.activeTab !== 'command') return null;
+
+    /* Build the Balanced 4-Phase Sprint + AI Teacher & Pace card directly if not yet mounted */
+    var prof = (typeof TELC.v22GetPacingProfile === 'function')
+      ? TELC.v22GetPacingProfile()
+      : { span: 24, mode: { label: 'Balanced 4-Phase Sprint', focus: 'Steady 60/25/15 output-repair-input progression.' } };
+    var ad = TELC.state.v22AiAdaptation;
+    var matchedAd = ad && ad.start === TELC.state.studyStartDate && ad.exam === TELC.state.examDate;
+    var busy = Boolean(TELC.isBusy && TELC.isBusy('v22-adapt'));
+
+    var card = document.createElement('section');
+    card.id = 'v19-coach-banner';
+    card.className = 'cd !border-indigo-300 bg-indigo-50/35 my-2.5';
+    card.innerHTML =
+      '<div class="v22-ai-strip flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+        '<div class="min-w-0"><span class="tg bg-indigo-100 text-indigo-900 mr-1.5">' + esc(prof.mode.label) + ' &bull; ' + prof.span + 'd</span>' +
+        '<span class="text-slate-700 font-semibold">' + esc(matchedAd ? (ad.studyFocus + ' • ' + ad.lifeRhythmNote) : prof.mode.focus) + '</span></div>' +
+        '<button type="button" data-act="v22-ai-adapt-plan" class="bd !py-1 !px-2.5 !text-[11px] shrink-0">' + (busy ? '⏳ AI Adapting...' : '✨ AI Adapt to Dates') + '</button>' +
+      '</div>' +
+      (typeof TELC.renderCommandPaceStrip === 'function' ? TELC.renderCommandPaceStrip() : '');
+
+    var anc = document.getElementById('v21-completed-bar') || document.getElementById('v235-shuffle-panel') || document.querySelector('.sched-card');
+    if (anc && anc.parentNode) {
+      anc.parentNode.insertBefore(card, anc);
+      return card;
+    }
+    var main = document.getElementById('app-main');
+    if (main) {
+      main.appendChild(card);
+      return card;
+    }
+    return null;
+  }
+
+  function jumpToBalancedSprintSection() {
+    var st = TELC.state;
+    if (!st) return;
+
+    var needsRender = false;
+    if (st.activeTab !== 'command') {
+      st.activeTab = 'command';
+      st.lastPrimaryTab = 'command';
+      needsRender = true;
+    }
+    if (TELC.DaySolver && typeof TELC.DaySolver.isShuffleMode === 'function' && TELC.DaySolver.isShuffleMode()) {
+      TELC.DaySolver.setShuffleMode(false);
+      needsRender = true;
+    }
+    if (needsRender) {
+      TELC.saveState(false, true);
+      TELC.renderMain();
+    }
+
+    /* On Phone, condense #v2353-flow-card into its compact pill so the Sprint card has full screen height;
+       on PC, keep #v2353-flow-card 100% expanded! */
+    var flowCard = document.getElementById('v2353-flow-card');
+    if (isPhoneDevice()) {
+      if (TELC.flowUi) TELC.flowUi.mini = true;
+      if (flowCard) flowCard.classList.add('is-flow-mini');
+    } else {
+      if (TELC.flowUi) TELC.flowUi.mini = false;
+      if (flowCard) flowCard.classList.remove('is-flow-mini');
+    }
+
+    var performScroll = function () {
+      var banner = document.getElementById('v19-coach-banner') || ensureBalancedSprintBannerMounted();
+      if (!banner) return;
+
+      var targetEl = banner.querySelector('.v22-ai-strip') || banner;
+      var fc = document.getElementById('v2353-flow-card');
+      var hdr = document.querySelector('header.sticky');
+      var stickyTopPx = fc ? (parseFloat(window.getComputedStyle(fc).top) || 0) : 0;
+      if (!stickyTopPx) {
+        stickyTopPx = (hdr ? hdr.offsetHeight : 92) + 4;
+      }
+      var flowH = fc ? fc.offsetHeight : 0;
+      var clearance = stickyTopPx + flowH + 12;
+
+      var curScroll = window.pageYOffset || window.scrollY || 0;
+      var bannerTop = banner.getBoundingClientRect().top + curScroll;
+      var destY = Math.max(0, Math.round(bannerTop - clearance));
+
+      window.scrollTo({ top: destY, behavior: 'smooth' });
+
+      banner.classList.remove('v2354-sprint-focus');
+      void banner.offsetWidth;
+      banner.classList.add('v2354-sprint-focus');
+      if (targetEl && targetEl !== banner) {
+        targetEl.scrollIntoView = targetEl.scrollIntoView;
+      }
+      setTimeout(function () {
+        if (banner) banner.classList.remove('v2354-sprint-focus');
+      }, 2300);
+    };
+
+    requestAnimationFrame(performScroll);
+  }
+
+  TELC.jumpToBalancedSprintSection = jumpToBalancedSprintSection;
+
+  /* Override both action aliases after Module 23 loads so clicking '👩‍🏫 + Teacher Task' jumps cleanly */
+  TELC.registerActions({
+    'v234-add-teacher-task': function () {
+      jumpToBalancedSprintSection();
+    },
+    'v234-teacher-task': function () {
+      jumpToBalancedSprintSection();
+    }
+  });
 })();

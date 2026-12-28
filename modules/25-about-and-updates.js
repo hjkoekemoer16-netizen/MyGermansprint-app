@@ -13,8 +13,9 @@
   /* __V234_MP5_RELEASE_V2340__ */
   /* __V235_MP5_RELEASE_V2350__ */
   /* __V2353_MP2_ABOUT_BACK_AND_VER__ */
-  var APP_VERSION = 'v23.5.3';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.5.3 — Auto-Minimising Flow Bar, Slim 3+1 / Icon Schedule Actions, Draggable Geistesblitz & Mobile Polish)';
+  /* __V2354_MP1_RELEASE_VER__ */
+  var APP_VERSION = 'v23.5.4';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.5.4 — Sticky Phone Shuffle Controls, PC Always-Expanded Flow Bar & Teacher Task Sprint Jump)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -124,6 +125,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Sticky Phone Shuffle Bar &amp; Sprint Jump (v23.5.4):</strong> Single-bar sticky <strong>🔀 SHUFFLE (↺ Reset &amp; ✓ Done)</strong> pill while scrolling on Phone, permanently expanded Zero-Pin Flow bar on PC, and instant <strong>👩‍🏫 + Teacher Task</strong> jump to your Balanced 4-Phase Sprint &amp; Pace card.</li>' +
           '<li><strong>Mobile Polish (v23.5.3):</strong> Auto-minimising Zero-Pin Flow bar on scroll, uniform slim 3+1 &amp; 1-line Icon-Only schedule action buttons, vertically draggable 💡 Geistesblitz edge tab, and 1-tap ← Back navigation in About &amp; Version.</li>' +
           '<li><strong>Touch Drag-and-Drop &ldquo;🔀 Shuffle Mode&rdquo;:</strong> Tap <strong>🔀 Shuffle</strong> (or hold any movable phone schedule card for 400ms) to condense your timeline into sleek 1-line rows and drag <strong>☰</strong> smoothly by thumb across fixed Hard Anchors.</li>' +
           '<li><strong>Lean 2-Row Phone Schedule Cards &amp; Ultra-Clean Header:</strong> Crisp 2-row schedule cards with a <strong>⋯</strong> options drawer, collapsed-by-default Daily Habits (with optional ✝️🎓💪 icon pills in Settings), and an ultra-clean Row-1 mobile header with a <strong>⋯</strong> Quick Tools popover.</li>' +

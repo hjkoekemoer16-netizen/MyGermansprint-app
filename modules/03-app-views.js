@@ -5217,6 +5217,7 @@
   };
 
   function applyDomMiniState(makeMini) {
+    if (document.documentElement.getAttribute('data-device') === 'desktop') makeMini = false;
     flowUi.mini = Boolean(makeMini);
     if (!flowUi.mini) {
       flowUi.expandedAtY = window.scrollY || window.pageYOffset || 0;
@@ -5280,7 +5281,7 @@
 
     card.classList.toggle('is-scrolled-stuck', y > 24);
 
-    if (!flowUi.mini && dy > 6 && y > Math.max(42, flowUi.expandedAtY + 28)) {
+    if (document.documentElement.getAttribute('data-device') === 'phone' && !flowUi.mini && dy > 6 && y > Math.max(42, flowUi.expandedAtY + 28)) {
       if (!hasActiveQuickAddDrawer(card)) {
         applyDomMiniState(true);
       }
@@ -5303,4 +5304,67 @@
 
   window.addEventListener('resize', syncStickyTopOffset, { passive: true });
   setTimeout(syncStickyTopOffset, 60);
+})();
+
+/* __V2354_MP1_FLOW_SHUFFLE_PC_EXPANDED__ */
+(function initV2354FlowShuffleAndPcExpanded() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || !TELC.views || typeof TELC.views.command !== 'function') return;
+
+  function isPhoneDevice() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
+
+  /* Wrap TELC.views.command non-destructively to inject the Phone Sticky Shuffle Row & enforce PC Expanded state */
+  var prevCmd = TELC.views.command;
+  TELC.views.command = function () {
+    if (!isPhoneDevice() && TELC.flowUi) {
+      TELC.flowUi.mini = false;
+    }
+    var html = prevCmd.apply(this, arguments);
+    try {
+      var tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      var flowCard = tpl.content.querySelector('#v2353-flow-card');
+      if (!flowCard) return html;
+
+      if (!isPhoneDevice()) {
+        flowCard.classList.remove('is-flow-mini');
+      }
+
+      var shufActive = Boolean(TELC.DaySolver && typeof TELC.DaySolver.isShuffleMode === 'function' && TELC.DaySolver.isShuffleMode());
+      flowCard.classList.toggle('is-shuffle-sticky', Boolean(shufActive && isPhoneDevice()));
+
+      if (!flowCard.querySelector('.v2354-flow-shuffle-row')) {
+        var shufBar = document.createElement('div');
+        shufBar.className = 'v2354-flow-shuffle-row';
+        shufBar.innerHTML =
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            '<span class="tg bg-indigo-600 text-white shrink-0">🔀 SHUFFLE</span>' +
+            '<span class="text-[11px] font-extrabold text-slate-800 truncate">Drag ☰ or tap ↑↓</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<button type="button" data-act="reset-order" class="bg sf-slim-act !px-2.5" title="Reset card order to default">↺ Reset</button>' +
+            '<button type="button" data-act="v235-shuf-done" class="bp sf-slim-act !px-3" title="Finish shuffling">✓ Done</button>' +
+          '</div>';
+        flowCard.insertBefore(shufBar, flowCard.firstChild);
+      }
+      return tpl.innerHTML;
+    } catch (err) {
+      console.warn('[v2354-flow]', err);
+      return html;
+    }
+  };
+
+  /* Guarantee PC never gets stuck in .is-flow-mini if user switches Phone -> Desktop or scrolls on PC */
+  window.addEventListener('scroll', function () {
+    if (!isPhoneDevice()) {
+      if (TELC.flowUi && TELC.flowUi.mini) TELC.flowUi.mini = false;
+      var card = document.getElementById('v2353-flow-card');
+      if (card && card.classList.contains('is-flow-mini')) {
+        card.classList.remove('is-flow-mini');
+      }
+    }
+  }, { passive: true });
 })();
