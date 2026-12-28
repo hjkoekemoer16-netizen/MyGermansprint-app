@@ -18,7 +18,7 @@
   /* __V236_MP6_RELEASE_V2360__ */
   /* __V237_MP6_RELEASE_V2370__ */
   /* __V2371_HF1_VER__ */
-  var APP_VERSION = 'v23.7.1';
+  var APP_VERSION = 'v23.7.2';
   var APP_BUILD_LABEL = 'Modular PWA (v23.7.0 — 5-Domain Grouped Settings Hub, Family Enrollment & 30-Day Birthday AI, Split Day/Night Themes + Open-Source Scraper, Mobile Background Push & Google Calendar Two-Way Sync)';
 
   function getLoadedCounts() {
@@ -443,4 +443,45 @@
       }
     }
   });
+})();
+/* __V2372_HF2_CLIENT_SW_HEALER__ */
+(function initV2372ClientSwCacheHealer() {
+  'use strict';
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    var kernelTag = document.querySelector('script[data-module="kernel"]');
+    var srcAttr = (kernelTag && kernelTag.getAttribute('src')) || '';
+    var m = /\?v=([^"&]+)/.exec(srcAttr);
+    var expectedStamp = m ? m[1] : '';
+    var expectedCache = expectedStamp ? ('telc-sprint-pwa-' + expectedStamp) : '';
+
+    /* 1. Re-register sw.js with updateViaCache:'none' & immediately promote any waiting worker */
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            nw.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+      reg.update().catch(function () {});
+    }).catch(function () {});
+
+    /* 2. Prune older telc-sprint-pwa-* caches once the expected cache is present */
+    if (expectedCache && 'caches' in window && caches.keys) {
+      caches.keys().then(function (keys) {
+        if (keys.indexOf(expectedCache) === -1) return;
+        keys.forEach(function (k) {
+          if (k.indexOf('telc-sprint-pwa-') === 0 && k !== expectedCache) {
+            caches.delete(k).catch(function () {});
+          }
+        });
+      }).catch(function () {});
+    }
+  } catch (e) {}
 })();

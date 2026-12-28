@@ -527,7 +527,8 @@
       triggerSupported: (' TimestampTrigger' in window) || ('TimestampTrigger' in self),
       busySub: false,
       busySync: false,
-      lastQueueFp: ''
+      lastQueueFp: '',
+      clearArmed: false
     };
 
     function loadVault() {
@@ -1332,6 +1333,10 @@
           '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">' +
             '<span class="text-[11px] text-slate-500">Status: <strong>' + esc(vault.lastRelayStatus) + '</strong></span>' +
             '<div class="flex flex-wrap gap-1.5">' +
+              (pUi.clearArmed
+                ? '<button type="button" data-act="mp4-clear-yes" class="br !py-1.5 !px-3">⚠️ Yes, Clear Keys</button>' +
+                  '<button type="button" data-act="mp4-clear-no" class="bg !py-1.5 !px-2.5">Cancel</button>'
+                : '<button type="button" data-act="mp4-clear-ask" class="bg !py-1.5 !px-3 !text-rose-700 !border-rose-200 hover:!bg-rose-50" title="Clear Relay URL, Shared Secret &amp; VAPID Keys on this PC/device">🗑️ Clear Vault</button>') +
               '<button type="button" data-act="mp4-save-vault" class="bg !py-1.5 !px-3">💾 Save Vault</button>' +
               '<button type="button" data-act="mp4-sub-push" class="bp !py-1.5 !px-3.5">' + (pUi.busySub ? '⏳ Subscribing…' : '⚡ Subscribe Phone Push') + '</button>' +
               (pUi.subActive ? '<button type="button" data-act="mp4-sync-relay" class="ba !py-1.5 !px-3">' + (pUi.busySync ? '⏳ Syncing…' : '☁️ Sync Queue Now (' + queue.length + ')') + '</button>' : '') +
@@ -1379,6 +1384,43 @@
         syncPushQueueToRelay(false);
         TELC.renderMain();
         TELC.showToast('💾 Push Vault Saved', 'Settings stored safely in local device vault.', false);
+      },
+      'mp4-clear-ask': function () {
+        syncVaultInputsFromDom();
+        if (!vault.relayUrl && !vault.authSecret && !vault.vapidPublicKey && !vault.vapidPrivateKey && !vault.subJson) {
+          TELC.showToast('Vault Already Empty', 'No Relay URL or VAPID keys are stored on this device.', false);
+          return;
+        }
+        pUi.clearArmed = true;
+        TELC.renderMain();
+      },
+      'mp4-clear-no': function () {
+        pUi.clearArmed = false;
+        TELC.renderMain();
+      },
+      'mp4-clear-yes': function () {
+        /* __V2372_HF2_PUSH_VAULT_CLEAR__ */
+        pUi.clearArmed = false;
+        pUi.subActive = false;
+        pUi.subEndpointShort = '';
+        pUi.lastQueueFp = '';
+        vault.relayUrl = '';
+        vault.authSecret = '';
+        vault.vapidPublicKey = '';
+        vault.vapidPrivateKey = '';
+        vault.subJson = null;
+        vault.lastRelaySyncAt = 0;
+        vault.lastRelayStatus = 'Cleared on this device';
+        saveVault(vault);
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready.then(function (reg) {
+            return reg.pushManager.getSubscription();
+          }).then(function (sub) {
+            if (sub) return sub.unsubscribe();
+          }).catch(function () {});
+        }
+        TELC.renderMain();
+        TELC.showToast('🗑️ Push Vault Cleared', 'Removed Relay URL, Shared Secret & VAPID keys from this device.', false);
       },
       'mp4-sub-push': function () { subscribeWebPush(); },
       'mp4-unsub-push': function () { unsubscribeWebPush(); },
