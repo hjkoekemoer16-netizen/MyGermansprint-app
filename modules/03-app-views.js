@@ -5135,8 +5135,7 @@
       var miniRowHtml =
         '<div class="v2353-flow-mini-row items-center justify-between gap-1.5 w-full">' +
           '<div class="flex items-center gap-1.5 min-w-0">' +
-            '<span class="text-xs font-extrabold text-slate-900 shrink-0">⏱️</span>' +
-            '<span id="sched-live-clock-mini" class="font-mono text-xs font-extrabold text-slate-800 shrink-0">' + esc(clockStr) + '</span>' +
+                        '<span id="sched-live-clock-mini" class="font-mono text-[11px] font-extrabold text-slate-800 shrink-0">⏱️ ' + esc(clockStr) + '</span>' +
             miniStatusBadge +
           '</div>' +
           '<div class="flex items-center gap-1 shrink-0">' +
@@ -5292,7 +5291,7 @@
   setInterval(function () {
     if (document.visibilityState === 'hidden') return;
     var mc = document.getElementById('sched-live-clock-mini');
-    if (mc) mc.textContent = nowHm();
+    if (mc) mc.textContent = '⏱️ ' + nowHm();
   }, 15000);
 
   var prevRenderMain = TELC.renderMain;
@@ -5367,4 +5366,81 @@
       }
     }
   }, { passive: true });
+})();
+
+/* __V2355_HF1_MINI_CLOCK_AND_HOURGLASS__ */
+(function initV2355MiniClockAndHourglassFix() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || !TELC.views || typeof TELC.views.command !== 'function') return;
+  var esc = TELC.kit.esc;
+
+  function fmtNowWithClockIcon() {
+    var n = new Date();
+    var hm = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+    return '⏱️ ' + hm;
+  }
+
+  var prevCmd = TELC.views.command;
+  TELC.views.command = function () {
+    var html = prevCmd.apply(this, arguments);
+    try {
+      var tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      var miniRow = tpl.content.querySelector('#v2353-flow-card .v2353-flow-mini-row');
+      if (!miniRow) return html;
+
+      /* 1. Remove any standalone ⏱️ span next to #sched-live-clock-mini & ensure single '⏱️ HH:MM' */
+      var clk = miniRow.querySelector('#sched-live-clock-mini');
+      if (clk) {
+        var leftGroup = clk.parentElement;
+        if (leftGroup && leftGroup !== miniRow) {
+          Array.prototype.slice.call(leftGroup.children).forEach(function (ch) {
+            if (ch !== clk && ch.tagName === 'SPAN' && (ch.textContent || '').trim() === '⏱️') {
+              leftGroup.removeChild(ch);
+            }
+          });
+          leftGroup.classList.remove('min-w-0');
+          leftGroup.classList.add('v2355-mini-left');
+        }
+        var rawClk = (clk.textContent || '').replace(/⏱️/g, '').trim();
+        clk.textContent = '⏱️ ' + (rawClk || fmtNowWithClockIcon().slice(3));
+      }
+
+      /* 2. Make the Hourglass / Status Badge a compact centered circle (.v2355-mini-badge) */
+      var badge = miniRow.querySelector('.tg');
+      if (badge) {
+        var rawTxt = (badge.textContent || '').replace(/\s+/g, ' ').trim();
+        var spIdx = rawTxt.indexOf(' ');
+        if (spIdx > 0) {
+          var icoPart = rawTxt.slice(0, spIdx).trim();
+          var valPart = rawTxt.slice(spIdx + 1).trim();
+          badge.innerHTML =
+            '<span class="v2355-mb-ico">' + esc(icoPart) + '</span>' +
+            '<span class="v2355-mb-val">' + esc(valPart) + '</span>';
+        } else {
+          badge.innerHTML = '<span class="v2355-mb-val">' + esc(rawTxt) + '</span>';
+        }
+        badge.classList.add('v2355-mini-badge');
+      }
+
+      /* 3. Tag right-hand button container so Flexbox never overlaps the hourglass circle */
+      var children = Array.prototype.slice.call(miniRow.children);
+      if (children.length >= 2) {
+        children[children.length - 1].classList.add('v2355-mini-btns');
+      }
+
+      return tpl.innerHTML;
+    } catch (err) {
+      console.warn('[v2355-mini-fix]', err);
+      return html;
+    }
+  };
+
+  /* Keep #sched-live-clock-mini consistently formatted with a single '⏱️ HH:MM' */
+  setInterval(function () {
+    if (document.visibilityState === 'hidden') return;
+    var mc = document.getElementById('sched-live-clock-mini');
+    if (mc) mc.textContent = fmtNowWithClockIcon();
+  }, 5000);
 })();

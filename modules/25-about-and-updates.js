@@ -14,7 +14,8 @@
   /* __V235_MP5_RELEASE_V2350__ */
   /* __V2353_MP2_ABOUT_BACK_AND_VER__ */
   /* __V2354_MP1_RELEASE_VER__ */
-  var APP_VERSION = 'v23.5.4';
+  /* __V2355_HF1_VER__ */
+  var APP_VERSION = 'v23.5.5';
   var APP_BUILD_LABEL = 'Modular PWA (v23.5.4 — Sticky Phone Shuffle Controls, PC Always-Expanded Flow Bar & Teacher Task Sprint Jump)';
 
   function getLoadedCounts() {
