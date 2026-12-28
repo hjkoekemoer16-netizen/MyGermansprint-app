@@ -1,7 +1,12 @@
 /* __V233_MP5_ORBIT_AND_SYNC__ */
 (function () {
     'use strict';
+    /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
     var TELC = window.TELC, K = TELC.kit, esc = K.esc, DE = TELC.DrillEngine;
+    var v235P2Ui = { verbRulesOpen: false };
+    function isPhoneP2() {
+      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    }
 
     /* Preserve 100% of Pass 2 State Keys Non-Destructively */
     TELC.registerDefaults({
@@ -145,16 +150,30 @@
             DE.activeConfigs.gram_core = cfg;
             return '<div class="space-y-3">' + TELC.renderLegend() +
               '<div class="cd space-y-2.5">' + banner +
-                '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                  '<div class="flex flex-wrap gap-1.5 items-center">' +
-                    ['All','Cases','Articles','Conjugation'].map(function (f) { return '<button type="button" data-act="gram-filt" data-fk="gramFocus" data-v="' + f + '" class="' + (!isLocked && st.gramFocus === f ? 'bd' : 'bg') + '"' + dis + '>' + (f === 'All' ? 'Mixed Core' : f) + '</button>'; }).join('') +
-                    '<span class="text-slate-300">|</span>' +
-                    ['All','A1-A2','B1-B2'].map(function (l) { return '<button type="button" data-act="gram-filt" data-fk="gramLevel" data-v="' + l + '" class="' + (!isLocked && st.gramLevel === l ? 'bp' : 'bg') + '"' + dis + '>' + (l === 'All' ? 'All Tiers' : l) + '</button>'; }).join('') +
-                  '</div>' +
-                  '<div class="flex flex-wrap gap-1.5">' +
-                    (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="grammar" class="ba">🔓 Unlock Override to Customize</button>'
-                              : '<button type="button" data-act="gram-gen-ai" class="ba">' + (TELC.isBusy('gram-ai') ? '⏳ Generating...' : ('✨ Generate AI Set (' + esc(selTag) + ')')) + '</button>') +
-                  '</div></div></div>' +
+                (isPhoneP2()
+                  ? '<div class="space-y-2">' +
+                      '<div class="grid grid-cols-2 gap-1.5">' +
+                        '<select data-v235-gram-filt="gramFocus" aria-label="Grammar Focus" class="sl v235-mob-sel w-full"' + dis + '>' +
+                          ['All','Cases','Articles','Conjugation'].map(function (f) { return '<option value="' + f + '" ' + (st.gramFocus === f ? 'selected' : '') + '>Focus: ' + (f === 'All' ? 'Mixed Core' : f) + '</option>'; }).join('') +
+                        '</select>' +
+                        '<select data-v235-gram-filt="gramLevel" aria-label="Grammar Tier" class="sl v235-mob-sel w-full"' + dis + '>' +
+                          ['All','A1-A2','B1-B2'].map(function (l) { return '<option value="' + l + '" ' + (st.gramLevel === l ? 'selected' : '') + '>Tier: ' + (l === 'All' ? 'All Tiers' : l) + '</option>'; }).join('') +
+                        '</select>' +
+                      '</div>' +
+                      (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="grammar" class="ba w-full">🔓 Unlock Override to Customize</button>'
+                                : '<button type="button" data-act="gram-gen-ai" class="ba w-full">' + (TELC.isBusy('gram-ai') ? '⏳ Generating...' : ('✨ Generate AI Set (' + esc(selTag) + ')')) + '</button>') +
+                    '</div>'
+                  : '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                      '<div class="flex flex-wrap gap-1.5 items-center">' +
+                        ['All','Cases','Articles','Conjugation'].map(function (f) { return '<button type="button" data-act="gram-filt" data-fk="gramFocus" data-v="' + f + '" class="' + (!isLocked && st.gramFocus === f ? 'bd' : 'bg') + '"' + dis + '>' + (f === 'All' ? 'Mixed Core' : f) + '</button>'; }).join('') +
+                        '<span class="text-slate-300">|</span>' +
+                        ['All','A1-A2','B1-B2'].map(function (l) { return '<button type="button" data-act="gram-filt" data-fk="gramLevel" data-v="' + l + '" class="' + (!isLocked && st.gramLevel === l ? 'bp' : 'bg') + '"' + dis + '>' + (l === 'All' ? 'All Tiers' : l) + '</button>'; }).join('') +
+                      '</div>' +
+                      '<div class="flex flex-wrap gap-1.5">' +
+                        (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="grammar" class="ba">🔓 Unlock Override to Customize</button>'
+                                  : '<button type="button" data-act="gram-gen-ai" class="ba">' + (TELC.isBusy('gram-ai') ? '⏳ Generating...' : ('✨ Generate AI Set (' + esc(selTag) + ')')) + '</button>') +
+                      '</div></div>') +
+              '</div>' +
               '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' + DE.renderFillList(cfg) +
               (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('grammar', '⚡ Daily AI Grammar') : '') + '</div>';
           }
@@ -555,10 +574,15 @@
             var m69 = Object.keys(st.verbMastered69 || {}).filter(function (k) { return st.verbMastered69[k]; }).length;
             var aiArr = sub !== 'v69' ? (st.verbAiSets || {})[sub] : null, hasAi = Array.isArray(aiArr) && aiArr.length > 0;
             var isLocked = SS ? SS.isLocked('verbs', hasAi) : false, dis = isLocked ? ' disabled style="opacity:.48;cursor:not-allowed"' : '';
-            var nav = [['p1','1. Präsens'],['p2','2. Modals'],['p3','3. Separable'],['p4','4. Reflexive'],['p5','5. Perfekt'],['p6','6. Präteritum'],['p7','7. Error Clinic'],['v69','★ 69 Irregulars (' + m69 + '/69)']].map(function (t) {
-              var on = sub === t[0];
-              return '<button type="button" data-act="verb-sub" data-sub="' + t[0] + '" class="' + (on ? 'br' : 'bg') + '"' + (!on ? dis : '') + '>' + t[1] + '</button>';
-            }).join('');
+            var verbTabs = [['p1','1. Präsens'],['p2','2. Modals'],['p3','3. Separable'],['p4','4. Reflexive'],['p5','5. Perfekt'],['p6','6. Präteritum'],['p7','7. Error Clinic'],['v69','★ 69 Irregulars (' + m69 + '/69)']];
+            var nav = isPhoneP2()
+              ? '<select data-v235-verb-sub="1" aria-label="Verb Mastery Part" class="sl v235-mob-sel w-full"' + dis + '>' +
+                  verbTabs.map(function (t) { return '<option value="' + t[0] + '" ' + (sub === t[0] ? 'selected' : '') + '>🔥 ' + esc(t[1]) + '</option>'; }).join('') +
+                '</select>'
+              : verbTabs.map(function (t) {
+                  var on = sub === t[0];
+                  return '<button type="button" data-act="verb-sub" data-sub="' + t[0] + '" class="' + (on ? 'br' : 'bg') + '"' + (!on ? dis : '') + '>' + t[1] + '</button>';
+                }).join('');
 
             if (sub === 'v69') {
               if (!Array.isArray(st.verbChainVerbs) || st.verbChainVerbs.length < 5) sampleChain10();
@@ -592,7 +616,11 @@
                 DE.renderGrid(chainCfg) +
                 '<div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-2"><div><h4 class="text-sm font-extrabold">★ Reference: The 69 Irregular &amp; Mixed Verbs (' + m69 + ' / 69 Known by Heart)</h4><p class="text-[11px] text-slate-500">Tap 🔊 on any row to hear all 4 principal forms in Studio German. <strong>ist / hat:</strong> hat with direct object.</p></div>' +
                   '<input id="verb69-search" type="text" value="' + esc(st.verb69Query || '') + '" placeholder="Search 69 verbs..." class="in sm:!w-48" /></div>' +
-                  '<div class="flex flex-wrap gap-1">' + [['all','All 69'],['unmastered','Unmastered'],['ist','sein (ist) Verbs'],['hat','haben (hat) Verbs'],['sep','Prefix Verbs']].map(function (f) { return '<button type="button" data-act="v69-filt" data-f="' + f[0] + '" class="' + (st.verb69Filter === f[0] ? 'bd' : 'bg') + ' !py-1 !px-2.5">' + f[1] + '</button>'; }).join('') + '</div>' +
+                  (isPhoneP2()
+                    ? '<select data-v235-v69-filt="1" aria-label="Filter 69 Irregular Verbs" class="sl v235-mob-sel w-full">' +
+                        [['all','Filter: All 69 Verbs'],['unmastered','Filter: Unmastered'],['ist','Filter: sein (ist) Verbs'],['hat','Filter: haben (hat) Verbs'],['sep','Filter: Prefix Verbs']].map(function (f) { return '<option value="' + f[0] + '" ' + (st.verb69Filter === f[0] ? 'selected' : '') + '>' + f[1] + '</option>'; }).join('') +
+                      '</select>'
+                    : '<div class="flex flex-wrap gap-1">' + [['all','All 69'],['unmastered','Unmastered'],['ist','sein (ist) Verbs'],['hat','haben (hat) Verbs'],['sep','Prefix Verbs']].map(function (f) { return '<button type="button" data-act="v69-filt" data-f="' + f[0] + '" class="' + (st.verb69Filter === f[0] ? 'bd' : 'bg') + ' !py-1 !px-2.5">' + f[1] + '</button>'; }).join('') + '</div>') +
                   '<div class="overflow-x-auto max-h-[28rem] overflow-y-auto"><table class="w-full border-collapse text-left"><thead><tr class="bg-slate-50 text-[11px] font-extrabold text-slate-600 sticky top-0"><th class="p-2">Infinitive</th><th class="p-2">er/sie/es</th><th class="p-2">Präteritum</th><th class="p-2">Perfekt</th><th class="p-2">Meaning</th><th class="p-2 text-right">Audio / Heart</th></tr></thead><tbody id="verb69-tbody">' + render69RowsOnly() + '</tbody></table></div></div>' +
                 (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('verbs', '🔥 Verb Mastery') : '') + '</div>';
             }
@@ -638,16 +666,48 @@
                   (TELC.aiOutputs.grades.verb_jrn || '') + '</div></div>';
 
             return '<div class="space-y-3">' + TELC.renderLegend() + '<div class="cd !p-2.5 space-y-2">' + banner + '<div class="flex flex-wrap gap-1.5">' + nav + '</div></div>' +
-              '<div class="cd bg-gradient-to-r from-rose-50/70 via-white to-indigo-50/40 !border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
-                '<div class="space-y-1"><h3 class="text-sm sm:text-base font-extrabold text-slate-900">' + esc(meta[1]) + '</h3><p class="text-xs text-slate-700 leading-relaxed">' + esc(meta[2]) + '</p></div>' +
-                (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="verbs" class="ba shrink-0">🔓 Unlock Override</button>'
-                          : '<button type="button" data-act="verb-ai-gen" data-pt="' + sub + '" class="ba shrink-0">' + (TELC.isBusy('verb-ai-' + sub) ? '⏳ Generating...' : '✨ Generate 8 Fresh AI Verb Sentences') + '</button>') +
+              '<div class="cd bg-gradient-to-r from-rose-50/70 via-white to-indigo-50/40 !border-rose-200 space-y-2">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<h3 class="text-xs sm:text-base font-extrabold text-slate-900 flex-1 min-w-0">' + esc(meta[1]) + '</h3>' +
+                  '<div class="flex items-center gap-1.5 shrink-0">' +
+                    (isPhoneP2() ? '<button type="button" data-act="v235-tog-verb-rules" class="bg !py-1 !px-2 !text-[11px]">' + (v235P2Ui.verbRulesOpen ? '▲ Rules' : '▾ Rules') + '</button>' : '') +
+                    (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="verbs" class="ba !py-1.5 !px-2.5">🔓 Unlock</button>'
+                              : '<button type="button" data-act="verb-ai-gen" data-pt="' + sub + '" class="ba !py-1.5 !px-2.5">' + (TELC.isBusy('verb-ai-' + sub) ? '⏳...' : (isPhoneP2() ? '✨ 8 AI Verbs' : '✨ Generate 8 Fresh AI Verb Sentences')) + '</button>') +
+                  '</div>' +
+                '</div>' +
+                ((!isPhoneP2() || v235P2Ui.verbRulesOpen) ? '<p class="text-xs text-slate-700 leading-relaxed">' + esc(meta[2]) + '</p>' : '') +
               '</div>' +
               '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' +
               aiHtml + pGrids + pDrills + p7Extra +
               (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('verbs', '🔥 Verb Mastery') : '') + '</div>';
           }
         };
+      }
+    });
+
+    TELC.registerActions({
+      'v235-tog-verb-rules': function () {
+        v235P2Ui.verbRulesOpen = !v235P2Ui.verbRulesOpen;
+        TELC.renderStudyStage();
+      }
+    });
+
+    document.addEventListener('change', function (ev) {
+      var t = ev.target; if (!t) return;
+      if (t.hasAttribute('data-v235-gram-filt')) {
+        var fk = t.getAttribute('data-v235-gram-filt'), fv = t.value;
+        if (TELC.actions['gram-filt']) {
+          TELC.actions['gram-filt']({ getAttribute: function (a) { return a === 'data-fk' ? fk : (a === 'data-v' ? fv : ''); } });
+        }
+      } else if (t.hasAttribute('data-v235-verb-sub')) {
+        var vs = t.value;
+        if (TELC.actions['verb-sub']) {
+          TELC.actions['verb-sub']({ getAttribute: function (a) { return a === 'data-sub' ? vs : ''; } });
+        }
+      } else if (t.hasAttribute('data-v235-v69-filt')) {
+        TELC.state.verb69Filter = t.value || 'all';
+        TELC.saveState();
+        TELC.renderStudyStage();
       }
     });
 

@@ -511,7 +511,10 @@
       : (span <= 35)
         ? { id: 'standard', label: 'Balanced 4-Phase Sprint', studyMin: 240, teachDur: 60, drillDur: 60, focus: 'Steady 60/25/15 output-repair-input progression across B1 grammar maps, 200 nouns & timed mocks.' }
         : { id: 'extended', label: 'Sustainable Mastery Pace', studyMin: 180, teachDur: 45, drillDur: 45, focus: 'Spaced deep-learning cadence with low fatigue, Kindle story retells & cumulative Vault mastery.' };
-    return { span: span, daysLeft: daysLeft, isLifeOnly: !!cur.isLifeOnly, phase: cur.phase || 1, cur: cur, studyDays: sDays, mode: mode };
+    /* __V234_MP1_WORK_COMMUTE_TRIP_SOLVER__ */
+    var curCfg = (cur && cur.id && TELC.getDayConfig) ? TELC.getDayConfig(cur) : null;
+    var hasCareerStudy = Boolean((cur && cur.isPostExam) || (curCfg && curCfg.workMode && curCfg.workMode !== 'none'));
+    return { span: span, daysLeft: daysLeft, isLifeOnly: Boolean(cur.isLifeOnly && !hasCareerStudy), phase: cur.phase || 1, cur: cur, studyDays: sDays, mode: mode };
   };
 
   TELC.v22GetMockLabels = function () {

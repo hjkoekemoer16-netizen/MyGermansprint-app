@@ -2,7 +2,12 @@
     'use strict';
     var TELC = window.TELC;
     if (!TELC) return;
+    /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
     var esc = TELC.kit.esc, normAns = TELC.normAns;
+    var v235MeScopes = {};
+    function isPhoneMe() {
+      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    }
 
     TELC.registerDefaults({
       mockExamLevelFilter: 'ALL',
@@ -916,7 +921,7 @@
       }
 
       var submitLbl = (block.kind === 'oral' && run.oralPhase === 'prep') ? '▶ Vorbereitung beenden & Prüfung starten' : '🔒 Teil abgeben & weiter';
-      return '<aside class="me-sheet me-sheet-sticky space-y-3">' +
+      return '<aside id="me-answer-sheet-box" class="me-sheet me-sheet-sticky space-y-3">' +
         '<div class="flex items-center justify-between border-b border-amber-300 pb-2"><div><div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900">Antwortbogen • Markierungsfeld</div>' +
         '<div class="text-xs font-extrabold text-slate-900">' + esc(block.title) + '</div></div>' +
         '<span class="tg ' + (miss ? 'bg-amber-200 text-amber-950' : 'bg-emerald-200 text-emerald-950') + '">' + (miss ? (miss + ' offen') : '✓ Vollständig') + '</span></div>' +
@@ -938,9 +943,10 @@
           '<span class="text-xs font-extrabold">' + esc(exam.title) + '</span>' +
           '<span class="tg ' + (run.strict ? 'bg-rose-500/30 text-rose-200 border border-rose-400/40' : 'bg-emerald-500/20 text-emerald-200') + '">' + (run.strict ? '🔒 Strenger Prüfungsmodus' : '🌿 Übungsmodus') + '</span></div>' +
           '<div class="text-[11px] text-indigo-200 mt-0.5">Abschnitt ' + (run.blockIdx + 1) + '/' + blocks.length + ': ' + esc(block.title) + (block.kind === 'oral' ? (' (' + (run.oralPhase === 'prep' ? 'Vorbereitung' : 'Prüfung') + ')') : '') + '</div></div>' +
-          '<div class="flex items-center gap-2"><span id="me-timer-readout" class="font-mono text-2xl font-extrabold text-amber-300">' + fmtClock(run.remSec) + '</span>' +
-            (!run.strict ? '<button type="button" data-act="me-pause" class="bg !bg-slate-800 !text-white !border-slate-700">' + (run.paused ? '▶ Weiter' : '⏸ Pause') + '</button>' : '') +
-            '<button type="button" data-act="me-abort" class="br !py-1.5 !px-2.5">Abbrechen</button></div></div>' +
+          '<div class="flex items-center gap-1.5"><span id="me-timer-readout" class="font-mono text-xl sm:text-2xl font-extrabold text-amber-300">' + fmtClock(run.remSec) + '</span>' +
+            '<button type="button" data-act="v235-me-jump-sheet" class="v235-phone-only ba !py-1 !px-2 !text-[11px]" title="Jump to Answer Sheet">📋 Sheet</button>' +
+            (!run.strict ? '<button type="button" data-act="me-pause" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2">' + (run.paused ? '▶' : '⏸') + '</button>' : '') +
+            '<button type="button" data-act="me-abort" class="br !py-1 !px-2">✕</button></div></div>' +
         '<div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div id="me-timer-bar" class="bg-amber-400 h-full" style="width:' + pct + '%"></div></div></div>';
 
       var leftCol = '';
@@ -1083,7 +1089,36 @@
             advanceOrFinishBlock(false);
           },
           'me-submit-confirm': function () { advanceOrFinishBlock(false); },
-          'me-submit-cancel': function () { confirmSubmitArmed = false; TELC.renderStudyStage(); }
+          'me-submit-cancel': function () { confirmSubmitArmed = false; TELC.renderStudyStage(); },
+          'v235-me-start-sel': function (el) {
+            var exId = el.getAttribute('data-id') || TELC.state.mockExamActiveId;
+            var sc = v235MeScopes[exId] || 'full';
+            if (TELC.actions['me-start']) {
+              TELC.actions['me-start']({ getAttribute: function (a) { return a === 'data-id' ? exId : (a === 'data-scope' ? sc : ''); } });
+            }
+          },
+          'v235-me-jump-sheet': function () {
+            var sh = document.getElementById('me-answer-sheet-box');
+            if (!sh) return;
+            var rect = sh.getBoundingClientRect();
+            if (rect.top < 220) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              var hdr = document.querySelector('header.sticky');
+              var off = (hdr ? hdr.offsetHeight : 90) + 12;
+              window.scrollTo({ top: Math.max(0, rect.top + window.pageYOffset - off), behavior: 'smooth' });
+            }
+          }
+        });
+
+        document.addEventListener('change', function (ev) {
+          var t = ev.target; if (!t) return;
+          if (t.hasAttribute('data-v235-me-lvl')) {
+            TELC.state.mockExamLevelFilter = t.value || 'ALL';
+            TELC.saveState(); TELC.renderStudyStage();
+          } else if (t.hasAttribute('data-v235-me-scope')) {
+            v235MeScopes[t.getAttribute('data-v235-me-scope')] = t.value || 'full';
+          }
         });
 
         document.addEventListener('change', function (ev) {
@@ -1128,23 +1163,43 @@
                   '<h3 class="text-base sm:text-lg font-extrabold mt-1">🏛️ Realistische Deutsch-Übungsprüfungen mit Zeitlimit &amp; Antwortbogen</h3>' +
                   '<p class="text-xs text-indigo-200">Authentische Sektions-Countdowns, Hördurchgangs-Sperre (1×/2×), Vorbereitungsraum &amp; automatische Fehler-Übernahme in den Corrections Vault.</p></div>' +
                   '<button type="button" data-act="me-tog-strict" class="' + (st.mockExamStrictMode ? 'ba' : 'bg !bg-slate-800 !text-white') + '">' + (st.mockExamStrictMode ? '🔒 Strenger Prüfungsmodus: AN' : '🌿 Übungsmodus (Pause erlaubt)') + '</button></div>' +
-                '<div class="flex flex-wrap gap-1.5 pt-1">' +
-                  ['ALL','A1','A2','A2·B1','B1','B2'].map(function (lv) {
-                    return '<button type="button" data-act="me-lvl-filt" data-lvl="' + lv + '" class="px-3 py-1 rounded-xl text-xs font-extrabold ' + (filt === lv ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700') + '">' + (lv === 'ALL' ? 'Alle Stufen (' + exams.length + ')' : lv) + '</button>';
-                  }).join('') +
-                '</div></div>' +
+                (isPhoneMe()
+                  ? '<div class="pt-1"><select data-v235-me-lvl="1" aria-label="Filter CEFR Level" class="sl v235-mob-sel w-full !bg-slate-800 !text-white !border-slate-700">' +
+                      ['ALL','A1','A2','A2·B1','B1','B2'].map(function (lv) {
+                        return '<option value="' + lv + '" ' + (filt === lv ? 'selected' : '') + '>' + (lv === 'ALL' ? ('Alle Stufen (' + exams.length + ' Prüfungen)') : ('Niveau ' + lv)) + '</option>';
+                      }).join('') +
+                    '</select></div>'
+                  : '<div class="flex flex-wrap gap-1.5 pt-1">' +
+                      ['ALL','A1','A2','A2·B1','B1','B2'].map(function (lv) {
+                        return '<button type="button" data-act="me-lvl-filt" data-lvl="' + lv + '" class="px-3 py-1 rounded-xl text-xs font-extrabold ' + (filt === lv ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700') + '">' + (lv === 'ALL' ? 'Alle Stufen (' + exams.length + ')' : lv) + '</button>';
+                      }).join('') +
+                    '</div>') +
+              '</div>' +
               /* __V222_SVG_ANALYTICS__ */ (TELC.mockAnalytics ? TELC.mockAnalytics.renderLobbyDashboard() : '') + extraLobby +
               '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + shown.map(function (ex) {
                 var sel = cur && ex.id === cur.id;
+                var pickedScope = v235MeScopes[ex.id] || 'full';
                 return '<div class="cd space-y-2.5 ' + (sel ? '!border-indigo-600 ring-2 ring-indigo-500/20' : '') + '">' +
                   '<div class="flex justify-between items-start gap-2"><div><span class="tg bg-indigo-600 text-white">' + esc(ex.level) + ' • ' + ex.totalPts + ' P.</span>' +
                   '<h4 class="text-sm font-extrabold mt-1">' + esc(ex.title) + '</h4><p class="text-[11px] text-slate-500">' + esc(ex.subtitle) + '</p></div></div>' +
-                  '<div class="flex flex-wrap gap-1.5 pt-1">' +
-                    '<button type="button" data-act="me-start" data-id="' + esc(ex.id) + '" data-scope="full" class="bp">▶ Vollständige Prüfung starten</button>' +
-                    (ex.blocks || []).map(function (b) {
-                      return '<button type="button" data-act="me-start" data-id="' + esc(ex.id) + '" data-scope="' + esc(b.id) + '" class="bg !text-[11px]">⏱️ Nur ' + esc(b.title.split(': ')[1] || b.title) + ' (' + (b.prepMinutes ? (b.prepMinutes + '+' + b.minutes) : b.minutes) + 'm)</button>';
-                    }).join('') +
-                  '</div></div>';
+                  (isPhoneMe()
+                    ? '<div class="flex items-center gap-1.5 pt-1">' +
+                        '<select data-v235-me-scope="' + esc(ex.id) + '" aria-label="Exam Section Scope" class="sl v235-mob-sel flex-1 min-w-0">' +
+                          '<option value="full" ' + (pickedScope === 'full' ? 'selected' : '') + '>Vollständige Prüfung (' + ex.totalPts + 'P)</option>' +
+                          (ex.blocks || []).map(function (b) {
+                            var mins = b.prepMinutes ? (b.prepMinutes + '+' + b.minutes) : b.minutes;
+                            return '<option value="' + esc(b.id) + '" ' + (pickedScope === b.id ? 'selected' : '') + '>Nur ' + esc(b.title.split(': ')[1] || b.title) + ' (' + mins + 'm)</option>';
+                          }).join('') +
+                        '</select>' +
+                        '<button type="button" data-act="v235-me-start-sel" data-id="' + esc(ex.id) + '" class="bp !py-2 !px-3.5 shrink-0">▶ Start</button>' +
+                      '</div>'
+                    : '<div class="flex flex-wrap gap-1.5 pt-1">' +
+                        '<button type="button" data-act="me-start" data-id="' + esc(ex.id) + '" data-scope="full" class="bp">▶ Vollständige Prüfung starten</button>' +
+                        (ex.blocks || []).map(function (b) {
+                          return '<button type="button" data-act="me-start" data-id="' + esc(ex.id) + '" data-scope="' + esc(b.id) + '" class="bg !text-[11px]">⏱️ Nur ' + esc(b.title.split(': ')[1] || b.title) + ' (' + (b.prepMinutes ? (b.prepMinutes + '+' + b.minutes) : b.minutes) + 'm)</button>';
+                        }).join('') +
+                      '</div>') +
+                '</div>';
               }).join('') + '</div>' +
               (hist.length ? '<div class="cd space-y-2"><h4 class="text-xs font-extrabold uppercase text-slate-500">Bisherige Prüfungsergebnisse (' + hist.length + ')</h4><div class="space-y-1.5">' +
                 hist.slice(0, 8).map(function (h) {

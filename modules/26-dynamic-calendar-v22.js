@@ -90,14 +90,41 @@
       });
     }
 
+    /* __V234_MP1_WORK_COMMUTE_TRIP_SOLVER__ */
     var today = isoToday();
-    if (!out.some(function (d) { return d.id === today; })) {
-      var pre = diffDays(today, sIso);
-      var lbl = pre > 0 ? ('Pre-Sprint (' + pre + 'd to Start)') : ('Post-Exam Life (' + today + ')');
-      if (pre > 0) out.unshift(makeLifeDay(today, lbl));
-      else out.push(makeLifeDay(today, lbl));
-      out.forEach(function (d, idx) { d.idx = idx; });
+    if (diffDays(today, sIso) > 0 && !out.some(function (d) { return d.id === today; })) {
+      out.unshift(makeLifeDay(today, 'Pre-Sprint (' + diffDays(today, sIso) + 'd to Start)'));
     }
+    /* Approved Q1A: Rolling 14-Day Post-Exam C1 & Career Runway Horizon */
+    var postMap = {};
+    var eDt = parseIso(eIso);
+    if (eDt) {
+      var horizonDays = today > eIso ? 14 : 7;
+      var anchorDt = today > eIso ? parseIso(today) : new Date(eDt.getFullYear(), eDt.getMonth(), eDt.getDate() + 1, 12, 0, 0);
+      if (today > eIso) anchorDt.setDate(anchorDt.getDate() - 2);
+      for (var pi = 0; pi < horizonDays; pi++) {
+        var pdt = new Date(anchorDt.getFullYear(), anchorDt.getMonth(), anchorDt.getDate() + pi, 12, 0, 0);
+        var piso = toIso(pdt);
+        if (piso > eIso) postMap[piso] = 1;
+      }
+      Object.keys(st.dayConfigs || {}).forEach(function (k) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && k > eIso) postMap[k] = 1;
+      });
+      if (st.selectedDayId && /^\d{4}-\d{2}-\d{2}$/.test(st.selectedDayId) && st.selectedDayId > eIso) {
+        postMap[st.selectedDayId] = 1;
+      }
+      Object.keys(postMap).sort().slice(0, 45).forEach(function (piso) {
+        if (out.some(function (d) { return d.id === piso; })) return;
+        var ld = makeLifeDay(piso, 'C1 Runway');
+        ld.isPostExam = true;
+        var pwd = (parseIso(piso) || new Date()).getDay();
+        ld.note = (!ld.isHoliday && pwd >= 1 && pwd <= 5)
+          ? 'Career & C1 / DIN VDE Fachsprache Runway'
+          : 'Post-Exam Weekend & Family Sanctuary';
+        out.push(ld);
+      });
+    }
+    out.forEach(function (d, idx) { d.idx = idx; });
 
     CORE.days.length = 0;
     out.forEach(function (d) { CORE.days.push(d); });
@@ -129,8 +156,23 @@
     return (tab === 'faith' || tab === 'exercise' || tab === 'family') ? TELC.getLifeDayObj() : (TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : CORE.days[0]);
   };
 
+  /* __V235_MP2_LEAN_COMMAND_AND_CARDS__ */
+  function isPhone26() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
+
   function renderLifeIndependenceBar(pillarName) {
     var ld = TELC.getLifeDayObj(), today = isoToday(), isToday = (ld.id === today);
+    if (isPhone26()) {
+      return '<div class="cd !py-1.5 !px-2.5 !border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-1.5 text-xs mb-2">' +
+        '<span class="tg bg-emerald-600 text-white shrink-0">🌿 ' + esc(ld.shortDate) + '</span>' +
+        '<div class="flex items-center gap-1 min-w-0">' +
+          '<button type="button" data-act="v22-life-step" data-d="-1" class="bg !py-1 !px-2">&larr;</button>' +
+          '<input type="date" data-v22-life-date="1" value="' + esc(ld.id) + '" class="in !w-auto !py-0.5 !px-1.5 font-mono" />' +
+          (!isToday ? '<button type="button" data-act="v22-life-today" class="ba !py-1 !px-2 !text-[11px]">Today</button>' : '') +
+          '<button type="button" data-act="v22-life-step" data-d="1" class="bg !py-1 !px-2">&rarr;</button>' +
+        '</div></div>';
+    }
     return '<div class="cd !p-2.5 !border-emerald-300 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">' +
       '<div class="flex flex-wrap items-center gap-1.5">' +
         '<span class="tg bg-emerald-600 text-white">🌿 365-DAY DAILY RHYTHM</span>' +
@@ -149,12 +191,28 @@
     var st = TELC.state, d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : CORE.days[0];
     var span = Math.max(1, diffDays(st.studyStartDate, st.examDate) + 1);
     var left = diffDays(isoToday(), st.examDate);
-    var lifeNotice = (d && d.isLifeOnly)
-      ? '<div class="cd !p-3 !border-teal-400 bg-teal-50/50 flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">' +
-          '<div><span class="tg bg-teal-600 text-white mr-1.5">🏡 DAILY LIFE MODE</span>' +
-          '<strong>' + esc(d.shortDate) + '</strong> is outside your selected study window (<strong>' + esc(st.studyStartDate) + ' &rarr; ' + esc(st.examDate) + '</strong>). <strong>Faith, Exercise &amp; Family</strong> run as normal today while Study cards pause!</div>' +
-          '<button type="button" data-act="v22-preview-day1" class="bp !py-1 !px-2.5">Preview Study Day 1 &rarr;</button></div>'
-      : '';
+    if (isPhone26()) {
+      var modePill = (d && d.isPostExam)
+        ? '<span class="tg bg-indigo-600 text-white">🚀 C1 &amp; Career Runway</span>'
+        : (d && d.isLifeOnly)
+          ? '<button type="button" data-act="v22-preview-day1" class="tg bg-teal-600 text-white">🏡 Life Mode &bull; Day 1 &rarr;</button>'
+          : '<span class="tg bg-indigo-100 text-indigo-900">🗓️ ' + (left >= 0 ? (left + 'd to Exam') : 'Post-Exam') + '</span>';
+      return '<div class="flex items-center justify-between gap-1.5 text-[11px] mb-1.5 px-0.5">' +
+        modePill +
+        '<button type="button" data-act="v22-open-sched-cal" class="bg !py-0.5 !px-2 !text-[11px]">📅 ' + esc(String(st.studyStartDate || '').slice(5)) + ' &rarr; ' + esc(String(st.examDate || '').slice(5)) + ' ✎</button>' +
+      '</div>';
+    }
+    var lifeNotice = (d && d.isPostExam)
+      ? '<div class="cd !p-3 !border-indigo-300 bg-indigo-50/55 flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">' +
+          '<div><span class="tg bg-indigo-600 text-white mr-1.5">🚀 CAREER &amp; C1 RUNWAY</span>' +
+          '<strong>' + esc(d.shortDate) + '</strong> is in your post-exam <strong>C1 &amp; Engineering/VDE Fachsprache</strong> runway — Work, Train Commute &amp; Business Trip modes run alongside daily Faith, Exercise &amp; Family!</div>' +
+          '<button type="button" data-act="v22-open-sched-cal" class="bg !py-1 !px-2.5">🗓️ Exam Dates</button></div>'
+      : (d && d.isLifeOnly)
+        ? '<div class="cd !p-3 !border-teal-400 bg-teal-50/50 flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">' +
+            '<div><span class="tg bg-teal-600 text-white mr-1.5">🏡 DAILY LIFE MODE</span>' +
+            '<strong>' + esc(d.shortDate) + '</strong> is before your selected study start date (<strong>' + esc(st.studyStartDate) + '</strong>). <strong>Faith, Exercise &amp; Family</strong> run daily while sprint cards wait for Day 1!</div>' +
+            '<button type="button" data-act="v22-preview-day1" class="bp !py-1 !px-2.5">Preview Study Day 1 &rarr;</button></div>'
+        : '';
     if (st.v22HideDateTip) {
       return '<div class="flex justify-end mb-1"><button type="button" data-act="v22-open-sched-cal" class="bg !py-1 !px-2.5 !text-[11px]">🗓️ Study: ' + esc(st.studyStartDate) + ' &rarr; Exam: ' + esc(st.examDate) + ' (' + span + 'd • ' + (left >= 0 ? left + 'd left' : 'Done') + ') ✎</button></div>' + lifeNotice;
     }

@@ -761,6 +761,125 @@
       top: calc(6.05rem + env(safe-area-inset-top, 0px)) !important;
     }
   </style>
+  <style id="v234-geistesblitz-css">
+    /* __V234_MP3_GEISTESBLITZ_VAULT__ */
+    .v234-gb-tab {
+      position: fixed;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      z-index: 44;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.32rem;
+      padding: 0.6rem 0.38rem;
+      background: linear-gradient(180deg, var(--sf-hdr1, #1e1b4b) 0%, var(--sf-pri, #4f46e5) 100%);
+      color: #ffffff;
+      border: 1.5px solid var(--sf-acc, #fbbf24);
+      border-right: 0;
+      border-radius: 0.9rem 0 0 0.9rem;
+      box-shadow: -4px 6px 18px rgba(15, 23, 42, 0.32);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+    }
+    .v234-gb-tab:hover {
+      box-shadow: -6px 8px 22px rgba(79, 70, 229, 0.48);
+    }
+    .v234-gb-tab[data-side="left"] {
+      right: auto;
+      left: 0;
+      border-right: 1.5px solid var(--sf-acc, #fbbf24);
+      border-left: 0;
+      border-radius: 0 0.9rem 0.9rem 0;
+      box-shadow: 4px 6px 18px rgba(15, 23, 42, 0.32);
+    }
+    .v234-gb-vert {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .v234-gb-cnt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 4px;
+      border-radius: 9999px;
+      background: var(--sf-acc, #fbbf24);
+      color: #0f172a;
+      font-size: 10px;
+      font-weight: 900;
+      font-family: ui-monospace, monospace;
+    }
+    html[data-device="phone"] .v234-gb-tab {
+      top: 46%;
+      padding: 0.48rem 0.3rem;
+    }
+    html[data-device="phone"][data-kb="open"] .v234-gb-tab {
+      display: none !important;
+    }
+    .v234-gb-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 49;
+      display: flex;
+    }
+    .v234-gb-overlay.hidden { display: none !important; }
+    .v234-gb-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.58);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+    .v234-gb-drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: min(100vw, 450px);
+      background: #ffffff;
+      border-left: 2px solid var(--sf-ring, #6366f1);
+      box-shadow: -12px 0 36px rgba(2, 6, 23, 0.42);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .v234-gb-drawer[data-side="left"] {
+      right: auto;
+      left: 0;
+      border-left: 0;
+      border-right: 2px solid var(--sf-ring, #6366f1);
+      box-shadow: 12px 0 36px rgba(2, 6, 23, 0.42);
+    }
+    .v234-gb-list {
+      flex: 1 1 0%;
+      overflow-y: auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      background: #f8fafc;
+    }
+    html[data-theme="dark"] .v234-gb-drawer {
+      background: #0f172a !important;
+      color: #f1f5f9 !important;
+    }
+    html[data-theme="dark"] .v234-gb-list {
+      background: #0b1120 !important;
+    }
+    @media print {
+      .v234-gb-tab, .v234-gb-overlay { display: none !important; }
+    }
+  </style>
   <style id="standfest-palettes-v23-css">
     /* __V230_STANDFEST_BRAND_CSS__ */
     :root, html[data-palette="P1"] {
@@ -788,6 +907,246 @@
     .in:focus, .sl:focus, .ta:focus { border-color: var(--sf-pri) !important; }
     .sf-ico { width: 1.05em; height: 1.05em; display: inline-block; vertical-align: -0.16em; flex-shrink: 0; }
     .sf-ico-lg { width: 1.22em; height: 1.22em; display: inline-block; vertical-align: -0.2em; flex-shrink: 0; }
+  </style>
+  <style id="v234-sticky-flow-css">
+    /* __V234_MP2_STICKY_FLOW_AND_DAY_SETTINGS__ */
+    :root { --sf-sticky-top: 7.45rem; }
+    html[data-device="phone"] { --sf-sticky-top: calc(6.15rem + env(safe-area-inset-top, 0px)); }
+    .v234-flow-bar {
+      position: sticky;
+      top: var(--sf-sticky-top, 7.45rem);
+      z-index: 26;
+      transition: padding 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+    }
+    .v234-flow-bar.is-stuck {
+      background: rgba(255, 255, 255, 0.94) !important;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-color: var(--sf-ring, #6366f1) !important;
+      box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(99, 102, 241, 0.18) !important;
+      padding: 0.52rem 0.78rem !important;
+    }
+    html[data-theme="dark"] .v234-flow-bar.is-stuck {
+      background: rgba(17, 24, 39, 0.93) !important;
+      border-color: var(--sf-ring, #6366f1) !important;
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(129, 140, 248, 0.28) !important;
+    }
+    /* Desktop/Tablet Auto-Compact Sticky Mode (A): hide secondary helper paragraph & tighten gap */
+    .v234-flow-bar.is-stuck .v234-flow-sub { display: none !important; }
+    .v234-flow-bar.is-stuck .v234-flow-actions-row { padding-top: 0.38rem !important; margin-top: 0.25rem !important; }
+    .v234-flow-mini { display: none; }
+    .v234-flow-bar:not(.is-stuck) .v234-only-when-stuck { display: none !important; }
+    /* Manual Mini-Pill on Desktop OR Default Expandable Mini-Pill on Phone (C) */
+    .v234-flow-bar.is-stuck.is-mini-forced .v234-flow-mini,
+    html[data-device="phone"] .v234-flow-bar.is-stuck:not(.is-phone-expanded):not(.has-open-drawer) .v234-flow-mini {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.38rem;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .v234-flow-bar.is-stuck.is-mini-forced .v234-flow-mini::-webkit-scrollbar,
+    html[data-device="phone"] .v234-flow-bar.is-stuck:not(.is-phone-expanded):not(.has-open-drawer) .v234-flow-mini::-webkit-scrollbar {
+      display: none;
+    }
+    .v234-flow-bar.is-stuck.is-mini-forced .v234-flow-full,
+    html[data-device="phone"] .v234-flow-bar.is-stuck:not(.is-phone-expanded):not(.has-open-drawer) .v234-flow-full {
+      display: none !important;
+    }
+    /* My Day Settings 4-Zone Studio Polish */
+    .v234-zone-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.85rem;
+      padding: 0.75rem;
+    }
+    html[data-theme="dark"] .v234-zone-card {
+      background: #162033 !important;
+      border-color: #2e3d59 !important;
+    }
+    @media print {
+      .v234-flow-bar { position: static !important; box-shadow: none !important; }
+    }
+  </style>
+  <style id="v235-mobile-ux-and-shuffle-css">
+    /* __V235_MP1_MOBILE_SHELL_AND_SHUFFLE__ */
+    /* Responsive Device Visibility Helpers */
+    .v235-phone-only { display: none !important; }
+    html[data-device="phone"] .v235-phone-only { display: block !important; }
+    html[data-device="phone"] .v235-phone-only-flex { display: flex !important; }
+    html[data-device="desktop"] .v235-phone-only-flex { display: none !important; }
+    html[data-device="phone"] .v235-desktop-only { display: none !important; }
+
+    /* Hide duplicate inline umlaut rows on phone (#mobile-umlaut-dock floats above keyboard) */
+    html[data-device="phone"] .v235-inline-umlaut { display: none !important; }
+
+    /* Ultra-Clean Phone Header Row 1 (Q5): tuck Chime, Install, Device & Theme into ⋯ Popover */
+    #btn-hdr-phone-more, #phone-hdr-more-menu { display: none; }
+    html[data-device="phone"] #btn-hdr-chime,
+    html[data-device="phone"] #btn-hdr-install,
+    html[data-device="phone"] #btn-hdr-device,
+    html[data-device="phone"] #btn-hdr-theme {
+      display: none !important;
+    }
+    html[data-device="phone"] #btn-hdr-phone-more {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      padding: 0.42rem 0.58rem !important;
+      border-radius: 0.75rem;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.85rem;
+      font-weight: 900;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    html[data-device="phone"] #btn-hdr-phone-more.is-open {
+      background: var(--sf-pri, #4f46e5) !important;
+      border-color: var(--sf-ring, #818cf8) !important;
+      color: #ffffff !important;
+    }
+    html[data-device="phone"] #phone-hdr-more-menu.is-open {
+      display: flex !important;
+      flex-direction: column;
+      gap: 0.35rem;
+      position: fixed;
+      top: calc(3.05rem + env(safe-area-inset-top, 0px));
+      right: 0.55rem;
+      width: min(92vw, 255px);
+      padding: 0.55rem;
+      border-radius: 1rem;
+      background: rgba(15, 23, 42, 0.98);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid var(--sf-ring, #6366f1);
+      box-shadow: 0 18px 36px -8px rgba(2, 6, 23, 0.72);
+      z-index: 48;
+    }
+    .v235-hdr-menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0.52rem 0.7rem;
+      border-radius: 0.7rem;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(71, 85, 105, 0.45);
+      color: #f1f5f9;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-align: left;
+    }
+    .v235-hdr-menu-item:active {
+      background: var(--sf-pri, #4f46e5);
+    }
+
+    /* Native <select> Mobile Polish (40px thumb height, crisp chevron, dark-mode safe) */
+    html[data-device="phone"] .v235-mob-sel {
+      min-height: 40px;
+      border-radius: 0.8rem;
+      padding: 0.38rem 0.65rem;
+      font-size: 16px !important;
+      font-weight: 800;
+    }
+
+    /* Touch Drag-and-Drop "🔀 Shuffle Mode" Overview List */
+    .v235-shuf-wrap {
+      border: 2px solid var(--sf-ring, #6366f1) !important;
+      background: linear-gradient(180deg, rgba(238, 242, 255, 0.65) 0%, #ffffff 100%);
+    }
+    html[data-theme="dark"] .v235-shuf-wrap {
+      background: linear-gradient(180deg, rgba(30, 27, 75, 0.55) 0%, #111827 100%) !important;
+    }
+    .v235-shuf-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 46px;
+      padding: 0.38rem 0.52rem;
+      border-radius: 0.8rem;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.12s ease, opacity 0.12s ease, border-color 0.15s ease;
+    }
+    html[data-theme="dark"] .v235-shuf-row {
+      background: #182235 !important;
+      border-color: #334155 !important;
+    }
+    .v235-shuf-row.is-locked {
+      background: #f1f5f9;
+      border-style: dashed;
+      border-color: #94a3b8;
+      opacity: 0.82;
+      min-height: 38px;
+    }
+    html[data-theme="dark"] .v235-shuf-row.is-locked {
+      background: #0f172a !important;
+      border-color: #475569 !important;
+    }
+    .v235-shuf-row.is-dragging-src {
+      opacity: 0.28 !important;
+      border-style: dashed !important;
+      border-color: var(--sf-pri, #4f46e5) !important;
+    }
+    .v235-shuf-row.is-flash-target {
+      border-color: var(--sf-pri, #4f46e5) !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.32) !important;
+    }
+    .v235-drag-grip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 0.65rem;
+      background: #eef2ff;
+      border: 1px solid #a5b4fc;
+      color: #3730a3;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: grab;
+      touch-action: none !important;
+      flex-shrink: 0;
+    }
+    html[data-theme="dark"] .v235-drag-grip {
+      background: rgba(79, 70, 229, 0.25) !important;
+      border-color: rgba(129, 140, 248, 0.5) !important;
+      color: #c7d2fe !important;
+    }
+    .v235-drag-ghost {
+      position: fixed;
+      z-index: 95;
+      pointer-events: none !important;
+      border-radius: 0.85rem;
+      border: 2px solid var(--sf-pri, #4f46e5) !important;
+      box-shadow: 0 16px 34px -6px rgba(15, 23, 42, 0.45) !important;
+      opacity: 0.96;
+      transform: scale(1.015);
+    }
+    .v235-drop-line {
+      position: fixed;
+      z-index: 94;
+      height: 4px;
+      border-radius: 9999px;
+      background: var(--sf-pri, #4f46e5);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 2px 8px rgba(79, 70, 229, 0.65);
+      pointer-events: none !important;
+    }
+    .v235-drop-line::before {
+      content: "▼";
+      position: absolute;
+      left: -2px;
+      top: -9px;
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--sf-pri, #4f46e5);
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
@@ -861,6 +1220,7 @@
         <span><kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px] font-bold">Alt + [ / ]</kbd> Prev/Next Day</span>
         <span><kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px] font-bold">Alt + S</kbd> Settings</span>
         <span><kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px] font-bold">Ctrl/⌘ + K</kbd> Quick Jump</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px] font-bold">Ctrl/⌘ + I</kbd> 💡 Geistesblitz</span>
       </div>
       <span id="desktop-device-readout" class="font-semibold text-slate-600">💻 Computer Widescreen Optimised</span>
     </div>
@@ -1026,37 +1386,38 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="31.9" src="./modules/01-kernel.js?v=v23.3.0-53277"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.3.0-53277"></script>
-  <script data-module="app-views" data-kb="157.0" src="./modules/03-app-views.js?v=v23.3.0-53277"></script>
-  <script data-module="pass2-plugins" data-kb="43.8" src="./modules/04-pass2-plugins.js?v=v23.3.0-53277"></script>
-  <script data-module="pass3-sentence-builder" data-kb="49.7" src="./modules/05-pass3-sentence-builder.js?v=v23.3.0-53277"></script>
-  <script data-module="personal-gemini-api" data-kb="31.4" src="./modules/06-personal-gemini-api.js?v=v23.3.0-53277"></script>
-  <script data-module="adaptive-device-ui" data-kb="17.8" src="./modules/07-adaptive-device-ui.js?v=v23.3.0-53277"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.3.0-53277"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.3.0-53277"></script>
-  <script data-module="notifications-and-breaks" data-kb="22.8" src="./modules/10-notifications-and-breaks.js?v=v23.3.0-53277"></script>
-  <script data-module="pass4-visual-maps" data-kb="29.5" src="./modules/11-pass4-visual-maps.js?v=v23.3.0-53277"></script>
-  <script data-module="schedule-anchor-v10" data-kb="12.9" src="./modules/12-schedule-anchor-v10.js?v=v23.3.0-53277"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="13.6" src="./modules/13-completed-top-and-sync-v11.js?v=v23.3.0-53277"></script>
-  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.3.0-53277"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js?v=v23.3.0-53277"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="47.9" src="./modules/16-mock-exams-engine-v14.js?v=v23.3.0-53277"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="17.0" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.3.0-53277"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.3.0-53277"></script>
-  <script data-module="modern-nav-v15" data-kb="18.3" src="./modules/19-modern-nav-v15.js?v=v23.3.0-53277"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.3.0-53277"></script>
-  <script data-module="teacher-mode" data-kb="27.7" src="./modules/21-teacher-mode.js?v=v23.3.0-53277"></script>
-  <script data-module="teacher-diagnostics-ai" data-kb="42.4" src="./modules/22-teacher-diagnostics-ai.js?v=v23.3.0-53277"></script>
-  <script data-module="schedule-breaks-v19" data-kb="63.7" src="./modules/23-schedule-breaks-v19.js?v=v23.3.0-53277"></script>
-  <script data-module="adaptive-coach-v19" data-kb="30.9" src="./modules/24-adaptive-coach-v19.js?v=v23.3.0-53277"></script>
-  <script data-module="dynamic-calendar-v22" data-kb="22.8" src="./modules/26-dynamic-calendar-v22.js?v=v23.3.0-53277"></script>
-  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="15.6" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.3.0-53277"></script>
-  <script data-module="visual-anki-vocab-v23" data-kb="46.0" src="./modules/29-visual-anki-vocab-v23.js?v=v23.3.0-53277"></script>
-  <script data-module="speaking-studio-v23" data-kb="52.0" src="./modules/28-speaking-studio-v23.js?v=v23.3.0-53277"></script>
-  <script data-module="about-and-updates" data-kb="8.6" src="./modules/25-about-and-updates.js?v=v23.3.0-53277"></script>
-  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.3.0-53277"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.3.0-53277"></script>
+  <script data-module="kernel" data-kb="111.1" src="./modules/01-kernel.js?v=v23.5.0-23500"></script>
+  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.5.0-23500"></script>
+  <script data-module="app-views" data-kb="476.8" src="./modules/03-app-views.js?v=v23.5.0-23500"></script>
+  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.5.0-23500"></script>
+  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.5.0-23500"></script>
+  <script data-module="personal-gemini-api" data-kb="53.9" src="./modules/06-personal-gemini-api.js?v=v23.5.0-23500"></script>
+  <script data-module="adaptive-device-ui" data-kb="24.0" src="./modules/07-adaptive-device-ui.js?v=v23.5.0-23500"></script>
+  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.5.0-23500"></script>
+  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.5.0-23500"></script>
+  <script data-module="notifications-and-breaks" data-kb="24.8" src="./modules/10-notifications-and-breaks.js?v=v23.5.0-23500"></script>
+  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.5.0-23500"></script>
+  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.5.0-23500"></script>
+  <script data-module="completed-top-and-sync-v11" data-kb="39.4" src="./modules/13-completed-top-and-sync-v11.js?v=v23.5.0-23500"></script>
+  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.5.0-23500"></script>
+  <script data-module="theme-toggle-v13" data-kb="2.7" src="./modules/15-theme-toggle-v13.js?v=v23.5.0-23500"></script>
+  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.5.0-23500"></script>
+  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.5.0-23500"></script>
+  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.5.0-23500"></script>
+  <script data-module="modern-nav-v15" data-kb="24.1" src="./modules/19-modern-nav-v15.js?v=v23.5.0-23500"></script>
+  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.5.0-23500"></script>
+  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.5.0-23500"></script>
+  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.5.0-23500"></script>
+  <script data-module="schedule-breaks-v19" data-kb="132.6" src="./modules/23-schedule-breaks-v19.js?v=v23.5.0-23500"></script>
+  <script data-module="adaptive-coach-v19" data-kb="33.2" src="./modules/24-adaptive-coach-v19.js?v=v23.5.0-23500"></script>
+  <script data-module="dynamic-calendar-v22" data-kb="30.3" src="./modules/26-dynamic-calendar-v22.js?v=v23.5.0-23500"></script>
+  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="35.7" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.5.0-23500"></script>
+  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.5.0-23500"></script>
+  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.5.0-23500"></script>
+  <script data-module="geistesblitz-ideas-v23" data-kb="51.2" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.5.0-23500"></script>
+  <script data-module="about-and-updates" data-kb="13.9" src="./modules/25-about-and-updates.js?v=v23.5.0-23500"></script>
+  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.5.0-23500"></script>
+  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.5.0-23500"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>

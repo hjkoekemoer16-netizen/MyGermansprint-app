@@ -1,7 +1,12 @@
 /* __V233_MP5_ORBIT_AND_SYNC__ */
 (function () {
     'use strict';
+    /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
     var TELC = window.TELC, K = TELC.kit, esc = K.esc, normAns = TELC.normAns, DE = TELC.DrillEngine;
+    var v235SbUi = { phoneRulesOpen: false };
+    function isPhoneSb() {
+      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    }
 
     /* Preserve 100% of Pass 3 State Keys Non-Destructively */
     TELC.registerDefaults({
@@ -423,10 +428,28 @@
           }
         });
 
+        TELC.registerActions({
+          'v235-sb-tog-phone-rules': function () {
+            v235SbUi.phoneRulesOpen = !v235SbUi.phoneRulesOpen;
+            TELC.renderStudyStage();
+          }
+        });
+
         document.addEventListener('change', function (ev) {
           var t = ev.target; if (!t) return;
           if (t.id === 'sb-replay-subj') { TELC.state.sbReplaySubj = t.value; delete TELC.aiOutputs.grades.sb_replay; TELC.saveState(); TELC.renderStudyStage(); }
           else if (t.id === 'sb-arch-foc') { if (TELC.StudySource && TELC.StudySource.isLocked('sentbuilder', Array.isArray(TELC.state.sbAiChallenges) && TELC.state.sbAiChallenges.length > 0)) return; TELC.state.sbArchFocus = t.value; TELC.saveState(); TELC.renderStudyStage(); }
+          else if (t.hasAttribute('data-v235-sbt-sub')) { TELC.state.sbTrainerSubTab = t.value || 'mat'; TELC.saveState(); TELC.renderStudyStage(); }
+          else if (t.hasAttribute('data-v235-sb-mode')) { TELC.state.sbMatMode = t.value || 'main'; TELC.state.sbActiveSlot = 'auto'; TELC.saveState(); TELC.renderStudyStage(); }
+          else if (t.hasAttribute('data-v235-sb-demo')) {
+            var dk = t.value;
+            if (dk && DEMOS[dk] && TELC.actions['sb-demo']) {
+              TELC.actions['sb-demo']({ getAttribute: function (a) { return a === 'data-d' ? dk : ''; } });
+            }
+          }
+          else if (t.hasAttribute('data-v235-sb-drawer')) { TELC.state.sbDrawerCat = t.value || 'subj'; TELC.saveState(); TELC.renderStudyStage(); }
+          else if (t.hasAttribute('data-v235-sb-pfilt')) { TELC.state.sbPersonFilt = t.value || 'all'; TELC.saveState(); TELC.renderStudyStage(); }
+          else if (t.hasAttribute('data-v235-sb-tier')) { TELC.state.sbChalTier = t.value || 'EASY'; TELC.saveState(); TELC.renderStudyStage(); }
         });
 
         document.addEventListener('input', function (ev) {
@@ -440,7 +463,9 @@
 
         function renderMatTab() {
           var st = TELC.state, m = st.sbMatMode || 'main', sent = buildMatSentence(), checks = evaluateMat();
-          var rulesHtml = !st.sbRulesOpen ? '' : '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-slate-100">' +
+          var phSb = isPhoneSb();
+          var showRulesNow = phSb ? Boolean(v235SbUi.phoneRulesOpen) : Boolean(st.sbRulesOpen);
+          var rulesHtml = !showRulesNow ? '' : '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-slate-100">' +
             SB.rules.map(function (r) {
               return '<div class="sc space-y-1"><div class="flex justify-between items-center gap-1"><span class="text-xs font-extrabold text-indigo-950">' + esc(r.title) + '</span><span class="tg bg-indigo-100 text-indigo-800">' + esc(r.maps) + '</span></div><p class="text-[11px] text-slate-600 leading-snug">' + esc(r.desc) + '</p><div class="flex items-center justify-between gap-1.5 text-[11px] font-semibold"><span>' + TELC.highlightDE(r.ex) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(r.ex, '', '!py-0 !px-1.5 !text-[10px] shrink-0') : '') + '</div></div>';
             }).join('') + '</div>';
@@ -470,10 +495,19 @@
           });
 
           return '<div class="space-y-3">' +
-            '<div class="cd space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold">📐 The 6 Word-Order Rules &amp; "nicht / kein" Guide</h3><p class="text-xs text-slate-500">Every card carries the colour of its slot and a person/case tag — read every assembled sentence aloud!</p></div><button type="button" data-act="sb-tog-rules" class="bg">' + (st.sbRulesOpen ? 'Hide 6 Rules' : 'Show 6 Rules') + '</button></div>' + rulesHtml + '</div>' +
-            '<div class="cd space-y-3"><div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div class="flex flex-wrap gap-1.5">' + [['main','1. Main Clause / Question'],['join','2. Two-Clause Connector'],['first','3. Clause-First "Verb, Verb"']].map(function ( x) { return '<button type="button" data-act="sb-mat-mode" data-m="' + x[0] + '" class="' + (m === x[0] ? 'bd' : 'bg') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-              '<div class="flex flex-wrap gap-1">' + Object.keys(DEMOS).map(function (dk) { return '<button type="button" data-act="sb-demo" data-d="' + dk + '" class="px-2.5 py-1 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-extrabold text-indigo-900">' + esc(DEMOS[dk].label) + '</button>'; }).join('') + '</div></div>' +
+            '<div class="cd ' + (phSb ? '!p-2.5' : '') + ' space-y-2"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><h3 class="text-xs sm:text-sm font-extrabold truncate">📐 The 6 Word-Order Rules &amp; "nicht / kein" Guide</h3>' + (phSb ? '' : '<p class="text-xs text-slate-500">Every card carries the colour of its slot and a person/case tag — read every assembled sentence aloud!</p>') + '</div><button type="button" data-act="' + (phSb ? 'v235-sb-tog-phone-rules' : 'sb-tog-rules') + '" class="bg !py-1 !px-2.5 !text-xs shrink-0">' + (showRulesNow ? '▲ Hide' : '▾ 6 Rules') + '</button></div>' + rulesHtml + '</div>' +
+            '<div class="cd space-y-3">' +
+              (phSb
+                ? '<div class="grid grid-cols-2 gap-1.5">' +
+                    '<select data-v235-sb-mode="1" aria-label="Word-Order Mat Mode" class="sl v235-mob-sel w-full">' +
+                      [['main','1. Main Clause / ?'],['join','2. Two-Clause Join'],['first','3. Clause-First V,V']].map(function (x) { return '<option value="' + x[0] + '" ' + (m === x[0] ? 'selected' : '') + '>' + x[1] + '</option>'; }).join('') +
+                    '</select>' +
+                    '<select data-v235-sb-demo="1" aria-label="Load Rule Demo" class="sl v235-mob-sel w-full"><option value="">✨ Load Demo…</option>' +
+                      Object.keys(DEMOS).map(function (dk) { return '<option value="' + dk + '">' + esc(DEMOS[dk].label) + '</option>'; }).join('') +
+                    '</select></div>'
+                : '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                    '<div class="flex flex-wrap gap-1.5">' + [['main','1. Main Clause / Question'],['join','2. Two-Clause Connector'],['first','3. Clause-First "Verb, Verb"']].map(function ( x) { return '<button type="button" data-act="sb-mat-mode" data-m="' + x[0] + '" class="' + (m === x[0] ? 'bd' : 'bg') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+                    '<div class="flex flex-wrap gap-1">' + Object.keys(DEMOS).map(function (dk) { return '<button type="button" data-act="sb-demo" data-d="' + dk + '" class="px-2.5 py-1 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-extrabold text-indigo-900">' + esc(DEMOS[dk].label) + '</button>'; }).join('') + '</div></div>') +
               matGrid +
               '<div class="p-3 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
                 '<div><div class="text-[10px] uppercase tracking-wider font-extrabold text-indigo-300">Assembled Mat Sentence (Read Aloud! • Target: ' + (st.sbActiveSlot === 'auto' ? 'Smart Auto-Slot' : st.sbActiveSlot.toUpperCase()) + ')</div><div class="text-base font-extrabold mt-0.5">' + esc(sent || 'Tap cards below...') + '</div></div>' +
@@ -486,14 +520,24 @@
                 return '<div class="p-2 rounded-xl border text-[11px] font-semibold ' + (ck.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-950') + '">' + (ck.ok ? '✓ ' : '⚠️ ') + esc(ck.txt) + '</div>';
               }).join('') + '</div>' + (TELC.aiOutputs.grades.sb_mat || '') + '</div>' +
             '<div class="cd space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold">🗂️ 208 Colour-Coded Card Drawers (Tap a slot above to target it, or tap any card to place)</span>' + TELC.umlautBar() + '</div>' +
-              '<div class="flex flex-wrap gap-1">' + DRAWERS.map(function (dr) {
-                var on = dCat === dr[0];
-                return '<button type="button" data-act="sb-drawer" data-c="' + dr[0] + '" class="px-2.5 py-1 rounded-xl border text-xs font-extrabold ' + (on ? 'ring-2 ring-indigo-500 ' : 'opacity-80 hover:opacity-100 ') + (CAT_STYLE[dr[0]] || 'bg-white') + '">' + esc(dr[1]) + '</button>';
-              }).join('') + '</div>' +
-              (!needsPerson ? '' : '<div class="flex flex-wrap items-center gap-1 pt-1"><span class="text-[11px] font-bold text-slate-500 mr-1">Filter Person Tag:</span>' +
-                [['all','All 6 Persons'],['1s','ich (1s)'],['2s','du (2s)'],['3s','er/sie/es (3s)'],['1p','wir (1p)'],['2p','ihr (2p)'],['3p','sie/Sie (3p)']].map(function (pf) {
-                  return '<button type="button" data-act="sb-pfilt" data-p="' + pf[0] + '" class="' + (pFilt === pf[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + pf[1] + '</button>';
-                }).join('') + '</div>') +
+              (phSb
+                ? '<div class="grid ' + (needsPerson ? 'grid-cols-2' : 'grid-cols-1') + ' gap-1.5">' +
+                    '<select data-v235-sb-drawer="1" aria-label="Select Card Drawer" class="sl v235-mob-sel w-full">' +
+                      DRAWERS.map(function (dr) { return '<option value="' + dr[0] + '" ' + (dCat === dr[0] ? 'selected' : '') + '>🗂️ ' + esc(dr[1]) + '</option>'; }).join('') +
+                    '</select>' +
+                    (!needsPerson ? '' :
+                      '<select data-v235-sb-pfilt="1" aria-label="Filter Verb Person" class="sl v235-mob-sel w-full">' +
+                        [['all','All 6 Persons'],['1s','ich (1s)'],['2s','du (2s)'],['3s','er/sie/es (3s)'],['1p','wir (1p)'],['2p','ihr (2p)'],['3p','sie/Sie (3p)']].map(function (pf) { return '<option value="' + pf[0] + '" ' + (pFilt === pf[0] ? 'selected' : '') + '>' + pf[1] + '</option>'; }).join('') +
+                      '</select>') +
+                  '</div>'
+                : '<div class="flex flex-wrap gap-1">' + DRAWERS.map(function (dr) {
+                    var on = dCat === dr[0];
+                    return '<button type="button" data-act="sb-drawer" data-c="' + dr[0] + '" class="px-2.5 py-1 rounded-xl border text-xs font-extrabold ' + (on ? 'ring-2 ring-indigo-500 ' : 'opacity-80 hover:opacity-100 ') + (CAT_STYLE[dr[0]] || 'bg-white') + '">' + esc(dr[1]) + '</button>';
+                  }).join('') + '</div>' +
+                  (!needsPerson ? '' : '<div class="flex flex-wrap items-center gap-1 pt-1"><span class="text-[11px] font-bold text-slate-500 mr-1">Filter Person Tag:</span>' +
+                    [['all','All 6 Persons'],['1s','ich (1s)'],['2s','du (2s)'],['3s','er/sie/es (3s)'],['1p','wir (1p)'],['2p','ihr (2p)'],['3p','sie/Sie (3p)']].map(function (pf) {
+                      return '<button type="button" data-act="sb-pfilt" data-p="' + pf[0] + '" class="' + (pFilt === pf[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + pf[1] + '</button>';
+                    }).join('') + '</div>')) +
               '<div class="flex flex-wrap gap-1.5 pt-1 max-h-56 overflow-y-auto">' + shownCards.map(function (x) {
                 var c = x.c;
                 return '<button type="button" data-act="sb-add-card" data-cat="' + dCat + '" data-i="' + x.i + '" class="px-2.5 py-1.5 rounded-xl border text-left shadow-sm transition hover:scale-[1.02] ' + (CAT_STYLE[c.cat] || 'bg-white') + '">' +
@@ -519,10 +563,16 @@
           var topStrip = '<div class="cd space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2">' +
             '<div><h3 class="text-sm font-extrabold">🏆 30 Official Build-a-Sentence Challenges (' + doneCnt + ' / 30 Mastered)</h3><p class="text-xs text-slate-500">Tap scrambled card tiles in slot order (or type directly). Review: Verb Pos Maps 073–074 • Questions 007–008 • Modals 053–054 • Separables 057 • Connectors 077–079, 107.</p></div>' +
             '<button type="button" data-act="sb-tog-replay" class="' + (st.sbReplayOn ? 'ba' : 'bg') + '">🔀 Subject-Swap Replay: ' + (st.sbReplayOn ? 'ON' : 'OFF') + '</button></div>' +
-            '<div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100"><div class="flex flex-wrap gap-1.5">' +
-              [['EASY','Easy 01–10'],['MEDIUM','Medium 11–20'],['HARD','Hard 21–30'],['ALL','All 30']].map(function (t) {
-                return '<button type="button" data-act="sb-chal-tier" data-t="' + t[0] + '" class="' + (tier === t[0] ? 'bp' : 'bg') + '">' + t[1] + '</button>';
-              }).join('') + '</div>' + TELC.umlautBar() + '</div></div>';
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">' +
+              (isPhoneSb()
+                ? '<select data-v235-sb-tier="1" aria-label="Challenge Difficulty Tier" class="sl v235-mob-sel w-full">' +
+                    [['EASY','Tier: Easy 01–10'],['MEDIUM','Tier: Medium 11–20'],['HARD','Tier: Hard 21–30'],['ALL','Tier: All 30 Challenges']].map(function (t) { return '<option value="' + t[0] + '" ' + (tier === t[0] ? 'selected' : '') + '>' + t[1] + '</option>'; }).join('') +
+                  '</select>'
+                : '<div class="flex flex-wrap gap-1.5">' +
+                    [['EASY','Easy 01–10'],['MEDIUM','Medium 11–20'],['HARD','Hard 21–30'],['ALL','All 30']].map(function (t) {
+                      return '<button type="button" data-act="sb-chal-tier" data-t="' + t[0] + '" class="' + (tier === t[0] ? 'bp' : 'bg') + '">' + t[1] + '</button>';
+                    }).join('') + '</div>' + TELC.umlautBar()) +
+            '</div></div>';
 
           if (!st.sbReplayOn) {
             var items = list.map(function (c) {
@@ -567,9 +617,14 @@
           render: function () {
             var st = TELC.state, sub = st.sbTrainerSubTab || 'mat';
             var doneCnt = SB.chal30.filter(function (c) { return (st.sbChalDone || {})[c.id]; }).length;
-            var nav = [['mat','📐 6 Rules & Word-Order Mat'],['drills','🔄 Swap & Connector Drills'],['chal','🏆 30 Challenges (' + doneCnt + '/30)'],['arch','✨ AI Sentence Architect']].map(function (t) {
-              return '<button type="button" data-act="sbt-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>';
-            }).join('');
+            var sbTabs = [['mat','📐 6 Rules & Word-Order Mat'],['drills','🔄 Swap & Connector Drills'],['chal','🏆 30 Challenges (' + doneCnt + '/30)'],['arch','✨ AI Sentence Architect']];
+            var nav = isPhoneSb()
+              ? '<select data-v235-sbt-sub="1" aria-label="Sentence Builder Mode" class="sl v235-mob-sel w-full">' +
+                  sbTabs.map(function (t) { return '<option value="' + t[0] + '" ' + (sub === t[0] ? 'selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') +
+                '</select>'
+              : sbTabs.map(function (t) {
+                  return '<button type="button" data-act="sbt-sub" data-sub="' + t[0] + '" class="' + (sub === t[0] ? 'bd' : 'bg') + '">' + t[1] + '</button>';
+                }).join('');
 
             var body = '';
             if (sub === 'mat') body = renderMatTab();

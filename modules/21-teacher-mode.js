@@ -9,8 +9,12 @@
   if (!TELC) return;
   var esc = TELC.kit.esc, DE = TELC.DrillEngine;
 
+  /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
   TELC.teacherHooks = TELC.teacherHooks || {};
-  var openVideoMap = {};
+  var openVideoMap = {}, v235TmUi = { timelinesOpen: false };
+  function isPhoneTm() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
 
   var MODE_LABELS = {
     recap: '⚡ Fast Recap (Active)',
@@ -183,6 +187,10 @@
         'tm-open-hub': function (el) {
           TELC.state.studySubTab = el.getAttribute('data-sub') || 'grammar';
           TELC.saveState(); TELC.renderStudyStage();
+        },
+        'v235-tm-tog-timelines': function () {
+          v235TmUi.timelinesOpen = !v235TmUi.timelinesOpen;
+          TELC.renderStudyStage();
         }
       });
 
@@ -195,6 +203,12 @@
         } else if (t.hasAttribute('data-tm-date')) {
           var dlv = t.getAttribute('data-tm-date');
           if (t.value) { ensureLvlCfg()[dlv].targetDate = t.value; TELC.saveState(); TELC.renderStudyStage(); }
+        } else if (t.hasAttribute('data-v235-tm-view')) {
+          TELC.state.tmActiveView = t.value || 'plan';
+          TELC.saveState(); TELC.renderStudyStage();
+        } else if (t.hasAttribute('data-v235-tm-lvl')) {
+          TELC.state.tmLevelFilter = t.value || 'ACTIVE';
+          TELC.saveState(); TELC.renderStudyStage();
         }
       });
 
@@ -235,29 +249,44 @@
             '<div class="sc"><div class="text-[10px] font-extrabold uppercase text-rose-700">Study Hub Pulse</div><div class="font-extrabold mt-0.5">' + vStats.activeCount + ' Repairs • ' + vMast + ' Voc • ' + v69 + ' Verbs</div></div>' +
           '</div>' +
 
-          '<div class="cd space-y-3">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div><h4 class="text-sm font-extrabold text-slate-900">🗓️ Adaptive Level Timelines (Defer B2 to Later Anytime)</h4>' +
-              '<p class="text-xs text-slate-500">Adjust which CEFR levels belong to your current sprint vs. post-exam stretch.</p></div>' +
-              '<div class="flex items-center gap-1 flex-wrap"><span class="text-xs font-bold text-slate-500 mr-1">Daily Budget:</span>' +
-                [15, 30, 45, 60].map(function (m) {
-                  return '<button type="button" data-act="tm-budget" data-min="' + m + '" class="' + (budget === m ? 'bp' : 'bg') + ' !py-1 !px-2.5">' + m + 'm</button>';
-                }).join('') +
-              '</div></div>' +
-            '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
-              ['A1', 'A2', 'B1', 'B2'].map(function (lv) {
-                var lc = cfg[lv], lvUnits = UNITS.filter(function (u) { return u.level === lv; });
-                var lvDone = lvUnits.filter(function (u) { return done[u.id] || skipD[u.id]; }).length;
-                var act = isLevelActive(lv);
-                return '<div class="sc space-y-2 ' + (act ? '!border-indigo-300' : 'opacity-75') + '">' +
-                  '<div class="flex justify-between items-center"><span class="tg ' + (act ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700') + '">' + lv + '</span>' +
-                  '<span class="text-[11px] font-extrabold text-slate-600">' + lvDone + '/' + lvUnits.length + ' Done</span></div>' +
-                  '<select data-tm-mode="' + lv + '" class="sl w-full !text-xs">' +
-                    Object.keys(MODE_LABELS).map(function (mk) { return '<option value="' + mk + '" ' + (lc.mode === mk ? 'selected' : '') + '>' + esc(MODE_LABELS[mk]) + '</option>'; }).join('') +
-                  '</select>' +
-                  '<label class="block text-[11px] font-bold text-slate-500">Target Date:<input type="date" data-tm-date="' + lv + '" value="' + esc(lc.targetDate) + '" class="in mt-0.5 !py-1" /></label></div>';
-              }).join('') +
-            '</div></div>' +
+          (function () {
+            var timelinesGrid = '<div class="flex items-center justify-between gap-1 flex-wrap"><span class="text-xs font-bold text-slate-500">Daily Budget:</span><div class="flex gap-1">' +
+              [15, 30, 45, 60].map(function (m) {
+                return '<button type="button" data-act="tm-budget" data-min="' + m + '" class="' + (budget === m ? 'bp' : 'bg') + ' !py-1 !px-2.5">' + m + 'm</button>';
+              }).join('') + '</div></div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
+                ['A1', 'A2', 'B1', 'B2'].map(function (lv) {
+                  var lc = cfg[lv], lvUnits = UNITS.filter(function (u) { return u.level === lv; });
+                  var lvDone = lvUnits.filter(function (u) { return done[u.id] || skipD[u.id]; }).length;
+                  var act = isLevelActive(lv);
+                  return '<div class="sc space-y-2 ' + (act ? '!border-indigo-300' : 'opacity-75') + '">' +
+                    '<div class="flex justify-between items-center"><span class="tg ' + (act ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700') + '">' + lv + '</span>' +
+                    '<span class="text-[11px] font-extrabold text-slate-600">' + lvDone + '/' + lvUnits.length + ' Done</span></div>' +
+                    '<select data-tm-mode="' + lv + '" class="sl w-full !text-xs">' +
+                      Object.keys(MODE_LABELS).map(function (mk) { return '<option value="' + mk + '" ' + (lc.mode === mk ? 'selected' : '') + '>' + esc(MODE_LABELS[mk]) + '</option>'; }).join('') +
+                    '</select>' +
+                    '<label class="block text-[11px] font-bold text-slate-500">Target Date:<input type="date" data-tm-date="' + lv + '" value="' + esc(lc.targetDate) + '" class="in mt-0.5 !py-1" /></label></div>';
+                }).join('') + '</div>';
+            if (isPhoneTm()) {
+              return '<div class="cd !p-2.5 space-y-2.5">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-extrabold text-slate-900">🗓️ Level Timelines &amp; Budget (' + budget + 'm/day)</span>' +
+                  '<button type="button" data-act="v235-tm-tog-timelines" class="' + (v235TmUi.timelinesOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (v235TmUi.timelinesOpen ? '▲ Hide' : '▾ Adjust') + '</button>' +
+                '</div>' +
+                (v235TmUi.timelinesOpen ? '<div class="pt-2 border-t border-slate-100 space-y-2.5">' + timelinesGrid + '</div>' : '') +
+              '</div>';
+            }
+            return '<div class="cd space-y-3">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div><h4 class="text-sm font-extrabold text-slate-900">🗓️ Adaptive Level Timelines (Defer B2 to Later Anytime)</h4>' +
+                '<p class="text-xs text-slate-500">Adjust which CEFR levels belong to your current sprint vs. post-exam stretch.</p></div>' +
+                '<div class="flex items-center gap-1 flex-wrap"><span class="text-xs font-bold text-slate-500 mr-1">Daily Budget:</span>' +
+                  [15, 30, 45, 60].map(function (m) {
+                    return '<button type="button" data-act="tm-budget" data-min="' + m + '" class="' + (budget === m ? 'bp' : 'bg') + ' !py-1 !px-2.5">' + m + 'm</button>';
+                  }).join('') +
+                '</div></div>' +
+              timelinesGrid.slice(timelinesGrid.indexOf('<div class="grid')) + '</div>';
+          })() +
 
           '<div class="cd !border-indigo-300 bg-indigo-50/40 space-y-2.5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -274,12 +303,19 @@
             '</div></div>' +
 
           '<div class="cd space-y-2.5">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold">📚 Step-by-Step A1–B2 Syllabus (' + shownUnits.length + ' Units Shown)</h4>' +
-              '<div class="flex flex-wrap gap-1 m-rail">' +
-                [['ACTIVE','Active Track'],['A1','A1 (6)'],['A2','A2 (6)'],['B1','B1 (7)'],['B2','B2 (5)'],['ALL','All 24']].map(function (f) {
-                  return '<button type="button" data-act="tm-lvl-filt" data-lv="' + f[0] + '" class="' + (filt === f[0] ? 'bd' : 'bg') + ' !py-1 !px-2.5">' + f[1] + '</button>';
-                }).join('') +
-              '</div></div>' +
+            (isPhoneTm()
+              ? '<div class="flex items-center justify-between gap-2"><h4 class="text-xs font-extrabold shrink-0">📚 Syllabus (' + shownUnits.length + ')</h4>' +
+                  '<select data-v235-tm-lvl="1" aria-label="Filter Syllabus Level" class="sl v235-mob-sel flex-1 min-w-0">' +
+                    [['ACTIVE','Active Track'],['A1','A1 (6 Units)'],['A2','A2 (6 Units)'],['B1','B1 (7 Units)'],['B2','B2 (5 Units)'],['ALL','All 24 Units']].map(function (f) {
+                      return '<option value="' + f[0] + '" ' + (filt === f[0] ? 'selected' : '') + '>' + f[1] + '</option>';
+                    }).join('') +
+                  '</select></div>'
+              : '<div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold">📚 Step-by-Step A1–B2 Syllabus (' + shownUnits.length + ' Units Shown)</h4>' +
+                  '<div class="flex flex-wrap gap-1 m-rail">' +
+                    [['ACTIVE','Active Track'],['A1','A1 (6)'],['A2','A2 (6)'],['B1','B1 (7)'],['B2','B2 (5)'],['ALL','All 24']].map(function (f) {
+                      return '<button type="button" data-act="tm-lvl-filt" data-lv="' + f[0] + '" class="' + (filt === f[0] ? 'bd' : 'bg') + ' !py-1 !px-2.5">' + f[1] + '</button>';
+                    }).join('') +
+                  '</div></div>') +
             '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + shownUnits.map(function (u) {
               var isDn = !!done[u.id], isSk = !!skipD[u.id], vp = vStats.prio[u.id];
               return '<div class="sc flex items-center justify-between gap-2 ' + (isDn ? '!bg-emerald-50/40 !border-emerald-300' : isSk ? 'opacity-75' : '') + '">' +
@@ -364,14 +400,19 @@
         render: function () {
           var st = TELC.state, view = st.tmActiveView || 'plan', vStats = computeVaultStats(UNITS);
           var doneCnt = UNITS.filter(function (u) { return (st.tmUnitDone || {})[u.id] || (st.tmUnitSkippedByDiag || {})[u.id]; }).length;
-          var nav = [
+          var navItems = [
             ['plan', '📅 Pace & Syllabus (' + doneCnt + '/24)'],
             ['lesson', '📖 Active Lesson'],
             ['diagnostic', '🩺 3-Part Diagnostic'],
             ['vault', '🔧 Vault Refocus (' + vStats.activeCount + ')']
-          ].map(function (t) {
-            return '<button type="button" data-act="tm-view" data-v="' + t[0] + '" class="' + (view === t[0] ? 'bp' : 'bg') + '">' + t[1] + '</button>';
-          }).join('');
+          ];
+          var nav = isPhoneTm()
+            ? '<select data-v235-tm-view="1" aria-label="AI Teacher View" class="sl v235-mob-sel flex-1 min-w-0">' +
+                navItems.map(function (t) { return '<option value="' + t[0] + '" ' + (view === t[0] ? 'selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') +
+              '</select>'
+            : navItems.map(function (t) {
+                return '<button type="button" data-act="tm-view" data-v="' + t[0] + '" class="' + (view === t[0] ? 'bp' : 'bg') + '">' + t[1] + '</button>';
+              }).join('');
 
           var stage = '';
           if (view === 'plan') stage = renderPlanView(vStats);
@@ -387,9 +428,9 @@
           }
 
           return '<div class="space-y-3">' + TELC.renderLegend() +
-            '<div class="cd !p-2.5 flex flex-wrap items-center justify-between gap-2">' +
-              '<div class="flex flex-wrap gap-1.5 m-rail">' + nav + '</div>' +
-              '<span class="tg bg-emerald-100 text-emerald-900">👩‍🏫 DaF &amp; telc Examiner Coach</span></div>' +
+            '<div class="cd !p-2.5 flex items-center justify-between gap-2">' +
+              (isPhoneTm() ? nav + '<span class="tg bg-emerald-100 text-emerald-900 shrink-0">👩‍🏫 Coach</span>' : ('<div class="flex flex-wrap gap-1.5 m-rail">' + nav + '</div><span class="tg bg-emerald-100 text-emerald-900">👩‍🏫 DaF &amp; telc Examiner Coach</span>')) +
+            '</div>' +
             stage + (TELC.StudyTelemetry ? TELC.StudyTelemetry.renderModuleFooter('teachermode', '👩‍🏫 AI Teacher') : '') + '</div>';
         }
       };

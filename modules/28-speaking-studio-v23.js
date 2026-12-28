@@ -9,7 +9,11 @@
   'use strict';
   var TELC = window.TELC;
   if (!TELC || !TELC.studyModules || !TELC.studyModules.oral) return;
+  /* __V235_MP4_SPEAKING_ANKI_LIFE_MOBILE__ */
   var esc = TELC.kit.esc;
+  function isPhoneSpk() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
 
   TELC.registerDefaults({
     speakingSubTab: 'exam',
@@ -71,16 +75,25 @@
       ['capture', '🎙️ 3. Speech Capture Lab' + (capCnt ? ' (' + capCnt + ')' : ''), 'Consented Recorder & Everyday Speak']
     ];
 
-    var switcher = '<div class="cd !p-2.5 !border-indigo-300 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white oral-non-print">' +
-      '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' +
-      tabs.map(function (t) {
-        var on = (sub === t[0]);
-        return '<button type="button" data-act="spk-sub-tab" data-sub="' + t[0] + '" class="text-left px-3 py-2 rounded-xl border transition flex flex-col justify-between ' +
-          (on ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md' : 'bg-slate-800/80 text-slate-100 border-slate-700 hover:bg-slate-800') + '">' +
-          '<span class="text-xs font-extrabold">' + esc(t[1]) + '</span>' +
-          '<span class="text-[10px] font-semibold ' + (on ? 'text-slate-800' : 'text-indigo-200') + '">' + esc(t[2]) + '</span></button>';
-      }).join('') +
-      '</div></div>';
+    var switcher = isPhoneSpk()
+      ? '<div class="cd !p-2 !border-indigo-300 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white oral-non-print flex items-center gap-2">' +
+          '<span class="text-[11px] font-extrabold text-amber-300 shrink-0">🎙️ Studio:</span>' +
+          '<select data-v235-spk-sub="1" aria-label="Select Speaking Studio Mode" class="sl v235-mob-sel flex-1 min-w-0 !bg-slate-800 !text-white !border-slate-700">' +
+            tabs.map(function (t) {
+              return '<option value="' + t[0] + '" ' + (sub === t[0] ? 'selected' : '') + '>' + esc(t[1]) + '</option>';
+            }).join('') +
+          '</select>' +
+        '</div>'
+      : '<div class="cd !p-2.5 !border-indigo-300 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white oral-non-print">' +
+          '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' +
+          tabs.map(function (t) {
+            var on = (sub === t[0]);
+            return '<button type="button" data-act="spk-sub-tab" data-sub="' + t[0] + '" class="text-left px-3 py-2 rounded-xl border transition flex flex-col justify-between ' +
+              (on ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md' : 'bg-slate-800/80 text-slate-100 border-slate-700 hover:bg-slate-800') + '">' +
+              '<span class="text-xs font-extrabold">' + esc(t[1]) + '</span>' +
+              '<span class="text-[10px] font-semibold ' + (on ? 'text-slate-800' : 'text-indigo-200') + '">' + esc(t[2]) + '</span></button>';
+          }).join('') +
+          '</div></div>';
 
     var stage = '';
     if (sub === 'academy') stage = SS.renderAcademy();
@@ -1157,6 +1170,45 @@
               '<div class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">' + esc(s.goal) + '</div></button></div>';
         }).join('') + '</div></div>';
 
+      if (isPhoneSpk()) {
+        var phGenDrawer = !acUi.genOpen ? '' :
+          '<div class="p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-300 space-y-2 text-xs">' +
+            '<div class="font-extrabold text-indigo-950">✨ Build Custom 4-Step Speaking Scenario</div>' +
+            '<input id="spk-gen-topic" type="text" value="' + esc(acUi.genTopic) + '" placeholder="e.g., 400V VDE fault handover or Kinderarzt..." class="in" />' +
+            '<div class="flex items-center gap-1.5">' +
+              '<select id="spk-gen-tier" class="sl flex-1">' + (SS.TIERS || []).filter(function (t) { return t.id !== 'custom'; }).map(function (t) {
+                return '<option value="' + t.id + '" ' + (acUi.genTier === t.id ? 'selected' : '') + '>' + esc(t.short) + '</option>';
+              }).join('') + '</select>' +
+              '<button type="button" data-act="spk-ac-gen-run" class="bp !py-1.5 !px-3 shrink-0">' + (TELC.isBusy('spk-acad-gen') ? '⏳…' : '🪜 Build') + '</button>' +
+            '</div></div>';
+
+        tierBar = '<div class="cd !p-2.5 space-y-2">' +
+          '<div class="flex items-center justify-between gap-1.5">' +
+            '<span class="tg bg-indigo-600 text-white">🪜 Speaking Academy</span>' +
+            '<div class="flex items-center gap-1">' +
+              '<button type="button" data-act="spk-tog-en-slots" class="' + (showHelp ? 'ba' : 'bg') + ' !py-1 !px-2 !text-[11px]" title="Toggle English &amp; Word-Order Slots">' + (showHelp ? '👁️ EN: ON' : '🎯 Solo') + '</button>' +
+              '<button type="button" data-act="spk-ac-gen-tog" class="' + (acUi.genOpen ? 'bd' : 'bp') + ' !py-1 !px-2.5 !text-[11px]">✨ + Custom</button>' +
+            '</div></div>' +
+          phGenDrawer +
+          '<select data-v235-ac-tier="1" aria-label="Select Speaking Tier" class="sl v235-mob-sel w-full">' +
+            (SS.TIERS || []).map(function (t) {
+              var list = getScenariosForTier(t.id), dn = list.filter(function (s) { return (st.spkAcademyDone || {})[s.id]; }).length;
+              var cnt = t.id === 'custom' ? ((st.spkCustomLessons || []).filter(function (x) { return x && !x.deleted; }).length) : list.length;
+              return '<option value="' + t.id + '" ' + (curTier === t.id ? 'selected' : '') + '>' + esc(t.short + ' (' + (t.id === 'custom' ? cnt : (dn + '/' + cnt)) + ')') + '</option>';
+            }).join('') +
+          '</select>' +
+          '<div class="flex items-center gap-1.5">' +
+            '<select data-v235-ac-scen="1" aria-label="Select Scenario" class="sl v235-mob-sel flex-1 min-w-0">' +
+              tierScens.map(function (s) {
+                var dn = Boolean((st.spkAcademyDone || {})[s.id]);
+                return '<option value="' + esc(s.id) + '" ' + (s.id === scen.id ? 'selected' : '') + '>' + (dn ? '✓ ' : '') + '[' + esc(s.cefr) + '] ' + esc(s.title) + '</option>';
+              }).join('') +
+            '</select>' +
+            (scen.tier === 'custom' ? '<button type="button" data-act="spk-ac-del-yes" data-id="' + esc(scen.id) + '" class="bg !py-2 !px-2.5 !text-rose-700 shrink-0" title="Delete custom scenario">🗑️</button>' : '') +
+          '</div>';
+        scenCards = '</div>';
+      }
+
       /* 2. Active Scenario Header & 4-Step Rung Bar */
       var stepsMeta = [
         [1, '1. Building Blocks & Shadowing', (scen.blocks || []).length + ' Frames'],
@@ -1174,15 +1226,24 @@
             '<h4 class="text-base font-extrabold text-slate-900 mt-1">' + esc(scen.title) + '</h4>' +
             '<p class="text-xs text-slate-600">' + esc(scen.goal) + '</p></div>' +
           '<button type="button" data-act="spk-ac-tog-done" data-id="' + esc(scen.id) + '" class="' + (isDone ? 'bp !bg-emerald-600' : 'bg') + ' !py-1.5 !px-3">' + (isDone ? '✓ Scenario Mastered' : 'Mark Mastered') + '</button></div>' +
-        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">' +
-          stepsMeta.map(function (sm) {
-            var on = (step === sm[0]);
-            return '<button type="button" data-act="spk-ac-step" data-step="' + sm[0] + '" class="p-2.5 rounded-xl border text-left transition ' +
-              (on ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200') + '">' +
-              '<div class="text-xs font-extrabold">' + sm[1] + '</div>' +
-              '<div class="text-[10px] font-semibold ' + (on ? 'text-indigo-200' : 'text-slate-500') + '">' + sm[2] + '</div></button>';
-          }).join('') +
-        '</div></div>';
+        (isPhoneSpk()
+          ? '<div class="grid grid-cols-4 gap-1">' +
+              [[1,'1. Blocks'],[2,'2. Drills'],[3,'3. Roleplay'],[4,'4. Solo']].map(function (sm) {
+                var on = (step === sm[0]);
+                return '<button type="button" data-act="spk-ac-step" data-step="' + sm[0] + '" class="py-2 px-1 rounded-xl border text-center text-[11px] font-extrabold transition ' +
+                  (on ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-200') + '">' + sm[1] + '</button>';
+              }).join('') +
+            '</div>'
+          : '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">' +
+              stepsMeta.map(function (sm) {
+                var on = (step === sm[0]);
+                return '<button type="button" data-act="spk-ac-step" data-step="' + sm[0] + '" class="p-2.5 rounded-xl border text-left transition ' +
+                  (on ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200') + '">' +
+                  '<div class="text-xs font-extrabold">' + sm[1] + '</div>' +
+                  '<div class="text-[10px] font-semibold ' + (on ? 'text-indigo-200' : 'text-slate-500') + '">' + sm[2] + '</div></button>';
+              }).join('') +
+            '</div>') +
+      '</div>';
 
       /* 3. Render Active Step Body */
       var body = '';
@@ -1897,15 +1958,21 @@
           '</div></div>' +
 
         /* Language Mode Selector */
-        '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' +
-          LANG_MODES.map(function (lm) {
-            var on = (capUi.langMode === lm[0]);
-            return '<button type="button" data-act="spk-cap-lmode" data-m="' + lm[0] + '" class="p-2.5 rounded-xl border text-left transition ' +
-              (on ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : 'border-slate-200 bg-white') + '">' +
-              '<div class="text-xs font-extrabold text-slate-900">' + esc(lm[1]) + '</div>' +
-              '<div class="text-[11px] text-slate-500 mt-0.5">' + esc(lm[2]) + '</div></button>';
-          }).join('') +
-        '</div>' +
+        (isPhoneSpk()
+          ? '<select data-v235-cap-lmode="1" aria-label="Recording Language Mode" class="sl v235-mob-sel w-full">' +
+              LANG_MODES.map(function (lm) {
+                return '<option value="' + lm[0] + '" ' + (capUi.langMode === lm[0] ? 'selected' : '') + '>' + esc(lm[1]) + '</option>';
+              }).join('') +
+            '</select>'
+          : '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' +
+              LANG_MODES.map(function (lm) {
+                var on = (capUi.langMode === lm[0]);
+                return '<button type="button" data-act="spk-cap-lmode" data-m="' + lm[0] + '" class="p-2.5 rounded-xl border text-left transition ' +
+                  (on ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : 'border-slate-200 bg-white') + '">' +
+                  '<div class="text-xs font-extrabold text-slate-900">' + esc(lm[1]) + '</div>' +
+                  '<div class="text-[11px] text-slate-500 mt-0.5">' + esc(lm[2]) + '</div></button>';
+              }).join('') +
+            '</div>') +
 
         /* Topic Inspiration Deck Drawer */
         (!capUi.deckOpen ? '' :
@@ -2072,11 +2139,17 @@
           '<div><span class="tg bg-amber-100 text-amber-950">📚 "EVERYDAY SPEAK" PERSONAL LIBRARY (' + sessions.length + ')</span>' +
           '<h4 class="text-sm font-extrabold text-slate-900 mt-0.5">Searchable Archive of Your Captured Family &amp; Engineering Sessions</h4></div>' +
           '<input id="spk-lib-search" type="text" value="' + esc(st.spkLibQuery || '') + '" placeholder="Search German/English phrases or topics..." class="in sm:!w-64" /></div>' +
-        '<div class="flex flex-wrap gap-1 m-rail">' +
-          THEME_TAGS.map(function (tg) {
-            return '<button type="button" data-act="spk-lib-tag" data-tag="' + esc(tg) + '" class="' + (tagF === tg ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (tg === 'ALL' ? 'All Themes' : esc(tg)) + '</button>';
-          }).join('') +
-        '</div>' +
+        (isPhoneSpk()
+          ? '<select data-v235-cap-tag="1" aria-label="Filter Everyday Speak Theme" class="sl v235-mob-sel w-full">' +
+              THEME_TAGS.map(function (tg) {
+                return '<option value="' + esc(tg) + '" ' + (tagF === tg ? 'selected' : '') + '>' + (tg === 'ALL' ? 'Theme: All Captured Sessions' : ('Theme: ' + esc(tg))) + '</option>';
+              }).join('') +
+            '</select>'
+          : '<div class="flex flex-wrap gap-1 m-rail">' +
+              THEME_TAGS.map(function (tg) {
+                return '<button type="button" data-act="spk-lib-tag" data-tag="' + esc(tg) + '" class="' + (tagF === tg ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (tg === 'ALL' ? 'All Themes' : esc(tg)) + '</button>';
+              }).join('') +
+            '</div>') +
         (filteredLib.length ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' +
           filteredLib.map(function (s) {
             var on = (activeSess && activeSess.id === s.id), askDel = (capUi.delAskId === s.id);
@@ -2212,6 +2285,33 @@
         TELC.renderStudyStage();
         var sEl = document.getElementById('spk-lib-search');
         if (sEl) { sEl.focus(); try { sEl.setSelectionRange(pos, pos); } catch (e) {} }
+      }
+    });
+
+    document.addEventListener('change', function (ev) {
+      var t = ev.target; if (!t) return;
+      if (t.hasAttribute('data-v235-spk-sub')) {
+        var sub = t.value || 'exam';
+        if (TELC.actions['spk-sub-tab']) {
+          TELC.actions['spk-sub-tab']({ getAttribute: function (a) { return a === 'data-sub' ? sub : ''; } });
+        }
+      } else if (t.hasAttribute('data-v235-ac-tier')) {
+        var tid = t.value || 't1';
+        if (TELC.actions['spk-ac-tier']) {
+          TELC.actions['spk-ac-tier']({ getAttribute: function (a) { return a === 'data-tier' ? tid : ''; } });
+        }
+      } else if (t.hasAttribute('data-v235-ac-scen')) {
+        var sid = t.value || '';
+        if (sid && TELC.actions['spk-ac-scen']) {
+          TELC.actions['spk-ac-scen']({ getAttribute: function (a) { return a === 'data-id' ? sid : ''; } });
+        }
+      } else if (t.hasAttribute('data-v235-cap-lmode')) {
+        capUi.langMode = t.value || 'en2de';
+        TELC.renderStudyStage();
+      } else if (t.hasAttribute('data-v235-cap-tag')) {
+        TELC.state.spkLibFilter = t.value || 'ALL';
+        TELC.saveState();
+        TELC.renderStudyStage();
       }
     });
 

@@ -52,7 +52,15 @@
       { id: 'a_ai',  cat: 'Settings',     label: '✨ Personal Gemini AI Settings', kw: 'settings gemini api key model ai', run: function () { navSettings('ai'); } },
       { id: 'a_sy',  cat: 'Settings',     label: '☁️ Cross-Device Cloud Sync (GitHub)', kw: 'cloud sync github merge phone pc', run: function () { navSettings('sync'); } },
       { id: 'a_cal', cat: 'Settings',     label: '🗓️ Study Start & Exam Date Calendar', kw: 'calendar start date exam date schedule timeline', run: function () { navSettings('schedule'); } },
-      { id: 'a_pw',  cat: 'Faith Wall',   label: '🙏 Prayer & Gratitude Wall (365-Day Faith)', kw: 'prayer gratitude wall answered praise faith', run: function () { navMain('faith'); } }
+      { id: 'a_pw',  cat: 'Faith Wall',   label: '🙏 Prayer & Gratitude Wall (365-Day Faith)', kw: 'prayer gratitude wall answered praise faith', run: function () { navMain('faith'); } },
+      /* __V234_MP4_SYNC_AND_CTRLK__ */
+      { id: 'gb_open', cat: 'Geistesblitz', label: '💡 Open Geistesblitz Idea & Memory Vault (Ctrl+I)', kw: 'geistesblitz idea spark vault note reminder voice dictate upgrade memory', run: function () { if (TELC.Geistesblitz && TELC.Geistesblitz.open) TELC.Geistesblitz.open(); } },
+      { id: 'gb_upg',  cat: 'Geistesblitz', label: '🛠️ Capture App Upgrade Idea in Geistesblitz', kw: 'app upgrade feature bug idea geistesblitz', run: function () { if (TELC.Geistesblitz && TELC.Geistesblitz.open) TELC.Geistesblitz.open('app'); } },
+      { id: 'gb_cp',   cat: 'Geistesblitz', label: '📋 Copy All Open App Upgrade Ideas (Markdown)', kw: 'copy export app upgrades markdown geistesblitz', run: function () { if (TELC.Geistesblitz && TELC.Geistesblitz.copyUpgrades) TELC.Geistesblitz.copyUpgrades(); } },
+      { id: 'cmd_mds', cat: 'Day Settings', label: '⚙️ Open My Day Settings (Work / Commute / Dienstreise Studio)', kw: 'my day settings fine tune work commute train business trip dienstreise wake sleep', run: function () { TELC.state.myDaySettingsOpen = true; TELC.state.activeTab = 'command'; TELC.state.lastPrimaryTab = 'command'; TELC.saveState(); TELC.renderMain(); } },
+      { id: 'cmd_w1',  cat: 'Career Mode',  label: '💻 Apply Standard Work Day (08:00–17:00 + 45m C1/Fach)', kw: 'work standard 08:00 17:00 lunch career preset', run: function () { TELC.state.activeTab = 'command'; TELC.state.dayPresetFilter = 'work'; if (TELC.actions['apply-preset']) TELC.actions['apply-preset']({ getAttribute: function () { return 'work_std'; } }); } },
+      { id: 'cmd_w2',  cat: 'Career Mode',  label: '🚆 Apply Train Commute + Site Work (04:30 Train • 90m DE)', kw: 'train commute 04:30 07:00 12:30 16:30 site career preset', run: function () { TELC.state.activeTab = 'command'; TELC.state.dayPresetFilter = 'work'; if (TELC.actions['apply-preset']) TELC.actions['apply-preset']({ getAttribute: function () { return 'work_commute'; } }); } },
+      { id: 'cmd_w3',  cat: 'Career Mode',  label: '✈️ Apply Business Trip / Dienstreise (19:30 Family Call)', kw: 'business trip dienstreise hotel overnight sameday travel family call preset', run: function () { TELC.state.activeTab = 'command'; TELC.state.dayPresetFilter = 'work'; if (TELC.actions['apply-preset']) TELC.actions['apply-preset']({ getAttribute: function () { return 'work_trip'; } }); } }
     ];
 
     function navMain(tab) {
@@ -218,11 +226,17 @@
     }
 
     /* Decorate Study Hub with Categorized Sidebar Headers & Recent-Modules Breadcrumb Bar */
+    /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
     function decorateStudyNavigation() {
       ensureHeaderAndFloatingUi();
       if (TELC.state.activeTab !== 'study') return;
       var curSub = TELC.state.studySubTab || 'roadmap';
       trackRecentSub(curSub);
+      if (htmlEl.getAttribute('data-device') === 'phone') {
+        var staleCrumb = document.getElementById('v15-study-crumb');
+        if (staleCrumb && staleCrumb.parentNode) staleCrumb.parentNode.removeChild(staleCrumb);
+        return;
+      }
 
       var subbar = document.getElementById('study-subbar');
       if (subbar) {

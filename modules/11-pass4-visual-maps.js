@@ -2,7 +2,12 @@
     'use strict';
     var TELC = window.TELC;
     if (!TELC) return;
+    /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
     var esc = TELC.kit.esc, DE = TELC.DrillEngine;
+    var v235VgmUi = { gridOpen: false };
+    function isPhoneVgm() {
+      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    }
 
     TELC.registerDefaults({
       vgmModuleFilter: 'All',
@@ -1182,12 +1187,40 @@
           }
         });
 
+        TELC.registerActions({
+          'v235-vgm-tog-grid': function () {
+            v235VgmUi.gridOpen = !v235VgmUi.gridOpen;
+            TELC.renderStudyStage();
+          }
+        });
+
+        document.addEventListener('change', function (ev) {
+          var t = ev.target; if (!t) return;
+          if (t.hasAttribute('data-v235-vgm-mode')) {
+            TELC.state.vgmMode = t.value || 'see';
+            TELC.saveState(); TELC.renderStudyStage();
+          } else if (t.hasAttribute('data-v235-vgm-mod')) {
+            TELC.state.vgmModuleFilter = t.value || 'All';
+            TELC.saveState(); TELC.renderStudyStage();
+          } else if (t.hasAttribute('data-v235-vgm-stat')) {
+            TELC.state.vgmStatusFilter = t.value || 'all';
+            TELC.saveState(); TELC.renderStudyStage();
+          } else if (t.hasAttribute('data-v235-vgm-pick')) {
+            TELC.state.vgmActiveMap = t.value || '073';
+            TELC.state.vgmMode = 'see';
+            TELC.saveState(); TELC.renderStudyStage();
+          }
+        });
+
         document.addEventListener('input', function (ev) {
           var t = ev.target;
           if (t && t.id === 'vgm-search') {
+            var pos = t.selectionStart || t.value.length;
             TELC.state.vgmQuery = t.value;
             TELC.saveState();
             TELC.renderStudyStage();
+            var sEl = document.getElementById('vgm-search');
+            if (sEl) { sEl.focus(); try { sEl.setSelectionRange(pos, pos); } catch (e) {} }
           }
         });
 
@@ -1210,16 +1243,27 @@
             var rel = relatedStudySub(active.mod);
             var qPick = Object.prototype.hasOwnProperty.call(st.vgmQuizPicked || {}, active.code) ? st.vgmQuizPicked[active.code] : null;
 
-            var topBar = '<div class="cd space-y-2.5">' +
-              '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                '<div><h3 class="text-sm sm:text-base font-extrabold text-slate-900">📘 Visual Grammar Maps (120 Maps • See → Understand → Apply)</h3>' +
-                '<p class="text-xs text-slate-500">Mastered: <strong class="text-emerald-700">' + mastCnt + '/120</strong> • Needs Revisit (AI-Linked): <strong class="text-rose-700">' + revCnt + '</strong></p></div>' +
-                '<div class="flex flex-wrap gap-1.5">' +
-                  [['see','1. See & Understand (Map)'],['workbook','2. Apply (Bonus 01 Workbook)'],['redrill','3. AI Re-Drill Queue (' + revCnt + ')']].map(function (tb) {
-                    return '<button type="button" data-act="vgm-mode" data-m="' + tb[0] + '" class="' + (mode === tb[0] ? 'bp' : 'bg') + '">' + tb[1] + '</button>';
-                  }).join('') +
-                '</div>' +
-              '</div></div>';
+            var vgmModes = [['see','1. See & Understand (Map)'],['workbook','2. Apply (Bonus 01 Workbook)'],['redrill','3. AI Re-Drill Queue (' + revCnt + ')']];
+            var topBar = isPhoneVgm()
+              ? '<div class="cd !p-2.5 space-y-1.5">' +
+                  '<div class="flex items-center justify-between gap-1.5 text-[11px]">' +
+                    '<span class="font-extrabold text-slate-900">📘 Visual Maps (120)</span>' +
+                    '<span><strong class="text-emerald-700">✓ ' + mastCnt + '/120</strong> &bull; <strong class="text-rose-700">⚑ ' + revCnt + '</strong></span>' +
+                  '</div>' +
+                  '<select data-v235-vgm-mode="1" aria-label="Visual Maps Mode" class="sl v235-mob-sel w-full">' +
+                    vgmModes.map(function (tb) { return '<option value="' + tb[0] + '" ' + (mode === tb[0] ? 'selected' : '') + '>' + esc(tb[1]) + '</option>'; }).join('') +
+                  '</select>' +
+                '</div>'
+              : '<div class="cd space-y-2.5">' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                    '<div><h3 class="text-sm sm:text-base font-extrabold text-slate-900">📘 Visual Grammar Maps (120 Maps • See → Understand → Apply)</h3>' +
+                    '<p class="text-xs text-slate-500">Mastered: <strong class="text-emerald-700">' + mastCnt + '/120</strong> • Needs Revisit (AI-Linked): <strong class="text-rose-700">' + revCnt + '</strong></p></div>' +
+                    '<div class="flex flex-wrap gap-1.5">' +
+                      vgmModes.map(function (tb) {
+                        return '<button type="button" data-act="vgm-mode" data-m="' + tb[0] + '" class="' + (mode === tb[0] ? 'bp' : 'bg') + '">' + tb[1] + '</button>';
+                      }).join('') +
+                    '</div>' +
+                  '</div></div>';
 
             var body = '';
             if (mode === 'see') {
@@ -1260,25 +1304,53 @@
                   (qPick !== null ? '<div class="text-[11px] font-semibold ' + (qPick === active.quizAns ? 'text-emerald-800' : 'text-rose-800') + '">' + esc(active.quizWhy) + '</div>' : '') +
                 '</div></div>';
 
-              body = '<div class="space-y-3">' +
-                mapCard +
-                '<div class="cd space-y-2.5">' +
-                  '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                    '<div class="flex flex-wrap gap-1 m-rail">' +
-                      '<button type="button" data-act="vgm-mod-f" data-v="All" class="' + (st.vgmModuleFilter === 'All' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-xs">All 120</button>' +
-                      Object.keys(MOD_NAMES).map(function (k) {
-                        return '<button type="button" data-act="vgm-mod-f" data-v="' + k + '" class="' + (st.vgmModuleFilter === k ? 'bd' : 'bg') + ' !py-1 !px-2 !text-xs">M' + k + '</button>';
-                      }).join('') +
+              body = isPhoneVgm()
+                ? '<div class="space-y-2.5">' +
+                    '<div class="cd !p-2.5 space-y-2">' +
+                      '<div class="grid grid-cols-2 gap-1.5">' +
+                        '<select data-v235-vgm-mod="1" aria-label="Filter Map Module" class="sl v235-mob-sel w-full">' +
+                          '<option value="All" ' + (st.vgmModuleFilter === 'All' ? 'selected' : '') + '>All 120 Maps</option>' +
+                          Object.keys(MOD_NAMES).map(function (k) { return '<option value="' + k + '" ' + (st.vgmModuleFilter === k ? 'selected' : '') + '>' + esc(MOD_NAMES[k]) + '</option>'; }).join('') +
+                        '</select>' +
+                        '<select data-v235-vgm-stat="1" aria-label="Filter Map Status" class="sl v235-mob-sel w-full">' +
+                          [['all','Status: All'],['revisit','⚑ Flagged Revisit'],['unmastered','Unmastered'],['mastered','✓ Mastered']].map(function (s) { return '<option value="' + s[0] + '" ' + (st.vgmStatusFilter === s[0] ? 'selected' : '') + '>' + s[1] + '</option>'; }).join('') +
+                        '</select>' +
+                      '</div>' +
+                      (filtered.length
+                        ? '<select data-v235-vgm-pick="1" aria-label="Jump to Visual Map" class="sl v235-mob-sel w-full">' +
+                            filtered.map(function (m) {
+                              var stMark = rev[m.code] ? ' ⚑' : (mast[m.code] ? ' ✓' : '');
+                              return '<option value="' + m.code + '" ' + (m.code === active.code ? 'selected' : '') + '>Map ' + m.code + ' (' + m.cefr + '): ' + esc(m.title) + stMark + '</option>';
+                            }).join('') +
+                          '</select>'
+                        : '<div class="text-xs text-slate-400 text-center py-1">No maps match current filter.</div>') +
+                      '<div class="flex items-center gap-1.5">' +
+                        '<input id="vgm-search" type="text" value="' + esc(st.vgmQuery || '') + '" placeholder="🔍 Search 120 maps..." class="in flex-1" />' +
+                        '<button type="button" data-act="v235-vgm-tog-grid" class="bg !py-1.5 !px-2.5 !text-[11px] shrink-0">' + (v235VgmUi.gridOpen ? '▲ Grid' : ('⊞ Grid (' + filtered.length + ')')) + '</button>' +
+                      '</div>' +
+                      (v235VgmUi.gridOpen ? '<div class="grid grid-cols-2 gap-1.5 max-h-72 overflow-y-auto pt-1">' + mapListHtml + '</div>' : '') +
                     '</div>' +
-                    '<div class="flex gap-1.5 items-center">' +
-                      [['all','All'],['revisit','⚑ Revisit'],['unmastered','Unmastered'],['mastered','✓ Mastered']].map(function (s) {
-                        return '<button type="button" data-act="vgm-stat-f" data-v="' + s[0] + '" class="' + (st.vgmStatusFilter === s[0] ? 'bp' : 'bg') + ' !py-1 !px-2 !text-[11px]">' + s[1] + '</button>';
-                      }).join('') +
-                      '<input id="vgm-search" type="text" value="' + esc(st.vgmQuery || '') + '" placeholder="Search map..." class="in !w-36" />' +
-                    '</div>' +
-                  '</div>' +
-                  '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-80 overflow-y-auto">' + (mapListHtml || '<div class="col-span-full text-center text-xs text-slate-400 py-4">No maps match filter.</div>') + '</div>' +
-                '</div></div>';
+                    mapCard +
+                  '</div>'
+                : '<div class="space-y-3">' +
+                    mapCard +
+                    '<div class="cd space-y-2.5">' +
+                      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                        '<div class="flex flex-wrap gap-1 m-rail">' +
+                          '<button type="button" data-act="vgm-mod-f" data-v="All" class="' + (st.vgmModuleFilter === 'All' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-xs">All 120</button>' +
+                          Object.keys(MOD_NAMES).map(function (k) {
+                            return '<button type="button" data-act="vgm-mod-f" data-v="' + k + '" class="' + (st.vgmModuleFilter === k ? 'bd' : 'bg') + ' !py-1 !px-2 !text-xs">M' + k + '</button>';
+                          }).join('') +
+                        '</div>' +
+                        '<div class="flex gap-1.5 items-center">' +
+                          [['all','All'],['revisit','⚑ Revisit'],['unmastered','Unmastered'],['mastered','✓ Mastered']].map(function (s) {
+                            return '<button type="button" data-act="vgm-stat-f" data-v="' + s[0] + '" class="' + (st.vgmStatusFilter === s[0] ? 'bp' : 'bg') + ' !py-1 !px-2 !text-[11px]">' + s[1] + '</button>';
+                          }).join('') +
+                          '<input id="vgm-search" type="text" value="' + esc(st.vgmQuery || '') + '" placeholder="Search map..." class="in !w-36" />' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-80 overflow-y-auto">' + (mapListHtml || '<div class="col-span-full text-center text-xs text-slate-400 py-4">No maps match filter.</div>') + '</div>' +
+                    '</div></div>';
             } else if (mode === 'workbook') {
               var wbCfg = {
                 unitKey: 'vgm_wb', stateKey: 'vgmWorkbookAnswers', source: 'Visual Maps Workbook (Bonus 01)',

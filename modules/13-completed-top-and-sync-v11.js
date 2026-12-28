@@ -30,7 +30,13 @@
     v22CalPickTarget: 1, v22CalMonth: 1, v22LifeDateId: 1,
     faithWallFilter: 1, faithWallSearch: 1,
     corrFilterSrc: 1, corrFilterCat: 1, corrFilterStatus: 1,
-    geminiKey: 1, v221Migrated: 1,
+    /* __V234_MP4_SYNC_AND_CTRLK__ */
+    dayPresetFilter: 1, myDaySettingsOpen: 1, stickyFlowExpanded: 1,
+    geistesblitzOpen: 1, geistesblitzSide: 1, geistesblitzTagDraft: 1,
+    geistesblitzFilter: 1, geistesblitzSearch: 1, geistesblitzMicLang: 1,
+    /* __V235_MP4_SPEAKING_ANKI_LIFE_MOBILE__ */
+    deviceModeOverride: 1, phoneHabitDisplay: 1,
+    v227Migrated: 1, geminiKey: 1, v221Migrated: 1,
     _lastModifiedAt: 1, _lastModifiedDevice: 1, _dayModifiedAt: 1
   };
 
@@ -243,13 +249,18 @@
     /* 1. Start from a clean 100% clone of the latest platform as the MAIN VERSION */
     var merged = deepClone(mainState);
 
-    /* Always preserve device-local Gemini API key and current screen tab */
+    /* Always preserve device-local Gemini API key, screen tab & local drawer preferences */
     if (local.geminiKey && String(local.geminiKey).trim()) {
       merged.geminiKey = local.geminiKey;
     }
     if (local.activeTab) merged.activeTab = local.activeTab;
     if (local.lastPrimaryTab) merged.lastPrimaryTab = local.lastPrimaryTab;
     if (local.settingsSubTab) merged.settingsSubTab = local.settingsSubTab;
+    if (local.geistesblitzSide) merged.geistesblitzSide = local.geistesblitzSide;
+    if (local.geistesblitzMicLang) merged.geistesblitzMicLang = local.geistesblitzMicLang;
+    if (local.dayPresetFilter) merged.dayPresetFilter = local.dayPresetFilter;
+    if (local.deviceModeOverride) merged.deviceModeOverride = local.deviceModeOverride;
+    if (local.phoneHabitDisplay) merged.phoneHabitDisplay = local.phoneHabitDisplay;
 
     /* 2. Per-day atomic schedule resolution: whichever platform edited dayId LAST owns dayId 100% */
     var daySet = {};
@@ -589,6 +600,51 @@
     }
     if (local.vocabCustomSentence || remote.vocabCustomSentence) {
       merged.vocabCustomSentence = Object.assign({}, otherState.vocabCustomSentence || {}, mainState.vocabCustomSentence || {});
+    }
+
+    /* __V234_MP4_CUSTOM_PRESETS_AND_GEISTESBLITZ_SYNC__ */
+    /* 1. Tombstone-Safe Merge for User-Saved Custom Day Scenarios (`customDayPresets`) */
+    if (Array.isArray(local.customDayPresets) || Array.isArray(remote.customDayPresets)) {
+      var cpById = {}, cpTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.customDayPresets || [], mainState.customDayPresets || []).forEach(function (cp) {
+        if (!cp || !cp.id) return;
+        var prev = cpById[cp.id];
+        if (!prev || (Number(cp.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+          cpById[cp.id] = deepClone(cp);
+        }
+      });
+      var cpArr = Object.keys(cpById).map(function (id) { return cpById[id]; })
+        .filter(function (cp) { return !cp.deleted || (Number(cp.updatedAt) || 0) > cpTomb; });
+      cpArr.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+      merged.customDayPresets = cpArr.slice(0, 40);
+    }
+
+    /* 2. Tombstone-Safe Merge for Global Geistesblitz Idea & Memory Vault (`geistesblitzIdeas`) */
+    if (Array.isArray(local.geistesblitzIdeas) || Array.isArray(remote.geistesblitzIdeas)) {
+      var gbById = {}, gbTomb = Date.now() - 45 * 86400000;
+      [].concat(otherState.geistesblitzIdeas || [], mainState.geistesblitzIdeas || []).forEach(function (it) {
+        if (!it || !it.id) return;
+        var prev = gbById[it.id];
+        if (!prev) {
+          gbById[it.id] = deepClone(it);
+        } else {
+          var itNewer = (Number(it.updatedAt) || 0) >= (Number(prev.updatedAt) || 0);
+          var win = deepClone(itNewer ? it : prev);
+          var oth = itNewer ? prev : it;
+          if (oth.promoted || win.promoted) {
+            win.promoted = Object.assign({}, oth.promoted || {}, win.promoted || {});
+          }
+          if (!win.createdAt && oth.createdAt) win.createdAt = oth.createdAt;
+          gbById[it.id] = win;
+        }
+      });
+      var gbArr = Object.keys(gbById).map(function (id) { return gbById[id]; })
+        .filter(function (it) { return !it.deleted || (Number(it.updatedAt) || 0) > gbTomb; });
+      gbArr.sort(function (a, b) {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        return (Number(b.createdAt || b.updatedAt) || 0) - (Number(a.createdAt || a.updatedAt) || 0);
+      });
+      merged.geistesblitzIdeas = gbArr.slice(0, 260);
     }
 
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();

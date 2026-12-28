@@ -174,6 +174,8 @@
       if (/^(spk-acad-turn|spk-acad-check)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Speaking Academy Coach' };
       if (/^(spk-acad-gen|spk-acad-solo)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'Speaking Lesson Architect' };
       /* __V233_MP1_GOAL_LEXICON_PREWARM__ */
+      /* __V234_MP3_GEISTESBLITZ_VAULT__ */
+      if (/^(gb-anki-ai|gb-teach-explain|gb-teach-cloze|gb-teach-speak)$/.test(tid)) return { pillar: 'German Study', tier: tid === 'gb-teach-speak' ? 'BALANCED' : 'FAST', minThink: true, label: 'Geistesblitz Spark Architect' };
       if (tid === 'voc-pron-ai') return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Pronunciation & Accent Coach' };
       if (/^(voc-anki-ai|sb-lesson-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'AI Teacher Lexicon & Signal Architect' };
       if (/^(oral-turn-ai|oral-onboard-ai|oral-hint-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Live Partner Turn' };

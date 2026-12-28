@@ -3,6 +3,7 @@
    Locked Spec Q1–Q14: Single Scheduling Authority (TELC.DaySolver)
    ===================================================================== */
 /* __V227_SOLVER_CORE__ */
+/* __V234_MP1_WORK_COMMUTE_TRIP_SOLVER__ */
 (function () {
   'use strict';
   var TELC = window.TELC;
@@ -13,16 +14,51 @@
     holidayStudyOverride: {}, dayFlowCursor: {}, dayCardOrder: {}, dayBonusBlocks: {},
     dayUserCards: {}, recurringUserCards: [], dayCatchCompress: {}, lateStartDismissed: {},
     faithFamilyDevo: {}, faithEveningDevo: {},
+    customDayPresets: [], dayPresetFilter: 'auto', myDaySettingsOpen: false, stickyFlowExpanded: false,
     exProtected: true, v21CompletedExpanded: true, v221Migrated: {}, v227Migrated: {}
   });
 
   var PRESETS = TELC.PRESETS_V221 = {
-    standard:  { id:'standard', name:'Standard Full-Time Sprint', desc:'06:30–22:15 • B 07:15 / L 12:30 / Ex 15:30 • Protected Sanctuary 18:15+', wakeTime:'06:30', bedTime:'22:15', breakfastTime:'07:15', breakfastMin:30, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, studyMin:240, exerciseMin:45, exerciseMode:'Crosstrainer + Power Tower', bibleMin:30, familyMin:150, napMin:0, churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 },
-    holiday:   { id:'holiday', name:'Holiday / Family Priority', desc:'07:00–22:15 • 75m Morning Study (<12:45) • Ex 15:30 • Sanctuary 18:00+', wakeTime:'07:00', bedTime:'22:15', breakfastTime:'08:00', breakfastMin:40, lunchTime:'12:45', lunchMin:60, exerciseTime:'15:30', dinnerTime:'18:00', dinnerMin:60, anchorMeals:true, studyMin:75, exerciseMin:30, exerciseMode:'Family Walk / Bike', bibleMin:30, familyMin:270, napMin:0, churchSlot:'early', postLunchBoys:true, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 },
-    sunday:    { id:'sunday', name:'Sunday Church & Family Rest', desc:'Church (07:30 / 10:30 / Off) • Max 120m Study • Protected Sanctuary 18:00+', wakeTime:'06:45', bedTime:'22:15', breakfastTime:'07:00', breakfastMin:25, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:00', dinnerMin:50, anchorMeals:true, studyMin:120, exerciseMin:30, exerciseMode:'Family Walk / Mobility', bibleMin:25, familyMin:240, napMin:0, churchSlot:'early', postLunchBoys:true, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 },
-    disrupted: { id:'disrupted', name:'Disrupted 5-Month-Old Night', desc:'07:30–22:00 (+60m) • +25m Nap • 150m Study • Ex 15:30 • Sanctuary 18:15+', wakeTime:'07:30', bedTime:'22:00', breakfastTime:'08:00', breakfastMin:30, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, studyMin:150, exerciseMin:30, exerciseMode:'Light Mobility / Crosstrainer', bibleMin:30, familyMin:150, napMin:25, churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:15, eveDevoMin:10, famDevoTime:'20:00', famDevoMin:20 },
-    allin:     { id:'allin', name:'All-In High-Output Day', desc:'06:30–22:15 • 360m (6h) Pre-Dinner Study • Ex 15:30 • Sanctuary 18:30+', wakeTime:'06:30', bedTime:'22:15', breakfastTime:'07:15', breakfastMin:30, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:30', dinnerMin:45, anchorMeals:true, studyMin:360, exerciseMin:45, exerciseMode:'Crosstrainer + Power Tower', bibleMin:30, familyMin:150, napMin:0, churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 }
+    work_std: {
+      id:'work_std', cat:'work', workMode:'work_std', name:'💻 Standard Work Day (08:00–17:00)',
+      desc:'06:00–22:15 • 45m C1/Fach (07:05) • Work 08:00–17:00 (60m Lunch 12:30) • Ex 17:05 • Sanctuary 18:15+',
+      wakeTime:'06:00', bedTime:'22:15', breakfastTime:'06:30', breakfastMin:30,
+      workStart:'08:00', workEnd:'17:00', lunchTime:'12:30', lunchMin:60,
+      exerciseTime:'17:05', exerciseMin:35, exerciseMode:'Crosstrainer + Power Tower',
+      dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, studyMin:45, bibleMin:25, familyMin:120, napMin:0,
+      churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20
+    },
+    work_commute: {
+      id:'work_commute', cat:'work', workMode:'work_commute', name:'🚆 Train Commute + Site Work',
+      desc:'04:00–21:30 • Train 04:30 (30m Faith + 60m DE + 60m Work) • Site 07:00–12:30 • Return 12:30–16:30 (+30m Anki)',
+      wakeTime:'04:00', bedTime:'21:30', breakfastTime:'04:10', breakfastMin:15,
+      commuteOutStart:'04:30', siteArrive:'07:00', siteLeave:'12:30', commuteHomeArrive:'16:30',
+      trainFaithMin:30, trainOutGermanMin:60, trainRetGermanMin:30, studyMin:0,
+      lunchTime:'12:30', lunchMin:45, exerciseTime:'16:40', exerciseMin:30, exerciseMode:'Crosstrainer + Power Tower',
+      dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, bibleMin:30, familyMin:140, napMin:0,
+      churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:false, kindleEveMin:15, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20
+    },
+    work_trip: {
+      id:'work_trip', cat:'work', workMode:'work_trip', name:'✈️ Business Trip (Dienstreise)',
+      desc:'Overnight Hotel (📞 19:30 Family Call & Devo) or Same-Day Return • 30m Travel DE • 09:00–17:30 Client/Plant',
+      tripSubType:'overnight', wakeTime:'05:30', bedTime:'22:00', breakfastTime:'05:50', breakfastMin:20,
+      tripOutStart:'06:15', tripWorkStart:'09:00', tripWorkEnd:'17:30', tripRetStart:'17:30', tripRetEnd:'20:15',
+      trainOutGermanMin:30, trainRetGermanMin:0, studyMin:0, tripCallTime:'19:30', tripCallMin:40,
+      lunchTime:'12:30', lunchMin:45, exerciseTime:'17:40', exerciseMin:20, exerciseMode:'Light Mobility / Crosstrainer',
+      dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, bibleMin:20, familyMin:90, napMin:0,
+      churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'19:30', famDevoMin:20
+    },
+    standard:  { id:'standard', cat:'sab', workMode:'none', name:'Standard Full-Time Sprint', desc:'06:30–22:15 • B 07:15 / L 12:30 / Ex 15:30 • Protected Sanctuary 18:15+', wakeTime:'06:30', bedTime:'22:15', breakfastTime:'07:15', breakfastMin:30, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, studyMin:240, exerciseMin:45, exerciseMode:'Crosstrainer + Power Tower', bibleMin:30, familyMin:150, napMin:0, churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 },
+    holiday:   { id:'holiday', cat:'sab', workMode:'none', name:'Holiday / Family Priority', desc:'07:00–22:15 • 75m Morning Study (<12:45) • Ex 15:30 • Sanctuary 18:00+', wakeTime:'07:00', bedTime:'22:15', breakfastTime:'08:00', breakfastMin:40, lunchTime:'12:45', lunchMin:60, exerciseTime:'15:30', dinnerTime:'18:00', dinnerMin:60, anchorMeals:true, studyMin:75, exerciseMin:30, exerciseMode:'Family Walk / Bike', bibleMin:30, familyMin:270, napMin:0, churchSlot:'early', postLunchBoys:true, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 },
+    sunday:    { id:'sunday', cat:'sab', workMode:'none', name:'Sunday Church & Family Rest', desc:'Church (07:30 / 10:30 / Off) • Max 120m Study • Protected Sanctuary 18:00+', wakeTime:'06:45', bedTime:'22:15', breakfastTime:'07:00', breakfastMin:25, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:00', dinnerMin:50, anchorMeals:true, studyMin:120, exerciseMin:30, exerciseMode:'Family Walk / Mobility', bibleMin:25, familyMin:240, napMin:0, churchSlot:'early', postLunchBoys:true, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 },
+    disrupted: { id:'disrupted', cat:'sab', workMode:'none', name:'Disrupted 5-Month-Old Night', desc:'07:30–22:00 (+60m) • +25m Nap • 150m Study • Ex 15:30 • Sanctuary 18:15+', wakeTime:'07:30', bedTime:'22:00', breakfastTime:'08:00', breakfastMin:30, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:15', dinnerMin:45, anchorMeals:true, studyMin:150, exerciseMin:30, exerciseMode:'Light Mobility / Crosstrainer', bibleMin:30, familyMin:150, napMin:25, churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:15, eveDevoMin:10, famDevoTime:'20:00', famDevoMin:20 },
+    allin:     { id:'allin', cat:'sab', workMode:'none', name:'All-In High-Output Day', desc:'06:30–22:15 • 360m (6h) Pre-Dinner Study • Ex 15:30 • Sanctuary 18:30+', wakeTime:'06:30', bedTime:'22:15', breakfastTime:'07:15', breakfastMin:30, lunchTime:'12:30', lunchMin:45, exerciseTime:'15:30', dinnerTime:'18:30', dinnerMin:45, anchorMeals:true, studyMin:360, exerciseMin:45, exerciseMode:'Crosstrainer + Power Tower', bibleMin:30, familyMin:150, napMin:0, churchSlot:'early', postLunchBoys:false, postLunchMin:30, kindleEveOn:true, kindleEveMin:20, eveDevoMin:15, famDevoTime:'20:00', famDevoMin:20 }
   };
+
+  function findCustomPreset(pid) {
+    if (!pid || !TELC.state || !Array.isArray(TELC.state.customDayPresets)) return null;
+    return TELC.state.customDayPresets.filter(function (p) { return p && !p.deleted && p.id === pid; })[0] || null;
+  }
 
   function hm2m(hm) { var p = String(hm || '06:30').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
   function m2hm(m) { var n = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }
@@ -65,15 +101,46 @@
   }
 
   function ensureDayCfg(d) {
-    var st = TELC.state, isSun = isSundayDate(d.id, d);
-    var defKey = d.isHoliday ? 'holiday' : (isSun && !d.isExamDay ? 'sunday' : 'standard');
+    var st = TELC.state, isSun = isSundayDate(d.id, d), wd = isoWeekday(d.id);
+    var examIso = (st && st.examDate) || '2027-01-16';
+    var isPostExam = Boolean(d && d.id > examIso);
+    var defKey = d.isHoliday ? 'holiday'
+      : (isSun && !d.isExamDay ? 'sunday'
+      : (isPostExam ? (wd >= 1 && wd <= 5 ? 'work_std' : 'holiday') : 'standard'));
     if (!st.dayConfigs[d.id]) st.dayConfigs[d.id] = Object.assign({}, PRESETS[defKey]);
-    var c = st.dayConfigs[d.id], base = PRESETS[c.id] || PRESETS[defKey];
-    ['churchSlot','postLunchMin','kindleEveMin','eveDevoMin','famDevoTime','famDevoMin','exerciseTime'].forEach(function (k) {
-      if (c[k] === undefined) c[k] = base[k];
+    var c = st.dayConfigs[d.id];
+    var custP = findCustomPreset(c.id);
+    var inferredWm = c.workMode || (PRESETS[c.id] && PRESETS[c.id].workMode) || (custP && custP.cfg && custP.cfg.workMode) || 'none';
+    c.workMode = inferredWm;
+    var base = PRESETS[c.id] || (custP && custP.cfg) || (inferredWm !== 'none' ? PRESETS[inferredWm] : null) || PRESETS[defKey];
+    [
+      'churchSlot','postLunchMin','kindleEveMin','eveDevoMin','famDevoTime','famDevoMin','exerciseTime',
+      'workStart','workEnd','commuteOutStart','siteArrive','siteLeave','commuteHomeArrive',
+      'trainFaithMin','trainOutGermanMin','trainRetGermanMin',
+      'tripSubType','tripOutStart','tripWorkStart','tripWorkEnd','tripRetStart','tripRetEnd','tripCallTime','tripCallMin'
+    ].forEach(function (k) {
+      if (c[k] === undefined && base && base[k] !== undefined) c[k] = base[k];
     });
-    if (typeof c.postLunchBoys !== 'boolean') c.postLunchBoys = Boolean(d.isHoliday || isSun || d.isLifeOnly);
-    if (typeof c.kindleEveOn !== 'boolean') c.kindleEveOn = true;
+    /* Guarantee clean fallbacks whenever user switches workMode dynamically inside My Day Settings */
+    if (c.workStart === undefined) c.workStart = '08:00';
+    if (c.workEnd === undefined) c.workEnd = '17:00';
+    if (c.commuteOutStart === undefined) c.commuteOutStart = '04:30';
+    if (c.siteArrive === undefined) c.siteArrive = '07:00';
+    if (c.siteLeave === undefined) c.siteLeave = '12:30';
+    if (c.commuteHomeArrive === undefined) c.commuteHomeArrive = '16:30';
+    if (c.trainFaithMin === undefined) c.trainFaithMin = 30;
+    if (c.trainOutGermanMin === undefined) c.trainOutGermanMin = c.workMode === 'work_trip' ? 30 : 60;
+    if (c.trainRetGermanMin === undefined) c.trainRetGermanMin = c.workMode === 'work_commute' ? 30 : 0;
+    if (c.tripSubType === undefined) c.tripSubType = 'overnight';
+    if (c.tripOutStart === undefined) c.tripOutStart = '06:15';
+    if (c.tripWorkStart === undefined) c.tripWorkStart = '09:00';
+    if (c.tripWorkEnd === undefined) c.tripWorkEnd = '17:30';
+    if (c.tripRetStart === undefined) c.tripRetStart = '17:30';
+    if (c.tripRetEnd === undefined) c.tripRetEnd = '20:15';
+    if (c.tripCallTime === undefined) c.tripCallTime = '19:30';
+    if (c.tripCallMin === undefined) c.tripCallMin = 40;
+    if (typeof c.postLunchBoys !== 'boolean') c.postLunchBoys = Boolean(c.workMode === 'none' && (d.isHoliday || isSun || (d.isLifeOnly && !isPostExam)));
+    if (typeof c.kindleEveOn !== 'boolean') c.kindleEveOn = (c.workMode !== 'work_commute');
     return c;
   }
 
@@ -366,64 +433,205 @@
     migrateDay(d.id);
     var c = ensureDayCfg(d), ovMap = getOvMap(d.id, false), doneM = st.dayBlocksDone[d.id] || {};
     var isSun = isSundayDate(d.id, d), holOv = Boolean(d.isHoliday && st.holidayStudyOverride && st.holidayStudyOverride[d.id]);
-    var isHolMode = !d.isLifeOnly && ((d.isHoliday && !holOv) || (c.id === 'holiday' && !holOv));
-    var isSunMode = !d.isLifeOnly && !isHolMode && isSun && !d.isExamDay && c.id !== 'standard' && c.id !== 'allin';
-    var baseGap = Object.prototype.hasOwnProperty.call(st.dayTransitionMin || {}, d.id) ? Math.max(0, Math.min(30, Number(st.dayTransitionMin[d.id]) || 0)) : 10;
-    var wakeMin = hm2m(c.wakeTime || '06:30'), bedMin = hm2m(c.bedTime || '22:15'); if (bedMin <= wakeMin) bedMin += 1440;
+    var workMode = c.workMode || (PRESETS[c.id] && PRESETS[c.id].workMode) || 'none';
+    var isCareerMode = (workMode === 'work_std' || workMode === 'work_commute' || workMode === 'work_trip');
+    var examIso = st.examDate || '2027-01-16';
+    var isPostExamDay = Boolean(d.isPostExam || d.id > examIso);
+    var pauseStudyForLife = Boolean(d.isLifeOnly && !isPostExamDay && !isCareerMode);
+
+    var isHolMode = !pauseStudyForLife && !isCareerMode && ((d.isHoliday && !holOv) || (c.id === 'holiday' && !holOv));
+    var isSunMode = !pauseStudyForLife && !isCareerMode && !isHolMode && isSun && !d.isExamDay && c.id !== 'standard' && c.id !== 'allin';
+    var defGapVal = isCareerMode ? 5 : 10;
+    var baseGap = Object.prototype.hasOwnProperty.call(st.dayTransitionMin || {}, d.id) ? Math.max(0, Math.min(30, Number(st.dayTransitionMin[d.id]) || 0)) : defGapVal;
+    var wakeMin = hm2m(c.wakeTime || (workMode === 'work_commute' ? '04:00' : workMode === 'work_trip' ? '05:30' : workMode === 'work_std' ? '06:00' : '06:30'));
+    var bedMin = hm2m(c.bedTime || (workMode === 'work_commute' ? '21:30' : workMode === 'work_trip' ? '22:00' : '22:15'));
+    if (bedMin <= wakeMin) bedMin += 1440;
     var cutoffMin = hm2m(c.dinnerTime || '18:15'); /* Q1(C): 18:15 Dinner begins Protected Evening Wall */
     var lunchHm = (isSun && !d.isExamDay && c.churchSlot === 'late' && hm2m(c.lunchTime||'12:30') < 785) ? '13:05' : (c.lunchTime||'12:30');
     var holStudyCap = isHolMode ? hm2m(lunchHm) : null;
     var isToday = (d.id === getTodayId()), nowM = getNowMin(), flowCur = (st.dayFlowCursor && st.dayFlowCursor[d.id]) || null;
 
     var wk = (typeof TELC.v19AnalyzeWeaknesses === 'function') ? TELC.v19AnalyzeWeaknesses() : { ranked:[] }, topW = (wk.ranked && wk.ranked[0]) || null;
-    var hint = (typeof TELC.v19GetDayThemeHint === 'function') ? TELC.v19GetDayThemeHint(d.id) : 'Daily B1 Core Focus';
-    var rawSt = d.isLifeOnly ? 0 : (isHolMode ? Math.min(90, Number(c.studyMin)||75) : (isSunMode ? Math.min(120, Number(c.studyMin)||120) : Math.max(45, (holOv && Number(c.studyMin) <= 90) ? 240 : (Number(c.studyMin)||240))));
-
-    var pre = [], eve = [], earlyChurch = (isSun && !d.isExamDay && c.churchSlot !== 'late' && c.churchSlot !== 'none');
-    var trLbl = st.bibleTranslation || 'ESV';
-    var faithBlk = { id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning meditation' };
-    var bfHm = earlyChurch && hm2m(c.breakfastTime||'07:15') > 425 ? '07:00' : (c.breakfastTime||'07:15');
-    var bfBlk = { id:'breakfast', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:bfHm, targetStartMin:hm2m(bfHm), dur:earlyChurch?Math.min(25,Number(c.breakfastMin)||25):(Number(c.breakfastMin)||30), jTab:'family', jLbl:'Family →', title:'Family Breakfast with Wife & Boys', detail:'Elastic Soft Anchor ('+bfHm+')' };
-    if (earlyChurch && wakeMin + faithBlk.dur + bfBlk.dur + 5 > 450) pre.push(bfBlk, faithBlk); else pre.push(faithBlk, bfBlk);
-
-    if (isSun && !d.isExamDay && c.churchSlot !== 'none') {
-      var lateC = (c.churchSlot === 'late');
-      pre.push({ id:'church', cardType:'HARD_ANCHOR', priority:7, cat:'Sunday Worship', col:'amber', isChurch:true, softAnchorHm:lateC?'10:30':'07:30', targetStartMin:hm2m(lateC?'10:30':'07:30'), dur:lateC?150:210, jTab:'faith', jLbl:'Faith →', title:lateC?'⛪ Sunday Church (10:30–13:00)':'⛪ Sunday Church (07:30–11:00)', detail:'Lord\'s Day worship & fellowship (Hard Anchor)' });
+    var hint = (typeof TELC.v19GetDayThemeHint === 'function') ? TELC.v19GetDayThemeHint(d.id) : 'C1 & Engineering Fachsprache';
+    var rawSt = 0;
+    if (!pauseStudyForLife) {
+      if (workMode === 'work_std') rawSt = Math.max(0, c.studyMin !== undefined ? Number(c.studyMin) : 45);
+      else if (workMode === 'work_commute') rawSt = Math.max(0, Number(c.trainOutGermanMin != null ? c.trainOutGermanMin : 60)) + Math.max(0, Number(c.trainRetGermanMin != null ? c.trainRetGermanMin : 30)) + Math.max(0, Number(c.studyMin) || 0);
+      else if (workMode === 'work_trip') rawSt = Math.max(0, Number(c.trainOutGermanMin != null ? c.trainOutGermanMin : 30)) + (c.tripSubType === 'sameday' ? Math.max(0, Number(c.trainRetGermanMin) || 0) : 0) + Math.max(0, Number(c.studyMin) || 0);
+      else if (isHolMode) rawSt = Math.min(90, Number(c.studyMin) || 75);
+      else if (isSunMode) rawSt = Math.min(120, Number(c.studyMin) || 120);
+      else rawSt = Math.max(0, c.studyMin === 0 ? 0 : Math.max(30, (holOv && Number(c.studyMin) <= 90) ? 240 : (Number(c.studyMin) || 240)));
     }
 
-    if (rawSt > 0) {
-      if (isHolMode) {
-        var ho1 = Math.round(rawSt * 0.6);
-        pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:6, allowSplit:true, maxEndMin:holStudyCap, cat:'Holiday Maint.', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:ho1, jTab:'study', jSub:'write', jLbl:'Briefe →', title:'Light Morning Brief / Oral Review', detail:'Holiday morning maintenance (stops by Lunch)' });
-        pre.push({ id:'study_vocab', cardType:'STUDY_MODULE', priority:3, allowSplit:false, maxEndMin:holStudyCap, cat:'Input 15%', col:'cyan', isStudy:true, scalable:true, floorDur:15, studyKind:'inp', dur:Math.max(15, rawSt - ho1), jTab:'study', jSub:'vocab', jLbl:'Vocab →', title:'Daily 5-Color Vocab Recall', detail:'Morning-only holiday vocabulary' });
-      } else if (isSunMode) {
-        var so1 = Math.round(rawSt * 0.4), st1 = Math.round(rawSt * 0.35);
-        pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:6, allowSplit:true, cat:'Output 60%', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:so1, jTab:'study', jSub:'write', jLbl:'Briefe →', title:'Sunday Timed Brief & Oral Flow', detail:d.note||'Focused 2h max Sunday study' });
-        pre.push({ id:'study_teach', cardType:'STUDY_MODULE', priority:5, allowSplit:true, cat:'Repair 25%', col:'violet', isStudy:true, scalable:true, floorDur:20, studyKind:'rep', dur:st1, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'Teacher →', title:'👩‍🏫 AI Teacher & Vault Focus', detail:'Assigned: '+hint });
-        pre.push({ id:'study_vocab', cardType:'STUDY_MODULE', priority:3, allowSplit:false, cat:'Input 15%', col:'cyan', isStudy:true, scalable:true, floorDur:15, studyKind:'inp', dur:Math.max(15, rawSt - so1 - st1), jTab:'study', jSub:'vocab', jLbl:'Vocab →', title:'🎨 Daily 5-Color Vocabulary', detail:'Active noun gender & plural recall' });
-      } else {
-        var o1 = Math.round(rawSt * (rawSt >= 140 ? 0.25 : 0.42)), tc = Math.round(rawSt * 0.25), o2 = rawSt >= 140 ? Math.round(rawSt * 0.19) : 0, dr = Math.round(rawSt * 0.21), vc = Math.max(15, rawSt - o1 - tc - o2 - dr);
-        pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:6, allowSplit:true, cat:'Output 60%', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:o1, jTab:'study', jSub:'write', jLbl:'Briefe →', title:d.isExamDay?'TELC WRITTEN EXAM':d.isMock?d.mockLabel+': Written & 25m Brief':'Output Block 1: 25m Timed Brief + Oral', detail:d.note||'' });
-        pre.push({ id:'study_teach', cardType:'STUDY_MODULE', priority:5, allowSplit:true, cat:'Repair 25%', col:'violet', isStudy:true, scalable:true, floorDur:20, studyKind:'rep', dur:tc, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'Teacher →', title:'👩‍🏫 AI Teacher Training', detail:'Assigned: '+hint });
+    var pre = [], eve = [], trLbl = st.bibleTranslation || 'ESV';
+    var exSoft = Boolean(st.exProtected && c.anchorMeals !== false);
+
+    if (workMode === 'work_std') {
+      /* ==================== MODE 1: STANDARD WORK DAY (08:00–17:00) ==================== */
+      var wStart = hm2m(c.workStart || '08:00'), wEnd = Math.max(wStart + 120, hm2m(c.workEnd || '17:00'));
+      var wLunS = Math.max(wStart + 60, Math.min(wEnd - 60, hm2m(c.lunchTime || '12:30')));
+      var wLunDur = Math.max(30, Math.min(120, Number(c.lunchMin) || 60)), wLunE = Math.min(wEnd, wLunS + wLunDur);
+      var bfHmStd = c.breakfastTime || '06:30';
+      if ((Number(c.bibleMin) || 0) > 0) {
+        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||25, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning meditation before work' });
       }
+      pre.push({ id:'breakfast', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:bfHmStd, targetStartMin:hm2m(bfHmStd), dur:Number(c.breakfastMin)||30, jTab:'family', jLbl:'Family →', title:'Family Breakfast with Wife & Boys', detail:'Morning table before work ('+bfHmStd+')' });
+      var stdDeMin = Math.max(0, c.studyMin !== undefined ? Number(c.studyMin) : 45);
+      if (stdDeMin > 0) {
+        pre.push({ id:'study_teach', cardType:'STUDY_MODULE', priority:6, allowSplit:true, scalable:true, floorDur:15, studyKind:'rep', cat:'C1 & Fachsprache', col:'indigo', isStudy:true, dur:stdDeMin, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'AI Teacher →', title:'👩‍🏫 Daily C1 & Engineering Fachsprache', detail:'Morning prime focus • DIN VDE & C1 Runway ('+hint+')' });
+      }
+      if (wLunS > wStart) {
+        pre.push({ id:'work_blk1', cardType:'HARD_ANCHOR', priority:7, cat:'Engineering Work', col:'sky', targetStartMin:wStart, dur:wLunS - wStart, jTab:'command', title:'💻 Engineering Work Block 1', detail:'Immovable morning shift ('+m2hm(wStart)+'–'+m2hm(wLunS)+')' });
+      }
+      pre.push({ id:'lunch', cardType:'HARD_ANCHOR', priority:7, cat:'Protected Lunch', col:'emerald', isMeal:true, targetStartMin:wLunS, dur:wLunE - wLunS, jTab:'command', title:'🍽️ Midday Lunch & Screen Reset', detail:'Protected '+(wLunE - wLunS)+'m midday break ('+m2hm(wLunS)+'–'+m2hm(wLunE)+')' });
+      if (wEnd > wLunE) {
+        pre.push({ id:'work_blk2', cardType:'HARD_ANCHOR', priority:7, cat:'Engineering Work', col:'sky', targetStartMin:wLunE, dur:wEnd - wLunE, jTab:'command', title:'💻 Engineering Work Block 2', detail:'Immovable afternoon shift ('+m2hm(wLunE)+'–'+m2hm(wEnd)+')' });
+      }
+      if (Number(c.napMin) > 0) pre.push({ id:'nap', cardType:'FLOATING', priority:6, cat:'Recovery', col:'sky', dur:Number(c.napMin), jTab:'exercise', jLbl:'Recovery →', title:'Power Nap Reset', detail:'Post-work cognitive reset' });
+      var exHmStd = c.exerciseTime || m2hm(wEnd + 5);
+      pre.push({ id:'exercise', cardType:exSoft?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Fitness', col:'rose', softAnchorHm:exSoft?exHmStd:'', targetStartMin:exSoft?hm2m(exHmStd):null, dur:Number(c.exerciseMin)||35, jTab:'exercise', jLbl:'Exercise →', title:'Training: '+(c.exerciseMode||'Crosstrainer + Power Tower'), detail:'Post-work brain oxygenation & strength ('+exHmStd+')' });
+      var aftRoomStd = Math.max(20, Math.min(60, cutoffMin - (Math.max(wEnd + 5, hm2m(exHmStd)) + (Number(c.exerciseMin)||35) + 5)));
+      pre.push({ id:'fam_aft', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:aftRoomStd, jTab:'family', jLbl:'Family →', title:'👦👶 Post-Work Boys Presence & Mom-Relief', detail:'Unplugged play with 12y, 8y & 5m Boys before Dinner' });
+
+    } else if (workMode === 'work_commute') {
+      /* ==================== MODE 2: TRAIN COMMUTE + SITE WORK ==================== */
+      var outS = hm2m(c.commuteOutStart || '04:30'), siteArr = Math.max(outS + 30, hm2m(c.siteArrive || '07:00'));
+      var outTot = siteArr - outS;
+      var tFaith = Math.min(outTot, Math.max(0, c.trainFaithMin !== undefined ? Number(c.trainFaithMin) : 30));
+      var tOutDe = Math.min(Math.max(0, outTot - tFaith), Math.max(0, c.trainOutGermanMin !== undefined ? Number(c.trainOutGermanMin) : 60));
+      var tOutWork = Math.max(0, outTot - tFaith - tOutDe);
+
+      if (tFaith > 0) {
+        pre.push({ id:'faith', cardType:'HARD_ANCHOR', priority:7, cat:'Train Faith', col:'amber', targetStartMin:outS, dur:tFaith, jTab:'faith', jLbl:'Faith →', title:'✝️☕ Outbound Train: Coffee, '+trLbl+' Scripture & Prayer', detail:(d.scripture||'Scripture')+' • Unhurried morning train devotional ('+m2hm(outS)+'–'+m2hm(outS+tFaith)+')' });
+      }
+      if (tOutDe > 0) {
+        pre.push({ id:'train_de_out', cardType:'HARD_ANCHOR', priority:7, cat:'Train German', col:'indigo', isStudy:true, studyKind:'rep', targetStartMin:outS + tFaith, dur:tOutDe, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'AI Teacher →', title:'🚆👩‍🏫 Outbound Train: German C1 & Eng. Fachsprache', detail:'Deep C1 & DIN VDE study block on train ('+tOutDe+'m)' });
+      }
+      if (tOutWork > 0) {
+        pre.push({ id:'train_work_out', cardType:'HARD_ANCHOR', priority:7, cat:'Train Work', col:'sky', targetStartMin:outS + tFaith + tOutDe, dur:tOutWork, jTab:'command', title:'🚆💻 Outbound Train: Mobile Engineering Work', detail:'Specs, emails & site prep on outbound train ('+tOutWork+'m)' });
+      }
+
+      var siteLv = Math.max(siteArr + 30, hm2m(c.siteLeave || '12:30'));
+      pre.push({ id:'work_site', cardType:'HARD_ANCHOR', priority:7, cat:'On-Site Work', col:'sky', targetStartMin:siteArr, dur:siteLv - siteArr, jTab:'command', title:'🏭 On-Site Engineering & VDE Work', detail:'Immovable site shift ('+m2hm(siteArr)+'–'+m2hm(siteLv)+')' });
+
+      var homeArr = Math.max(siteLv + 30, hm2m(c.commuteHomeArrive || '16:30')), retTot = homeArr - siteLv;
+      var tRetDe = Math.min(retTot, Math.max(0, c.trainRetGermanMin !== undefined ? Number(c.trainRetGermanMin) : 30));
+      var tRetWork = Math.max(0, retTot - tRetDe);
+      if (tRetWork > 0) {
+        pre.push({ id:'train_work_ret', cardType:'HARD_ANCHOR', priority:7, cat:'Return Train', col:'emerald', isMeal:true, targetStartMin:siteLv, dur:tRetWork, jTab:'command', title:'🚆🍽️ Return Train: Lunch & Mobile Engineering Work', detail:'On-board lunch reset + afternoon mobile engineering ('+tRetWork+'m)' });
+      }
+      if (tRetDe > 0) {
+        pre.push({ id:'train_de_ret', cardType:'HARD_ANCHOR', priority:7, cat:'Train German', col:'cyan', isStudy:true, studyKind:'inp', targetStartMin:homeArr - tRetDe, dur:tRetDe, jTab:'study', jSub:'vocab', jLbl:'Anki Vocab →', title:'🚆🃏 Return Train: Visual Anki & Signal Review', detail:'Due Anki SM-2 & Sprachbausteine signals before home arrival ('+tRetDe+'m)' });
+      }
+
+      if (tFaith === 0 && (Number(c.bibleMin) || 0) > 0) {
+        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||20, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Homecoming Reset', detail:d.devoTheme||'Post-commute Scripture meditation' });
+      }
+      if ((Number(c.studyMin) || 0) > 0) {
+        pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:5, allowSplit:true, scalable:true, floorDur:15, studyKind:'out', cat:'Extra German', col:'indigo', isStudy:true, dur:Number(c.studyMin), jTab:'study', jSub:'oral', jLbl:'Speaking →', title:'🎙️ Extra Home Speaking / Brief Practice', detail:'Optional post-commute output session' });
+      }
+      if (Number(c.napMin) > 0) pre.push({ id:'nap', cardType:'FLOATING', priority:6, cat:'Recovery', col:'sky', dur:Number(c.napMin), jTab:'exercise', jLbl:'Recovery →', title:'Commuter Power Nap', detail:'Early-wake recovery' });
+      var exMinStartCom = Math.max(homeArr + 5, hm2m(c.exerciseTime || '16:40'));
+      var exHmCom = m2hm(exMinStartCom);
+      pre.push({ id:'exercise', cardType:exSoft?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Fitness', col:'rose', softAnchorHm:exSoft?exHmCom:'', targetStartMin:exSoft?exMinStartCom:null, dur:Number(c.exerciseMin)||30, jTab:'exercise', jLbl:'Exercise →', title:'Training: '+(c.exerciseMode||'Crosstrainer + Power Tower'), detail:'Post-train decompression & strength ('+exHmCom+')' });
+      var famComDur = Math.max(25, Math.min(75, cutoffMin - (exMinStartCom + (Number(c.exerciseMin)||30) + 5)));
+      pre.push({ id:'fam_aft', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:famComDur, jTab:'family', jLbl:'Family →', title:'👦👶 Homecoming Boys Presence & Wife Relief', detail:'Unplugged play with 12y, 8y & 5m Boys before Dinner' });
+
+    } else if (workMode === 'work_trip') {
+      /* ==================== MODE 3: BUSINESS TRIP (DIENSTREISE) ==================== */
+      var isOvernight = (c.tripSubType !== 'sameday');
+      var tOutS = hm2m(c.tripOutStart || '06:15'), tWorkS = Math.max(tOutS + 30, hm2m(c.tripWorkStart || '09:00'));
+      var tWorkE = Math.max(tWorkS + 60, hm2m(c.tripWorkEnd || '17:30'));
+      if ((Number(c.bibleMin) || 0) > 0) {
+        pre.push({ id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||20, jTab:'faith', jLbl:'Faith →', title:trLbl+' Travel Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning travel meditation' });
+      }
+      if (tOutS - wakeMin >= 35) {
+        pre.push({ id:'breakfast', cardType:'FLOATING', priority:6, cat:'Meal', col:'emerald', isMeal:true, dur:Math.min(25, Number(c.breakfastMin)||20), jTab:'command', title:'☕ Early Dienstreise Breakfast & Prep', detail:'Before '+m2hm(tOutS)+' departure' });
+      }
+      var outLegDur = tWorkS - tOutS;
+      var tripOutDe = Math.min(outLegDur, Math.max(0, c.trainOutGermanMin !== undefined ? Number(c.trainOutGermanMin) : 30));
+      var tripOutNav = Math.max(0, outLegDur - tripOutDe);
+      if (tripOutNav > 0) {
+        pre.push({ id:'trip_travel_out', cardType:'HARD_ANCHOR', priority:7, cat:'Dienstreise', col:'sky', targetStartMin:tOutS, dur:tripOutNav, jTab:'command', title:'✈️🚆 Outbound Dienstreise Travel', detail:'Transit to client / plant / supplier ('+m2hm(tOutS)+'–'+m2hm(tOutS+tripOutNav)+')' });
+      }
+      if (tripOutDe > 0) {
+        pre.push({ id:'trip_de_out', cardType:'HARD_ANCHOR', priority:7, cat:'Travel German', col:'indigo', isStudy:true, studyKind:'inp', targetStartMin:tWorkS - tripOutDe, dur:tripOutDe, jTab:'study', jSub:'vocab', jLbl:'Anki Vocab →', title:'✈️🇩🇪 Travel German: Offline Anki & VDE Fachsprache', detail:'Offline C1 & technical German en route ('+tripOutDe+'m)' });
+      }
+      pre.push({ id:'trip_work_day', cardType:'HARD_ANCHOR', priority:7, cat:'Dienstreise Work', col:'sky', targetStartMin:tWorkS, dur:tWorkE - tWorkS, jTab:'command', title:'🏭🤝 Client / Plant / Supplier Engineering Day', detail:'On-site commissioning, audits & engineering meetings ('+m2hm(tWorkS)+'–'+m2hm(tWorkE)+')' });
+
+      if ((Number(c.studyMin) || 0) > 0) {
+        pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:5, allowSplit:true, scalable:true, floorDur:15, studyKind:'out', cat:'Travel Study', col:'indigo', isStudy:true, dur:Number(c.studyMin), jTab:'study', jSub:'oral', jLbl:'Speaking →', title:'🎙️ Hotel / Travel Speaking Practice', detail:'Extra C1 & Fachsprache session' });
+      }
+
+      if (isOvernight) {
+        var hExMin = Math.max(tWorkE + 5, hm2m(c.exerciseTime || '17:40'));
+        if ((Number(c.exerciseMin) || 20) > 0 && hExMin + 15 <= cutoffMin + 15) {
+          pre.push({ id:'exercise', cardType:exSoft?'SOFT_ANCHOR':'FLOATING', priority:6, cat:'Hotel Fitness', col:'rose', softAnchorHm:exSoft?m2hm(hExMin):'', targetStartMin:exSoft?hExMin:null, dur:Number(c.exerciseMin)||20, jTab:'exercise', jLbl:'Exercise →', title:'🏨💪 Hotel Room Mobility & Bodyweight Reset', detail:'Travel decompression & bodyweight movement' });
+        }
+      } else {
+        var tRetS = Math.max(tWorkE, hm2m(c.tripRetStart || m2hm(tWorkE)));
+        var tRetE = Math.max(tRetS + 30, hm2m(c.tripRetEnd || '20:15')), retLegDur = tRetE - tRetS;
+        var tripRetDe = Math.min(retLegDur, Math.max(0, Number(c.trainRetGermanMin) || 0));
+        var tripRetNav = Math.max(0, retLegDur - tripRetDe);
+        if (tripRetNav > 0) {
+          pre.push({ id:'trip_travel_ret', cardType:'HARD_ANCHOR', priority:7, cat:'Return Travel', col:'sky', targetStartMin:tRetS, dur:tripRetNav, eveningOverride:(tRetS + tripRetNav) > cutoffMin, zone:tRetS >= cutoffMin ? 'eve' : '', jTab:'command', title:'✈️🏡 Same-Day Return Travel Home', detail:'Evening return transit to Burglesum ('+m2hm(tRetS)+'–'+m2hm(tRetS+tripRetNav)+')' });
+        }
+        if (tripRetDe > 0) {
+          var rDeS = tRetE - tripRetDe;
+          pre.push({ id:'trip_de_ret', cardType:'HARD_ANCHOR', priority:7, cat:'Travel German', col:'cyan', isStudy:true, studyKind:'inp', targetStartMin:rDeS, dur:tripRetDe, eveningOverride:tRetE > cutoffMin, zone:rDeS >= cutoffMin ? 'eve' : '', jTab:'study', jSub:'vocab', jLbl:'Anki Vocab →', title:'✈️🃏 Return Travel: Visual Anki Review', detail:'Light Anki recall before arriving home ('+tripRetDe+'m)' });
+        }
+        if ((Number(c.exerciseMin) || 0) > 0 && tRetE + 20 <= cutoffMin) {
+          pre.push({ id:'exercise', cardType:'FLOATING', priority:6, cat:'Fitness', col:'rose', dur:Number(c.exerciseMin)||20, jTab:'exercise', jLbl:'Exercise →', title:'💪 Post-Trip Mobility Reset', detail:'Shake off travel stiffness' });
+        }
+      }
+
+    } else {
+      /* ==================== SABBATICAL & FAMILY MODES ==================== */
+      var earlyChurch = (isSun && !d.isExamDay && c.churchSlot !== 'late' && c.churchSlot !== 'none');
+      var faithBlk = { id:'faith', cardType:'FLOATING', priority:7, cat:'Faith', col:'amber', dur:Number(c.bibleMin)||30, jTab:'faith', jLbl:'Faith →', title:trLbl+' Scripture & Prayer ('+(d.scripture||'Scripture')+')', detail:d.devoTheme||'Morning meditation' };
+      var bfHm = earlyChurch && hm2m(c.breakfastTime||'07:15') > 425 ? '07:00' : (c.breakfastTime||'07:15');
+      var bfBlk = { id:'breakfast', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:bfHm, targetStartMin:hm2m(bfHm), dur:earlyChurch?Math.min(25,Number(c.breakfastMin)||25):(Number(c.breakfastMin)||30), jTab:'family', jLbl:'Family →', title:'Family Breakfast with Wife & Boys', detail:'Elastic Soft Anchor ('+bfHm+')' };
+      if (earlyChurch && wakeMin + faithBlk.dur + bfBlk.dur + 5 > 450) pre.push(bfBlk, faithBlk); else pre.push(faithBlk, bfBlk);
+
+      if (isSun && !d.isExamDay && c.churchSlot !== 'none') {
+        var lateC = (c.churchSlot === 'late');
+        pre.push({ id:'church', cardType:'HARD_ANCHOR', priority:7, cat:'Sunday Worship', col:'amber', isChurch:true, softAnchorHm:lateC?'10:30':'07:30', targetStartMin:hm2m(lateC?'10:30':'07:30'), dur:lateC?150:210, jTab:'faith', jLbl:'Faith →', title:lateC?'⛪ Sunday Church (10:30–13:00)':'⛪ Sunday Church (07:30–11:00)', detail:'Lord\'s Day worship & fellowship (Hard Anchor)' });
+      }
+
+      if (rawSt > 0) {
+        if (isHolMode) {
+          var ho1 = Math.round(rawSt * 0.6);
+          pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:6, allowSplit:true, maxEndMin:holStudyCap, cat:'Holiday Maint.', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:ho1, jTab:'study', jSub:'write', jLbl:'Briefe →', title:'Light Morning Brief / Oral Review', detail:'Holiday morning maintenance (stops by Lunch)' });
+          pre.push({ id:'study_vocab', cardType:'STUDY_MODULE', priority:3, allowSplit:false, maxEndMin:holStudyCap, cat:'Input 15%', col:'cyan', isStudy:true, scalable:true, floorDur:15, studyKind:'inp', dur:Math.max(15, rawSt - ho1), jTab:'study', jSub:'vocab', jLbl:'Vocab →', title:'Daily 5-Color Vocab Recall', detail:'Morning-only holiday vocabulary' });
+        } else if (isSunMode) {
+          var so1 = Math.round(rawSt * 0.4), st1 = Math.round(rawSt * 0.35);
+          pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:6, allowSplit:true, cat:'Output 60%', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:so1, jTab:'study', jSub:'write', jLbl:'Briefe →', title:'Sunday Timed Brief & Oral Flow', detail:d.note||'Focused 2h max Sunday study' });
+          pre.push({ id:'study_teach', cardType:'STUDY_MODULE', priority:5, allowSplit:true, cat:'Repair 25%', col:'violet', isStudy:true, scalable:true, floorDur:20, studyKind:'rep', dur:st1, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'Teacher →', title:'👩‍🏫 AI Teacher & Vault Focus', detail:'Assigned: '+hint });
+          pre.push({ id:'study_vocab', cardType:'STUDY_MODULE', priority:3, allowSplit:false, cat:'Input 15%', col:'cyan', isStudy:true, scalable:true, floorDur:15, studyKind:'inp', dur:Math.max(15, rawSt - so1 - st1), jTab:'study', jSub:'vocab', jLbl:'Vocab →', title:'🎨 Daily 5-Color Vocabulary', detail:'Active noun gender & plural recall' });
+        } else {
+          var o1 = Math.round(rawSt * (rawSt >= 140 ? 0.25 : 0.42)), tc = Math.round(rawSt * 0.25), o2 = rawSt >= 140 ? Math.round(rawSt * 0.19) : 0, dr = Math.round(rawSt * 0.21), vc = Math.max(15, rawSt - o1 - tc - o2 - dr);
+          pre.push({ id:'study_out1', cardType:'STUDY_MODULE', priority:6, allowSplit:true, cat:'Output 60%', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:o1, jTab:'study', jSub:'write', jLbl:'Briefe →', title:d.isExamDay?'TELC WRITTEN EXAM':d.isMock?d.mockLabel+': Written & 25m Brief':'Output Block 1: 25m Timed Brief + Oral', detail:d.note||'' });
+          pre.push({ id:'study_teach', cardType:'STUDY_MODULE', priority:5, allowSplit:true, cat:'Repair 25%', col:'violet', isStudy:true, scalable:true, floorDur:20, studyKind:'rep', dur:tc, jTab:'study', jSub:'teachermode', targetUnitId:topW?topW.target.unitId:'b1_u1', jLbl:'Teacher →', title:'👩‍🏫 AI Teacher Training', detail:'Assigned: '+hint });
+        }
+      }
+
+      pre.push({ id:'lunch', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:lunchHm, targetStartMin:hm2m(lunchHm), dur:Number(c.lunchMin)||45, jTab:'family', jLbl:'Family →', title:'Midday Family Lunch & Reset', detail:'Elastic Soft Anchor ('+lunchHm+')' });
+      if (c.postLunchBoys) pre.push({ id:'fam_post_lunch', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:Number(c.postLunchMin)||30, jTab:'family', jLbl:'Family →', title:'👦👶 Post-Lunch Boys & Mom-Relief Slot', detail:'Walk, play, or baby carrier so Mom rests' });
+      if (Number(c.napMin) > 0) pre.push({ id:'nap', cardType:'FLOATING', priority:6, cat:'Recovery', col:'sky', dur:Number(c.napMin), jTab:'exercise', jLbl:'Recovery →', title:'Power Nap (Baby-Night Reset)', detail:'Cognitive recovery' });
+
+      if (rawSt > 0 && !isHolMode && !isSunMode) {
+        if (o2 > 0) pre.push({ id:'study_out2', cardType:'STUDY_MODULE', priority:6, allowSplit:true, cat:'Output 60%', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:o2, jTab:'study', jSub:'oral', jLbl:'Oral →', title:'Output Block 2: Oral Teil 1–3 & Flow', detail:'Zero-hesitation Redemittel speaking' });
+        pre.push({ id:'study_drill', cardType:'STUDY_MODULE', priority:5, allowSplit:true, cat:'Repair 25%', col:'violet', isStudy:true, scalable:true, floorDur:20, studyKind:'rep', dur:dr, jTab:'study', jSub:topW?topW.target.sub:'corrections', jLbl:'Drills →', title:'🎯 AI Reinforcing Drills & Vault', detail:topW?topW.reason:'Targeted grammar, verbs & active repairs' });
+        pre.push({ id:'study_vocab', cardType:'STUDY_MODULE', priority:3, allowSplit:false, cat:'Input 15%', col:'cyan', isStudy:true, scalable:true, floorDur:20, studyKind:'inp', dur:vc, jTab:'study', jSub:'vocab', jLbl:'Vocab →', title:'🎨 Daily 5-Color Vocab & Story Retell', detail:'Noun gender/plural + 90s retell' });
+      }
+
+      /* Q3: Exercise defaults to 15:30 SOFT_ANCHOR when Exercise Lock is ON */
+      var exHm = c.exerciseTime || '15:30';
+      pre.push({ id:'exercise', cardType:exSoft?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Fitness', col:'rose', softAnchorHm:exSoft?exHm:'', targetStartMin:exSoft?hm2m(exHm):null, dur:Number(c.exerciseMin)||45, jTab:'exercise', jLbl:'Exercise →', title:'Training: '+(c.exerciseMode||'Crosstrainer + Power Tower'), detail:exSoft?('Elastic Soft Anchor ('+exHm+')'):'42yo Dad brain oxygenation & strength' });
+
+      var famTot = Number(c.familyMin)||150, fAft = Math.max(30, Math.round(famTot * 0.45) - (c.postLunchBoys ? Math.round((Number(c.postLunchMin)||30)*0.5) : 0));
+      pre.push({ id:'fam_aft', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:fAft, jTab:'family', jLbl:'Family →', title:'Intentional Dad Presence (12y, 8y & 5m Boys)', detail:'Unplugged play & give wife a real break' });
     }
-
-    pre.push({ id:'lunch', cardType:c.anchorMeals!==false?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Meal', col:'emerald', isMeal:true, softAnchorHm:lunchHm, targetStartMin:hm2m(lunchHm), dur:Number(c.lunchMin)||45, jTab:'family', jLbl:'Family →', title:'Midday Family Lunch & Reset', detail:'Elastic Soft Anchor ('+lunchHm+')' });
-    if (c.postLunchBoys) pre.push({ id:'fam_post_lunch', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:Number(c.postLunchMin)||30, jTab:'family', jLbl:'Family →', title:'👦👶 Post-Lunch Boys & Mom-Relief Slot', detail:'Walk, play, or baby carrier so Mom rests' });
-    if (Number(c.napMin) > 0) pre.push({ id:'nap', cardType:'FLOATING', priority:6, cat:'Recovery', col:'sky', dur:Number(c.napMin), jTab:'exercise', jLbl:'Recovery →', title:'Power Nap (Baby-Night Reset)', detail:'Cognitive recovery' });
-
-    if (rawSt > 0 && !isHolMode && !isSunMode) {
-      if (o2 > 0) pre.push({ id:'study_out2', cardType:'STUDY_MODULE', priority:6, allowSplit:true, cat:'Output 60%', col:'indigo', isStudy:true, scalable:true, floorDur:20, studyKind:'out', dur:o2, jTab:'study', jSub:'oral', jLbl:'Oral →', title:'Output Block 2: Oral Teil 1–3 & Flow', detail:'Zero-hesitation Redemittel speaking' });
-      pre.push({ id:'study_drill', cardType:'STUDY_MODULE', priority:5, allowSplit:true, cat:'Repair 25%', col:'violet', isStudy:true, scalable:true, floorDur:20, studyKind:'rep', dur:dr, jTab:'study', jSub:topW?topW.target.sub:'corrections', jLbl:'Drills →', title:'🎯 AI Reinforcing Drills & Vault', detail:topW?topW.reason:'Targeted grammar, verbs & active repairs' });
-      pre.push({ id:'study_vocab', cardType:'STUDY_MODULE', priority:3, allowSplit:false, cat:'Input 15%', col:'cyan', isStudy:true, scalable:true, floorDur:20, studyKind:'inp', dur:vc, jTab:'study', jSub:'vocab', jLbl:'Vocab →', title:'🎨 Daily 5-Color Vocab & Story Retell', detail:'Noun gender/plural + 90s retell' });
-    }
-
-    /* Q3: Exercise defaults to 15:30 SOFT_ANCHOR when Exercise Lock is ON */
-    var exSoft = Boolean(st.exProtected && c.anchorMeals !== false), exHm = c.exerciseTime || '15:30';
-    pre.push({ id:'exercise', cardType:exSoft?'SOFT_ANCHOR':'FLOATING', priority:7, cat:'Fitness', col:'rose', softAnchorHm:exSoft?exHm:'', targetStartMin:exSoft?hm2m(exHm):null, dur:Number(c.exerciseMin)||45, jTab:'exercise', jLbl:'Exercise →', title:'Training: '+(c.exerciseMode||'Crosstrainer + Power Tower'), detail:exSoft?('Elastic Soft Anchor ('+exHm+')'):'42yo Dad brain oxygenation & strength' });
-
-    var famTot = Number(c.familyMin)||150, fAft = Math.max(30, Math.round(famTot * 0.45) - (c.postLunchBoys ? Math.round((Number(c.postLunchMin)||30)*0.5) : 0));
-    pre.push({ id:'fam_aft', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:fAft, jTab:'family', jLbl:'Family →', title:'Intentional Dad Presence (12y, 8y & 5m Boys)', detail:'Unplugged play & give wife a real break' });
 
     /* Materialize persisted Part 2/2 child if Part 1/2 was already completed earlier today (Q11) */
     pre.slice().forEach(function (b) {
@@ -471,24 +679,45 @@
       pre.forEach(function (b) { if (pm[b.id]) re.push(b); }); pre = re;
     }
 
-    /* Q1(C) + Q10(B): Merged 18:15–21:40 Protected Evening Sanctuary Card + Optional Kindle + Final Evening Prayer */
+    /* Q1(C) + Q10(B) + v23.4 Overnight Trip Family Video Call Override */
     var eveDevoDur = Math.max(10, Math.min(15, Number(c.eveDevoMin) || 15));
     var kindleDur = c.kindleEveOn !== false ? Math.max(15, Math.min(30, Number(c.kindleEveMin) || 20)) : 0;
     var sancEnd = Math.max(cutoffMin + 60, bedMin - eveDevoDur - (kindleDur ? kindleDur + 5 : 0) - (kindleDur ? 5 : 0));
     var eveUserAppts = pre.filter(function (x) { return x.eveningOverride && !doneM[x.id] && !(ovMap[x.id] && ovMap[x.id].skipped); });
     var sancStart = cutoffMin, sancDur = Math.max(30, sancEnd - cutoffMin);
-    eveUserAppts.forEach(function (ap) {
-      var as = ap.targetStartMin, ae = as + ap.dur;
-      if (as <= sancStart && ae > sancStart) { sancStart = Math.min(sancEnd - 15, ae); sancDur = Math.max(15, sancEnd - sancStart); }
-      else if (as > sancStart && as < sancEnd) { sancDur = Math.max(15, as - sancStart); }
-    });
 
-    eve.push({
-      id:'fam_eve_sanctuary', cardType:'HARD_ANCHOR', priority:7, cat:'Protected Sanctuary', col:'teal', zone:'eve',
-      isProtectedSanctuary:true, targetStartMin:sancStart, dur:sancDur, jTab:'family', jLbl:'Family →',
-      title:'🍽️🏡 Family Dinner, ' + (c.famDevoTime||'20:00') + ' Devo & Evening Sanctuary',
-      detail:'Immovable Protected Wall (' + (c.dinnerTime||'18:15') + '+) • Wife & Boys Dinner, ' + (d.scripture||'Scripture') + ' Devo & Bedtime'
-    });
+    if (workMode === 'work_trip' && c.tripSubType !== 'sameday') {
+      var roadDinDur = Math.max(25, Math.min(75, Number(c.dinnerMin) || 45));
+      eve.push({
+        id:'trip_dinner', cardType:'HARD_ANCHOR', priority:6, cat:'Travel Meal', col:'emerald', zone:'eve',
+        isMeal:true, targetStartMin:cutoffMin, dur:roadDinDur, jTab:'command',
+        title:'🍽️ Dinner on the Road',
+        detail:'Unhurried evening meal during Dienstreise (' + m2hm(cutoffMin) + '–' + m2hm(cutoffMin + roadDinDur) + ')'
+      });
+      var callS = Math.max(cutoffMin + roadDinDur + 5, hm2m(c.tripCallTime || '19:30'));
+      var callDur = Math.max(15, Math.min(90, Number(c.tripCallMin) || 40));
+      if (callS + callDur > bedMin - eveDevoDur) callS = Math.max(cutoffMin + 30, bedMin - eveDevoDur - callDur);
+      sancStart = callS; sancDur = callDur;
+      eve.push({
+        id:'fam_eve_sanctuary', cardType:'HARD_ANCHOR', priority:7, cat:'Hotel Family Call', col:'teal', zone:'eve',
+        isProtectedSanctuary:true, targetStartMin:callS, dur:callDur, jTab:'family', jLbl:'Family →',
+        title:'📞 ' + m2hm(callS) + ' Family Video Call & Devo with Wife & Boys',
+        detail:'Protected Dienstreise Sanctuary (' + callDur + 'm) • Catch up with Wife & 3 Boys + ' + (d.scripture || 'Scripture') + ' Devo'
+      });
+    } else {
+      eveUserAppts.forEach(function (ap) {
+        var as = ap.targetStartMin, ae = as + ap.dur;
+        if (as <= sancStart && ae > sancStart) { sancStart = Math.min(sancEnd - 15, ae); sancDur = Math.max(15, sancEnd - sancStart); }
+        else if (as > sancStart && as < sancEnd) { sancDur = Math.max(15, as - sancStart); }
+      });
+      var lateHomeTrip = (workMode === 'work_trip' && c.tripSubType === 'sameday' && sancStart > cutoffMin);
+      eve.push({
+        id:'fam_eve_sanctuary', cardType:'HARD_ANCHOR', priority:7, cat:'Protected Sanctuary', col:'teal', zone:'eve',
+        isProtectedSanctuary:true, targetStartMin:sancStart, dur:sancDur, jTab:'family', jLbl:'Family →',
+        title:lateHomeTrip ? ('🏡 Late-Arrival Wife & Boys Check-In & Sanctuary') : ('🍽️🏡 Family Dinner, ' + (c.famDevoTime||'20:00') + ' Devo & Evening Sanctuary'),
+        detail:lateHomeTrip ? ('Homecoming Sanctuary (' + m2hm(sancStart) + '+) • Unwind with Wife & ' + (d.scripture||'Scripture') + ' Devo') : ('Immovable Protected Wall (' + (c.dinnerTime||'18:15') + '+) • Wife & Boys Dinner, ' + (d.scripture||'Scripture') + ' Devo & Bedtime')
+      });
+    }
     if (c.kindleEveOn !== false) {
       eve.push({ id:'kindle_eve', cardType:'FLOATING', priority:2, cat:'Wind-Down', col:'cyan', zone:'eve', isKindleEve:true, dur:kindleDur, jTab:'study', jSub:'oral', jLbl:'Stories →', title:'📖 Light Kindle German Story Reading', detail:'Optional post-sanctuary wind-down (auto-trims first if tight)' });
     }
@@ -630,7 +859,8 @@
         churchSlot:c.churchSlot||'early', postLunchOn:!!c.postLunchBoys, postLunchMin:Number(c.postLunchMin)||30,
         kindleEveOn:c.kindleEveOn!==false, kindleEveMin:Number(c.kindleEveMin)||20, eveDevoMin:eveDevoDur,
         gapMin:baseGap, effGapMin:bounds.effGapMin, wakeMin:wakeMin, bedMin:bedMin, bedHm:c.bedTime||'22:15',
-        studyCutoffMin:cutoffMin, studyCutoffHm:m2hm(cutoffMin), freedTodayMin:freedTodayMin, preDinnerFreeMin:preDinnerFreeMin, coachQuiet:Boolean(d.isLifeOnly || isHolMode),
+        workMode:workMode, isCareerMode:isCareerMode, isPostExam:isPostExamDay, tripSubType:c.tripSubType||'overnight',
+        studyCutoffMin:cutoffMin, studyCutoffHm:m2hm(cutoffMin), freedTodayMin:freedTodayMin, preDinnerFreeMin:preDinnerFreeMin, coachQuiet:Boolean(pauseStudyForLife || isHolMode),
         endOfDayMin:eod, endOfDayLabel:m2hmLabel(eod), spillMin:eod - bedMin, driftMin:(isToday && firstP) ? (nowM - firstP.startMin) : 0,
         firstPending:firstP, activeCount:active.length + completed.length, completedCount:completed.length,
         skippedCount:skipped.length, deferredCount:deferred.length, hasAnyOverride:hasAnyOv, lateStartPromptNeeded:lateNeed
@@ -689,7 +919,7 @@
       st.dayUserCards[dayId] = st.dayUserCards[dayId] || [];
       st.dayUserCards[dayId].push(rec);
     }
-    if (rec.cardType === 'BUFFER_BREAK' && dayId === curDay().id) {
+    if (rec.cardType === 'BUFFER_BREAK' && rec.pos !== 'end' && dayId === curDay().id) {
       var sch = solve(curDay()), preIds = sch.allBlocks.filter(function (x) { return !x.zone && !x.isSplitChild && x.id !== rec.id; }).map(function (x) { return x.id; });
       var anchorBlk = sch.activeBlocks.filter(function (x) { return x.isNow && !x.zone; })[0] || sch.activeBlocks.filter(function (x) { return !x.zone; })[0];
       preIds.splice(anchorBlk ? Math.max(0, preIds.indexOf(baseId(anchorBlk.id)) + 1) : 0, 0, rec.id);
@@ -774,10 +1004,14 @@
     if (!cleanD || !cleanT || cleanD === cleanT) return;
     var sch = solve(d), dBlk = sch.allBlocks.filter(function (x) { return baseId(x.id) === cleanD; })[0];
     if (!dBlk || dBlk.isDone) return;
-    if (dBlk.cardType === 'HARD_ANCHOR') { TELC.showToast('🔒 Hard Anchor Immovable', 'Appointments & Protected Sanctuary have fixed clock times. Edit Start/End to move an appointment.', false); return; }
+    if (dBlk.cardType === 'HARD_ANCHOR') { TELC.showToast('🔒 Hard Anchor Immovable', 'Work shifts, Trains, Appointments & Sanctuary hold fixed clock times.', false); return; }
     var ov = getOv(d.id, cleanD, false); if (ov) { delete ov.manualAnchorMin; delete ov.manualStartMin; delete ov.customAnchorMin; }
+    /* Build WYSIWYG chronological order from activeBlocks first so touch drag & ↑/↓ match screen 1:1 */
     var ids = [], seen = {};
-    sch.allBlocks.forEach(function (x) { var id = baseId(x.id); if (!x.zone && id !== cleanD && !seen[id]) { seen[id] = 1; ids.push(id); } });
+    (sch.activeBlocks || []).concat(sch.allBlocks || []).forEach(function (x) {
+      var id = baseId(x.id);
+      if (!x.zone && id !== cleanD && !seen[id]) { seen[id] = 1; ids.push(id); }
+    });
     var ti = ids.indexOf(cleanT); if (ti === -1) ids.push(cleanD); else ids.splice(dropAfter ? ti + 1 : ti, 0, cleanD);
     TELC.state.dayCardOrder[d.id] = TELC.state.dayBlockOrders[d.id] = ids;
     TELC.saveState(true); TELC.renderMain();
@@ -809,6 +1043,24 @@
   function renderQuickAddDrawer() {
     if (!qaUi.mode) return '';
     var d = curDay(), dateVal = qaUi.dateId || d.id, wdLbl = WD_NAMES[isoWeekday(dateVal)];
+    if (qaUi.mode === 'break') {
+      var bDur = [10, 15, 25].indexOf(Number(qaUi.dur)) !== -1 ? Number(qaUi.dur) : 15;
+      var bPos = qaUi.pos === 'end' ? 'end' : 'next';
+      return '<div class="mt-2 p-3 rounded-xl bg-sky-50/90 border border-sky-300 space-y-2 text-xs">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-sky-950">☕ Add Buffer Break (Absorbs adjacent gaps • shrinks to 5m first if tight)</span><button type="button" data-act="v227-qa-close" class="bg !py-0.5 !px-2">&times;</button></div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+          '<input id="v227-qa-title" type="text" value="' + esc(qaUi.title) + '" placeholder="Break label (optional: Coffee, Stretch, Baby Check)..." class="in sm:col-span-2" />' +
+          '<select id="v227-qa-pos" class="sl"><option value="next" ' + (bPos==='next'?'selected':'') + '>Placement: Next Up (After Current Block)</option><option value="end" ' + (bPos==='end'?'selected':'') + '>Placement: Afternoon Queue</option></select>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-600">Duration:</span>' +
+            [10, 15, 25].map(function (m) {
+              return '<button type="button" data-act="v234-qa-brk-dur" data-dur="' + m + '" class="' + (bDur === m ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + m + 'm</button>';
+            }).join('') +
+          '</div>' +
+          '<button type="button" data-act="v227-qa-save" class="bp !py-1 !px-3">☕ + Insert ' + bDur + 'm Break</button>' +
+        '</div></div>';
+    }
     var isAppt = (qaUi.mode === 'appt'), cutoffHm = ensureDayCfg(d).dinnerTime || '18:15';
     var eveWarn = isAppt && hm2m(qaUi.endHm) > hm2m(cutoffHm);
     var repSel = '<select id="v227-qa-rep" class="sl"><option value="once" ' + (qaUi.repeat==='once'?'selected':'') + '>Repeat: Once</option><option value="daily" ' + (qaUi.repeat==='daily'?'selected':'') + '>Repeat: Daily</option><option value="weekly" ' + (qaUi.repeat==='weekly'?'selected':'') + '>Repeat: Weekly (' + wdLbl + ')</option></select>';
@@ -830,7 +1082,68 @@
       '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-1"><span class="text-[11px] font-bold text-slate-600">Duration:</span>' + [15,25,30,45,60].map(function (m) { return '<button type="button" data-act="v227-qa-task-dur" data-dur="' + m + '" class="' + (qaUi.dur===m?'bd':'bg') + ' !py-1 !px-2 !text-[11px]">' + m + 'm</button>'; }).join('') + '</div><div class="flex flex-wrap gap-1.5">' + recBtns + '<button type="button" data-act="v227-qa-save" class="bp !py-1 !px-3">' + (qaUi.editId ? (qaUi.isRec ? 'Save Series' : 'Save Task') : '+ Add Task') + '</button></div></div></div>';
   }
 
+  /* AI-Teacher Controlled Duration & Highest-ROI Focus Sizer (`👩‍🏫 + Teacher Task`) */
+  function addAiSizedTeacherTask(optDay) {
+    var d = optDay || curDay(), st = TELC.state, sch = solve(d), meta = sch.meta;
+    var freeMin = Number(meta.preDinnerFreeMin) || 0;
+    var wm = meta.workMode || 'none';
+    var heavyWork = (wm === 'work_commute' || wm === 'work_trip');
+    var maxCap = heavyWork ? 30 : 45;
+    var dur, fitNote;
+    if (freeMin < 15) {
+      /* Approved Q4A: Insert crisp 10–15m micro-session Next Up; DaySolver shrinks breaks/gaps first */
+      dur = heavyWork ? 10 : 15;
+      fitNote = 'Pre-' + meta.studyCutoffHm + ' window tight (' + freeMin + 'm open) → fit ' + dur + 'm micro-session by tightening breaks/gaps';
+    } else {
+      var buf = freeMin >= 35 ? 10 : 5;
+      dur = Math.max(10, Math.min(maxCap, Math.floor((freeMin - buf) / 5) * 5));
+      fitNote = freeMin + 'm open before ' + meta.studyCutoffHm + ' (kept ' + (freeMin - dur) + 'm buffer)';
+    }
+
+    var vocPlan = (TELC.VocabStudio && typeof TELC.VocabStudio.buildTodayAiQueue === 'function')
+      ? TELC.VocabStudio.buildTodayAiQueue()
+      : { dueCount: 0, cards: [] };
+    var dueAnki = Number(vocPlan.dueCount) || 0;
+    var coreLes = (TELC._coreRef && TELC._coreRef.lessons) || [];
+    var sbDone = coreLes.filter(function (l) { return (st.sbLessonDone || {})[l.id]; }).length;
+    var sbTotal = coreLes.length || 10;
+    var met = (TELC.StudyTelemetry && typeof TELC.StudyTelemetry.getMetrics === 'function')
+      ? TELC.StudyTelemetry.getMetrics(d.id)
+      : { outMin: 0, repMin: 0, inpMin: 0, actVault: 0 };
+    var wk = (typeof TELC.v19AnalyzeWeaknesses === 'function') ? TELC.v19AnalyzeWeaknesses() : { totalActive: 0, ranked: [] };
+    var topW = (wk.ranked && wk.ranked[0]) || null;
+
+    var pick = { kind:'teach', sub:'oral', uid:'', title:'👩‍🏫 AI Teacher: Speaking & Fachsprache (' + dur + 'm)', why:'Active C1 & Engineering/VDE speaking fluency' };
+    if (dur <= 15 && dueAnki >= 3) {
+      pick = { kind:'vocab', sub:'vocab', uid:'', title:'👩‍🏫 AI Teacher: Visual Anki Sprint (' + dur + 'm)', why:dueAnki + ' due Anki SM-2 cards fit cleanly in ' + dur + 'm' };
+    } else if (topW && topW.weight >= 4) {
+      pick = { kind:'drill', sub:topW.target.sub || 'corrections', uid:topW.target.unitId || '', title:'👩‍🏫 AI Teacher: ' + topW.cat + ' Vault Repair (' + dur + 'm)', why:topW.count + ' active ' + topW.cat + ' error(s) (' + topW.weight + '× weight)' };
+    } else if (dur >= 25 && met.outMin === 0 && (sch.split.out || 0) < 25) {
+      var useBrief = (isoWeekday(d.id) % 2 === 1);
+      pick = useBrief
+        ? { kind:'teach', sub:'write', uid:'', title:'👩‍🏫 AI Teacher: 25m Timed Brief (' + dur + 'm)', why:'0m written output logged today (60% exam weight)' }
+        : { kind:'teach', sub:'oral', uid:'', title:'👩‍🏫 AI Teacher: Oral & Speaking Academy (' + dur + 'm)', why:'0m spoken output logged today (60% output balance)' };
+    } else if (dueAnki >= 5) {
+      pick = { kind:'vocab', sub:'vocab', uid:'', title:'👩‍🏫 AI Teacher: Visual Anki & Orbit (' + dur + 'm)', why:dueAnki + ' due Anki cards ready for spaced-repetition review' };
+    } else if (sbDone < sbTotal && (dur <= 25 || (topW && /Word Order|Prepositions|Cases/.test(topW.cat)))) {
+      pick = { kind:'teach', sub:'lessons', uid:'', title:'👩‍🏫 AI Teacher: SB Signal Lesson (' + dur + 'm)', why:sbDone + '/' + sbTotal + ' Sprachbausteine signal units mastered' };
+    } else if (topW) {
+      pick = { kind:'drill', sub:topW.target.sub || 'corrections', uid:topW.target.unitId || '', title:'👩‍🏫 AI Teacher: ' + topW.cat + ' Focus (' + dur + 'm)', why:'Targeted Vault repair (' + topW.cat + ')' };
+    }
+
+    var added = addUserCard(d.id, {
+      cardType:'STUDY_MODULE', kind:pick.kind, title:pick.title,
+      detail:'AI-Sized: ' + pick.why + ' • ' + fitNote,
+      dur:dur, priority:5, pos:freeMin < 15 ? 'next' : 'end',
+      targetTab:pick.sub, targetUnitId:pick.uid
+    });
+    TELC.renderMain();
+    TELC.showToast('👩‍🏫 +' + dur + 'm Teacher Task Scheduled', pick.why + ' • ' + fitNote + '.', false);
+    return added;
+  }
+
   Object.assign(TELC.DaySolver, {
+    findCustomPreset:findCustomPreset, addAiSizedTeacherTask:addAiSizedTeacherTask,
     addUserCard:addUserCard, addBonusBlock:addBonusBlock, removeBonusBlock:removeBonusBlock,
     shiftFlowFrom:shiftFlowFrom, setStartTime:setStartTime, setEndTime:setEndTime, nudgeDur:nudgeDur,
     catchBack:catchBack, reorderCard:reorderCard, renderQuickAddDrawer:renderQuickAddDrawer
@@ -844,9 +1157,11 @@
       var m = el.getAttribute('data-mode') || 'appt', d = curDay();
       if (qaUi.mode === m && !qaUi.editId) { qaUi.mode = ''; TELC.renderMain(); return; }
       var snap = Math.min(1050, Math.max(450, Math.ceil(getNowMin() / 15) * 15));
-      qaUi = { mode:m, editId:'', isRec:false, dateId:d.id, repeat:'once', title:'', detail:'', startHm:m2hm(snap), endHm:m2hm(snap + 45), dur:m==='appt'?45:25, targetHm:'', prio:4, pos:'end', err:'' };
+      qaUi = { mode:m, editId:'', isRec:false, dateId:d.id, repeat:'once', title:'', detail:'', startHm:m2hm(snap), endHm:m2hm(snap + 45), dur:m==='appt'?45:(m==='break'?15:25), targetHm:'', prio:m==='break'?1:4, pos:m==='break'?'next':'end', err:'' };
       TELC.renderMain(); var inp = document.getElementById('v227-qa-title'); if (inp) inp.focus();
     },
+    'v234-qa-brk-dur': function (el) { syncQaDom(); qaUi.dur = Number(el.getAttribute('data-dur')) || 15; TELC.renderMain(); },
+    'v234-add-teacher-task': function () { addAiSizedTeacherTask(curDay()); },
     'v227-edit-card': function (el) {
       var d = curDay(), clean = baseId(el.getAttribute('data-bid')), u = collectUserCardsForDay(d.id).filter(function (x) { return x.id === clean; })[0];
       if (!u) return;
@@ -861,6 +1176,16 @@
     'v227-qa-save': function (el) {
       syncQaDom();
       var title = String(qaUi.title || '').trim(), targetDate = qaUi.dateId || curDay().id, scope = el && el.getAttribute('data-scope');
+      if (qaUi.mode === 'break') {
+        var bDur = [10, 15, 25].indexOf(Number(qaUi.dur)) !== -1 ? Number(qaUi.dur) : 15;
+        var bPos = qaUi.pos === 'end' ? 'end' : 'next';
+        var bLbl = title ? ('☕ ' + title) : ('☕ Buffer Break (' + bDur + 'm)');
+        addUserCard(curDay().id, { cardType:'BUFFER_BREAK', kind:'break', title:bLbl, detail:'Absorbs adjacent gaps • shrinks to 5m first', dur:bDur, priority:1, pos:bPos });
+        qaUi.mode = ''; qaUi.editId = ''; qaUi.err = '';
+        TELC.renderMain();
+        TELC.showToast('☕ +' + bDur + 'm Break Added', bPos === 'next' ? 'Slotted Next Up without extra gap padding.' : 'Queued into your afternoon flow.', false);
+        return;
+      }
       if (!title) { qaUi.err = 'Please enter a short title.'; TELC.renderMain(); return; }
       if (qaUi.mode === 'appt') {
         var sM = hm2m(qaUi.startHm), eM = hm2m(qaUi.endHm); if (eM <= sM) eM = sM + 30;
@@ -944,14 +1269,69 @@
       }
     },
     'apply-preset': function (el) {
-      var p = PRESETS[el.getAttribute('data-preset')], d = curDay(); if (!p) return;
-      TELC.state.dayConfigs[d.id] = Object.assign({}, p);
+      var pid = el.getAttribute('data-preset'), d = curDay();
+      var cust = findCustomPreset(pid);
+      var p = PRESETS[pid] || (cust && Object.assign({}, cust.cfg, { id:cust.id, name:cust.name, desc:cust.desc, cat:cust.cat }));
+      if (!p) return;
+      TELC.state.dayConfigs[d.id] = JSON.parse(JSON.stringify(p));
       if (p.id === 'holiday' && TELC.state.holidayStudyOverride) delete TELC.state.holidayStudyOverride[d.id];
       if (TELC.state.dayFlowCursor) delete TELC.state.dayFlowCursor[d.id];
       if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id];
       var ovm = getOvMap(d.id, false), dn = TELC.state.dayBlocksDone[d.id] || {};
       Object.keys(ovm).forEach(function (k) { if (!dn[k]) delete ovm[k]; else ovm[k] = { frozenStartMin:ovm[k].frozenStartMin, frozenDur:ovm[k].frozenDur, splitRemDur:ovm[k].splitRemDur }; });
       TELC.saveState(true); TELC.renderMain();
+    },
+    'v234-save-custom-preset': function () {
+      var d = curDay(), c = ensureDayCfg(d), inp = document.getElementById('v234-scen-name');
+      var nm = String((inp && inp.value) || '').trim();
+      if (!nm) { TELC.showToast('Name Your Scenario', 'Enter a short name (e.g., "Early Friday Site" or "Hannover Trip") before saving.', false); if (inp) inp.focus(); return; }
+      var wm = c.workMode || 'none', cat = wm !== 'none' ? 'work' : 'sab', now = Date.now();
+      var descParts = [ (c.wakeTime||'06:00') + '–' + (c.bedTime||'22:15') ];
+      if (wm === 'work_std') descParts.push('Work ' + (c.workStart||'08:00') + '–' + (c.workEnd||'17:00'), (c.studyMin||0) + 'm DE');
+      else if (wm === 'work_commute') descParts.push('Train ' + (c.commuteOutStart||'04:30'), ((Number(c.trainOutGermanMin)||0)+(Number(c.trainRetGermanMin)||0)+(Number(c.studyMin)||0)) + 'm DE');
+      else if (wm === 'work_trip') descParts.push(c.tripSubType === 'sameday' ? 'Same-Day Return' : ('Hotel • 📞 ' + (c.tripCallTime||'19:30')));
+      else descParts.push((c.studyMin||0) + 'm Study', 'Ex ' + (c.exerciseTime||'15:30'));
+      var pid = 'cp_' + now + '_' + Math.floor(Math.random() * 999);
+      var cfgSnap = JSON.parse(JSON.stringify(c));
+      cfgSnap.id = pid; cfgSnap.name = nm; cfgSnap.cat = cat;
+      TELC.state.customDayPresets = TELC.state.customDayPresets || [];
+      TELC.state.customDayPresets.unshift({ id:pid, cat:cat, name:'⭐ ' + nm, desc:descParts.join(' • '), cfg:cfgSnap, updatedAt:now, deleted:false });
+      c.id = pid;
+      if (inp) inp.value = '';
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('💾 Custom Scenario Saved', 'Added "⭐ ' + nm + '" to your Adaptive Day Architecture shelf.', false);
+    },
+    'v234-del-custom-preset': function (el, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var pid = el.getAttribute('data-preset'), now = Date.now();
+      (TELC.state.customDayPresets || []).forEach(function (p) {
+        if (p && p.id === pid) { p.deleted = true; p.updatedAt = now; }
+      });
+      var d = curDay();
+      if (TELC.state.dayConfigs[d.id] && TELC.state.dayConfigs[d.id].id === pid) TELC.state.dayConfigs[d.id].id = 'custom';
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('🗑️ Custom Scenario Removed', 'Removed from preset shelf.', false);
+    },
+    'v234-apply-mon-fri': function () {
+      var d = curDay(), srcCfg = JSON.parse(JSON.stringify(ensureDayCfg(d)));
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.id);
+      if (!m) return;
+      var cursor = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      var applied = [];
+      for (var step = 0; step < 10 && applied.length < 5; step++) {
+        var dt = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + step, 12, 0, 0);
+        var wd = dt.getDay();
+        if (wd >= 1 && wd <= 5) {
+          var iso = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+          TELC.state.dayConfigs[iso] = JSON.parse(JSON.stringify(srcCfg));
+          var ovm = getOvMap(iso, false), dn = (TELC.state.dayBlocksDone && TELC.state.dayBlocksDone[iso]) || {};
+          Object.keys(ovm).forEach(function (k) { if (!dn[k]) delete ovm[k]; });
+          applied.push(iso);
+        }
+      }
+      if (typeof TELC.rebuildDynamicSprintDays === 'function') TELC.rebuildDynamicSprintDays();
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('📅 Applied to ' + applied.length + ' Weekdays (Mon–Fri)', applied[0] + ' → ' + applied[applied.length - 1] + ' updated cleanly.', false);
     },
     'sched-pin': function (el) {
       var d = curDay(), clean = baseId(el.getAttribute('data-bid')), blk = solve(d).allBlocks.filter(function (x) { return baseId(x.id) === clean; })[0];
@@ -1056,4 +1436,276 @@
     if (!c) return; ev.preventDefault(); ev.stopImmediatePropagation();
     reorderCard(curDay(), id, c.getAttribute('data-bid'), ev.clientY > (c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2));
   }, true);
+
+  /* =====================================================================
+     v23.5 MOBILE TOUCH DRAG-AND-DROP + 400ms LONG-PRESS SHUFFLE ENGINE
+     ===================================================================== */
+  /* __V235_MP1_MOBILE_SHELL_AND_SHUFFLE__ */
+  var shufState = {
+    active: false,
+    flashBid: '',
+    dragging: false,
+    ptrId: null,
+    dragBid: '',
+    targetBid: '',
+    dropAfter: false,
+    offsetY: 0,
+    lastY: 0,
+    ghostEl: null,
+    lineEl: null,
+    srcRow: null,
+    scrollRaf: null,
+    lpTimer: null,
+    lpStartX: 0,
+    lpStartY: 0,
+    lpBid: ''
+  };
+
+  function pulseHaptic(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) {}
+  }
+
+  function renderShuffleList(d, sch) {
+    d = d || curDay();
+    sch = sch || solve(d);
+    var preActive = (sch.activeBlocks || []).filter(function (b) { return !b.zone; });
+    var movables = preActive.filter(function (b) { return b.cardType !== 'HARD_ANCHOR'; });
+
+    var rowsHtml = preActive.length
+      ? preActive.map(function (b) {
+          var isHard = (b.cardType === 'HARD_ANCHOR');
+          var clean = baseId(b.id);
+          var movIdx = movables.indexOf(b);
+          var flash = (shufState.flashBid && shufState.flashBid === clean);
+          if (isHard) {
+            return '<div class="v235-shuf-row is-locked" data-bid="' + esc(clean) + '" data-hard="1">' +
+              '<span class="w-8 h-8 rounded-lg bg-slate-200/80 text-slate-600 flex items-center justify-center text-xs shrink-0">🔒</span>' +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="flex items-center gap-1.5 text-[11px] font-mono font-extrabold text-slate-500"><span>' + esc(b.startHm + '–' + b.endLabel) + '</span><span>• Fixed Anchor</span></div>' +
+                '<div class="text-xs font-bold text-slate-600 truncate">' + esc(b.title) + '</div>' +
+              '</div></div>';
+          }
+          var softTag = b.cardType === 'SOFT_ANCHOR' ? ' <span class="text-[10px] text-emerald-700 font-extrabold">⚓</span>' : '';
+          return '<div class="v235-shuf-row' + (flash ? ' is-flash-target' : '') + '" data-bid="' + esc(clean) + '" data-hard="0">' +
+            '<span class="v235-drag-grip" data-touch-drag-grip="' + esc(clean) + '" title="Touch &amp; drag to reorder">☰</span>' +
+            '<div class="min-w-0 flex-1">' +
+              '<div class="flex items-center gap-1.5 text-[11px]">' +
+                '<span class="font-mono font-extrabold text-indigo-700">' + esc(b.startHm + '–' + b.endLabel) + '</span>' +
+                '<span class="text-slate-400">•</span>' +
+                '<span class="font-bold text-slate-500">' + b.dur + 'm</span>' + softTag +
+                (b.isNow ? '<span class="tg bg-indigo-600 text-white !py-0 !px-1.5 !text-[9px]">NOW</span>' : '') +
+              '</div>' +
+              '<div class="text-xs font-extrabold text-slate-900 truncate">' + esc(b.title) + '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-1 shrink-0">' +
+              '<button type="button" data-act="v235-shuf-step" data-bid="' + esc(clean) + '" data-dir="-1" class="bg !py-1.5 !px-2.5 !text-xs font-extrabold"' + (movIdx <= 0 ? ' disabled style="opacity:.38"' : '') + ' aria-label="Move up">&uarr;</button>' +
+              '<button type="button" data-act="v235-shuf-step" data-bid="' + esc(clean) + '" data-dir="1" class="bg !py-1.5 !px-2.5 !text-xs font-extrabold"' + (movIdx >= movables.length - 1 ? ' disabled style="opacity:.38"' : '') + ' aria-label="Move down">&darr;</button>' +
+            '</div></div>';
+        }).join('')
+      : '<div class="text-xs text-slate-500 text-center py-5">All pre-evening blocks are complete for ' + esc(d.label) + '!</div>';
+
+    return '<section id="v235-shuffle-panel" class="v235-shuf-wrap cd !p-3 space-y-2">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-200/80">' +
+        '<div class="min-w-0">' +
+          '<div class="flex items-center gap-1.5"><span class="tg bg-indigo-600 text-white">🔀 SHUFFLE MODE</span><span class="text-xs font-extrabold text-slate-900">Drag ☰ by thumb or tap ↑↓</span></div>' +
+          '<p class="text-[11px] text-slate-500">Times auto-cascade around 🔒 Hard Anchors • 18:15+ Sanctuary stays protected.</p>' +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<button type="button" data-act="reset-order" class="bg !py-1.5 !px-2.5 !text-xs">↺ Reset</button>' +
+          '<button type="button" data-act="v235-shuf-done" class="bp !py-1.5 !px-3.5 !text-xs">✓ Done</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="v235-shuffle-list" class="space-y-1.5">' + rowsHtml + '</div>' +
+    '</section>';
+  }
+
+  function stepShuffleCard(bid, dir) {
+    var d = curDay(), sch = solve(d), clean = baseId(bid);
+    var preActive = (sch.activeBlocks || []).filter(function (b) { return !b.zone; });
+    var idx = -1;
+    preActive.forEach(function (b, i) { if (baseId(b.id) === clean) idx = i; });
+    if (idx === -1) return;
+    var step = dir < 0 ? -1 : 1, targetIdx = idx + step;
+    /* Step across any adjacent locked HARD_ANCHOR so ↑/↓ always produces a real move */
+    while (targetIdx >= 0 && targetIdx < preActive.length && preActive[targetIdx].cardType === 'HARD_ANCHOR') {
+      targetIdx += step;
+    }
+    if (targetIdx < 0 || targetIdx >= preActive.length) return;
+    shufState.flashBid = clean;
+    pulseHaptic(10);
+    reorderCard(d, clean, baseId(preActive[targetIdx].id), step > 0);
+    setTimeout(function () { shufState.flashBid = ''; }, 900);
+  }
+
+  function cleanupTouchDrag() {
+    if (shufState.scrollRaf) { cancelAnimationFrame(shufState.scrollRaf); shufState.scrollRaf = null; }
+    if (shufState.ghostEl && shufState.ghostEl.parentNode) shufState.ghostEl.parentNode.removeChild(shufState.ghostEl);
+    if (shufState.lineEl && shufState.lineEl.parentNode) shufState.lineEl.parentNode.removeChild(shufState.lineEl);
+    if (shufState.srcRow) shufState.srcRow.classList.remove('is-dragging-src');
+    shufState.dragging = false;
+    shufState.ptrId = null;
+    shufState.ghostEl = null;
+    shufState.lineEl = null;
+    shufState.srcRow = null;
+  }
+
+  function updateTouchDropTarget(clientY) {
+    var listEl = document.getElementById('v235-shuffle-list');
+    if (!listEl || !shufState.lineEl) return;
+    var rows = Array.prototype.slice.call(listEl.querySelectorAll('.v235-shuf-row[data-bid]'));
+    if (!rows.length) return;
+
+    var chosenRow = rows[rows.length - 1], after = true;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i].getBoundingClientRect();
+      var mid = r.top + r.height / 2;
+      if (clientY < mid) {
+        chosenRow = rows[i];
+        after = false;
+        break;
+      }
+    }
+    var rect = chosenRow.getBoundingClientRect();
+    var nextBid = chosenRow.getAttribute('data-bid') || '';
+    if (shufState.targetBid !== nextBid || shufState.dropAfter !== after) {
+      if (shufState.targetBid) pulseHaptic(8);
+      shufState.targetBid = nextBid;
+      shufState.dropAfter = after;
+    }
+    var lineY = after ? (rect.bottom + 2) : (rect.top - 4);
+    shufState.lineEl.style.top = Math.round(lineY) + 'px';
+    shufState.lineEl.style.left = Math.round(rect.left) + 'px';
+    shufState.lineEl.style.width = Math.round(rect.width) + 'px';
+  }
+
+  function runDragAutoScroll() {
+    if (!shufState.dragging) { shufState.scrollRaf = null; return; }
+    var vh = window.innerHeight || document.documentElement.clientHeight || 700;
+    var y = shufState.lastY, edge = 76, delta = 0;
+    if (y < edge + 60) delta = -Math.max(3, Math.round(((edge + 60) - y) * 0.16));
+    else if (y > vh - edge) delta = Math.max(3, Math.round((y - (vh - edge)) * 0.16));
+    if (delta !== 0) {
+      window.scrollBy(0, delta);
+      updateTouchDropTarget(shufState.lastY);
+    }
+    shufState.scrollRaf = requestAnimationFrame(runDragAutoScroll);
+  }
+
+  document.addEventListener('pointerdown', function (ev) {
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    var grip = ev.target && ev.target.closest ? ev.target.closest('[data-touch-drag-grip]') : null;
+    if (grip && shufState.active) {
+      var row = grip.closest('.v235-shuf-row[data-bid]');
+      if (!row || row.getAttribute('data-hard') === '1') return;
+      ev.preventDefault();
+      cleanupTouchDrag();
+
+      var rect = row.getBoundingClientRect();
+      var ghost = row.cloneNode(true);
+      ghost.className = 'v235-shuf-row v235-drag-ghost';
+      ghost.style.width = Math.round(rect.width) + 'px';
+      ghost.style.left = Math.round(rect.left) + 'px';
+      ghost.style.top = Math.round(rect.top) + 'px';
+      document.body.appendChild(ghost);
+
+      var line = document.createElement('div');
+      line.id = 'v235-drop-line';
+      line.className = 'v235-drop-line';
+      document.body.appendChild(line);
+
+      row.classList.add('is-dragging-src');
+      shufState.dragging = true;
+      shufState.ptrId = ev.pointerId;
+      shufState.dragBid = grip.getAttribute('data-touch-drag-grip') || '';
+      shufState.targetBid = '';
+      shufState.offsetY = ev.clientY - rect.top;
+      shufState.lastY = ev.clientY;
+      shufState.ghostEl = ghost;
+      shufState.lineEl = line;
+      shufState.srcRow = row;
+
+      try { grip.setPointerCapture(ev.pointerId); } catch (e) {}
+      pulseHaptic(14);
+      updateTouchDropTarget(ev.clientY);
+      shufState.scrollRaf = requestAnimationFrame(runDragAutoScroll);
+      return;
+    }
+
+    /* Q1 (Both): 400ms Long-Press on normal phone .sched-card jumps straight into Shuffle Mode */
+    if (shufState.lpTimer) { clearTimeout(shufState.lpTimer); shufState.lpTimer = null; }
+    if (shufState.active || document.documentElement.getAttribute('data-device') !== 'phone') return;
+    if (!TELC.DaySolver._mp2ShuffleMounted) return;
+    if (ev.target && ev.target.closest && ev.target.closest('button, input, select, textarea, a, label, [data-no-drag]')) return;
+    var card = ev.target && ev.target.closest ? ev.target.closest('.sched-card[data-bid]') : null;
+    if (!card || card.getAttribute('data-done') === '1' || card.classList.contains('is-skipped') || card.getAttribute('data-hard') === '1') return;
+
+    shufState.lpStartX = ev.clientX;
+    shufState.lpStartY = ev.clientY;
+    shufState.lpBid = baseId(card.getAttribute('data-bid') || '');
+    shufState.lpTimer = setTimeout(function () {
+      shufState.lpTimer = null;
+      if (!shufState.lpBid) return;
+      shufState.active = true;
+      shufState.flashBid = shufState.lpBid;
+      pulseHaptic(20);
+      TELC.renderMain();
+      TELC.showToast('🔀 Shuffle Mode Active', 'Drag ☰ by thumb or tap ↑↓ to reorder your day.', false);
+      setTimeout(function () { shufState.flashBid = ''; }, 1400);
+    }, 400);
+  }, { passive: false });
+
+  document.addEventListener('pointermove', function (ev) {
+    if (shufState.lpTimer) {
+      if (Math.abs(ev.clientX - shufState.lpStartX) > 10 || Math.abs(ev.clientY - shufState.lpStartY) > 10) {
+        clearTimeout(shufState.lpTimer);
+        shufState.lpTimer = null;
+      }
+    }
+    if (!shufState.dragging || ev.pointerId !== shufState.ptrId) return;
+    ev.preventDefault();
+    shufState.lastY = ev.clientY;
+    if (shufState.ghostEl) {
+      shufState.ghostEl.style.top = Math.round(ev.clientY - shufState.offsetY) + 'px';
+    }
+    updateTouchDropTarget(ev.clientY);
+  }, { passive: false });
+
+  function finishPointerGesture(ev, cancelled) {
+    if (shufState.lpTimer) { clearTimeout(shufState.lpTimer); shufState.lpTimer = null; }
+    if (!shufState.dragging || (ev && ev.pointerId !== shufState.ptrId)) return;
+    var dBid = shufState.dragBid, tBid = shufState.targetBid, aft = shufState.dropAfter;
+    cleanupTouchDrag();
+    if (!cancelled && dBid && tBid && dBid !== tBid) {
+      shufState.flashBid = dBid;
+      pulseHaptic(12);
+      reorderCard(curDay(), dBid, tBid, aft);
+      setTimeout(function () { shufState.flashBid = ''; }, 900);
+    }
+  }
+  document.addEventListener('pointerup', function (ev) { finishPointerGesture(ev, false); });
+  document.addEventListener('pointercancel', function (ev) { finishPointerGesture(ev, true); });
+
+  Object.assign(TELC.DaySolver, {
+    isShuffleMode: function () { return Boolean(shufState.active); },
+    setShuffleMode: function (on) { shufState.active = Boolean(on); if (!on) cleanupTouchDrag(); },
+    renderShuffleList: renderShuffleList,
+    stepShuffleCard: stepShuffleCard,
+    _mp2ShuffleMounted: false
+  });
+
+  TELC.registerActions({
+    'v235-tog-shuffle': function () {
+      shufState.active = !shufState.active;
+      if (!shufState.active) cleanupTouchDrag();
+      TELC.renderMain();
+    },
+    'v235-shuf-done': function () {
+      shufState.active = false;
+      cleanupTouchDrag();
+      TELC.renderMain();
+    },
+    'v235-shuf-step': function (el) {
+      stepShuffleCard(el.getAttribute('data-bid') || '', Number(el.getAttribute('data-dir')) || 1);
+    }
+  });
 })();

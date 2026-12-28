@@ -187,7 +187,252 @@
       { id: 'exercise', icon: '💪', short: 'Exercise', label: 'Exercise' },
       { id: 'family', icon: '👨‍👩‍👦‍👦', short: 'Family', label: 'Family' }
     ];
+    /* __V234_MP2_STICKY_FLOW_AND_DAY_SETTINGS__ */
     var showFineTune = false, showKeyPlain = false, aiTestMsg = '', redrill = { active: false, ids: [], answers: {}, results: null };
+    var v234FlowWasStuck = false, v234DesktopMini = false, v234FlowObserver = null, v234HdrResizeObs = null;
+    /* __V235_MP2_LEAN_COMMAND_AND_CARDS__ */
+    /* __V235_MP4_SPEAKING_ANKI_LIFE_MOBILE__ */
+    var v235CmdUi = { briefOpen: false, rhythmOpen: false, compOpen: false, cardMore: {}, oralCoachOpen: false, famToolsOpen: false };
+    function isPhoneView() {
+      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    }
+    /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
+    if (typeof TELC.renderLegend === 'function' && !TELC.renderLegend._v235Compact) {
+      var _origRenderLegend = TELC.renderLegend;
+      var _compactLegend = function () {
+        if (!isPhoneView()) return _origRenderLegend.apply(TELC, arguments);
+        return '<div class="cd !py-1.5 !px-2.5 flex items-center justify-between gap-1 text-[10px] font-extrabold">' +
+          '<span class="text-slate-500 uppercase tracking-wide">5-Color:</span>' +
+          '<div class="flex items-center gap-1">' +
+            '<span class="cm">der</span><span class="cf">die</span><span class="cn">das</span><span class="cp">die (Pl)</span><span class="cy">Changed</span>' +
+          '</div></div>';
+      };
+      _compactLegend._v235Compact = true;
+      TELC.renderLegend = _compactLegend;
+    }
+
+    var PHONE_STUDY_GROUPS = [
+      ['👩‍🏫 Head Coach & Exams', ['teachermode', 'roadmap', 'mockexams', 'vgm']],
+      ['⚡ Core Builders', ['grammar', 'verbs', 'sentbuilder', 'vocab']],
+      ['✍️ Skills, Speaking & Vault', ['lessons', 'cloze', 'drills', 'write', 'oral', 'corrections']]
+    ];
+    function buildPhoneStudyBarInner(tabs) {
+      var st = TELC.state, sch = buildSchedule(curDay());
+      var vMast = Object.keys(st.vocabMastered || {}).filter(function (k) { return st.vocabMastered[k]; }).length;
+      var sbU = (Number(st.sb70Count)||0) + (Number(st.sb40Count)||0);
+      var actCorrs = (st.correctionsLog || []).filter(function (x) { return !x.mastered; }).length;
+      var byId = {}, used = {};
+      tabs.forEach(function (t) { byId[t[0]] = t; });
+      var groupsHtml = PHONE_STUDY_GROUPS.map(function (grp) {
+        var opts = grp[1].filter(function (id) { return Boolean(byId[id]); }).map(function (id) {
+          used[id] = 1;
+          var item = byId[id];
+          return '<option value="' + esc(item[0]) + '" ' + (item[0] === st.studySubTab ? 'selected' : '') + '>' + esc(item[1]) + '</option>';
+        }).join('');
+        return opts ? ('<optgroup label="' + esc(grp[0]) + '">' + opts + '</optgroup>') : '';
+      }).join('');
+      var extras = tabs.filter(function (t) { return !used[t[0]]; });
+      if (extras.length) {
+        groupsHtml += '<optgroup label="📦 Custom &amp; Expansions">' + extras.map(function (item) {
+          return '<option value="' + esc(item[0]) + '" ' + (item[0] === st.studySubTab ? 'selected' : '') + '>' + esc(item[1]) + '</option>';
+        }).join('') + '</optgroup>';
+      }
+      return '<div class="flex items-center gap-1.5">' +
+          '<select id="v235-phone-study-sel" data-v235-study-sel="1" aria-label="Select German Study Module" class="sl v235-mob-sel flex-1 min-w-0">' + groupsHtml + '</select>' +
+          '<button type="button" data-act="v15-open-palette" class="bd !py-2 !px-2.5 !text-xs shrink-0" title="Quick Jump">🔍</button>' +
+        '</div>' +
+        '<div class="flex items-center justify-between gap-1.5 text-[11px] px-0.5">' +
+          '<span class="font-bold text-slate-600 truncate">⏱️ ' + sch.split.total + 'm (' + sch.split.out + '/' + sch.split.rep + '/' + sch.split.inp + ') &bull; 🃏 ' + vMast + ' &bull; 🧩 ' + sbU + '/110</span>' +
+          '<button type="button" data-act="study-sub" data-sub="corrections" class="tg shrink-0 ' + (actCorrs ? 'bg-rose-100 text-rose-900 border border-rose-300' : 'bg-emerald-100 text-emerald-900') + '">🔧 ' + actCorrs + ' Vault</button>' +
+        '</div>';
+    }
+
+    function updateStickyHeaderOffset() {
+      var hdr = document.querySelector('header.sticky');
+      if (!hdr) return 112;
+      var h = Math.ceil(hdr.getBoundingClientRect().height) + 6;
+      document.documentElement.style.setProperty('--sf-sticky-top', h + 'px');
+      return h;
+    }
+
+    function checkV234FlowStuckState() {
+      var bar = document.getElementById('v234-sticky-flow');
+      var sent = document.getElementById('v234-flow-sentinel');
+      if (!bar || !sent) return;
+      var topLim = updateStickyHeaderOffset();
+      var stuck = sent.getBoundingClientRect().top < (topLim - 1);
+      v234FlowWasStuck = stuck;
+      bar.classList.toggle('is-stuck', stuck);
+    }
+
+    function syncV234StickyFlow() {
+      var hdr = document.querySelector('header.sticky');
+      if (hdr && !v234HdrResizeObs && typeof ResizeObserver === 'function') {
+        v234HdrResizeObs = new ResizeObserver(function () { updateStickyHeaderOffset(); checkV234FlowStuckState(); });
+        v234HdrResizeObs.observe(hdr);
+      }
+      var topLim = updateStickyHeaderOffset();
+      if (v234FlowObserver) { try { v234FlowObserver.disconnect(); } catch (e) {} v234FlowObserver = null; }
+      var sent = document.getElementById('v234-flow-sentinel');
+      var bar = document.getElementById('v234-sticky-flow');
+      if (!sent || !bar) return;
+      checkV234FlowStuckState();
+      if (typeof IntersectionObserver === 'function') {
+        v234FlowObserver = new IntersectionObserver(function () {
+          checkV234FlowStuckState();
+        }, { root: null, threshold: [0, 1], rootMargin: '-' + topLim + 'px 0px 0px 0px' });
+        v234FlowObserver.observe(sent);
+      }
+    }
+    window.addEventListener('scroll', function () {
+      if (TELC.state && TELC.state.activeTab === 'command') checkV234FlowStuckState();
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      if (TELC.state && TELC.state.activeTab === 'command') { updateStickyHeaderOffset(); checkV234FlowStuckState(); }
+    }, { passive: true });
+
+    function renderMyDaySettingsStudio(d, cfg, meta) {
+      var wm = cfg.workMode || 'none';
+      var exModes = [
+        'Crosstrainer + Power Tower',
+        'Power Tower Strength',
+        'Family Walk / Bike',
+        'Light Mobility / Crosstrainer',
+        'Hotel Room Bodyweight & Mobility'
+      ];
+      if (cfg.exerciseMode && exModes.indexOf(cfg.exerciseMode) === -1) exModes.unshift(cfg.exerciseMode);
+
+      var zone1 = '<div class="v234-zone-card space-y-2">' +
+        '<div class="flex items-center justify-between gap-1"><span class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-800">1. Day Mode, Wake &amp; Sleep</span>' +
+        '<span class="tg bg-indigo-100 text-indigo-900">' + esc(d.shortDate || d.id) + '</span></div>' +
+        '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Work / Sabbatical Architecture</label>' +
+          '<select data-cfg-workmode="1" class="sl w-full">' +
+            '<option value="none" ' + (wm === 'none' ? 'selected' : '') + '>🎓 Sabbatical / Family Day (No Work Shift)</option>' +
+            '<option value="work_std" ' + (wm === 'work_std' ? 'selected' : '') + '>💻 Standard Work Day (08:00–17:00)</option>' +
+            '<option value="work_commute" ' + (wm === 'work_commute' ? 'selected' : '') + '>🚆 Train Commute + Site Work</option>' +
+            '<option value="work_trip" ' + (wm === 'work_trip' ? 'selected' : '') + '>✈️ Business Trip (Dienstreise)</option>' +
+          '</select></div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Wake Time</label><input type="time" value="' + esc(cfg.wakeTime || '06:00') + '" data-cfg="wakeTime" class="in font-mono" /></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Target Sleep</label><input type="time" value="' + esc(cfg.bedTime || '22:15') + '" data-cfg="bedTime" class="in font-mono" /></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Breakfast Time</label><input type="time" value="' + esc(cfg.breakfastTime || '06:30') + '" data-cfg="breakfastTime" class="in font-mono" /></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Breakfast (min)</label><input type="number" min="0" max="90" step="5" value="' + (Number(cfg.breakfastMin) || 30) + '" data-cfg="breakfastMin" class="in" /></div>' +
+        '</div></div>';
+
+      var zone2Body = '';
+      if (wm === 'work_std') {
+        zone2Body = '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Work Start</label><input type="time" value="' + esc(cfg.workStart || '08:00') + '" data-cfg="workStart" class="in font-mono" /></div>' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Work End</label><input type="time" value="' + esc(cfg.workEnd || '17:00') + '" data-cfg="workEnd" class="in font-mono" /></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Protected Lunch</label><input type="time" value="' + esc(cfg.lunchTime || '12:30') + '" data-cfg="lunchTime" class="in font-mono" /></div>' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Lunch (min)</label><input type="number" min="30" max="120" step="5" value="' + (Number(cfg.lunchMin) || 60) + '" data-cfg="lunchMin" class="in" /></div>' +
+          '</div>' +
+          '<div class="text-[11px] text-slate-500">Splits your shift cleanly into Morning &amp; Afternoon Hard Anchors around Lunch.</div>';
+      } else if (wm === 'work_commute') {
+        var outTotM = Math.max(30, hm2m(cfg.siteArrive || '07:00') - hm2m(cfg.commuteOutStart || '04:30'));
+        var tfM = Math.min(outTotM, Math.max(0, cfg.trainFaithMin !== undefined ? Number(cfg.trainFaithMin) : 30));
+        var tdOutM = Math.min(Math.max(0, outTotM - tfM), Math.max(0, cfg.trainOutGermanMin !== undefined ? Number(cfg.trainOutGermanMin) : 60));
+        var twOutM = Math.max(0, outTotM - tfM - tdOutM);
+        var retTotM = Math.max(30, hm2m(cfg.commuteHomeArrive || '16:30') - hm2m(cfg.siteLeave || '12:30'));
+        var tdRetM = Math.min(retTotM, Math.max(0, cfg.trainRetGermanMin !== undefined ? Number(cfg.trainRetGermanMin) : 30));
+        var twRetM = Math.max(0, retTotM - tdRetM);
+        zone2Body = '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">🚆 Outbound Train</label><input type="time" value="' + esc(cfg.commuteOutStart || '04:30') + '" data-cfg="commuteOutStart" class="in font-mono" /></div>' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">🏭 Site Arrival</label><input type="time" value="' + esc(cfg.siteArrive || '07:00') + '" data-cfg="siteArrive" class="in font-mono" /></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">🏭 Site Leave (12–13h)</label><input type="time" value="' + esc(cfg.siteLeave || '12:30') + '" data-cfg="siteLeave" class="in font-mono" /></div>' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">🏡 Home Arrival (16–17h)</label><input type="time" value="' + esc(cfg.commuteHomeArrive || '16:30') + '" data-cfg="commuteHomeArrive" class="in font-mono" /></div>' +
+          '</div>' +
+          '<div class="p-2 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-700 leading-snug">' +
+            '<strong>Train Auto-Split:</strong> Out (' + outTotM + 'm) = <strong>' + tfM + 'm</strong> Faith + <strong>' + tdOutM + 'm</strong> DE + <strong>' + twOutM + 'm</strong> Work &bull; Back (' + retTotM + 'm) = <strong>' + twRetM + 'm</strong> Lunch/Work + <strong>' + tdRetM + 'm</strong> Anki.' +
+          '</div>';
+      } else if (wm === 'work_trip') {
+        var isOv = (cfg.tripSubType !== 'sameday');
+        zone2Body = '<div class="flex gap-1.5">' +
+            '<button type="button" data-act="v234-trip-sub" data-sub="overnight" class="flex-1 !py-1 !px-2 !text-[11px] ' + (isOv ? 'bp' : 'bg') + '">🏨 Overnight Hotel</button>' +
+            '<button type="button" data-act="v234-trip-sub" data-sub="sameday" class="flex-1 !py-1 !px-2 !text-[11px] ' + (!isOv ? 'bp' : 'bg') + '">🚄 Same-Day Return</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 gap-1.5">' +
+            '<div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Travel Start</label><input type="time" value="' + esc(cfg.tripOutStart || '06:15') + '" data-cfg="tripOutStart" class="in !px-1.5 font-mono" /></div>' +
+            '<div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Plant Start</label><input type="time" value="' + esc(cfg.tripWorkStart || '09:00') + '" data-cfg="tripWorkStart" class="in !px-1.5 font-mono" /></div>' +
+            '<div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Plant End</label><input type="time" value="' + esc(cfg.tripWorkEnd || '17:30') + '" data-cfg="tripWorkEnd" class="in !px-1.5 font-mono" /></div>' +
+          '</div>' +
+          (isOv
+            ? '<div class="grid grid-cols-2 gap-2">' +
+                '<div><label class="block text-[11px] font-bold text-teal-800 mb-0.5">📞 Family Call &amp; Devo</label><input type="time" value="' + esc(cfg.tripCallTime || '19:30') + '" data-cfg="tripCallTime" class="in font-mono" /></div>' +
+                '<div><label class="block text-[11px] font-bold text-teal-800 mb-0.5">Call Duration (min)</label><input type="number" min="15" max="90" step="5" value="' + (Number(cfg.tripCallMin) || 40) + '" data-cfg="tripCallMin" class="in" /></div>' +
+              '</div>'
+            : '<div class="grid grid-cols-2 gap-2">' +
+                '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Return Depart</label><input type="time" value="' + esc(cfg.tripRetStart || '17:30') + '" data-cfg="tripRetStart" class="in font-mono" /></div>' +
+                '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Home Arrival</label><input type="time" value="' + esc(cfg.tripRetEnd || '20:15') + '" data-cfg="tripRetEnd" class="in font-mono" /></div>' +
+              '</div>');
+      } else {
+        zone2Body = '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Midday Lunch</label><input type="time" value="' + esc(cfg.lunchTime || '12:30') + '" data-cfg="lunchTime" class="in font-mono" /></div>' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Lunch (min)</label><input type="number" min="20" max="120" step="5" value="' + (Number(cfg.lunchMin) || 45) + '" data-cfg="lunchMin" class="in" /></div>' +
+          '</div>' +
+          '<div><div class="flex justify-between text-[11px] font-bold text-slate-700"><span>Wife &amp; Boys Presence Budget</span><span class="text-teal-700">' + (Number(cfg.familyMin) || 150) + 'm</span></div>' +
+            '<input type="range" min="60" max="360" step="15" value="' + (Number(cfg.familyMin) || 150) + '" data-cfg="familyMin" class="w-full mt-1" /></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Evening Family Devo Time</label><input type="time" value="' + esc(cfg.famDevoTime || '20:00') + '" data-cfg="famDevoTime" class="in font-mono" /></div>';
+      }
+
+      var zone2 = '<div class="v234-zone-card space-y-2">' +
+        '<div class="text-[11px] font-extrabold uppercase tracking-wide text-sky-900">' +
+          (wm === 'work_std' ? '2. Work Shift &amp; Protected Lunch' : wm === 'work_commute' ? '2. Train Commute &amp; On-Site Legs' : wm === 'work_trip' ? '2. Dienstreise Travel &amp; Family Call' : '2. Sabbatical Meals &amp; Family Rhythm') +
+        '</div>' + zone2Body + '</div>';
+
+      var totDeToday = wm === 'work_commute'
+        ? ((Number(cfg.trainOutGermanMin != null ? cfg.trainOutGermanMin : 60)) + (Number(cfg.trainRetGermanMin != null ? cfg.trainRetGermanMin : 30)) + (Number(cfg.studyMin) || 0))
+        : wm === 'work_trip'
+          ? ((Number(cfg.trainOutGermanMin != null ? cfg.trainOutGermanMin : 30)) + (cfg.tripSubType === 'sameday' ? (Number(cfg.trainRetGermanMin) || 0) : 0) + (Number(cfg.studyMin) || 0))
+          : (Number(cfg.studyMin) || 0);
+
+      var zone3 = '<div class="v234-zone-card space-y-2">' +
+        '<div class="flex items-center justify-between gap-1"><span class="text-[11px] font-extrabold uppercase tracking-wide text-violet-900">3. German C1/Fach, Fitness &amp; Recovery</span>' +
+          '<span class="tg bg-indigo-600 text-white">' + totDeToday + 'm DE</span></div>' +
+        ((wm === 'work_commute' || wm === 'work_trip')
+          ? '<div class="grid ' + (wm === 'work_commute' ? 'grid-cols-3' : 'grid-cols-2') + ' gap-1.5">' +
+              (wm === 'work_commute' ? '<div><label class="block text-[10px] font-bold text-amber-900 mb-0.5">Train Faith (m)</label><input type="number" min="0" max="90" step="5" value="' + (cfg.trainFaithMin != null ? cfg.trainFaithMin : 30) + '" data-cfg="trainFaithMin" class="in !px-1.5" /></div>' : '') +
+              '<div><label class="block text-[10px] font-bold text-indigo-900 mb-0.5">Out DE (m)</label><input type="number" min="0" max="180" step="5" value="' + (cfg.trainOutGermanMin != null ? cfg.trainOutGermanMin : (wm === 'work_trip' ? 30 : 60)) + '" data-cfg="trainOutGermanMin" class="in !px-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-bold text-cyan-900 mb-0.5">Return DE (m)</label><input type="number" min="0" max="120" step="5" value="' + (cfg.trainRetGermanMin != null ? cfg.trainRetGermanMin : (wm === 'work_commute' ? 30 : 0)) + '" data-cfg="trainRetGermanMin" class="in !px-1.5" /></div>' +
+            '</div>'
+          : '') +
+        '<div><div class="flex justify-between text-[11px] font-bold text-slate-700"><span>' + ((wm === 'work_commute' || wm === 'work_trip') ? 'Extra Home / Hotel German' : 'Dedicated German Study') + '</span><span class="text-indigo-700">' + (Number(cfg.studyMin) || 0) + 'm</span></div>' +
+          '<input type="range" min="0" max="390" step="15" value="' + (Number(cfg.studyMin) || 0) + '" data-cfg="studyMin" class="w-full mt-1" /></div>' +
+        '<div class="grid grid-cols-3 gap-1.5">' +
+          '<div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Ex (min)</label><input type="number" min="0" max="120" step="5" value="' + (Number(cfg.exerciseMin) || 35) + '" data-cfg="exerciseMin" class="in !px-1.5" /></div>' +
+          '<div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Ex Time</label><input type="time" value="' + esc(cfg.exerciseTime || '15:30') + '" data-cfg="exerciseTime" class="in !px-1 font-mono" /></div>' +
+          '<div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Nap (m)</label><input type="number" min="0" max="90" step="5" value="' + (Number(cfg.napMin) || 0) + '" data-cfg="napMin" class="in !px-1.5" /></div>' +
+        '</div>' +
+        '<div><select data-cfg="exerciseMode" class="sl w-full">' + exModes.map(function (m) {
+          return '<option value="' + esc(m) + '" ' + (cfg.exerciseMode === m ? 'selected' : '') + '>' + esc(m) + '</option>';
+        }).join('') + '</select></div></div>';
+
+      var zone4 = '<div class="v234-zone-card space-y-2 flex flex-col justify-between">' +
+        '<div class="space-y-2">' +
+          '<div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-900">4. Sanctuary, Faith &amp; Scenarios</div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Protected Wall</label><input type="time" value="' + esc(cfg.dinnerTime || '18:15') + '" data-cfg="dinnerTime" class="in font-mono" /></div>' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">Morning Faith (m)</label><input type="number" min="0" max="90" step="5" value="' + (cfg.bibleMin != null ? cfg.bibleMin : 30) + '" data-cfg="bibleMin" class="in" /></div>' +
+          '</div>' +
+          '<label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer pt-0.5">' +
+            '<input type="checkbox" data-cfg-bool="anchorMeals" ' + (cfg.anchorMeals !== false ? 'checked' : '') + ' /> Soft-Anchor Meals &amp; Exercise (⚓)' +
+          '</label>' +
+        '</div>' +
+        '<div class="space-y-1.5 pt-2 border-t border-slate-200/80">' +
+          '<div class="flex gap-1.5"><input id="v234-scen-name" type="text" placeholder="Custom scenario name..." class="in flex-1" />' +
+            '<button type="button" data-act="v234-save-custom-preset" class="bp !py-1 !px-2.5 !text-[11px] shrink-0">💾 Save</button></div>' +
+          '<button type="button" data-act="v234-apply-mon-fri" class="bd w-full !py-1.5 !text-[11px]">📅 Apply This Setup to Upcoming Mon–Fri</button>' +
+        '</div></div>';
+
+      return '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 pt-2.5 border-t border-slate-200/80 text-xs">' +
+        zone1 + zone2 + zone3 + zone4 + '</div>';
+    }
     var openSchedEditors = {}, schedBlurTimer = null;
 
     function curDay() { return CORE.days.filter(function (d) { return d.id === TELC.state.selectedDayId; })[0] || CORE.days[0]; }
@@ -750,6 +995,9 @@
     /* ---------------- TAB 1: DAILY COMMAND ---------------- */
     /* __V221_CMD_VIEW__ */
     TELC.views.command = function () {
+      if (TELC.DaySolver) TELC.DaySolver._mp2ShuffleMounted = true;
+      var isPhone = isPhoneView();
+      var shufOn = Boolean(TELC.DaySolver && TELC.DaySolver.isShuffleMode && TELC.DaySolver.isShuffleMode());
       var st = TELC.state, d = curDay(), cfg = dayCfg(d), sch = buildSchedule(d), meta = sch.meta;
       var doneM = st.dayBlocksDone[d.id] || {}, hab = st.dayHabits[d.id] || {}, pMap = TELC.PRESETS_V221 || PRESETS;
       var actCorrs = (st.correctionsLog || []).filter(function (x) { return !x.mastered; }).length;
@@ -802,8 +1050,67 @@
               '<button type="button" data-act="sched-start-now" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px]">▶ Start Now</button>' +
               (b.hasOverride ? '<button type="button" data-act="sched-reset-card" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px]">↺ Reset Card</button>' : '') + '</div></div>';
 
+        var cardLinks = (b.links && b.links.length) ? b.links : (b.jTab && b.jTab !== 'command' ? [{ tab:b.jTab, sub:b.jSub||'', lbl:b.jLbl, uid:b.targetUnitId||'' }] : []);
+        if (isPhone) {
+          var moreOpen = Boolean(v235CmdUi.cardMore[b.id]);
+          var primaryLinks = cardLinks.slice(0, b.id === 'fam_eve_sanctuary' ? 2 : 1);
+          var extraLinks = cardLinks.slice(b.id === 'fam_eve_sanctuary' ? 2 : 1);
+          var phStatus = dn
+            ? '<span class="tg bg-emerald-100 text-emerald-800">✓' + (b.freedMin > 0 ? ' +' + b.freedMin + 'm' : '') + '</span>'
+            : (b.isProtectedSanctuary ? '<span class="text-xs" title="Protected Sanctuary">🛡️</span>'
+              : b.cardType === 'HARD_ANCHOR' ? '<span class="text-xs" title="Hard Anchor">🔒</span>'
+              : b.cardType === 'SOFT_ANCHOR' ? '<span class="text-[11px] font-extrabold text-emerald-700" title="Soft Anchor">⚓</span>'
+              : b.splitPart ? '<span class="tg bg-violet-100 text-violet-900">✂️ ' + esc(b.splitPart) + '</span>'
+              : b.manualAnchor ? '<span class="text-[11px]" title="Manual Time">✍️</span>' : '');
+
+          var phMoreDrawer = !moreOpen ? '' :
+            '<div data-no-drag="1" class="pt-2 border-t border-slate-200/80 space-y-2 text-xs">' +
+              '<div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">' +
+                '<span class="tg ' + (bCols[b.col] || 'bg-slate-100') + '">' + esc(b.cat) + ' • ' + b.dur + 'm' + esc(durNote) + '</span>' +
+                (b.isRecurring ? '<span class="tg bg-slate-100 text-slate-800">🔁 ' + (b.repeat === 'daily' ? 'Daily' : 'Weekly') + '</span>' : '') +
+              '</div>' +
+              (b.detail ? '<div class="text-[11px] text-slate-500 leading-snug">' + esc(b.detail) + '</div>' : '') +
+              (extraLinks.length ? '<div class="flex flex-wrap gap-1.5">' + extraLinks.map(function (lk) {
+                return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200">' + esc(lk.lbl) + '</button>';
+              }).join('') + '</div>' : '') +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                (!b.isProtectedSanctuary ? '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="' + (editOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">🕒 Time</button>' : '') +
+                (!dn && !b.isProtectedSanctuary && !b.isFinalCard ? '<button type="button" data-act="sched-shift-now" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">📍 Move to Now</button>' : '') +
+                (!dn && !b.isProtectedSanctuary && !b.isFinalCard && !(b.isUserCard && b.kind === 'appt') ? '<button type="button" data-act="sched-pin" data-bid="' + esc(b.id) + '" class="' + (b.userPinned ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">📌 ' + (b.userPinned ? 'Unpin' : 'Pin') + '</button>' : '') +
+                (!isDoneList && !dn && b.cardType !== 'HARD_ANCHOR' ? '<button type="button" data-act="v235-tog-shuffle" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-300 !text-indigo-900">🔀 Shuffle</button>' : '') +
+                (b.isUserCard && (b.kind === 'appt' || b.kind === 'task') && !dn ? '<button type="button" data-act="v227-edit-card" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px]">✏️ Edit</button>' : '') +
+                (!dn && !b.isProtectedSanctuary && !b.isFinalCard ? '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !text-rose-700">⏭️ ' + (b.isRecurring ? 'Skip Today' : 'Skip') + '</button>' : '') +
+                (b.isBonus ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">🗑️</button>' : '') +
+              '</div>' +
+              scaleRow +
+            '</div>';
+
+          return '<div draggable="false" data-hard="' + (b.cardType === 'HARD_ANCHOR' ? '1' : '0') + '" data-done="' + (dn?'1':'0') + '" data-now="' + (b.isNow?'1':'0') + '" data-startmin="' + (b.startMin||0) + '" data-endmin="' + (b.endMin||0) + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-2.5 space-y-1.5 ' + cls + '">' +
+            '<div class="flex items-center justify-between gap-1.5">' +
+              '<div class="flex items-center gap-1.5 min-w-0">' +
+                '<button type="button" data-act="toggle-block" data-bid="' + esc(b.id) + '" class="w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold shrink-0 ' + (dn ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent') + '">&check;</button>' +
+                '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="sched-time-btn font-mono text-[11px] font-extrabold !py-0.5 !px-2 ' + (editOpen ? 'active' : '') + '">' + b.startHm + '–' + b.endLabel + '</button>' +
+                '<span class="tg ' + (bCols[b.col] || 'bg-slate-100') + '">' + b.dur + 'm</span>' +
+                (b.isNow ? '<span class="tg bg-indigo-600 text-white">NOW</span>' : '') +
+                phStatus +
+              '</div>' +
+              '<div class="flex items-center gap-1 shrink-0">' +
+                '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1 !px-2 !text-[11px]" title="Start Focus Timer">▶</button>' +
+                '<button type="button" data-act="v235-card-more" data-bid="' + esc(b.id) + '" class="' + (moreOpen ? 'bp' : 'bg') + ' !py-1 !px-2 !text-xs font-black" aria-label="More card options">⋯</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-between gap-2 pl-7">' +
+              '<div class="text-xs font-extrabold leading-snug flex-1 min-w-0 ' + (dn ? 'line-through text-slate-400' : 'text-slate-900') + '">' + esc(b.title) + '</div>' +
+              (primaryLinks.length ? '<div class="flex items-center gap-1 shrink-0">' + primaryLinks.map(function (lk) {
+                return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-700 !border-indigo-200">' + esc(lk.lbl) + '</button>';
+              }).join('') + '</div>' : '') +
+            '</div>' +
+            phMoreDrawer +
+            editDrawer +
+          '</div>';
+        }
         /* __V227_MP4_CMD_UI__ */
-        return '<div draggable="' + (!dn && b.cardType !== 'HARD_ANCHOR' ? 'true' : 'false') + '" data-done="' + (dn?'1':'0') + '" data-now="' + (b.isNow?'1':'0') + '" data-startmin="' + (b.startMin||0) + '" data-endmin="' + (b.endMin||0) + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
+        return '<div draggable="' + (!dn && b.cardType !== 'HARD_ANCHOR' ? 'true' : 'false') + '" data-hard="' + (b.cardType === 'HARD_ANCHOR' ? '1' : '0') + '" data-done="' + (dn?'1':'0') + '" data-now="' + (b.isNow?'1':'0') + '" data-startmin="' + (b.startMin||0) + '" data-endmin="' + (b.endMin||0) + '" data-bidx="' + idx + '" data-bid="' + esc(b.id) + '" class="sched-card cd !p-3 space-y-2 ' + cls + '">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
             '<div class="flex items-start gap-2.5 min-w-0">' +
               '<button type="button" data-act="toggle-block" data-bid="' + esc(b.id) + '" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold shrink-0 ' + (dn ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent') + '">&check;</button>' +
@@ -850,11 +1157,15 @@
           }).join('') + '</div></div>';
 
       var activeHtml = '', eveHeaderShown = false;
+      if (shufOn && TELC.DaySolver && typeof TELC.DaySolver.renderShuffleList === 'function') {
+        activeHtml += TELC.DaySolver.renderShuffleList(d, sch);
+      }
       activeList.forEach(function (b, idx) {
         if (b.zone === 'eve' && !eveHeaderShown) {
           eveHeaderShown = true;
-          activeHtml += deferredTray + '<div class="px-3 py-1.5 rounded-xl bg-teal-950 text-teal-100 text-[11px] font-extrabold flex flex-wrap items-center justify-between gap-2"><span>🏡 EVENING FAMILY &amp; FAITH SANCTUARY (Active German Study Stopped)</span><span class="text-teal-300">20:00 Family Devo &bull; Optional Kindle &bull; Final Evening Prayer</span></div>';
+          activeHtml += deferredTray + '<div class="px-3 py-1.5 rounded-xl bg-teal-950 text-teal-100 text-[11px] font-extrabold flex flex-wrap items-center justify-between gap-2"><span>🏡 EVENING FAMILY &amp; FAITH SANCTUARY</span><span class="text-teal-300">20:00 Devo &bull; Kindle &bull; Prayer</span></div>';
         }
+        if (shufOn && !b.zone) return;
         activeHtml += renderCard(b, idx, false);
       });
       if (!eveHeaderShown) activeHtml += deferredTray;
@@ -863,47 +1174,236 @@
         return '<div class="sched-card is-skipped cd !py-2 !px-3 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="tg bg-slate-200 text-slate-600">' + (b.kindleAutoTrimmed ? '🌙 Auto-Trimmed for Sleep' : '⏭️ Skipped Today') + '</span><span class="text-xs font-bold text-slate-500 line-through truncate">' + esc(b.title) + '</span></div><button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700">↺ Restore (' + b.baseDur + 'm)</button></div>';
       }).join('');
 
-      var compDrawer = '<section id="v21-completed-bar" class="cd !p-3 !border-emerald-300 bg-emerald-50/35 space-y-2">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="tg bg-emerald-600 text-white">✅ Completed Tasks</span><span class="text-xs font-extrabold text-slate-900">' + (compList.length ? (compList.length + ' finished today') : 'No completed tasks yet today') + '</span></div>' +
-        (compList.length ? '<button type="button" data-act="v21-tog-completed" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + (st.v21CompletedExpanded !== false ? '▲ Hide' : '▼ Show (' + compList.length + ')') + '</button>' : '') + '</div>' +
-        (compList.length && st.v21CompletedExpanded !== false ? '<div id="v21-completed-list" class="space-y-1.5">' + compList.map(function (b, i) { return renderCard(b, i, true); }).join('') + '</div>' : '') + '</section>';
+      var showCompCards = isPhone ? Boolean(v235CmdUi.compOpen) : (st.v21CompletedExpanded !== false);
+      var compToggleAct = isPhone ? 'v235-tog-phone-comp' : 'v21-tog-completed';
+      var compDrawer = (isPhone && !compList.length) ? '' :
+        '<section id="v21-completed-bar" class="cd ' + (isPhone ? '!py-2 !px-3' : '!p-3') + ' !border-emerald-300 bg-emerald-50/35 space-y-2">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="tg bg-emerald-600 text-white">✅ Completed</span><span class="text-xs font-extrabold text-slate-900">' + (compList.length ? (compList.length + ' finished today') : 'No completed tasks yet today') + '</span></div>' +
+          (compList.length ? '<button type="button" data-act="' + compToggleAct + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + (showCompCards ? '▲ Hide' : '▼ Show (' + compList.length + ')') + '</button>' : '') + '</div>' +
+          (compList.length && showCompCards ? '<div id="v21-completed-list" class="space-y-1.5">' + compList.map(function (b, i) { return renderCard(b, i, true); }).join('') + '</div>' : '') + '</section>';
 
-      return renderTimerBanner() + lateBanner +
-        '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Teacher, Grammar, Verbs, Sentences &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div><div class="flex flex-wrap gap-1.5">' +
-          [['teachermode','👩‍🏫 AI Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) { return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>'; }).join('') + '</div></div>' +
-        (actCorrs ? '<div class="bg-violet-950 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span><strong class="text-amber-300">🔧 25% Repair Radar:</strong> ' + actCorrs + ' active correction(s) ready for Re-Drill.</span><button type="button" data-act="open-corrections" class="ba !py-1 !px-3">🔄 Re-Drill Now &rarr;</button></div>' : '') +
-        '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd flex flex-col justify-between gap-3"><div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
-          (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
-          '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">Integrated Pre-Dinner Budget: ' + sch.split.out + 'm Output &bull; ' + sch.split.rep + 'm AI Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab (' + sch.split.total + 'm active)</p></div>' +
-          '<div class="flex flex-wrap gap-1.5">' + [['faith','✝️ ' + (st.bibleTranslation||'ESV') + ' Devotional'],['study','🎓 German Sprint'],['fitness','💪 Exercise'],['family','👨‍👩‍👦‍👦 Wife & Boys'],['sleep','🙏 Eve Prayer & Sleep ('+(cfg.bedTime||'22:15')+')']].map(function (p) { var on = !!hab[p[0]]; return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[1]) + '</button>'; }).join('') + '</div></div>' +
-          '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ' + esc(st.bibleTranslation||'ESV') + ' &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>' +
-        '<section class="cd space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs"><strong class="text-sm text-slate-900">Adaptive Day Architecture</strong> <span class="text-slate-500">• Single-pass non-overlapping solver (zero auto-pins)</span></div><div class="flex gap-1.5"><button type="button" data-act="toggle-finetune" class="bg">' + (showFineTune ? 'Hide Sliders' : '⚙️ Fine-Tune') + '</button><button type="button" data-act="reset-order" class="bg">↺ Full Clean Slate</button></div></div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">' + ['standard','holiday','sunday','disrupted','allin'].map(function (k) { var p = pMap[k]; if (!p) return ''; var on = cfg.id === p.id; return '<button type="button" data-act="apply-preset" data-preset="' + k + '" class="text-left p-2.5 rounded-xl border ' + (on ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : 'border-slate-200 bg-white') + '"><div class="text-xs font-extrabold flex justify-between"><span>' + esc(p.name) + '</span>' + (on ? '<span class="tg bg-indigo-600 text-white">Active</span>' : '') + '</div><div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">' + esc(p.desc) + '</div></button>'; }).join('') + '</div>' +
-          rhythmPills +
-          (!showFineTune ? '' : '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 text-xs">' +
-            '<div class="sc"><div class="font-bold flex justify-between"><span>Pre-Dinner Study</span><span class="text-indigo-700">' + cfg.studyMin + 'm</span></div><input type="range" min="45" max="390" step="15" value="' + cfg.studyMin + '" data-cfg="studyMin" class="w-full mt-1" /></div>' +
-            '<div class="sc"><div class="font-bold flex justify-between"><span>Family</span><span class="text-teal-700">' + cfg.familyMin + 'm</span></div><input type="range" min="60" max="360" step="15" value="' + cfg.familyMin + '" data-cfg="familyMin" class="w-full mt-1" /></div>' +
-            '<div class="sc"><div class="font-bold">Ex / Nap (min)</div><div class="flex gap-1.5 mt-1"><input type="number" value="' + cfg.exerciseMin + '" data-cfg="exerciseMin" class="in" /><input type="number" value="' + cfg.napMin + '" data-cfg="napMin" class="in" /></div></div>' +
-            '<div class="sc"><div class="font-bold flex justify-between"><span>Wake/Bed</span><label class="text-[11px]"><input type="checkbox" data-cfg-bool="anchorMeals" ' + (cfg.anchorMeals ? 'checked' : '') + '/> Soft Anchors</label></div><div class="flex gap-1 mt-1"><input type="time" value="' + esc(cfg.wakeTime) + '" data-cfg="wakeTime" class="in !px-1.5" /><input type="time" value="' + esc(cfg.bedTime) + '" data-cfg="bedTime" class="in !px-1.5" /></div></div></div>') +
-        '</section>' +
-        '<section class="cd !p-3 space-y-2 ' + (meta.spillMin > 0 ? '!border-rose-300 bg-rose-50/30' : '!border-slate-200') + '"><div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"><div class="space-y-1"><div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span><span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + m2hm(getNowMin()) + ')</span>' + driftBadge + spillBadge + '</div><p class="text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p></div>' +
-          '<div class="flex flex-wrap items-center gap-1.5 shrink-0"><button type="button" data-act="v233-jump-today-now" class="bp !py-1 !px-2.5 !text-[11px]" title="Jump to Today and scroll straight to the current time slot">🎯 ' + (meta.isToday ? 'Jump to NOW' : 'Today &amp; NOW') + '</button>' + '<button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume Now</button><button type="button" data-act="sched-catch-back" class="ba">⚡ Catch Back (Fit ' + esc(meta.studyCutoffHm) + ')</button><label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' + [0,5,10,15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') + '</select></label>' +
-          (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') + '</div></div>' +
-          '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70"><span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">+ Schedule Actions:</span><button type="button" data-act="v227-qa-open" data-mode="appt" class="br !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('plusCal') : '📅') + '<span>+ Add Appointment</span></button><button type="button" data-act="v227-qa-open" data-mode="task" class="bp !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('plusChk') : '✅') + '<span>+ Add Task</span></button><button type="button" data-act="v20-add-break" data-dur="10" class="bg !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('coffee') : '☕') + '<span>+10m Break</span></button><button type="button" data-act="v20-add-break" data-dur="15" class="bg !py-1 !px-2.5 !text-[11px]">🌿 +15m Break</button><span class="text-slate-300 mx-0.5">|</span><button type="button" data-act="v20-add-teach" data-dur="30" class="bg !py-1 !px-2 !text-[11px] !text-indigo-800">👩‍🏫 +30m Teacher</button><button type="button" data-act="v20-add-drill" data-dur="30" class="bg !py-1 !px-2 !text-[11px] !text-amber-900">🎯 +30m Drills</button><button type="button" data-act="v20-add-vocab" data-dur="20" class="bg !py-1 !px-2 !text-[11px]">🎨 +20m Vocab</button></div>' + (TELC.DaySolver && TELC.DaySolver.renderQuickAddDrawer ? TELC.DaySolver.renderQuickAddDrawer() : '') + '</section>' +
-        compDrawer +
-        ((!d.isLifeOnly && ((meta.freedTodayMin || 0) >= 10 || (meta.preDinnerFreeMin || 0) >= 20))
-          ? '<div class="cd !p-3 !border-emerald-300 bg-emerald-50/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-              '<div><span class="tg bg-emerald-600 text-white mr-1.5">🟢 +' + Math.max(meta.preDinnerFreeMin || 0, meta.freedTodayMin || 0) + 'm FREE WINDOW</span>' +
-              '<strong>' + ((meta.freedTodayMin || 0) > 0 ? ('Reclaimed +' + meta.freedTodayMin + 'm from early/skipped blocks &bull; ') : '') +
-              (meta.preDinnerFreeMin || 0) + 'm unscheduled capacity before ' + esc(meta.studyCutoffHm) + '.</strong>' +
-              (defList.length ? ' Tap <em>Compress &amp; Fit</em> on Overrun or add a task:' : ' Add an extra task, bonus study, or rest:') + '</div>' +
+      var habitDefs = [
+        ['faith', '✝️', '✝️ ' + (st.bibleTranslation||'ESV') + ' Devotional'],
+        ['study', '🎓', '🎓 German Sprint'],
+        ['fitness', '💪', '💪 Exercise'],
+        ['family', '👨‍👩‍👦‍👦', '👨‍👩‍👦‍👦 Wife & Boys'],
+        ['sleep', '🙏', '🙏 Eve Prayer & Sleep (' + (cfg.bedTime||'22:15') + ')']
+      ];
+      var topOverviewHtml = '';
+      if (isPhone) {
+        var useIconPills = (st.phoneHabitDisplay === 'icons');
+        var iconHabitRow = '<div class="grid grid-cols-5 gap-1 pt-1">' + habitDefs.map(function (p) {
+          var on = !!hab[p[0]];
+          return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" title="' + esc(p[2]) + '" class="py-1.5 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-0.5 ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-700') + '"><span>' + p[1] + '</span><span class="text-[10px]">' + (on ? '✓' : '') + '</span></button>';
+        }).join('') + '</div>';
+
+        topOverviewHtml = '<section class="cd !p-2.5 space-y-2">' +
+          '<div class="flex items-center justify-between gap-1.5">' +
+            '<div class="flex flex-wrap items-center gap-1 min-w-0">' +
+              '<span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
+              '<span class="tg bg-emerald-100 text-emerald-900">✓ ' + compList.length + '/' + meta.activeCount + '</span>' +
+              (sch.split.total > 0 ? '<span class="tg bg-slate-100 text-slate-700">' + sch.split.total + 'm DE</span>' : '') +
+              (actCorrs ? '<button type="button" data-act="open-corrections" class="tg bg-rose-100 text-rose-900 border border-rose-300">🔧 ' + actCorrs + '</button>' : '') +
+            '</div>' +
+            '<button type="button" data-act="v235-tog-cmd-brief" class="' + (v235CmdUi.briefOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px] font-extrabold shrink-0">' + (v235CmdUi.briefOpen ? '▲ Hide' : '▾ Habits &amp; Drills') + '</button>' +
+          '</div>' +
+          (useIconPills ? iconHabitRow : '') +
+          (!v235CmdUi.briefOpen ? '' :
+            '<div class="pt-2 border-t border-slate-200/80 space-y-2.5 text-xs">' +
+              '<div><div class="font-extrabold text-slate-900">' + esc(d.note) + '</div>' +
+                '<div class="text-[11px] text-slate-500">Split: ' + sch.split.out + 'm Out &bull; ' + sch.split.rep + 'm Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab</div></div>' +
+              (!useIconPills ? '<div class="flex flex-wrap gap-1.5">' + habitDefs.map(function (p) {
+                var on = !!hab[p[0]];
+                return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-2.5 py-1 rounded-xl border text-[11px] font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[2]) + '</button>';
+              }).join('') + '</div>' : '') +
               '<div class="flex flex-wrap gap-1.5">' +
-                '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp !py-1 !px-2.5 !text-[11px]">✅ + Add Task</button>' +
-                '<button type="button" data-act="v20-add-teach" data-dur="25" class="bg !py-1 !px-2 !text-[11px] !border-indigo-300 !text-indigo-900">👩‍🏫 +25m AI Teacher</button>' +
-                '<button type="button" data-act="v20-add-vocab" data-dur="15" class="bg !py-1 !px-2 !text-[11px] !border-emerald-300 !text-emerald-900">🎨 +15m Anki Vocab</button>' +
-              '</div></div>'
-          : '') +
-        '<section class="space-y-2">' + activeHtml + skippedHtml + '</section>';
+                [['teachermode','👩‍🏫 AI Teacher','bp'],['mockexams','🏛️ Mock','ba'],['grammar','⚡ Grammar','bg'],['verbs','🔥 Verbs','bg'],['sentbuilder','🧱 Sentences','bg'],['vocab','🎨 Vocab','bg']].map(function (b) {
+                  return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1 !px-2.5 !text-[11px]">' + b[1] + '</button>';
+                }).join('') +
+              '</div>' +
+              '<div class="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 flex items-center justify-between gap-2">' +
+                '<div class="min-w-0"><div class="text-[10px] font-extrabold uppercase text-amber-900">' + esc(d.scripture) + ' (' + esc(st.bibleTranslation||'ESV') + ')</div><div class="text-[11px] text-slate-700 truncate">' + esc(d.devoTheme) + '</div></div>' +
+                '<button type="button" data-act="nav" data-tab="faith" class="ba !py-1 !px-2.5 !text-[11px] shrink-0">Faith &rarr;</button>' +
+              '</div>' +
+            '</div>') +
+        '</section>';
+      } else {
+        topOverviewHtml =
+          '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Teacher, Grammar, Verbs, Sentences &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div><div class="flex flex-wrap gap-1.5">' +
+            [['teachermode','👩‍🏫 AI Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) { return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>'; }).join('') + '</div></div>' +
+          (actCorrs ? '<div class="bg-violet-950 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span><strong class="text-amber-300">🔧 25% Repair Radar:</strong> ' + actCorrs + ' active correction(s) ready for Re-Drill.</span><button type="button" data-act="open-corrections" class="ba !py-1 !px-3">🔄 Re-Drill Now &rarr;</button></div>' : '') +
+          '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd flex flex-col justify-between gap-3"><div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
+            (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
+            '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">Integrated Pre-Dinner Budget: ' + sch.split.out + 'm Output &bull; ' + sch.split.rep + 'm AI Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab (' + sch.split.total + 'm active)</p></div>' +
+            '<div class="flex flex-wrap gap-1.5">' + habitDefs.map(function (p) { var on = !!hab[p[0]]; return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[2]) + '</button>'; }).join('') + '</div></div>' +
+            '<div class="cd bg-gradient-to-br from-amber-50 via-white to-indigo-50 !border-amber-200 flex flex-col justify-between"><div><div class="text-[11px] font-extrabold uppercase text-amber-800">Today&rsquo;s ' + esc(st.bibleTranslation||'ESV') + ' &amp; Family Faith</div><div class="text-sm font-extrabold mt-0.5">' + esc(d.scripture) + ' (ESV)</div><p class="text-xs text-slate-700 mt-1">' + esc(d.devoTheme) + '</p></div><div class="pt-2 mt-2 border-t border-amber-200/60 flex justify-between text-xs"><span class="font-bold text-slate-600">Done: ' + compList.length + '/' + meta.activeCount + '</span><button type="button" data-act="nav" data-tab="faith" class="font-extrabold text-amber-900 hover:underline">Morning + 20:00 + Eve Faith &rarr;</button></div></div></section>';
+      }
+
+      return renderTimerBanner() + lateBanner + topOverviewHtml +
+        (function () {
+          var isPostExNow = getTodayId() > (st.examDate || '2027-01-16');
+          var rawF = st.dayPresetFilter || 'auto';
+          var pFilt = rawF === 'auto' ? (isPostExNow ? 'work' : 'all') : rawF;
+          var workKeys = ['work_std', 'work_commute', 'work_trip'].filter(function (k) { return Boolean(pMap[k]); });
+          var sabKeys = ['standard', 'holiday', 'sunday', 'disrupted', 'allin'].filter(function (k) { return Boolean(pMap[k]); });
+          var custList = (st.customDayPresets || []).filter(function (cp) { return cp && !cp.deleted; });
+          var custWork = custList.filter(function (cp) { return cp.cat === 'work'; });
+          var custSab = custList.filter(function (cp) { return cp.cat !== 'work'; });
+          var workCnt = workKeys.length + custWork.length, sabCnt = sabKeys.length + custSab.length, allCnt = workCnt + sabCnt;
+          var settingsOpen = Boolean(st.myDaySettingsOpen || showFineTune);
+
+          var shelfItems = [];
+          if (pFilt === 'all' || pFilt === 'work') {
+            workKeys.forEach(function (k) { shelfItems.push({ kind:'builtin', key:k, obj:pMap[k] }); });
+            custWork.forEach(function (cp) { shelfItems.push({ kind:'custom', key:cp.id, obj:cp }); });
+          }
+          if (pFilt === 'all' || pFilt === 'sab') {
+            if (pFilt === 'sab') custSab.forEach(function (cp) { shelfItems.push({ kind:'custom', key:cp.id, obj:cp }); });
+            sabKeys.forEach(function (k) { shelfItems.push({ kind:'builtin', key:k, obj:pMap[k] }); });
+            if (pFilt === 'all') custSab.forEach(function (cp) { shelfItems.push({ kind:'custom', key:cp.id, obj:cp }); });
+          }
+
+          var renderPresetCard = function (item) {
+            var p = item.obj, on = (cfg.id === item.key) || (cfg.id === 'custom' && p.workMode && cfg.workMode === p.workMode && item.kind === 'builtin' && p.workMode !== 'none');
+            var activeExact = (cfg.id === item.key);
+            var cls = activeExact ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-500' : (on ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-white');
+            if (item.kind === 'custom') {
+              return '<div class="p-2.5 rounded-xl border flex flex-col justify-between ' + cls + '">' +
+                '<div class="flex items-start justify-between gap-1.5">' +
+                  '<button type="button" data-act="apply-preset" data-preset="' + esc(item.key) + '" class="text-left flex-1 min-w-0">' +
+                    '<div class="text-xs font-extrabold flex flex-wrap items-center gap-1"><span>' + esc(p.name) + '</span>' + (activeExact ? '<span class="tg bg-indigo-600 text-white">Active</span>' : '') + '</div>' +
+                    '<div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">' + esc(p.desc || 'Custom Scenario') + '</div>' +
+                  '</button>' +
+                  '<button type="button" data-act="v234-del-custom-preset" data-preset="' + esc(item.key) + '" class="px-1.5 py-0.5 rounded-lg border border-transparent hover:border-rose-200 hover:bg-rose-50 text-[11px] text-rose-700 shrink-0" title="Delete Custom Scenario">' + (TELC.icon ? TELC.icon('trash') : '🗑️') + '</button>' +
+                '</div></div>';
+            }
+            return '<button type="button" data-act="apply-preset" data-preset="' + esc(item.key) + '" class="text-left p-2.5 rounded-xl border ' + cls + '">' +
+              '<div class="text-xs font-extrabold flex justify-between gap-1"><span>' + esc(p.name) + '</span>' + (activeExact ? '<span class="tg bg-indigo-600 text-white shrink-0">Active</span>' : (on ? '<span class="tg bg-indigo-100 text-indigo-800 shrink-0">Edited</span>' : '')) + '</div>' +
+              '<div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">' + esc(p.desc) + '</div></button>';
+          };
+
+          var qaHtml = (TELC.DaySolver && TELC.DaySolver.renderQuickAddDrawer) ? TELC.DaySolver.renderQuickAddDrawer() : '';
+          var hasDrawer = Boolean(qaHtml);
+          var miniDriftBadge = !meta.firstPending ? '<span class="tg bg-emerald-100 text-emerald-900">✓ Done</span>'
+            : ((meta.preDinnerFreeMin || 0) >= 20 ? '<span class="tg bg-emerald-100 text-emerald-900">🟢 +' + meta.preDinnerFreeMin + 'm</span>'
+            : (meta.isToday && meta.driftMin > 10 ? '<span class="tg bg-amber-100 text-amber-950">⏳ +' + meta.driftMin + 'm</span>'
+            : '<span class="tg bg-indigo-100 text-indigo-800">✓ ' + esc(meta.firstPending.startHm) + '</span>'));
+
+          var schedActionsRow =
+            '<button type="button" data-act="v227-qa-open" data-mode="break" class="bg !py-1 !px-2.5 !text-[11px] !border-sky-300 !text-sky-950">' + (TELC.icon ? TELC.icon('coffee') : '☕') + '<span>+ Add Break</span></button>' +
+            '<button type="button" data-act="v227-qa-open" data-mode="appt" class="br !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('plusCal') : '📅') + '<span>+ Add Appointment</span></button>' +
+            '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('plusChk') : '✅') + '<span>+ Add Task</span></button>' +
+            '<span class="text-slate-300 mx-0.5">|</span>' +
+            '<button type="button" data-act="v234-add-teacher-task" class="ba !py-1 !px-2.5 !text-[11px]" title="AI Teacher inspects your open window, due Anki cards, SB Signals &amp; Vault to pick the ideal duration and focus">👩‍🏫 + Teacher Task</button>';
+
+          var activeCustPreset = custList.filter(function (cp) { return cp.id === cfg.id; })[0] || null;
+          var archSection = isPhone
+            ? '<section class="cd !p-2.5 space-y-2">' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<select data-v235-preset-sel="1" aria-label="Select Day Scenario" class="sl v235-mob-sel flex-1 min-w-0">' +
+                    (cfg.id === 'custom' ? '<option value="__custom__" selected>✍️ Custom Edited (' + esc((cfg.wakeTime||'06:00') + '–' + (cfg.bedTime||'22:15')) + ')</option>' : '') +
+                    '<optgroup label="💼 Work &amp; Travel">' +
+                      workKeys.map(function (k) { return '<option value="' + esc(k) + '" ' + (cfg.id === k ? 'selected' : '') + '>' + esc(pMap[k].name) + '</option>'; }).join('') +
+                    '</optgroup>' +
+                    '<optgroup label="🎓 Sabbatical &amp; Family">' +
+                      sabKeys.map(function (k) { return '<option value="' + esc(k) + '" ' + (cfg.id === k ? 'selected' : '') + '>' + esc(pMap[k].name) + '</option>'; }).join('') +
+                    '</optgroup>' +
+                    (custList.length ? '<optgroup label="⭐ Custom Scenarios">' +
+                      custList.map(function (cp) { return '<option value="' + esc(cp.id) + '" ' + (cfg.id === cp.id ? 'selected' : '') + '>' + esc(cp.name) + '</option>'; }).join('') +
+                    '</optgroup>' : '') +
+                  '</select>' +
+                  '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-2 !px-2.5 !text-xs shrink-0">' + (settingsOpen ? '▲ Day' : '⚙️ Day') + '</button>' +
+                  '<button type="button" data-act="v235-tog-cmd-rhythm" class="' + (v235CmdUi.rhythmOpen ? 'bd' : 'bg') + ' !py-2 !px-2 !text-xs shrink-0" title="Boys, Kindle, Exercise Anchor &amp; Clean Slate">▾</button>' +
+                '</div>' +
+                (v235CmdUi.rhythmOpen ? '<div class="space-y-2">' + rhythmPills +
+                  '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-100">' +
+                    (activeCustPreset ? '<button type="button" data-act="v234-del-custom-preset" data-preset="' + esc(activeCustPreset.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !text-rose-700">🗑️ Delete "' + esc(activeCustPreset.name) + '"</button>' : '<span class="text-[11px] text-slate-400">Day Rhythm &amp; Reset</span>') +
+                    '<button type="button" data-act="reset-order" class="bg !py-1 !px-2.5 !text-[11px]">↺ Clean Slate</button>' +
+                  '</div></div>' : '') +
+                (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
+              '</section>'
+            : '<section class="cd space-y-2.5">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+                    '<strong class="text-sm text-slate-900">Adaptive Day Architecture</strong>' +
+                    '<div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 gap-0.5 m-rail">' +
+                      [['all', 'All (' + allCnt + ')'], ['work', '💼 Work & Travel (' + workCnt + ')'], ['sab', '🎓 Sabbatical & Family (' + sabCnt + ')']].map(function (fp) {
+                        var onF = (pFilt === fp[0]);
+                        return '<button type="button" data-act="v234-preset-filt" data-filt="' + fp[0] + '" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ' + (onF ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white') + '">' + esc(fp[1]) + '</button>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="flex gap-1.5">' +
+                    '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-1.5 !px-3">' + (settingsOpen ? '▲ Hide My Day Settings' : '⚙️ My Day Settings') + '</button>' +
+                    '<button type="button" data-act="reset-order" class="bg">↺ Clean Slate</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">' + shelfItems.map(renderPresetCard).join('') + '</div>' +
+                rhythmPills +
+                (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
+              '</section>';
+
+          var stickyFlowSection =
+            '<div id="v234-flow-sentinel" class="h-px w-full -mb-px pointer-events-none" aria-hidden="true"></div>' +
+            '<section id="v234-sticky-flow" class="v234-flow-bar cd !p-3 space-y-2 ' +
+              (v234FlowWasStuck ? 'is-stuck ' : '') +
+              (st.stickyFlowExpanded ? 'is-phone-expanded ' : '') +
+              (v234DesktopMini ? 'is-mini-forced ' : '') +
+              (hasDrawer ? 'has-open-drawer ' : '') +
+              (meta.spillMin > 0 ? '!border-rose-300 bg-rose-50/30' : '!border-slate-200') + '">' +
+              /* Mobile / Collapsed Single-Row Sticky Mini-Pill (Mode C) */
+              '<div class="v234-flow-mini">' +
+                '<div class="flex items-center gap-1.5 min-w-0 shrink-0">' +
+                  '<span id="sched-live-clock-mini" class="font-mono text-xs font-extrabold text-slate-900">⏱️ ' + m2hm(getNowMin()) + '</span>' +
+                  miniDriftBadge +
+                '</div>' +
+                '<div class="flex items-center gap-1 shrink-0">' +
+                  '<button type="button" data-act="v233-jump-today-now" class="bp !py-1 !px-2 !text-[11px]" title="Scroll to current time slot">🎯</button>' +
+                  '<button type="button" data-act="sched-catch-back" class="ba !py-1 !px-2 !text-[11px]" title="Compress breaks &amp; fit before Dinner">⚡</button>' +
+                  '<button type="button" data-act="v235-tog-shuffle" class="' + (shufOn ? 'bp !bg-amber-500 !text-slate-950' : 'bg') + ' !py-1 !px-2 !text-[11px] font-extrabold" title="Touch Drag-and-Drop Shuffle Mode">🔀</button>' +
+                  '<button type="button" data-act="v234-tog-sticky-exp" class="bd !py-1 !px-2 !text-[11px]">▼ +Act</button>' +
+                '</div>' +
+              '</div>' +
+              /* Full / Desktop Auto-Compact Flow & Reordered Schedule Actions (Mode A) */
+              '<div class="v234-flow-full space-y-2">' +
+                '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">' +
+                  '<div class="space-y-1">' +
+                    '<div class="flex flex-wrap items-center gap-1.5">' +
+                      '<span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span>' +
+                      '<span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + m2hm(getNowMin()) + ')</span>' +
+                      driftBadge + spillBadge +
+                    '</div>' +
+                    '<p class="v234-flow-sub text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+                    '<button type="button" data-act="v233-jump-today-now" class="bp !py-1 !px-2.5 !text-[11px]" title="Jump to Today and scroll straight to the current time slot">🎯 ' + (meta.isToday ? 'NOW' : 'Today &amp; NOW') + '</button>' +
+                    '<button type="button" data-act="sched-resume-now" class="bg !border-indigo-300 !text-indigo-800 !font-extrabold !py-1 !px-2.5 !text-[11px]">⏩ Resume</button>' +
+                    '<button type="button" data-act="sched-catch-back" class="ba !py-1 !px-2.5 !text-[11px]">⚡ Catch Back (' + esc(meta.studyCutoffHm) + ')</button>' +
+                    '<button type="button" data-act="v235-tog-shuffle" class="' + (shufOn ? 'bp' : 'bg !border-indigo-300 !text-indigo-900') + ' !py-1 !px-2.5 !text-[11px] font-extrabold" title="Reorder cards via drag-and-drop">🔀 ' + (shufOn ? 'Done' : 'Shuffle') + '</button>' +
+                    '<label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' + [0,5,10,15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') + '</select></label>' +
+                    (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg !py-1 !px-2 !text-[11px] !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') +
+                    '<button type="button" data-act="v234-tog-sticky-exp" class="v234-only-when-stuck bg !py-1 !px-2 !text-[11px]" title="Condense into single-row Sticky Mini-Pill">▲ Mini</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="v234-flow-actions-row flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70">' +
+                  '<span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">+ Schedule Actions:</span>' +
+                  schedActionsRow +
+                '</div>' +
+                qaHtml +
+              '</div>' +
+            '</section>';
+
+          var freeWinBanner = ((!d.isLifeOnly || meta.isPostExam || meta.isCareerMode) && ((meta.freedTodayMin || 0) >= 10 || (meta.preDinnerFreeMin || 0) >= 20))
+            ? '<div class="cd !p-3 !border-emerald-300 bg-emerald-50/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                '<div><span class="tg bg-emerald-600 text-white mr-1.5">🟢 +' + Math.max(meta.preDinnerFreeMin || 0, meta.freedTodayMin || 0) + 'm FREE WINDOW</span>' +
+                '<strong>' + ((meta.freedTodayMin || 0) > 0 ? ('Reclaimed +' + meta.freedTodayMin + 'm from early/skipped blocks &bull; ') : '') +
+                (meta.preDinnerFreeMin || 0) + 'm unscheduled capacity before ' + esc(meta.studyCutoffHm) + '.</strong>' +
+                (defList.length ? ' Tap <em>Compress &amp; Fit</em> on Overrun or schedule an item:' : ' Add a break, appointment, task, or AI-sized study:') + '</div>' +
+                '<div class="flex flex-wrap items-center gap-1.5">' + schedActionsRow + '</div></div>'
+            : '';
+
+          return archSection + stickyFlowSection + compDrawer + freeWinBanner + '<section class="space-y-2">' + activeHtml + skippedHtml + '</section>';
+        })();
     };
 
     /* ---------------- TAB 2: FAITH (ESV Study, Journal & Q&A) ---------------- */
@@ -968,13 +1468,21 @@
         '<button type="button" data-act="faith-ai-depth" data-v="fast" class="px-2 py-0.5 rounded-lg font-extrabold ' + (!isDeep ? 'bg-amber-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Instant ~1–2s Flash model">⚡ Fast</button>' +
         '<button type="button" data-act="faith-ai-depth" data-v="deep" class="px-2 py-0.5 rounded-lg font-extrabold ' + (isDeep ? 'bg-indigo-600 text-white' : 'text-amber-950 hover:bg-amber-100') + '" title="Deeper exegesis &amp; cross-reference synthesis">📖 Deep</button></div>';
 
-      var jumpBar = '<div class="cd !p-2.5 !border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-        '<div class="flex flex-wrap items-center gap-1.5 m-rail">' +
-          '<span class="text-[10px] font-extrabold uppercase text-amber-900 px-1">Jump:</span>' +
-          [['faith-sec-morning','☀️ 1. Morning'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family'],['faith-sec-evening','🌙 3. Evening'],['faith-sec-wall','🙏 Prayer Wall']].map(function (j) {
-            return '<button type="button" data-act="faith-jump-sec" data-fsec="' + j[0] + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + j[1] + '</button>';
-          }).join('') +
-        '</div>' + (BR ? BR.renderTranslationBar(d) : '') + '</div>';
+      var faithSecs = [['faith-sec-morning','☀️ 1. Morning Devotional'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family Devo'],['faith-sec-evening','🌙 3. Evening Prayer'],['faith-sec-wall','🙏 4. Prayer & Gratitude Wall']];
+      var jumpBar = isPhoneView()
+        ? '<div class="cd !p-2 !border-amber-200 flex items-center justify-between gap-1.5 text-xs">' +
+            '<select data-v235-faith-jump="1" aria-label="Jump to Faith Section" class="sl v235-mob-sel flex-1 min-w-0">' +
+              faithSecs.map(function (j) { return '<option value="' + j[0] + '">' + j[1] + '</option>'; }).join('') +
+            '</select>' +
+            (BR ? BR.renderTranslationBar(d) : '') +
+          '</div>'
+        : '<div class="cd !p-2.5 !border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+            '<div class="flex flex-wrap items-center gap-1.5 m-rail">' +
+              '<span class="text-[10px] font-extrabold uppercase text-amber-900 px-1">Jump:</span>' +
+              [['faith-sec-morning','☀️ 1. Morning'],['faith-sec-family','👨‍👩‍👦‍👦 2. 20:00 Family'],['faith-sec-evening','🌙 3. Evening'],['faith-sec-wall','🙏 Prayer Wall']].map(function (j) {
+                return '<button type="button" data-act="faith-jump-sec" data-fsec="' + j[0] + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">' + j[1] + '</button>';
+              }).join('') +
+            '</div>' + (BR ? BR.renderTranslationBar(d) : '') + '</div>';
 
       return renderTimerBanner() + jumpBar +
         '<section id="faith-sec-morning" class="faith-sec-anchor cd bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/40 !border-amber-200 space-y-3">' +
@@ -991,10 +1499,18 @@
             return '<div><label class="block text-xs font-bold text-slate-700 mb-1">' + f[1] + '</label><textarea rows="2" data-fjrn="' + f[0] + '" class="ta">' + esc(jrn[f[0]] || '') + '</textarea></div>';
           }).join('') + '</div>' +
           /* __V223_FAITH_TOGGLE__ */ '<div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-1.5"><h3 class="text-sm font-extrabold">💬 Interactive ' + esc(tr) + ' Bible Study Q&amp;A</h3><div class="flex items-center gap-1.5">' + togglePill + (qa.length ? '<button type="button" data-act="faith-clr-qa" class="bg !py-1">Clear</button>' : '') + '</div></div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + chips.map(function (q) {
-            var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
-            return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border ' + (cached ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-950') + ' text-[11px] font-bold">' + (cached ? '✓ ' : '+ ') + esc(q) + '</button>';
-          }).join('') + '</div>' +
+          (isPhoneView()
+            ? '<select data-v235-faith-chip="1" aria-label="Quick Bible Study Questions" class="sl v235-mob-sel w-full">' +
+                '<option value="">💡 Quick Study Questions (Select to Ask)…</option>' +
+                chips.map(function (q) {
+                  var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
+                  return '<option value="' + esc(q) + '">' + (cached ? '✓ ' : '+ ') + esc(q) + '</option>';
+                }).join('') +
+              '</select>'
+            : '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + chips.map(function (q) {
+                var cached = qa.some(function (it) { return normFaithQ(it.q) === normFaithQ(q); });
+                return '<button type="button" data-act="faith-ask" data-q="' + esc(q) + '" class="text-left p-2 rounded-xl border ' + (cached ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-950') + ' text-[11px] font-bold">' + (cached ? '✓ ' : '+ ') + esc(q) + '</button>';
+              }).join('') + '</div>') +
           '<div class="flex gap-1.5"><input id="faith-q-in" type="text" value="' + esc(st.faithQuestionDraft || '') + '" placeholder="Ask about ' + esc(d.scripture) + ' (' + esc(tr) + ')..." class="in" /><button type="button" data-act="faith-ask" class="bp shrink-0">' + (TELC.isBusy('faith-qa') ? '⏳...' : '✨ Ask') + '</button></div>' +
           '<div class="space-y-2 max-h-72 overflow-y-auto">' + (qa.length ? qa.map(function (it) {
             var isHi = _hiQaNorm && normFaithQ(it.q) === _hiQaNorm;
@@ -1201,16 +1717,30 @@
         clearAct: 'sb-rst-ai'
       }) : '';
 
-      return '<div class="space-y-3">' +
-        '<div class="cd space-y-2.5">' + banner +
-          '<div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">' + cats.map(function (c) {
+      var sbPickerHtml = isPhoneView()
+        ? '<div class="grid grid-cols-2 gap-1.5">' +
+            '<select data-v235-sb-cat="1" aria-label="Signal Category" class="sl v235-mob-sel w-full"' + dis + '>' +
+              cats.map(function (c) { return '<option value="' + c[0] + '" ' + (st.activeSbCat === c[0] ? 'selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') +
+            '</select>' +
+            (!res.isAi
+              ? '<select data-v235-sb-les="1" aria-label="Signal Lesson" class="sl v235-mob-sel w-full"' + dis + '>' +
+                  cLes.map(function (l) { return '<option value="' + esc(l.id) + '" ' + (l.id === act.id ? 'selected' : '') + '>' + (st.sbLessonDone[l.id] ? '✓ ' : '') + esc(l.label) + '</option>'; }).join('') +
+                '</select>'
+              : '<div class="flex items-center"><span class="tg bg-indigo-100 text-indigo-900 truncate">✨ ' + esc(act.label || 'AI Signal Unit') + '</span></div>') +
+          '</div>' +
+          '<div class="flex flex-wrap justify-between items-center gap-1.5">' +
+            '<span class="text-[11px] font-bold text-slate-500">Mastered: ' + mastCnt + '/' + CORE.lessons.length + '</span>'
+        : '<div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">' + cats.map(function (c) {
             var on = !res.isAi && st.activeSbCat === c[0];
             return '<button type="button" data-act="sb-cat" data-cid="' + c[0] + '" class="p-2 rounded-xl border text-xs font-extrabold ' + (on ? 'border-violet-600 bg-violet-50 text-violet-950' : 'bg-white border-slate-200') + '"' + dis + '>' + c[1] + '</button>';
           }).join('') + '</div>' +
           '<div class="flex flex-wrap justify-between items-center gap-2">' +
             '<div class="flex flex-wrap gap-1.5">' + (!res.isAi ? cLes.map(function (l) {
               return '<button type="button" data-act="sb-les" data-lid="' + l.id + '" class="' + (l.id === act.id ? 'bd' : 'bg') + '"' + dis + '>' + (st.sbLessonDone[l.id] ? '✓ ' : '') + esc(l.label) + '</button>';
-            }).join('') : '<span class="tg bg-indigo-100 text-indigo-900">✨ ' + esc(act.label || 'AI Signal Unit') + '</span>') + '</div>' +
+            }).join('') : '<span class="tg bg-indigo-100 text-indigo-900">✨ ' + esc(act.label || 'AI Signal Unit') + '</span>') + '</div>';
+
+      return '<div class="space-y-3">' +
+        '<div class="cd space-y-2.5">' + banner + sbPickerHtml +
             '<div class="flex flex-wrap gap-1.5">' +
               (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="lessons" class="ba">🔓 Unlock Built-In Lessons</button>'
                         : '<button type="button" data-act="sb-gen-ai" class="ba">' + (TELC.isBusy('sb-lesson-ai') ? '⏳ Authoring…' : '✨ AI Signal Lesson (Exam + C1 Fach)') + '</button>') +
@@ -2419,8 +2949,49 @@
         '</div>';
       }
 
+      var phoneOralControls = '';
+      if (isPhoneView()) {
+        var phPartOpts = (spec.parts || []).concat([['stories', '📖 Optional 90s Story Retell']]);
+        phoneOralControls = '<div class="cd !p-2.5 space-y-2 oral-non-print">' + banner +
+          '<div class="flex items-center gap-1.5">' +
+            '<select data-v235-oral-lvl="1" aria-label="Oral Exam Level" class="sl v235-mob-sel flex-1 min-w-0"' + dis + '>' +
+              [['A1','telc A1'],['A2-B1','telc A2·B1'],['B1','telc B1'],['B2','telc B2'],['C1','telc C1']].map(function (lv) {
+                return '<option value="' + lv[0] + '" ' + (lvl === lv[0] ? 'selected' : '') + '>' + lv[1] + '</option>';
+              }).join('') +
+            '</select>' +
+            '<select data-v235-oral-mode="1" aria-label="Practice Mode" class="sl v235-mob-sel flex-1 min-w-0">' +
+              '<option value="live" ' + (ui.mode !== 'langua' ? 'selected' : '') + '>🗣️ Live (' + esc(p.name) + ')</option>' +
+              '<option value="langua" ' + (ui.mode === 'langua' ? 'selected' : '') + '>📱 Langua App</option>' +
+            '</select>' +
+            '<button type="button" data-act="v235-tog-oral-coach" class="' + (v235CmdUi.oralCoachOpen ? 'bd' : 'bg') + ' !py-2 !px-2.5 !text-xs shrink-0" title="Partner, Prompts &amp; Print Settings">⚙️</button>' +
+          '</div>' +
+          (!v235CmdUi.oralCoachOpen ? '' :
+            '<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap gap-1.5 text-[11px]">' +
+              '<button type="button" data-act="oral-set-partner" data-p="' + (p.id === 'lukas' ? 'julia' : 'lukas') + '" class="bg !py-1 !px-2 font-extrabold">' + p.icon + ' ' + esc(p.name) + '</button>' +
+              '<button type="button" data-act="oral-tog-guided" class="' + (st.oralGuidedPrompts ? 'ba' : 'bg') + ' !py-1 !px-2 font-extrabold">' + (st.oralGuidedPrompts ? '💡 Prompts: ON' : '💡 Prompts: OFF') + '</button>' +
+              '<button type="button" data-act="oral-tog-coach" class="bg !py-1 !px-2">' + (st.oralCoachMode === 'micro' ? '🎯 Micro-Tip' : '🌊 Flow') + '</button>' +
+              '<button type="button" data-act="oral-tog-ear" class="' + (st.oralEarMode ? 'bd' : 'bg') + ' !py-1 !px-2">' + (st.oralEarMode ? '🙈 Blur: ON' : '👁️ Text') + '</button>' +
+              '<button type="button" data-act="oral-tog-fblang" class="bg !py-1 !px-2">' + (st.oralFeedbackLang === 'de' ? '🇩🇪 DE' : '🇬🇧 EN') + '</button>' +
+              ((lvl === 'B1' || lvl === 'B2') ? '<button type="button" data-act="oral-tog-beruf" class="' + (st.oralBerufMode ? 'bd' : 'bg') + ' !py-1 !px-2">💼 Beruf</button>' : '') +
+              '<button type="button" data-act="oral-rm-open" class="' + (ui.printOpen ? 'bd' : 'bg') + ' !py-1 !px-2">🖨️ Redemittel</button>' +
+            '</div>') +
+          '<div class="flex items-center gap-1.5">' +
+            '<select data-v235-oral-cat="1" aria-label="Exam Part" class="sl v235-mob-sel flex-1 min-w-0"' + dis + '>' +
+              phPartOpts.map(function (pt) { return '<option value="' + pt[0] + '" ' + (cat === pt[0] ? 'selected' : '') + '>' + esc(pt[1]) + '</option>'; }).join('') +
+            '</select>' +
+            (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="oral" class="ba !py-2 !px-2.5 !text-xs shrink-0">🔓</button>'
+                      : '<button type="button" data-act="oral-gen-ai" class="ba !py-2 !px-2.5 !text-xs shrink-0" title="Generate AI Exam Topic">' + (TELC.isBusy('oral-ai') ? '⏳' : '✨ AI') + '</button>') +
+          '</div>' +
+          (!rt.isAi && list.length > 1
+            ? '<div class="flex items-center gap-1.5"><select id="oral-topic-sel" class="sl v235-mob-sel flex-1 min-w-0"' + dis + '>' +
+                list.map(function (t, ti) { return '<option value="' + ti + '" ' + (ti === idx ? 'selected' : '') + '>' + (ti + 1) + '. ' + esc(t.title) + '</option>'; }).join('') +
+              '</select><button type="button" data-act="oral-next" class="bg !py-2 !px-2.5 !text-xs shrink-0"' + dis + '>🔄</button></div>'
+            : '') +
+        '</div>';
+      }
+
       return '<div class="space-y-3">' +
-        '<div class="cd space-y-2.5 oral-non-print">' + banner + levelBar + coachBar + topicRow + '</div>' +
+        (isPhoneView() ? phoneOralControls : ('<div class="cd space-y-2.5 oral-non-print">' + banner + levelBar + coachBar + topicRow + '</div>')) +
         '<div class="oral-print-host">' + OS.renderPrintSheet() + '</div>' +
         '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 oral-non-print">' + leftSheet + rightCol + '</div>' +
         (sess && sess.report ? OS.renderPhase3Report(sess.report) : '') +
@@ -2506,12 +3077,19 @@
     TELC.renderStudyStage = function () {
       var el = document.getElementById('study-stage'), bar = document.getElementById('study-subbar');
       if (!el || TELC.state.activeTab !== 'study') { TELC.renderMain(); return; }
+      var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
-      if (bar) bar.innerHTML = tabs.map(function (t) {
-        var on = t[0] === TELC.state.studySubTab;
-        return '<button type="button" data-act="study-sub" data-sub="' + t[0] + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ' + (on ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200') + '">' + esc(t[1]) + '</button>';
-      }).join('');
-      el.innerHTML = renderStudyStageHTML();
+      if (bar && !isPhoneView()) {
+        bar.innerHTML = tabs.map(function (t) {
+          var on = t[0] === TELC.state.studySubTab;
+          return '<button type="button" data-act="study-sub" data-sub="' + t[0] + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ' + (on ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200') + '">' + esc(t[1]) + '</button>';
+        }).join('');
+      }
+      var phBar = document.getElementById('v235-phone-study-bar');
+      if (phBar && isPhoneView()) {
+        phBar.innerHTML = buildPhoneStudyBarInner(tabs);
+      }
+      el.innerHTML = stageHtml;
       if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
     };
 
@@ -2520,7 +3098,14 @@
       var vMast = Object.keys(st.vocabMastered || {}).filter(function (k) { return st.vocabMastered[k]; }).length;
       var sbU = (Number(st.sb70Count)||0) + (Number(st.sb40Count)||0);
       var actCorrs = (st.correctionsLog || []).filter(function (x) { return !x.mastered; }).length;
+      var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
+      if (isPhoneView()) {
+        return renderTimerBanner() +
+          '<div id="v235-phone-study-bar" class="cd !p-2.5 space-y-1.5">' + buildPhoneStudyBarInner(tabs) + '</div>' +
+          '<div id="study-subbar" class="v235-desktop-only"></div>' +
+          '<div id="study-stage">' + stageHtml + '</div>';
+      }
       return renderTimerBanner() +
         '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">' +
           '<div class="cd !p-3"><div class="text-[10px] font-extrabold uppercase text-slate-500">Today\'s Split</div><div class="text-xs font-extrabold mt-0.5">' + sch.split.out + 'm Out • ' + sch.split.rep + 'm Rep • ' + sch.split.inp + 'm Inp</div></div>' +
@@ -2531,7 +3116,7 @@
           var on = t[0] === st.studySubTab;
           return '<button type="button" data-act="study-sub" data-sub="' + t[0] + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ' + (on ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200') + '">' + esc(t[1]) + '</button>';
         }).join('') + '</div>' +
-        '<div id="study-stage">' + renderStudyStageHTML() + '</div>';
+        '<div id="study-stage">' + stageHtml + '</div>';
     };
 
     /* ---------------- TAB 4: EXERCISE ---------------- */
@@ -2558,7 +3143,14 @@
       return renderTimerBanner() +
         '<section class="cd space-y-3"><div class="flex flex-wrap justify-between items-start gap-2"><div><span class="tg bg-rose-100 text-rose-900">💪 42yo Dad Longevity • ' + totW + ' Workouts • ' + totReps + ' Total Reps</span><h2 class="text-lg font-extrabold mt-1">' + esc(mObj[0]) + ' (' + lg.min + 'm)</h2><p class="text-xs text-slate-600">' + esc(mObj[3]) + '</p></div>' +
           '<div class="flex gap-2"><button type="button" data-act="start-timer" data-dur="' + lg.min + '" data-lbl="' + esc(mObj[0]) + '" class="bp">▶ ' + lg.min + 'm Timer</button><button type="button" data-act="ex-done" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Logged' : '✓ Log Workout') + '</button></div></div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' + EX_MODES.map(function (m) { var on = m[0] === mObj[0]; return '<button type="button" data-act="ex-mode" data-mode="' + esc(m[0]) + '" data-min="' + m[1] + '" class="p-2.5 rounded-xl border text-left ' + (on ? 'border-rose-600 bg-rose-50' : 'bg-white border-slate-200') + '"><div class="text-[10px] font-extrabold text-rose-800">' + m[2] + ' • ' + m[1] + 'm</div><div class="text-xs font-extrabold mt-0.5">' + m[0] + '</div></button>'; }).join('') + '</div></section>' +
+          (isPhoneView()
+            ? '<select data-v235-ex-mode="1" aria-label="Select Workout Mode" class="sl v235-mob-sel w-full">' +
+                EX_MODES.map(function (m) {
+                  return '<option value="' + esc(m[0]) + '" data-min="' + m[1] + '" ' + (m[0] === mObj[0] ? 'selected' : '') + '>💪 ' + esc(m[0] + ' (' + m[1] + 'm • ' + m[2] + ')') + '</option>';
+                }).join('') +
+              '</select>'
+            : '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' + EX_MODES.map(function (m) { var on = m[0] === mObj[0]; return '<button type="button" data-act="ex-mode" data-mode="' + esc(m[0]) + '" data-min="' + m[1] + '" class="p-2.5 rounded-xl border text-left ' + (on ? 'border-rose-600 bg-rose-50' : 'bg-white border-slate-200') + '"><div class="text-[10px] font-extrabold text-rose-800">' + m[2] + ' • ' + m[1] + 'm</div><div class="text-xs font-extrabold mt-0.5">' + m[0] + '</div></button>'; }).join('') + '</div>') +
+        '</section>' +
         '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd space-y-3"><div class="text-xs font-extrabold">Sleep &amp; Baby-Night Quality (1–5)</div><div class="flex gap-1.5">' + [1,2,3,4,5].map(function (n) { return '<button type="button" data-act="ex-sleep" data-v="' + n + '" class="flex-1 py-1.5 rounded-xl border text-xs font-extrabold ' + (Number(lg.sleep)===n ? 'bg-slate-900 text-white' : 'bg-white') + '">' + n + '/5</button>'; }).join('') + '</div>' +
           '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + [['pullups','Pull-Ups'],['dips','Dips'],['pushups','Push-Ups'],['core','Knee Raises']].map(function (r) {
             return '<div class="sc"><div class="text-[11px] font-extrabold">' + r[1] + '</div><div class="flex gap-1 mt-1"><button type="button" data-act="ex-rep" data-f="' + r[0] + '" data-d="-5" class="bg !px-2">-5</button><input type="number" data-ex-in="' + r[0] + '" value="' + (lg[r[0]]||0) + '" class="in text-center !px-1" /><button type="button" data-act="ex-rep" data-f="' + r[0] + '" data-d="5" class="br !px-2">+5</button></div></div>';
@@ -2835,14 +3427,44 @@
             '<button type="button" data-act="fl-wx-refresh" class="px-1.5 py-0.5 rounded-full border border-sky-200 bg-white text-[10px] font-bold" title="Refresh local weather">🔄</button>' +
             (dayPlan ? '<span class="tg bg-indigo-100 text-indigo-900">✨ AI Plan' + (dayPlan.aiMeta ? ' • ' + esc(dayPlan.aiMeta) : '') + '</span>' : '') + '</div>' +
             '<h2 class="text-lg font-extrabold mt-1">Intentional Marriage &amp; Fatherhood Stewardship</h2></div>' +
-            '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="fam-ai-daily" class="bp">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising...' : '✨ AI Refresh 4 Cards') + '</button><button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button><button type="button" data-act="rough-night" class="ba">🌙 Rough Night</button><button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m</button><button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div></div>' +
+            (isPhoneView()
+              ? '<div class="w-full space-y-1.5">' +
+                  '<div class="flex items-center gap-1.5">' +
+                    '<button type="button" data-act="fam-ai-daily" class="bp flex-1 !py-1.5">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising…' : '✨ AI Refresh 4 Cards') + '</button>' +
+                    '<button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + ' !py-1.5 !px-2.5">' + (done ? '✓ Done' : '✓ Mark') + '</button>' +
+                    '<button type="button" data-act="v235-tog-fam-tools" class="' + (v235CmdUi.famToolsOpen ? 'bd' : 'bg') + ' !py-1.5 !px-2.5" title="Rough Night, Timer &amp; Auto-AI">⚙️</button>' +
+                  '</div>' +
+                  (!v235CmdUi.famToolsOpen ? '' : '<div class="flex flex-wrap gap-1.5 pt-1">' +
+                    '<button type="button" data-act="rough-night" class="ba !py-1 !px-2.5 !text-[11px]">🌙 Rough Night</button>' +
+                    '<button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd !py-1 !px-2.5 !text-[11px]">▶ 45m Timer</button>' +
+                    '<button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button>' +
+                  '</div>') +
+                '</div>'
+              : '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="fam-ai-daily" class="bp">' + (TELC.isBusy('fam-daily-plan') ? '⏳ Personalising...' : '✨ AI Refresh 4 Cards') + '</button><button type="button" data-act="fam-tog-auto-ai" class="' + (autoOn ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">' + (autoOn ? '⚡ Auto-AI: ON' : '⚡ Auto-AI: OFF') + '</button><button type="button" data-act="rough-night" class="ba">🌙 Rough Night</button><button type="button" data-act="start-timer" data-dur="45" data-lbl="Unplugged Family Presence" class="bd">▶ 45m</button><button type="button" data-act="toggle-habit" data-hk="family" class="' + (done ? 'bp !bg-emerald-600' : 'bg') + '">' + (done ? '✓ Complete' : 'Mark Complete') + '</button></div>') +
+          '</div>' +
           '<div class="sc !bg-white/90 !border-teal-200 space-y-2">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-slate-800">🎯 Combined Family &amp; Multi-Boy Activity Generator</span>' +
-              '<div class="flex flex-wrap items-center gap-1">' + COMBO_DURS.map(function (dr) { return '<button type="button" data-act="fam-combo-dur" data-dur="' + dr[0] + '" class="' + (famUi.cDur === dr[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + dr[1] + '</button>'; }).join('') +
-              '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">✍️ + Own Idea</button>' +
-              '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again (' + favs.length + ') &amp; 📜 (' + allHist.length + ')</button>' +
-              '<button type="button" data-act="fam-idea" class="bp !py-1 !px-3">' + (TELC.isBusy('fam-ai') ? '⏳ Generating...' : '✨ Generate Combined Activity') + '</button></div></div>' +
-            '<div class="flex flex-wrap gap-1 m-rail">' + COMBO_TYPES.map(function (tp) { return '<button type="button" data-act="fam-combo-type" data-t="' + tp[0] + '" class="' + (famUi.cType === tp[0] ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + tp[1] + '</button>'; }).join('') + '</div>' +
+            (isPhoneView()
+              ? '<div class="space-y-2">' +
+                  '<div class="grid grid-cols-3 gap-1.5">' +
+                    '<select data-v235-fam-type="1" aria-label="Family Activity Type" class="sl v235-mob-sel col-span-2 min-w-0">' +
+                      COMBO_TYPES.map(function (tp) { return '<option value="' + tp[0] + '" ' + (famUi.cType === tp[0] ? 'selected' : '') + '>' + esc(tp[1]) + '</option>'; }).join('') +
+                    '</select>' +
+                    '<select data-v235-fam-dur="1" aria-label="Activity Duration" class="sl v235-mob-sel min-w-0">' +
+                      COMBO_DURS.map(function (dr) { return '<option value="' + dr[0] + '" ' + (famUi.cDur === dr[0] ? 'selected' : '') + '>' + esc(dr[1]) + '</option>'; }).join('') +
+                    '</select>' +
+                  '</div>' +
+                  '<div class="flex items-center gap-1.5">' +
+                    '<button type="button" data-act="fam-idea" class="bp flex-1 !py-1.5">' + (TELC.isBusy('fam-ai') ? '⏳ Generating…' : '✨ Generate Activity') + '</button>' +
+                    '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">✍️ Own</button>' +
+                    '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1.5 !px-2.5 !text-[11px]">⭐ ' + favs.length + '</button>' +
+                  '</div>' +
+                '</div>'
+              : '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-slate-800">🎯 Combined Family &amp; Multi-Boy Activity Generator</span>' +
+                  '<div class="flex flex-wrap items-center gap-1">' + COMBO_DURS.map(function (dr) { return '<button type="button" data-act="fam-combo-dur" data-dur="' + dr[0] + '" class="' + (famUi.cDur === dr[0] ? 'bd' : 'bg') + ' !py-0.5 !px-2 !text-[11px]">' + dr[1] + '</button>'; }).join('') +
+                  '<button type="button" data-act="fam-own-tog" class="' + (famUi.ownOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">✍️ + Own Idea</button>' +
+                  '<button type="button" data-act="fam-lib-tog" class="' + (famUi.libOpen ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">⭐ Do Again (' + favs.length + ') &amp; 📜 (' + allHist.length + ')</button>' +
+                  '<button type="button" data-act="fam-idea" class="bp !py-1 !px-3">' + (TELC.isBusy('fam-ai') ? '⏳ Generating...' : '✨ Generate Combined Activity') + '</button></div></div>' +
+                '<div class="flex flex-wrap gap-1 m-rail">' + COMBO_TYPES.map(function (tp) { return '<button type="button" data-act="fam-combo-type" data-t="' + tp[0] + '" class="' + (famUi.cType === tp[0] ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + tp[1] + '</button>'; }).join('') + '</div>') +
             bgBar + ownBar +
             (!curCombo ? '' : '<div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-amber-200 text-amber-950">' + esc(typeLabel(curCombo.type)) + ' • ' + (curCombo.dur||35) + 'm</span>' +
               (curCombo.src === 'user' ? '<span class="tg bg-teal-100 text-teal-900">✍️ Custom</span>' : curCombo.meta ? '<span class="tg bg-indigo-100 text-indigo-800">✨ ' + esc(curCombo.meta) + '</span>' : '') +
@@ -2936,7 +3558,11 @@
     TELC.renderMain = function () {
       renderShell();
       var main = document.getElementById('app-main'); if (!main) return;
-      try { main.innerHTML = (TELC.views[TELC.state.activeTab] || TELC.views.command)(); if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm(); }
+      try {
+        main.innerHTML = (TELC.views[TELC.state.activeTab] || TELC.views.command)();
+        if (TELC.state.activeTab === 'command') syncV234StickyFlow();
+        if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
+      }
       catch (e) { main.innerHTML = '<div class="cd !border-rose-300 !bg-rose-50 text-xs space-y-2"><div class="font-extrabold text-rose-900">View Recovery (' + esc(TELC.state.activeTab) + ')</div><div>' + esc(e.message || String(e)) + '</div><button type="button" data-act="nav" data-tab="command" class="bp">Return to Command</button></div>'; }
     };
     TELC.renderCurrentScope = function () {
@@ -3085,7 +3711,62 @@
           TELC.saveState(); TELC.renderMain();
         }
       },
-      'toggle-finetune': function () { showFineTune = !showFineTune; TELC.renderMain(); },
+      'toggle-finetune': function () {
+        TELC.state.myDaySettingsOpen = !Boolean(TELC.state.myDaySettingsOpen || showFineTune);
+        showFineTune = TELC.state.myDaySettingsOpen;
+        TELC.saveState();
+        TELC.renderMain();
+      },
+      'v234-preset-filt': function (el) {
+        TELC.state.dayPresetFilter = el.getAttribute('data-filt') || 'all';
+        TELC.saveState();
+        TELC.renderMain();
+      },
+      'v234-trip-sub': function (el) {
+        var d = curDay(), c = dayCfg(d);
+        c.tripSubType = el.getAttribute('data-sub') === 'sameday' ? 'sameday' : 'overnight';
+        c.id = 'custom';
+        TELC.saveState(true);
+        TELC.renderMain();
+      },
+      'v235-tog-cmd-brief': function () {
+        v235CmdUi.briefOpen = !v235CmdUi.briefOpen;
+        TELC.renderMain();
+      },
+      'v235-tog-cmd-rhythm': function () {
+        v235CmdUi.rhythmOpen = !v235CmdUi.rhythmOpen;
+        TELC.renderMain();
+      },
+      'v235-tog-phone-comp': function () {
+        v235CmdUi.compOpen = !v235CmdUi.compOpen;
+        TELC.renderMain();
+      },
+      'v235-tog-oral-coach': function () {
+        v235CmdUi.oralCoachOpen = !v235CmdUi.oralCoachOpen;
+        TELC.renderStudyStage();
+      },
+      'v235-tog-fam-tools': function () {
+        v235CmdUi.famToolsOpen = !v235CmdUi.famToolsOpen;
+        TELC.renderMain();
+      },
+      'v235-card-more': function (el) {
+        var bid = el.getAttribute('data-bid') || '';
+        if (!bid) return;
+        v235CmdUi.cardMore[bid] = !v235CmdUi.cardMore[bid];
+        TELC.renderMain();
+      },
+      'v234-tog-sticky-exp': function () {
+        var isPhone = document.documentElement.getAttribute('data-device') === 'phone';
+        var bar = document.getElementById('v234-sticky-flow');
+        if (isPhone) {
+          TELC.state.stickyFlowExpanded = !TELC.state.stickyFlowExpanded;
+          if (bar) bar.classList.toggle('is-phone-expanded', Boolean(TELC.state.stickyFlowExpanded));
+          TELC.saveState();
+        } else {
+          v234DesktopMini = !v234DesktopMini;
+          if (bar) bar.classList.toggle('is-mini-forced', v234DesktopMini);
+        }
+      },
       'reset-order': function () {
         var d = curDay();
         delete TELC.state.dayBlockOrders[d.id];
@@ -3999,6 +4680,72 @@
       var t = ev.target; if (!t) return;
       var d = curDay();
       if (t.hasAttribute('data-mock')) { TELC.renderStudyStage(); }
+      else if (t.hasAttribute('data-v235-preset-sel')) {
+        if (t.value && t.value !== '__custom__' && TELC.actions['apply-preset']) {
+          var val = t.value;
+          TELC.actions['apply-preset']({ getAttribute: function (a) { return a === 'data-preset' ? val : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-study-sel')) {
+        TELC.state.studySubTab = t.value || 'teachermode';
+        TELC.saveState();
+        TELC.renderStudyStage();
+      }
+      else if (t.hasAttribute('data-v235-sb-cat')) {
+        if (TELC.actions['sb-cat']) {
+          var cid = t.value;
+          TELC.actions['sb-cat']({ getAttribute: function (a) { return a === 'data-cid' ? cid : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-sb-les')) {
+        if (TELC.actions['sb-les']) {
+          var lid = t.value;
+          TELC.actions['sb-les']({ getAttribute: function (a) { return a === 'data-lid' ? lid : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-faith-jump')) {
+        if (t.value && TELC.scrollToFaithSection) TELC.scrollToFaithSection(t.value);
+      }
+      else if (t.hasAttribute('data-v235-faith-chip')) {
+        var fq = t.value;
+        t.value = '';
+        if (fq && TELC.actions['faith-ask']) {
+          TELC.actions['faith-ask']({ getAttribute: function (a) { return a === 'data-q' ? fq : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-oral-lvl')) {
+        var olvl = t.value || 'B1';
+        if (TELC.actions['oral-set-lvl']) {
+          TELC.actions['oral-set-lvl']({ getAttribute: function (a) { return a === 'data-lvl' ? olvl : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-oral-mode')) {
+        var om = t.value || 'live';
+        if (TELC.actions['oral-mode']) {
+          TELC.actions['oral-mode']({ getAttribute: function (a) { return a === 'data-m' ? om : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-oral-cat')) {
+        var ocat = t.value || 'teil1';
+        if (TELC.actions['oral-cat']) {
+          TELC.actions['oral-cat']({ getAttribute: function (a) { return a === 'data-cat' ? ocat : ''; } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-ex-mode')) {
+        var emName = t.value;
+        var emHit = EX_MODES.filter(function (m) { return m[0] === emName; })[0];
+        if (emHit && TELC.actions['ex-mode']) {
+          TELC.actions['ex-mode']({ getAttribute: function (a) { return a === 'data-mode' ? emHit[0] : (a === 'data-min' ? String(emHit[1]) : ''); } });
+        }
+      }
+      else if (t.hasAttribute('data-v235-fam-type')) {
+        TELC._famHub.ui.cType = t.value || 'mom_relief';
+        TELC.renderMain();
+      }
+      else if (t.hasAttribute('data-v235-fam-dur')) {
+        TELC._famHub.ui.cDur = Number(t.value) || 35;
+        TELC.renderMain();
+      }
       else if (t.id === 'day-select') { TELC.state.selectedDayId = t.value; TELC.saveState(); TELC.renderMain(); }
       else if (t.id === 'oral-topic-sel') { TELC.state.activeOralIdx = Number(t.value) || 0; TELC.saveState(); TELC.renderStudyStage(); }
       else if (t.id === 'sel-wp') { if (TELC.StudySource && TELC.StudySource.isLocked('write', Boolean(TELC.state.writeAiPrompt))) return; TELC.state.activeWritePrompt = t.value; if (TELC.StudySource && TELC.state.writeAiPrompt) TELC.StudySource.get('write').preview = true; delete TELC.aiOutputs.grades.brief; TELC.saveState(); TELC.renderStudyStage(); }
@@ -4018,20 +4765,41 @@
           if (commitCardTimeInputs(sBid)) TELC.renderMain();
         }
       }
+      else if (t.hasAttribute('data-cfg-workmode')) {
+        var nextWm = t.value || 'none';
+        var pSrc = (TELC.PRESETS_V221 && TELC.PRESETS_V221[nextWm === 'none' ? 'standard' : nextWm]) || PRESETS.standard;
+        var prevCfg = dayCfg(d);
+        TELC.state.dayConfigs[d.id] = Object.assign({}, JSON.parse(JSON.stringify(pSrc)), {
+          id: nextWm === 'none' ? 'standard' : nextWm,
+          workMode: nextWm,
+          bibleMin: nextWm === 'work_commute' ? 30 : (prevCfg.bibleMin != null ? prevCfg.bibleMin : pSrc.bibleMin),
+          anchorMeals: prevCfg.anchorMeals !== false
+        });
+        var ovmWm = getDayOvMap(d.id, false), dnWm = TELC.state.dayBlocksDone[d.id] || {};
+        Object.keys(ovmWm).forEach(function (bid) {
+          if (!dnWm[bid]) delete ovmWm[bid];
+        });
+        TELC.saveState(true); TELC.renderMain();
+      }
       else if (t.hasAttribute('data-cfg')) {
         var c = dayCfg(d), k = t.getAttribute('data-cfg');
         c[k] = (t.type==='range'||t.type==='number') ? Number(t.value) : t.value;
         c.id = 'custom';
         var ovMap = getDayOvMap(d.id, false);
-        if (k === 'breakfastTime' && ovMap.breakfast) { delete ovMap.breakfast.startMin; delete ovMap.breakfast.customAnchorMin; }
-        if (k === 'lunchTime' && ovMap.lunch) { delete ovMap.lunch.startMin; delete ovMap.lunch.customAnchorMin; }
+        if (k === 'breakfastTime' && ovMap.breakfast) { delete ovMap.breakfast.startMin; delete ovMap.breakfast.customAnchorMin; delete ovMap.breakfast.manualAnchorMin; }
+        if (k === 'breakfastMin' && ovMap.breakfast) delete ovMap.breakfast.dur;
+        if ((k === 'lunchTime' || k === 'lunchMin') && ovMap.lunch) { delete ovMap.lunch.startMin; delete ovMap.lunch.customAnchorMin; delete ovMap.lunch.manualAnchorMin; delete ovMap.lunch.dur; }
         if (k === 'dinnerTime' && ovMap.dinner) { delete ovMap.dinner.startMin; delete ovMap.dinner.customAnchorMin; }
         if (k === 'exerciseTime' && ovMap.exercise) { delete ovMap.exercise.startMin; delete ovMap.exercise.manualAnchorMin; }
         if (k === 'studyMin') ['study_out1','study_rep','study_teach','study_out2','study_drill','study_inp','study_vocab'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
+        if (k === 'trainFaithMin' && ovMap.faith) delete ovMap.faith.dur;
+        if (k === 'bibleMin' && ovMap.faith) delete ovMap.faith.dur;
+        if (k === 'trainOutGermanMin') ['train_de_out','trip_de_out','train_work_out','trip_travel_out'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
+        if (k === 'trainRetGermanMin') ['train_de_ret','trip_de_ret','train_work_ret','trip_travel_ret'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
         if (k === 'familyMin') ['fam_aft','fam_eve'].forEach(function (id) { if (ovMap[id]) delete ovMap[id].dur; });
         if (k === 'exerciseMin' && ovMap.exercise) delete ovMap.exercise.dur;
         if (k === 'napMin' && ovMap.nap) delete ovMap.nap.dur;
-        TELC.saveState(); TELC.renderMain();
+        TELC.saveState(true); TELC.renderMain();
       }
       else if (t.hasAttribute('data-cfg-bool')) {
         var bk = t.getAttribute('data-cfg-bool');
@@ -4118,6 +4886,7 @@
       var t = ev.target;
       if (ev.key === 'Enter' && !ev.shiftKey && t && t.id === 'oral-live-in') { ev.preventDefault(); TELC.OralStudio.sendUserTurn(t.value); return; }
       if (ev.key === 'Enter' && t && t.id === 'oral-howto-in') { ev.preventDefault(); TELC.OralStudio.askHowToSay(t.value); return; }
+      if (ev.key === 'Enter' && t && t.id === 'v234-scen-name') { ev.preventDefault(); if (TELC.actions['v234-save-custom-preset']) TELC.actions['v234-save-custom-preset'](); return; }
       if (ev.key === 'Enter' && t && t.id === 'fl-bg-name') { ev.preventDefault(); if (TELC.actions['fl-bg-add']) TELC.actions['fl-bg-add'](); return; }
       if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && t && t.id === 'fam-own-ta') { ev.preventDefault(); TELC.actions['fam-own-save'](); return; }
       if (ev.key === 'Enter' && t && t.id === 'fam-fav-note-in') { ev.preventDefault(); var sb = t.parentNode && t.parentNode.querySelector('[data-act="fam-fav-note-save"]'); if (sb) TELC.actions['fam-fav-note-save'](sb); return; }
@@ -4132,8 +4901,11 @@
 
     /* 1-Second Clock Tick (Updates DOM Badges Only — Never Rebuilds View) */
     function tickClock() {
+      var nowHm = m2hm(getNowMin());
       var lc = document.getElementById('sched-live-clock');
-      if (lc) lc.textContent = '(' + m2hm(getNowMin()) + ')';
+      if (lc) lc.textContent = '(' + nowHm + ')';
+      var lcm = document.getElementById('sched-live-clock-mini');
+      if (lcm) lcm.textContent = '⏱️ ' + nowHm;
       var el = document.getElementById('hdr-countdown');
       if (el) {
         var exIso = (TELC.state && TELC.state.examDate) || '2027-01-16', exHm = (TELC.state && TELC.state.examTime) || '08:30';
@@ -4183,9 +4955,9 @@
       }
       if (!target) return false;
       var hdr = document.querySelector('header.sticky');
-      var topNav = document.getElementById('top-nav-wrap');
-      var pBar = document.getElementById('phone-calendar-bar');
-      var off = (hdr ? hdr.offsetHeight : 88) + ((topNav && topNav.offsetHeight > 0 && window.getComputedStyle(topNav).position === 'sticky') ? topNav.offsetHeight : 0) + ((pBar && pBar.offsetHeight > 0) ? 8 : 16);
+      var flowSticky = document.getElementById('v234-sticky-flow');
+      var flowAllowance = flowSticky ? Math.min(118, Math.max(54, flowSticky.offsetHeight)) : 0;
+      var off = (hdr ? hdr.offsetHeight : 88) + flowAllowance + 14;
       var destY = Math.max(0, target.getBoundingClientRect().top + window.pageYOffset - off);
       window.scrollTo({ top: destY, behavior: 'smooth' });
       target.classList.add('ring-2', 'ring-indigo-500');

@@ -4,7 +4,9 @@
     if (!TELC) return;
     var esc = TELC.kit.esc;
 
-    TELC.registerDefaults({ deviceModeOverride: 'auto' });
+    /* __V235_MP1_MOBILE_SHELL_AND_SHUFFLE__ */
+    TELC.registerDefaults({ deviceModeOverride: 'auto', phoneHabitDisplay: 'collapsed' });
+    var _booted07 = false, _phoneHdrMoreOpen = false;
 
     var htmlEl = document.documentElement;
     var GRADE_SELECTOR = '[data-act="de-grade"],[data-act="de-grade-grid"],[data-act="sb-grade-mat"],[data-act="grade-brief"],[data-act="grade-oral"],[data-act="grade-cloze"],[data-act="grade-card"],[data-act="grade-sbq"],[data-act="verb-grade-jrn"],[data-act="sb-grade-replay"],[data-act="rd-check"]';
@@ -52,7 +54,12 @@
       syncHeaderDeviceControls();
 
       if (prevMode !== eff) {
-        enhanceAdaptiveDOM();
+        _phoneHdrMoreOpen = false;
+        if (_booted07 && typeof TELC.renderMain === 'function') {
+          TELC.renderMain();
+        } else {
+          enhanceAdaptiveDOM();
+        }
       }
     }
 
@@ -230,28 +237,97 @@
         }
       }
 
+      /* F. Tag inline TELC.umlautBar() containers so Phone hides duplicate umlaut strips */
+      Array.prototype.forEach.call(main.querySelectorAll('[data-act="ins-umlaut"]'), function (uBtn) {
+        var wrap = uBtn.parentElement;
+        if (wrap && !wrap.classList.contains('v235-inline-umlaut')) {
+          wrap.classList.add('v235-inline-umlaut');
+        }
+      });
+
+      /* G. Mount & Sync Ultra-Clean Phone Header "⋯" Tools Button & Popover (Q5) */
+      ensurePhoneHeaderMoreMenu();
+
       scrollActiveRailPills(main);
       syncHeaderDeviceControls();
       updateVirtualKeyboardState();
     }
 
-    /* 6. Inject Device Layout Selector Card into ⚙️ Settings */
+    function ensurePhoneHeaderMoreMenu() {
+      var ctrls = document.getElementById('hdr-controls');
+      var setBtn = document.getElementById('btn-hdr-settings');
+      if (ctrls && !document.getElementById('btn-hdr-phone-more')) {
+        var mBtn = document.createElement('button');
+        mBtn.id = 'btn-hdr-phone-more';
+        mBtn.type = 'button';
+        mBtn.setAttribute('data-act', 'v235-tog-hdr-more');
+        mBtn.title = 'Quick Tools (Theme, Chime, Layout, Geistesblitz & Install)';
+        mBtn.textContent = '⋯';
+        ctrls.insertBefore(mBtn, setBtn || null);
+      }
+      if (!document.getElementById('phone-hdr-more-menu')) {
+        var menu = document.createElement('div');
+        menu.id = 'phone-hdr-more-menu';
+        menu.setAttribute('aria-label', 'Mobile Header Quick Tools');
+        document.body.appendChild(menu);
+      }
+      renderPhoneHeaderMoreMenu();
+    }
+
+    function renderPhoneHeaderMoreMenu() {
+      var mBtn = document.getElementById('btn-hdr-phone-more');
+      var menu = document.getElementById('phone-hdr-more-menu');
+      if (mBtn) mBtn.classList.toggle('is-open', Boolean(_phoneHdrMoreOpen && device.mode === 'phone'));
+      if (!menu) return;
+      if (!_phoneHdrMoreOpen || device.mode !== 'phone') {
+        menu.classList.remove('is-open');
+        menu.innerHTML = '';
+        return;
+      }
+      menu.classList.add('is-open');
+      var isDark = htmlEl.getAttribute('data-theme') === 'dark';
+      var chimeOn = Boolean(TELC.state && TELC.state.chimeEnabled);
+      var ov = (TELC.state && TELC.state.deviceModeOverride) || 'auto';
+      var layLbl = ov === 'auto' ? 'Auto (Phone)' : (ov === 'phone' ? 'Locked Phone' : 'Desktop');
+      var isStandalone = htmlEl.getAttribute('data-standalone') === 'true';
+      var gbCnt = ((TELC.state && TELC.state.geistesblitzIdeas) || []).filter(function (x) { return x && !x.deleted && !x.done; }).length;
+
+      menu.innerHTML =
+        '<div class="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300 flex items-center justify-between"><span>📱 Quick Tools</span><button type="button" data-act="v235-close-hdr-more" class="text-slate-400 hover:text-white px-1">&times;</button></div>' +
+        '<button type="button" data-act="v235-hdr-tool" data-run="v15-toggle-theme" class="v235-hdr-menu-item"><span>' + (isDark ? '☀️ Switch to Light Mode' : '🌙 Switch to Dark Mode') + '</span><span class="tg bg-slate-700 text-slate-200">' + (isDark ? 'Dark' : 'Light') + '</span></button>' +
+        '<button type="button" data-act="v235-hdr-tool" data-run="toggle-chime" class="v235-hdr-menu-item"><span>' + (chimeOn ? '🔔 Gentle Chime' : '🔕 Gentle Chime') + '</span><span class="tg ' + (chimeOn ? 'bg-emerald-500/30 text-emerald-200' : 'bg-slate-700 text-slate-300') + '">' + (chimeOn ? 'ON' : 'OFF') + '</span></button>' +
+        '<button type="button" data-act="v235-hdr-tool" data-run="gb-open" class="v235-hdr-menu-item"><span>💡 Geistesblitz Idea Vault</span><span class="tg bg-amber-400 text-slate-950">' + gbCnt + '</span></button>' +
+        '<button type="button" data-act="v235-hdr-tool" data-run="cycle-device-mode" class="v235-hdr-menu-item"><span>💻 Switch Layout Mode</span><span class="tg bg-indigo-500/30 text-indigo-200">' + esc(layLbl) + '</span></button>' +
+        (!isStandalone ? '<button type="button" data-act="v235-hdr-tool" data-run="open-install-modal" class="v235-hdr-menu-item"><span>📲 Install App / Offline Kit</span><span class="text-indigo-300">&rarr;</span></button>' : '');
+    }
+
+    /* 6. Inject Device Layout & Phone Habit Display Selector Card into ⚙️ Settings */
     var prevSettingsView = TELC.views.settings;
     TELC.views.settings = function () {
       var html = prevSettingsView();
       var ov = TELC.state.deviceModeOverride || 'auto';
+      var habMode = TELC.state.phoneHabitDisplay === 'icons' ? 'icons' : 'collapsed';
       var autoDesc = device.autoMode === 'phone' ? 'Phone / Touch' : 'Computer / Widescreen';
       var barHtml =
-        '<div class="cd !p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 !border-indigo-200 bg-indigo-50/30">' +
-          '<div class="text-xs">' +
-            '<div class="font-extrabold text-slate-900">📱 / 💻 Adaptive Device Layout Engine</div>' +
-            '<div class="text-[11px] text-slate-600 mt-0.5">Hardware Signal: <strong>' + esc(autoDesc) + ' (' + device.width + '×' + device.height + ')</strong> &bull; Active View: <strong class="text-indigo-700 uppercase">' + esc(device.mode) + '</strong></div>' +
+        '<div class="cd !p-3 space-y-2.5 !border-indigo-200 bg-indigo-50/30">' +
+          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
+            '<div class="text-xs">' +
+              '<div class="font-extrabold text-slate-900">📱 / 💻 Adaptive Device Layout Engine</div>' +
+              '<div class="text-[11px] text-slate-600 mt-0.5">Hardware Signal: <strong>' + esc(autoDesc) + ' (' + device.width + '×' + device.height + ')</strong> &bull; Active View: <strong class="text-indigo-700 uppercase">' + esc(device.mode) + '</strong></div>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              [['auto', '✨ Auto (' + (device.autoMode === 'phone' ? '📱' : '💻') + ')'], ['phone', '📱 Force Phone'], ['desktop', '💻 Force Computer']].map(function (opt) {
+                var on = ov === opt[0];
+                return '<button type="button" data-act="set-device-mode" data-mode="' + opt[0] + '" class="' + (on ? 'bp' : 'bg') + ' !py-1.5 !px-3">' + opt[1] + '</button>';
+              }).join('') +
+            '</div>' +
           '</div>' +
-          '<div class="flex flex-wrap gap-1.5">' +
-            [['auto', '✨ Auto (' + (device.autoMode === 'phone' ? '📱' : '💻') + ')'], ['phone', '📱 Force Phone'], ['desktop', '💻 Force Computer']].map(function (opt) {
-              var on = ov === opt[0];
-              return '<button type="button" data-act="set-device-mode" data-mode="' + opt[0] + '" class="' + (on ? 'bp' : 'bg') + ' !py-1.5 !px-3">' + opt[1] + '</button>';
-            }).join('') +
+          '<div class="pt-2 border-t border-indigo-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">' +
+            '<div class="text-[11px] text-slate-700"><strong>📱 Phone Daily Habits Bar (Daily Command):</strong> Start collapsed for maximum schedule space or show compact 1-tap icon pills.</div>' +
+            '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+              '<button type="button" data-act="v235-phone-habits-mode" data-v="collapsed" class="' + (habMode === 'collapsed' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">▾ Start Collapsed</button>' +
+              '<button type="button" data-act="v235-phone-habits-mode" data-v="icons" class="' + (habMode === 'icons' ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">✝️🎓💪 Icon-Only Pills</button>' +
+            '</div>' +
           '</div>' +
         '</div>';
 
@@ -294,7 +370,38 @@
         TELC.saveState();
         evaluateDevice();
         TELC.renderMain();
+      },
+      'v235-phone-habits-mode': function (el) {
+        var v = el.getAttribute('data-v') === 'icons' ? 'icons' : 'collapsed';
+        TELC.state.phoneHabitDisplay = v;
+        TELC.saveState();
+        TELC.renderMain();
+        TELC.showToast('📱 Phone Habits Updated', v === 'icons' ? 'Compact icon-only habit pills visible on Daily Command.' : 'Habits start collapsed inside [▾ Habits & Drills].', false);
+      },
+      'v235-tog-hdr-more': function () {
+        _phoneHdrMoreOpen = !_phoneHdrMoreOpen;
+        renderPhoneHeaderMoreMenu();
+      },
+      'v235-close-hdr-more': function () {
+        _phoneHdrMoreOpen = false;
+        renderPhoneHeaderMoreMenu();
+      },
+      'v235-hdr-tool': function (el) {
+        var targetAct = el.getAttribute('data-run') || '';
+        _phoneHdrMoreOpen = false;
+        renderPhoneHeaderMoreMenu();
+        if (targetAct && TELC.actions && typeof TELC.actions[targetAct] === 'function') {
+          TELC.actions[targetAct](el);
+        }
       }
+    });
+
+    document.addEventListener('pointerdown', function (ev) {
+      if (!_phoneHdrMoreOpen) return;
+      var t = ev.target;
+      if (t && t.closest && (t.closest('#phone-hdr-more-menu') || t.closest('#btn-hdr-phone-more'))) return;
+      _phoneHdrMoreOpen = false;
+      renderPhoneHeaderMoreMenu();
     });
 
     /* 9. Floating Phone Umlaut Dock Listeners (Zero Keyboard Blur!) */
@@ -395,4 +502,5 @@
     /* Boot Adaptive Engine Immediately */
     evaluateDevice();
     enhanceAdaptiveDOM();
+    _booted07 = true;
   })();

@@ -10,7 +10,12 @@
   'use strict';
   var TELC = window.TELC;
   if (!TELC) return;
+  /* __V235_MP4_SPEAKING_ANKI_LIFE_MOBILE__ */
   var esc = TELC.kit.esc;
+  var v235VocUi = { orbitOpen: false };
+  function isPhoneVoc() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
 
   TELC.registerDefaults({
     vocabViewMode: 'focus',
@@ -748,7 +753,25 @@
         },
         'voc23-ai-curate': function () { assignAiVocabBatch(''); },
         'voc-en': function () { TELC.state.vocabShowEn = (TELC.state.vocabShowEn === false); TELC.saveState(); TELC.renderStudyStage(); },
-        'voc-pg': function (el) { TELC.state.vocabPage = Number(el.getAttribute('data-p')) || 0; TELC.saveState(); TELC.renderStudyStage(); }
+        'voc-pg': function (el) { TELC.state.vocabPage = Number(el.getAttribute('data-p')) || 0; TELC.saveState(); TELC.renderStudyStage(); },
+        'v235-voc-tog-orbit': function () { v235VocUi.orbitOpen = !v235VocUi.orbitOpen; TELC.renderStudyStage(); },
+        'v235-voc-tog-view': function () {
+          stopPronMedia();
+          TELC.state.vocabViewMode = (TELC.state.vocabViewMode === 'grid') ? 'focus' : 'grid';
+          TELC.saveState(); TELC.renderStudyStage();
+        }
+      });
+
+      document.addEventListener('change', function (ev) {
+        var t = ev.target; if (!t) return;
+        if (t.hasAttribute('data-v235-voc-filt')) {
+          stopPronMedia();
+          TELC.state.vocabDeckFilter = t.value || 'ai_today';
+          TELC.state.vocabFocusIdx = 0;
+          TELC.state.vocabPage = 0;
+          TELC.saveState();
+          TELC.renderStudyStage();
+        }
       });
 
       document.addEventListener('input', function (ev) {
@@ -777,45 +800,81 @@
           var orbitWords = LB ? LB.getOrbitWords() : [];
           var flipLbl = { auto:'🔄 Flip: Smart Auto', study:'📖 Flip: Study → Rate', quiz:'🧠 Flip: Recall Quiz' }[st.vocabFlipStyle || 'auto'];
 
-          var topOrchestrator = '<div class="cd !border-indigo-300 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white space-y-2.5">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div><div class="flex flex-wrap items-center gap-1.5">' +
-                '<span class="tg bg-amber-400 text-slate-950">👩‍🏫 AI-TEACHER ANKI VOCAB STUDIO</span>' +
-                '<span class="tg bg-slate-800 text-indigo-200 border border-slate-700">⏱️ Sized to ' + aiPlan.budgetMin + 'm Today → ' + aiPlan.cards.length + ' Cards (' + aiPlan.dueCount + ' Due)</span>' +
-                '<span class="tg bg-emerald-900/80 text-emerald-200 border border-emerald-500/40">' + esc(aiPlan.profile.shortBadge) + '</span>' +
-                '<span class="tg bg-slate-800 text-slate-200 border border-slate-700">✓ ' + totMast + '/' + all.length + ' Learned</span></div>' +
-                '<h3 class="text-sm sm:text-base font-extrabold mt-1">Gender-Colored Visual Cards &bull; 3D Anki Spaced Repetition &bull; Live Sentence Speech Coach</h3></div>' +
-              '<div class="flex flex-wrap gap-1.5">' +
-                '<button type="button" data-act="voc23-ai-curate" class="ba !py-1.5 !px-3">' + (TELC.isBusy('voc-anki-ai') ? '⏳ Curating 6 Cards…' : '✨ +6 AI Teacher Cards (Exam + C1 Fach)') + '</button>' +
-              '</div></div>' +
-            (orbitWords.length ? '<div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">' +
-              '<span class="font-extrabold text-amber-300">🔄 Active Words in Orbit (Compounding in Speaking, Briefe, Sentences &amp; Verbs):</span>' +
-              orbitWords.slice(0, 6).map(function (ow) {
-                var dotCls = ow.g === 'm' ? 'bg-blue-400' : ow.g === 'f' ? 'bg-rose-400' : ow.g === 'n' ? 'bg-emerald-400' : ow.g === 'p' ? 'bg-purple-400' : 'bg-amber-400';
-                return '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 font-bold text-white"><span class="w-2 h-2 rounded-full ' + dotCls + '"></span>' + esc(LB.formatWordDisplay(ow)) + '</span>';
-              }).join('') +
-              (ui.lastRated ? '<span class="ml-auto tg bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">✓ ' + esc(ui.lastRated) + '</span>' : '') +
-            '</div>' : '') +
-          '</div>';
+          var deckFilters = [
+            ['ai_today','🎯 Today\'s AI Queue (' + aiPlan.cards.length + ')'],
+            ['due',     '⏰ Due Anki (' + aiPlan.dueCount + ')'],
+            ['fach_c1', '⚙️ C1 & VDE/Eng. Fachsprache'],
+            ['all',     '📚 All Cards (' + all.length + ')'],
+            ['mastered','✓ Learned (' + totMast + ')']
+          ];
+          var phVoc = isPhoneVoc();
+          var topOrchestrator = phVoc
+            ? '<div class="cd !p-2.5 !border-indigo-300 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white space-y-2">' +
+                '<div class="flex items-center justify-between gap-1.5">' +
+                  '<div class="flex flex-wrap items-center gap-1 min-w-0">' +
+                    '<span class="tg bg-amber-400 text-slate-950">👩‍🏫 Anki</span>' +
+                    '<span class="tg bg-slate-800 text-indigo-200 border border-slate-700">' + aiPlan.budgetMin + 'm • ' + aiPlan.dueCount + ' Due</span>' +
+                    '<span class="tg bg-slate-800 text-emerald-300 border border-slate-700">✓ ' + totMast + '/' + all.length + '</span>' +
+                  '</div>' +
+                  '<div class="flex items-center gap-1 shrink-0">' +
+                    (orbitWords.length ? '<button type="button" data-act="v235-voc-tog-orbit" class="bg !bg-slate-800 !text-amber-300 !border-slate-700 !py-1 !px-2 !text-[11px]">🔄 ' + orbitWords.length + '</button>' : '') +
+                    '<button type="button" data-act="voc23-ai-curate" class="ba !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('voc-anki-ai') ? '⏳…' : '✨ +6 AI') + '</button>' +
+                  '</div>' +
+                '</div>' +
+                (ui.lastRated ? '<div class="text-[11px] text-emerald-300 font-bold">✓ ' + esc(ui.lastRated) + '</div>' : '') +
+                (v235VocUi.orbitOpen && orbitWords.length ? '<div class="pt-1.5 border-t border-white/10 flex flex-wrap gap-1 text-[11px]">' +
+                  orbitWords.slice(0, 6).map(function (ow) {
+                    return '<span class="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 font-bold text-white">' + esc(LB.formatWordDisplay(ow)) + '</span>';
+                  }).join('') + '</div>' : '') +
+              '</div>'
+            : '<div class="cd !border-indigo-300 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white space-y-2.5">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<div><div class="flex flex-wrap items-center gap-1.5">' +
+                    '<span class="tg bg-amber-400 text-slate-950">👩‍🏫 AI-TEACHER ANKI VOCAB STUDIO</span>' +
+                    '<span class="tg bg-slate-800 text-indigo-200 border border-slate-700">⏱️ Sized to ' + aiPlan.budgetMin + 'm Today → ' + aiPlan.cards.length + ' Cards (' + aiPlan.dueCount + ' Due)</span>' +
+                    '<span class="tg bg-emerald-900/80 text-emerald-200 border border-emerald-500/40">' + esc(aiPlan.profile.shortBadge) + '</span>' +
+                    '<span class="tg bg-slate-800 text-slate-200 border border-slate-700">✓ ' + totMast + '/' + all.length + ' Learned</span></div>' +
+                    '<h3 class="text-sm sm:text-base font-extrabold mt-1">Gender-Colored Visual Cards &bull; 3D Anki Spaced Repetition &bull; Live Sentence Speech Coach</h3></div>' +
+                  '<div class="flex flex-wrap gap-1.5">' +
+                    '<button type="button" data-act="voc23-ai-curate" class="ba !py-1.5 !px-3">' + (TELC.isBusy('voc-anki-ai') ? '⏳ Curating 6 Cards…' : '✨ +6 AI Teacher Cards (Exam + C1 Fach)') + '</button>' +
+                  '</div></div>' +
+                (orbitWords.length ? '<div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">' +
+                  '<span class="font-extrabold text-amber-300">🔄 Active Words in Orbit (Compounding in Speaking, Briefe, Sentences &amp; Verbs):</span>' +
+                  orbitWords.slice(0, 6).map(function (ow) {
+                    var dotCls = ow.g === 'm' ? 'bg-blue-400' : ow.g === 'f' ? 'bg-rose-400' : ow.g === 'n' ? 'bg-emerald-400' : ow.g === 'p' ? 'bg-purple-400' : 'bg-amber-400';
+                    return '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 font-bold text-white"><span class="w-2 h-2 rounded-full ' + dotCls + '"></span>' + esc(LB.formatWordDisplay(ow)) + '</span>';
+                  }).join('') +
+                  (ui.lastRated ? '<span class="ml-auto tg bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">✓ ' + esc(ui.lastRated) + '</span>' : '') +
+                '</div>' : '') +
+              '</div>';
 
-          var controlBar = '<div class="cd !p-3 space-y-2.5">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div class="flex flex-wrap gap-1">' +
-                [['ai_today','🎯 Today\'s AI Queue (' + aiPlan.cards.length + ')'],
-                 ['due',     '⏰ Due Anki (' + aiPlan.dueCount + ')'],
-                 ['fach_c1', '⚙️ C1 & VDE/Eng. Fachsprache'],
-                 ['all',     '📚 All (' + all.length + ')'],
-                 ['mastered','✓ Learned (' + totMast + ')']].map(function (f) {
-                  return '<button type="button" data-act="voc23-filt" data-f="' + f[0] + '" class="' + ((st.vocabDeckFilter || 'ai_today') === f[0] ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-xs">' + esc(f[1]) + '</button>';
-                }).join('') +
-              '</div>' +
-              '<div class="flex flex-wrap items-center gap-1.5">' +
-                '<button type="button" data-act="voc23-view" data-v="focus" class="' + (st.vocabViewMode !== 'grid' ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-xs">🃏 1-Card Anki Deck</button>' +
-                '<button type="button" data-act="voc23-view" data-v="grid" class="' + (st.vocabViewMode === 'grid' ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-xs">⊞ Browse Grid</button>' +
-                '<button type="button" data-act="voc23-flipstyle" class="bg !py-1 !px-2.5 !text-xs" title="Cycle between Smart Auto, Study-then-Flip, and Classic Recall Quiz Flip">' + esc(flipLbl) + '</button>' +
-                '<button type="button" data-act="voc-en" class="bg !py-1 !px-2 !text-xs">' + (st.vocabShowEn !== false ? '🇬🇧 EN: ON' : '🇬🇧 EN: OFF') + '</button>' +
-                '<input id="vocab23-search" type="text" value="' + esc(st.vocabQuery || '') + '" placeholder="Search DE / EN / VDE..." class="in !w-40 !py-1" />' +
-              '</div></div></div>';
+          var shortFlipIcon = { auto:'🔄 Auto', study:'📖 Study', quiz:'🧠 Quiz' }[st.vocabFlipStyle || 'auto'];
+          var controlBar = phVoc
+            ? '<div class="cd !p-2.5 space-y-1.5">' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<select data-v235-voc-filt="1" aria-label="Select Vocabulary Deck" class="sl v235-mob-sel flex-1 min-w-0">' +
+                    deckFilters.map(function (f) { return '<option value="' + f[0] + '" ' + ((st.vocabDeckFilter || 'ai_today') === f[0] ? 'selected' : '') + '>' + esc(f[1]) + '</option>'; }).join('') +
+                  '</select>' +
+                  '<button type="button" data-act="v235-voc-tog-view" class="bp !py-2 !px-2.5 !text-xs shrink-0" title="Switch 1-Card Deck / Browse Grid">' + (st.vocabViewMode === 'grid' ? '🃏' : '⊞') + '</button>' +
+                  '<button type="button" data-act="voc23-flipstyle" class="bg !py-2 !px-2 !text-[11px] shrink-0" title="Cycle Flip Style">' + shortFlipIcon + '</button>' +
+                  '<button type="button" data-act="voc-en" class="bg !py-2 !px-2 !text-[11px] shrink-0" title="Toggle English">' + (st.vocabShowEn !== false ? '🇬🇧' : '🇩🇪') + '</button>' +
+                '</div>' +
+                '<input id="vocab23-search" type="text" value="' + esc(st.vocabQuery || '') + '" placeholder="🔍 Search DE / EN / VDE..." class="in !py-1.5" />' +
+              '</div>'
+            : '<div class="cd !p-3 space-y-2.5">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<div class="flex flex-wrap gap-1">' +
+                    deckFilters.map(function (f) {
+                      return '<button type="button" data-act="voc23-filt" data-f="' + f[0] + '" class="' + ((st.vocabDeckFilter || 'ai_today') === f[0] ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-xs">' + esc(f[1]) + '</button>';
+                    }).join('') +
+                  '</div>' +
+                  '<div class="flex flex-wrap items-center gap-1.5">' +
+                    '<button type="button" data-act="voc23-view" data-v="focus" class="' + (st.vocabViewMode !== 'grid' ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-xs">🃏 1-Card Anki Deck</button>' +
+                    '<button type="button" data-act="voc23-view" data-v="grid" class="' + (st.vocabViewMode === 'grid' ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-xs">⊞ Browse Grid</button>' +
+                    '<button type="button" data-act="voc23-flipstyle" class="bg !py-1 !px-2.5 !text-xs" title="Cycle between Smart Auto, Study-then-Flip, and Classic Recall Quiz Flip">' + esc(flipLbl) + '</button>' +
+                    '<button type="button" data-act="voc-en" class="bg !py-1 !px-2 !text-xs">' + (st.vocabShowEn !== false ? '🇬🇧 EN: ON' : '🇬🇧 EN: OFF') + '</button>' +
+                    '<input id="vocab23-search" type="text" value="' + esc(st.vocabQuery || '') + '" placeholder="Search DE / EN / VDE..." class="in !w-40 !py-1" />' +
+                  '</div></div></div>';
 
           var stageHtml = '';
           if (!deck.length) {
