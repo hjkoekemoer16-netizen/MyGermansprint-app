@@ -66,7 +66,13 @@
       { id: 'trp_gw',  cat: 'Trips & Travel', label: '🚗🚆 Day & Weekend Trip Family-of-5 Budget Planner', kw: 'day trip weekend getaway budget cost car train bremen northern germany', run: function () { if (TELC.TripsTravel) TELC.TripsTravel.openTab('getaways'); else navMain('trips'); } },
       { id: 'bp_std',  cat: 'Faith & Bible', label: '📚 Bible Plans Studio (Morning / 20:00 / Evening, AI & GitHub)', kw: 'bible plans morning evening continuation soap bibleproject podcast github scraper', run: function () { navMain('faith'); if (TELC.BiblePlans && TELC.BiblePlans.openStudio) TELC.BiblePlans.openStudio('slots'); } },
       { id: 'hh_lit',  cat: 'Household Habits', label: '🕯️ Habits of the Household (Liturgies, Discipline, Screens & Meals)', kw: 'habits household bedtime liturgies discipline discipleship screentime work play rest mealtimes', run: function () { if (TELC.HabitsHousehold) TELC.HabitsHousehold.openSection('liturgies'); else navMain('family'); } },
-      { id: 'hh_cht',  cat: 'Household Habits', label: '📊 Years Under the Same Roof — Shared-Years Chart (Juandré, Divan & Daniel)', kw: 'years under same roof age chart summers juandre divan daniel psalm 90', run: function () { if (TELC.HabitsHousehold) TELC.HabitsHousehold.openSection('chart'); else navMain('family'); } }
+      { id: 'hh_cht',  cat: 'Household Habits', label: '📊 Years Under the Same Roof — Shared-Years Chart (Juandré, Divan & Daniel)', kw: 'years under same roof age chart summers juandre divan daniel psalm 90', run: function () { if (TELC.HabitsHousehold) TELC.HabitsHousehold.openSection('chart'); else navMain('family'); } },
+      /* __V237_MP6_CTRLK_PALETTE__ */
+      { id: 'set_fe',  cat: 'Settings Hub', label: '👨‍👩‍👦‍👦 Family Enrollment & Smart 30-Day Birthday AI (Hennie, Christelle & Boys)', kw: 'family enrollment birthdays anniversary hennie christelle juandre divan daniel gift countdown', run: function () { navSettings('family_enroll'); } },
+      { id: 'set_gc',  cat: 'Settings Hub', label: '📅 Google Calendar Two-Way Family Sync (OAuth 2.0)', kw: 'google calendar sync gmail oauth family appointments birthdays two way', run: function () { navSettings('gcal'); } },
+      { id: 'set_ts',  cat: 'Settings Hub', label: '🎨 Split Day/Night Themes, UI Style Packs & Open-Source Scraper', kw: 'day night theme style pack scraper base16 catppuccin nord oled parchment sandbox', run: function () { navSettings('theme'); } },
+      { id: 'set_ps',  cat: 'Settings Hub', label: '📲 Mobile Background Push Notifications & Quiet Hours', kw: 'mobile push notifications background lock screen vapid cloudflare worker quiet hours', run: function () { navSettings('push'); } },
+      { id: 'set_dl',  cat: 'Settings Hub', label: '📱 Adaptive Device Layout & Phone Bars', kw: 'device layout phone desktop habits bar schedule actions icons', run: function () { navSettings('device_layout'); } }
     ];
 
     function navMain(tab) {

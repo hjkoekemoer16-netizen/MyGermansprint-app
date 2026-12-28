@@ -182,6 +182,8 @@
       if (tid === 'fam-cand-ai') return { pillar: 'Family & Boys', tier: 'FAST', minThink: true, label: 'Time-Aware Family Activity Coach' };
       if (tid === 'hoth-gen-ai') return { pillar: 'Family & Boys', tier: 'FAST', minThink: true, label: 'Habits of the Household Pastor' };
       if (tid === 'trip-bremen-ai' || tid === 'trip-plan-ai') return { pillar: 'Family & Boys', tier: 'BALANCED', minThink: false, label: 'Bremen Trips & Budget Explorer' };
+      /* __V237_MP2_FAMILY_ENROLLMENT_BIRTHDAYS__ */
+      if (tid === 'bday-prep-ai') return { pillar: 'Family & Boys', tier: 'FAST', minThink: true, label: 'Birthday Gift & Celebration AI' };
       if (tid === 'voc-pron-ai') return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Pronunciation & Accent Coach' };
       if (/^(voc-anki-ai|sb-lesson-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'BALANCED', minThink: true, label: 'AI Teacher Lexicon & Signal Architect' };
       if (/^(oral-turn-ai|oral-onboard-ai|oral-hint-ai)$/.test(tid)) return { pillar: 'German Study', tier: 'FAST', minThink: true, label: 'Live Partner Turn' };

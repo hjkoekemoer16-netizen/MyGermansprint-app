@@ -641,6 +641,14 @@
       var famTot = Number(c.familyMin)||150, fAft = Math.max(30, Math.round(famTot * 0.45) - (c.postLunchBoys ? Math.round((Number(c.postLunchMin)||30)*0.5) : 0));
       pre.push({ id:'fam_aft', cardType:'FLOATING', priority:6, cat:'Family', col:'teal', dur:fAft, jTab:'family', jLbl:'Family →', title:'Intentional Dad Presence (12y, 8y & 5m Boys)', detail:'Unplugged play & give wife a real break' });
     }
+    /* __V237_MP2_FAMILY_ENROLLMENT_BIRTHDAYS__ */
+    if (TELC.FamilyBirthdays && typeof TELC.FamilyBirthdays.getSolverBlocksForDate === 'function') {
+      TELC.FamilyBirthdays.getSolverBlocksForDate(d.id).forEach(function (bb) { pre.push(bb); });
+    }
+    /* __V237_MP5_GOOGLE_CALENDAR_SYNC__ */
+    if (TELC.GoogleCalSync && typeof TELC.GoogleCalSync.getSolverBlocksForDate === 'function') {
+      TELC.GoogleCalSync.getSolverBlocksForDate(d.id, cutoffMin).forEach(function (gb) { pre.push(gb); });
+    }
 
     /* Materialize persisted Part 2/2 child if Part 1/2 was already completed earlier today (Q11) */
     pre.slice().forEach(function (b) {

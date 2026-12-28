@@ -301,35 +301,56 @@
         (!isStandalone ? '<button type="button" data-act="v235-hdr-tool" data-run="open-install-modal" class="v235-hdr-menu-item"><span>📲 Install App / Offline Kit</span><span class="text-indigo-300">&rarr;</span></button>' : '');
     }
 
-    /* 6. Inject Device Layout & Phone Habit Display Selector Card into ⚙️ Settings */
-    var prevSettingsView = TELC.views.settings;
-    TELC.views.settings = function () {
-      var html = prevSettingsView();
+    /* 6. Dedicated Device Layout & Phone Bars Panel inside Settings Hub (v23.7) */
+    /* __V237_MP1_DEVICE_LAYOUT_PANEL__ */
+    function renderDeviceLayoutSettingsPanel() {
       var ov = TELC.state.deviceModeOverride || 'auto';
       var habMode = TELC.state.phoneHabitDisplay === 'icons' ? 'icons' : 'collapsed';
+      var actIcons = Boolean(TELC.state.phoneSchedActionsIcons);
       var autoDesc = device.autoMode === 'phone' ? 'Phone / Touch' : 'Computer / Widescreen';
-      var barHtml =
-        '<div class="cd !p-3 space-y-2.5 !border-indigo-200 bg-indigo-50/30">' +
-          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
-            '<div class="text-xs">' +
-              '<div class="font-extrabold text-slate-900">📱 / 💻 Adaptive Device Layout Engine</div>' +
-              '<div class="text-[11px] text-slate-600 mt-0.5">Hardware Signal: <strong>' + esc(autoDesc) + ' (' + device.width + '×' + device.height + ')</strong> &bull; Active View: <strong class="text-indigo-700 uppercase">' + esc(device.mode) + '</strong></div>' +
-            '</div>' +
-            '<div class="flex flex-wrap gap-1.5">' +
-              [['auto', '✨ Auto (' + (device.autoMode === 'phone' ? '📱' : '💻') + ')'], ['phone', '📱 Force Phone'], ['desktop', '💻 Force Computer']].map(function (opt) {
-                var on = ov === opt[0];
-                return '<button type="button" data-act="set-device-mode" data-mode="' + opt[0] + '" class="' + (on ? 'bp' : 'bg') + ' !py-1.5 !px-3">' + opt[1] + '</button>';
-              }).join('') +
-            '</div>' +
+      return '<div class="cd space-y-3.5 !border-indigo-200 bg-indigo-50/25">' +
+        '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
+          '<div class="text-xs">' +
+            '<div class="text-sm font-extrabold text-slate-900">📱 / 💻 Adaptive Device Layout Engine</div>' +
+            '<div class="text-[11px] text-slate-600 mt-0.5">Hardware Signal: <strong>' + esc(autoDesc) + ' (' + device.width + '×' + device.height + ')</strong> &bull; Active View: <strong class="text-indigo-700 uppercase">' + esc(device.mode) + '</strong></div>' +
           '</div>' +
-          '<div class="pt-2 border-t border-indigo-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">' +
-            '<div class="text-[11px] text-slate-700"><strong>📱 Phone Daily Habits Bar (Daily Command):</strong> Start collapsed for maximum schedule space or show compact 1-tap icon pills.</div>' +
-            '<div class="flex flex-wrap gap-1.5 shrink-0">' +
-              '<button type="button" data-act="v235-phone-habits-mode" data-v="collapsed" class="' + (habMode === 'collapsed' ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">▾ Start Collapsed</button>' +
-              '<button type="button" data-act="v235-phone-habits-mode" data-v="icons" class="' + (habMode === 'icons' ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">✝️🎓💪 Icon-Only Pills</button>' +
-            '</div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            [['auto', '✨ Auto (' + (device.autoMode === 'phone' ? '📱' : '💻') + ')'], ['phone', '📱 Force Phone'], ['desktop', '💻 Force Computer']].map(function (opt) {
+              var on = ov === opt[0];
+              return '<button type="button" data-act="set-device-mode" data-mode="' + opt[0] + '" class="' + (on ? 'bp' : 'bg') + ' !py-1.5 !px-3">' + opt[1] + '</button>';
+            }).join('') +
           '</div>' +
-        '</div>';
+        '</div>' +
+        '<div class="pt-3 border-t border-indigo-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">' +
+          '<div class="text-[11px] text-slate-700"><strong>📱 Phone Daily Habits Bar (Daily Command):</strong><br/>Start collapsed inside <em>[▾ Habits &amp; Drills]</em> for maximum schedule space or show compact 1-tap icon pills.</div>' +
+          '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+            '<button type="button" data-act="v235-phone-habits-mode" data-v="collapsed" class="' + (habMode === 'collapsed' ? 'bd' : 'bg') + ' !py-1.5 !px-3 !text-xs">▾ Start Collapsed</button>' +
+            '<button type="button" data-act="v235-phone-habits-mode" data-v="icons" class="' + (habMode === 'icons' ? 'bp' : 'bg') + ' !py-1.5 !px-3 !text-xs">✝️🎓💪 Icon-Only Pills</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pt-3 border-t border-indigo-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">' +
+          '<div class="text-[11px] text-slate-700"><strong>⚡ Phone &ldquo;+ Schedule Actions&rdquo; Bar Style:</strong><br/>Switch between full text labels (structured 3+1 rows) or a compact 1-line icon bar.</div>' +
+          '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+            '<button type="button" data-act="v2353-tog-act-icons" class="' + (!actIcons ? 'bd' : 'bg') + ' !py-1.5 !px-3 !text-xs">🔤 Full Text (3+1)</button>' +
+            '<button type="button" data-act="v2353-tog-act-icons" class="' + (actIcons ? 'bp' : 'bg') + ' !py-1.5 !px-3 !text-xs">🎛️ 1-Line Icons</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    TELC.SettingsHub = TELC.SettingsHub || {
+      panels: {},
+      registerPanel: function (id, fn) { if (id && typeof fn === 'function') this.panels[id] = fn; }
+    };
+    TELC.SettingsHub.registerPanel('device_layout', renderDeviceLayoutSettingsPanel);
+
+    var prevSettingsView = TELC.views.settings;
+    TELC.views.settings = function () {
+      var html = '', barHtml = '';
+      if (TELC.state && TELC.state.settingsSubTab === 'device_layout') {
+        return renderDeviceLayoutSettingsPanel();
+      }
+      return prevSettingsView();
 
       /* Insert cleanly right below the dark Settings header banner */
       var marker = '<div class="flex flex-wrap gap-1.5">';

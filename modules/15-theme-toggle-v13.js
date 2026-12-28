@@ -31,10 +31,13 @@
       });
     }
 
-    /* Inject Light / Dark / Auto toggle card into Settings */
+    /* Inject Light / Dark / Auto toggle card strictly inside Settings -> Theme */
+    /* __V237_MP1_SCOPED_THEME_CARD__ */
     var prevSettings = TELC.views.settings;
     TELC.views.settings = function () {
       var html = prevSettings();
+      if (!TELC.state || TELC.state.settingsSubTab !== 'theme') return html;
+      if (TELC.ThemesStudio && TELC.ThemesStudio.handlesModeBar) return html;
       var pref = getPref();
       var effective = htmlEl.getAttribute('data-theme') || 'light';
       var cardHtml =

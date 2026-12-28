@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v23.6.0-23600';
+const CACHE_NAME = 'telc-sprint-pwa-v23.7.0-23700';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -51,6 +51,9 @@ const APP_SHELL = [
   "./modules/31-bible-plans-soap-tts-v236.js",
   "./modules/32-habits-household-v236.js",
   "./modules/33-trips-travel-bremen-v236.js",
+  "./modules/34-family-enrollment-birthdays-v237.js",
+  "./modules/35-themes-and-styles-studio-v237.js",
+  "./modules/36-google-calendar-sync-v237.js",
   "./modules/98-v17-security-and-quota.js",
   "./modules/99-boot-scheduler.js"
 ];
@@ -82,20 +85,132 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/* __V237_MP4_SW_WEB_PUSH__ */
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  const msg = event.data || {};
+  if (msg.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (msg.type === 'SW_DELAYED_NOTIFY') {
+    const delayMs = Math.max(250, Math.min(120000, Number(msg.delayMs) || 5000));
+    const title = String(msg.title || '🛡️ Standfest Background Alert');
+    const body = String(msg.body || 'Lock-screen background notification delivered.');
+    const tag = String(msg.tag || 'standfest-bg-test');
+    const data = Object.assign({ url: './index.html', tab: 'command' }, msg.data || {});
+    const actions = Array.isArray(msg.actions) ? msg.actions : [
+      { action: 'open', title: '📅 Open Standfest' },
+      { action: 'snooze10', title: '⏰ Snooze 10m' }
+    ];
+    event.waitUntil(
+      new Promise((resolve) => setTimeout(resolve, delayMs)).then(() =>
+        self.registration.showNotification(title, {
+          body: body,
+          tag: tag,
+          renotify: true,
+          vibrate: [160, 80, 180],
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          data: data,
+          actions: actions
+        })
+      )
+    );
+  }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json() || {};
+    } catch (e) {
+      payload = { title: '🛡️ Standfest Reminder', body: event.data.text() || '' };
+    }
+  }
+  const title = String(payload.title || '🛡️ Standfest Schedule Reminder');
+  const body = String(payload.body || 'Tap to view your active Standfest schedule.');
+  const tag = String(payload.tag || ('sf-push-' + Date.now()));
+  const data = Object.assign(
+    {
+      url: './index.html',
+      tab: payload.tab || 'command',
+      blockId: payload.blockId || '',
+      dayId: payload.dayId || ''
+    },
+    payload.data || {}
+  );
+  const defaultActions = data.blockId
+    ? [
+        { action: 'open', title: '📅 Open' },
+        { action: 'mark_done', title: '✓ Mark Done' },
+        { action: 'snooze10', title: '⏰ +10m' }
+      ]
+    : [
+        { action: 'open', title: '📅 Open Standfest' },
+        { action: 'snooze10', title: '⏰ Snooze 10m' }
+      ];
+  const opts = {
+    body: body,
+    tag: tag,
+    renotify: true,
+    vibrate: [180, 90, 200],
+    icon: payload.icon || './icon-192.png',
+    badge: payload.badge || './icon-192.png',
+    data: data,
+    actions: Array.isArray(payload.actions) ? payload.actions : defaultActions
+  };
+  event.waitUntil(self.registration.showNotification(title, opts));
 });
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './index.html';
+  const notif = event.notification;
+  const nData = (notif && notif.data) || {};
+  const action = event.action || 'open';
+  const origTitle = (notif && notif.title) || 'Standfest Reminder';
+  const origBody = (notif && notif.body) || '';
+  notif.close();
+
+  if (action === 'snooze10') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        if (clientList.length) {
+          for (const c of clientList) {
+            c.postMessage({ type: 'PUSH_SNOOZE_10M', title: origTitle, body: origBody, data: nData });
+          }
+          return;
+        }
+        /* If no client window is open, hold a short SW timer or re-notify notice */
+        return self.registration.showNotification('⏰ Snoozed 10m: ' + origTitle, {
+          body: 'Open Standfest or keep Web Push Relay active for 10m snooze.',
+          tag: 'sf-snooze-ack',
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          data: nData
+        });
+      })
+    );
+    return;
+  }
+
+  let targetUrl = nData.url || './index.html';
+  if (action === 'mark_done' && nData.blockId) {
+    const sep = targetUrl.includes('?') ? '&' : '?';
+    targetUrl = targetUrl + sep + 'sfDoneBlock=' + encodeURIComponent(nData.blockId) +
+      (nData.dayId ? ('&sfDay=' + encodeURIComponent(nData.dayId)) : '');
+  }
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus();
-          if (event.notification && event.notification.data && event.notification.data.tab && 'postMessage' in client) {
-            client.postMessage({ type: 'NAV_TAB', tab: event.notification.data.tab });
+          if ('postMessage' in client) {
+            if (action === 'mark_done' && nData.blockId) {
+              client.postMessage({ type: 'PUSH_MARK_DONE', blockId: nData.blockId, dayId: nData.dayId || '', tab: nData.tab || 'command' });
+            } else if (nData.tab) {
+              client.postMessage({ type: 'NAV_TAB', tab: nData.tab });
+            }
           }
           return;
         }
@@ -113,7 +228,7 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
 
   /* Never intercept live AI or GitHub Sync API requests */
-  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('www.googleapis.com')) {
+  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev')) {
     return;
   }
 

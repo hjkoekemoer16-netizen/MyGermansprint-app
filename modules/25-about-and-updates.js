@@ -16,8 +16,9 @@
   /* __V2354_MP1_RELEASE_VER__ */
   /* __V2355_HF1_VER__ */
   /* __V236_MP6_RELEASE_V2360__ */
-  var APP_VERSION = 'v23.6.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.6.0 — 3-Slot Bible Plans + S.O.A.P. + BibleProject + English TTS, Time-Aware Family Accept/Reject AI, Habits of the Household & Trips & Travel)';
+  /* __V237_MP6_RELEASE_V2370__ */
+  var APP_VERSION = 'v23.7.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.7.0 — 5-Domain Grouped Settings Hub, Family Enrollment & 30-Day Birthday AI, Split Day/Night Themes + Open-Source Scraper, Mobile Background Push & Google Calendar Two-Way Sync)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -65,6 +66,217 @@
       /<div class="flex flex-wrap[^"]*">(?:(?!<\/div>)[\s\S])*?data-act="set-sub"(?:(?!<\/div>)[\s\S])*?<\/div>/,
       selCard
     );
+  }
+
+  /* __V237_MP1_GROUPED_SETTINGS_HUB__ */
+  TELC.SettingsHub = TELC.SettingsHub || {
+    panels: {},
+    registerPanel: function (id, fn) {
+      if (id && typeof fn === 'function') this.panels[id] = fn;
+    }
+  };
+
+  var SETTINGS_DOMAINS = [
+    {
+      id: 'dom_household',
+      label: '👨‍👩‍👦‍👦 Household & Calendars',
+      items: [
+        ['family_enroll', '👨‍👩‍👦‍👦 Family Enrollment & Birthdays'],
+        ['gcal',          '📅 Google Calendar Two-Way Sync'],
+        ['family_loc',    '🏡 Location, Weather & Board Games']
+      ]
+    },
+    {
+      id: 'dom_appearance',
+      label: '🎨 Appearance, Styles & Themes',
+      items: [
+        ['theme',         '🎨 Style Packs & Day / Night Themes'],
+        ['device_layout', '📱 Device Layout & Phone Bars']
+      ]
+    },
+    {
+      id: 'dom_notify',
+      label: '🔔 Notifications & Audio',
+      items: [
+        ['push',          '📲 Mobile Background Push & Quiet Hours'],
+        ['audio',         '🔔 Gentle Chime, TTS Voice & Alerts']
+      ]
+    },
+    {
+      id: 'dom_study',
+      label: '🎓 Study & AI Engine',
+      items: [
+        ['ai',            '✨ Personal Gemini API & Drive Vault'],
+        ['goal',          '🎯 Exam & C1 Fachsprache Goal'],
+        ['schedule',      '🗓️ Study Start & Exam Calendar']
+      ]
+    },
+    {
+      id: 'dom_system',
+      label: '☁️ Sync, Backup & System',
+      items: [
+        ['sync',          '☁️ GitHub Cross-Device Cloud Sync'],
+        ['hosting',       '📲 App Installer & Offline Cache'],
+        ['backup',        '💾 JSON Backup, Cartridges & Telemetry'],
+        ['about',         'ℹ️ About Standfest & Release Notes']
+      ]
+    }
+  ];
+
+  function renderPendingModuleCard(icon, title, mpNum, summary) {
+    return '<div class="cd !border-indigo-300 bg-indigo-50/40 space-y-2 text-xs">' +
+      '<div class="flex items-center gap-2">' +
+        '<span class="text-lg">' + icon + '</span>' +
+        '<div><div class="text-sm font-extrabold text-slate-900">' + esc(title) + '</div>' +
+        '<div class="text-[11px] text-indigo-800 font-bold">Ready for Standfest v23.7 Micro-Patch ' + mpNum + '</div></div>' +
+      '</div>' +
+      '<p class="text-slate-600 leading-relaxed">' + esc(summary) + '</p>' +
+    '</div>';
+  }
+
+  function extractCleanSettingsStage(rawHtml) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = String(rawHtml || '');
+    var discovered = [];
+
+    /* 1. Capture any dynamic plugin set-sub tabs & remove legacy flat button bars */
+    var subBtns = Array.prototype.slice.call(tpl.content.querySelectorAll('button[data-act="set-sub"]'));
+    var barsToRemove = [];
+    subBtns.forEach(function (btn) {
+      var sid = btn.getAttribute('data-sub') || '';
+      var lbl = (btn.textContent || '').replace(/←/g, '').trim();
+      if (sid && lbl && lbl.toLowerCase().indexOf('back to settings') === -1) {
+        discovered.push([sid, lbl]);
+      }
+      var parentBar = btn.parentElement;
+      if (parentBar && barsToRemove.indexOf(parentBar) === -1) {
+        barsToRemove.push(parentBar);
+      }
+    });
+    barsToRemove.forEach(function (bar) {
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    });
+
+    /* 2. Remove legacy dark top Settings banner (replaced by unified Hub Top Header) */
+    Array.prototype.slice.call(tpl.content.querySelectorAll('button[data-act="toggle-settings"]')).forEach(function (backBtn) {
+      var hdr = backBtn.closest('div.bg-slate-900');
+      if (hdr && hdr.parentNode) hdr.parentNode.removeChild(hdr);
+    });
+
+    return {
+      stageHtml: tpl.innerHTML,
+      discovered: discovered
+    };
+  }
+
+  function renderGroupedSettingsHub(activeSub, prevHtml) {
+    var counts = getLoadedCounts();
+    var ph = isPhone25();
+    var panels = (TELC.SettingsHub && TELC.SettingsHub.panels) || {};
+
+    /* Build working copy of 5 Domains & append any dynamically discovered plugin sub-tabs */
+    var knownMap = {};
+    var domains = SETTINGS_DOMAINS.map(function (d) {
+      var copyItems = d.items.slice();
+      copyItems.forEach(function (it) { knownMap[it[0]] = { domain: d.label, label: it[1] }; });
+      return { id: d.id, label: d.label, items: copyItems };
+    });
+
+    var extracted = extractCleanSettingsStage(prevHtml);
+    extracted.discovered.forEach(function (pair) {
+      if (!knownMap[pair[0]]) {
+        knownMap[pair[0]] = { domain: domains[4].label, label: pair[1] };
+        domains[4].items.push(pair);
+      }
+    });
+
+    if (!knownMap[activeSub]) activeSub = 'ai';
+    var activeMeta = knownMap[activeSub] || { domain: domains[3].label, label: '✨ Personal Gemini API' };
+
+    /* Resolve clean Stage HTML for the active sub-tab */
+    var stageHtml = '';
+    if (typeof panels[activeSub] === 'function') {
+      stageHtml = panels[activeSub]();
+    } else if (activeSub === 'about') {
+      var cleanAbout = extractCleanSettingsStage(renderAboutPanel()).stageHtml;
+      stageHtml = renderForceUpdateCard(false) + cleanAbout;
+    } else if (activeSub === 'hosting') {
+      stageHtml = renderForceUpdateCard(false) + extracted.stageHtml;
+    } else if (activeSub === 'family_enroll') {
+      stageHtml = renderPendingModuleCard('👨‍👩‍👦‍👦', 'Family Enrollment & Smart 30-Day Birthday AI', 2, 'Enrolls Hennie, Christelle, Juandré, Divan & Daniel (+ custom milestones), syncs Family Hub & Shared-Years ages, and activates the 30-day weekly AI birthday readiness tracker.');
+    } else if (activeSub === 'push') {
+      stageHtml = renderPendingModuleCard('📲', 'Mobile Background Push Notifications & Quiet Hours', 4, 'Configures Service Worker VAPID Web Push, Quiet Hours, 5-Second Lock-Screen Test, and your free Cloudflare Worker push relay.');
+    } else if (activeSub === 'gcal') {
+      stageHtml = renderPendingModuleCard('📅', 'Google Calendar Two-Way Family Sync', 5, 'Connects standard Google OAuth 2.0 in an isolated vault, lets you pick your Family Google Calendar, pulls timed events as HARD_ANCHOR blocks, and pushes Appointments, Trips & Birthdays.');
+    } else {
+      stageHtml = extracted.stageHtml;
+    }
+
+    var topHeader =
+      '<div class="bg-slate-900 text-white rounded-2xl p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">' +
+        '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<h2 class="text-sm sm:text-base font-extrabold text-white">⚙️ Standfest Settings</h2>' +
+            '<span class="tg bg-indigo-500/30 text-indigo-100 border border-indigo-400/40 font-mono">' + esc(APP_VERSION) + ' &bull; ' + counts.mods + ' mods</span>' +
+          '</div>' +
+          '<div class="text-[11px] text-slate-300 truncate mt-0.5">' + esc(activeMeta.domain) + ' &rsaquo; <strong class="text-amber-300">' + esc(activeMeta.label) + '</strong></div>' +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<button type="button" data-act="v20-force-cache-update" class="ba !py-1.5 !px-2.5 !text-[11px]" title="Force Offline Service Worker Cache Update">🔄 ' + (ph ? 'Cache' : 'Update Cache') + '</button>' +
+          '<button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1.5 !px-3">&larr; Back</button>' +
+        '</div>' +
+      '</div>';
+
+    if (ph) {
+      var phoneSelectCard =
+        '<div class="cd !p-2.5 space-y-1">' +
+          '<div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-0.5">' +
+            '<span>Jump to Setting (5 Domains)</span>' +
+            '<span class="text-indigo-700">' + esc(activeMeta.domain.replace(/^[^\s]+\s+/, '')) + '</span>' +
+          '</div>' +
+          '<select data-v237-set-sel="1" aria-label="Select Standfest Setting" class="sl v235-mob-sel w-full">' +
+            domains.map(function (dom) {
+              return '<optgroup label="' + esc(dom.label) + '">' +
+                dom.items.map(function (it) {
+                  return '<option value="' + esc(it[0]) + '" ' + (it[0] === activeSub ? 'selected' : '') + '>' + esc(it[1]) + '</option>';
+                }).join('') +
+              '</optgroup>';
+            }).join('') +
+          '</select>' +
+        '</div>';
+
+      return '<div class="space-y-2.5">' +
+        topHeader +
+        phoneSelectCard +
+        '<div id="v237-settings-stage" class="space-y-3">' + stageHtml + '</div>' +
+      '</div>';
+    }
+
+    var desktopSidebar =
+      '<aside id="v237-settings-sidebar" class="cd !p-3" aria-label="Settings Categories">' +
+        domains.map(function (dom) {
+          return '<div class="v237-dom-group">' +
+            '<div class="v237-dom-hdr">' + esc(dom.label) + '</div>' +
+            '<div class="space-y-0.5">' +
+              dom.items.map(function (it) {
+                var isOn = (it[0] === activeSub);
+                return '<button type="button" data-act="set-sub" data-sub="' + esc(it[0]) + '" class="v237-set-btn' + (isOn ? ' is-active' : '') + '">' +
+                  '<span class="truncate">' + esc(it[1]) + '</span>' +
+                  (isOn ? '<span class="text-[10px] opacity-90">&bull;</span>' : '') +
+                '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</aside>';
+
+    return '<div class="space-y-3">' +
+      topHeader +
+      '<div id="v237-settings-grid">' +
+        desktopSidebar +
+        '<div id="v237-settings-stage" class="space-y-3 min-w-0">' + stageHtml + '</div>' +
+      '</div>' +
+    '</div>';
   }
 
   function renderForceUpdateCard(compact) {
@@ -127,6 +339,10 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>5-Domain Grouped Settings Hub (v23.7):</strong> Clean 2-column categorized Settings Sidebar on Desktop and a single <code>&lt;optgroup&gt;</code> native dropdown on Phone, with 1-tap header cache refresh.</li>' +
+          '<li><strong>Family Enrollment &amp; Smart 30-Day Weekly Birthday AI (v23.7):</strong> Pre-enrolls Hennie, Christelle, Juandré, Divan, Daniel &amp; 09.03.2013 Wedding Anniversary, syncs profiles across Family Hub &amp; Shared-Years SVG chart, slots 90m celebration blocks, and runs a 30-day Gift + Celebration tracker that silences weekly alerts once both are checked while preserving the mandatory <strong>T-1 Day</strong> final check.</li>' +
+          '<li><strong>Split Day/Night Themes, UI Style Packs &amp; Zero-Lag Open-Source Scraper (v23.7):</strong> Independent Day &amp; Night palettes, Bremen Sunrise/Sunset auto-switching, 6 UI Style Packs, Interactive Live Sandbox, and an Open-Source Theme/Style Compiler (Base16, GitHub repos, shadcn CSS &amp; VS Code JSON in &lt;0.1ms).</li>' +
+          '<li><strong>Mobile Background Push &amp; Google Calendar Two-Way Sync (v23.7):</strong> Browser VAPID generator, 5-Second Lock-Screen Test, Quiet Hours, downloadable zero-dependency Cloudflare Worker relay, and Strict-CSP Google OAuth 2.0 Two-Way Family Calendar Sync.</li>' +
           '<li><strong>3-Slot Bible Plans, BibleProject, Podcasts, S.O.A.P. &amp; English TTS (v23.6):</strong> Independent or continuation reading plans across Morning, 20:00 Family &amp; Evening devotions, all-66-book in-app BibleProject video summaries &amp; guides, companion podcasts, Guided S.O.A.P. journaling, English TTS verse highlighting, AI Plan Creator &amp; GitHub Plan Scraper.</li>' +
           '<li><strong>Time-Aware Family AI &amp; Accept/Reject Studio (v23.6):</strong> Per-person activity type pickers for Wife, Juandré, Divan &amp; Daniel, strict time-of-day/sunset/weather awareness, anti-cliché trope blacklist, and Confirm/Reject candidate preview staging.</li>' +
           '<li><strong>Habits of the Household &amp; Shared-Years SVG Chart (v23.6):</strong> AI-assisted Bedtime Liturgies, Discipline as Discipleship, Spiritual-Formation Screentime Rules, Work/Play/Rest Rhythms, 18:15 Table Practices, and your custom Years Under the Same Roof SVG chart.</li>' +
@@ -172,16 +388,12 @@
       }
     }
 
-    if (sub === 'about') {
-      var topSettingsHdr = '<div class="bg-slate-900 text-white rounded-2xl p-3.5 flex justify-between items-center mb-2.5"><h2 class="text-base font-extrabold">⚙️ Standfest Settings</h2><button type="button" data-act="toggle-settings" class="bg !bg-slate-800 !text-white !border-slate-700">&larr; Back</button></div>';
-      return topSettingsHdr + renderForceUpdateCard(false) + convertSettingsSubnavToPhoneDropdown(renderAboutPanel(), sub);
-    }
-    return renderForceUpdateCard(true) + convertSettingsSubnavToPhoneDropdown(html, sub);
+    return renderGroupedSettingsHub(sub, html);
   };
 
   document.addEventListener('change', function (ev) {
     var t = ev.target;
-    if (t && t.hasAttribute('data-v235-set-sel')) {
+    if (t && (t.hasAttribute('data-v237-set-sel') || t.hasAttribute('data-v235-set-sel'))) {
       var targetSub = t.value || 'ai';
       if (TELC.actions && typeof TELC.actions['set-sub'] === 'function') {
         TELC.actions['set-sub']({ getAttribute: function (a) { return a === 'data-sub' ? targetSub : ''; } });

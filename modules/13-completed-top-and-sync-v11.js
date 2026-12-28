@@ -743,6 +743,55 @@
       merged.hothRejectedLog = hrOut.slice(0, 35);
     }
 
+    /* __V237_MP6_SYNC_MERGES__ */
+    var v237TombCutoff = Date.now() - 45 * 86400000;
+    function v237MergeTombArr(arrA, arrB, cap) {
+      var byId = {};
+      [].concat(arrA || [], arrB || []).forEach(function (it) {
+        if (!it || !it.id) return;
+        var prev = byId[it.id];
+        if (!prev || (Number(it.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+          byId[it.id] = deepClone(it);
+        }
+      });
+      var out = Object.keys(byId).map(function (id) { return byId[id]; })
+        .filter(function (it) { return !it.deleted || (Number(it.updatedAt) || 0) > v237TombCutoff; });
+      out.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+      return out.slice(0, cap || 120);
+    }
+
+    /* 1. Enrolled Family Profiles & Milestones (Hennie, Christelle, Juandré, Divan, Daniel, 09.03.2013 Anniv) */
+    if (Array.isArray(local.familyEnrolledMembers) || Array.isArray(remote.familyEnrolledMembers)) {
+      merged.familyEnrolledMembers = v237MergeTombArr(otherState.familyEnrolledMembers, mainState.familyEnrolledMembers, 60);
+    }
+
+    /* 2. Per-Year/Person 30-Day Birthday & Anniversary Readiness Checklists (`familyBirthdayPrep`) */
+    if (local.familyBirthdayPrep || remote.familyBirthdayPrep) {
+      var bpOut = {};
+      var bpKeys = Object.keys(Object.assign({}, otherState.familyBirthdayPrep || {}, mainState.familyBirthdayPrep || {}));
+      bpKeys.forEach(function (pk) {
+        var a = (otherState.familyBirthdayPrep || {})[pk];
+        var b = (mainState.familyBirthdayPrep || {})[pk];
+        if (!a) bpOut[pk] = deepClone(b);
+        else if (!b) bpOut[pk] = deepClone(a);
+        else bpOut[pk] = deepClone(((Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0)) ? b : a);
+      });
+      merged.familyBirthdayPrep = bpOut;
+    }
+
+    /* 3. Scraped Open-Source Themes & Custom UI Style Packs */
+    if (Array.isArray(local.customScrapedThemes) || Array.isArray(remote.customScrapedThemes)) {
+      merged.customScrapedThemes = v237MergeTombArr(otherState.customScrapedThemes, mainState.customScrapedThemes, 180);
+    }
+    if (Array.isArray(local.customStylePacks) || Array.isArray(remote.customStylePacks)) {
+      merged.customStylePacks = v237MergeTombArr(otherState.customStylePacks, mainState.customStylePacks, 40);
+    }
+
+    /* 4. Google Calendar Deduplication Event ID Map (No OAuth tokens/secrets!) */
+    if (local.gcalEventMap || remote.gcalEventMap) {
+      merged.gcalEventMap = Object.assign({}, otherState.gcalEventMap || {}, mainState.gcalEventMap || {});
+    }
+
     merged._lastModifiedAt = Math.max(localTs, remoteTs) || Date.now();
     merged._lastModifiedDevice = remoteIsNewer
       ? (remote._lastModifiedDevice || 'Cloud')
