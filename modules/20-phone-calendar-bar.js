@@ -79,6 +79,12 @@
     }
 
     var todayBtn = document.getElementById('btn-phone-today');
+    var hdrEl = document.querySelector('header.sticky');
+    if (hdrEl) {
+      var hPx = Math.ceil(hdrEl.getBoundingClientRect().height);
+      if (hPx > 32) document.documentElement.style.setProperty('--sf-sticky-top', (hPx + 4) + 'px');
+    }
+
     if (todayBtn) {
       var todayId = resolveTodaySprintId();
       var showToday = Boolean(isPhone && todayId && TELC.state && TELC.state.selectedDayId !== todayId);

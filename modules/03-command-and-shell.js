@@ -257,7 +257,7 @@
     function updateStickyHeaderOffset() {
       var hdr = document.querySelector('header.sticky');
       if (!hdr) return 112;
-      var h = Math.ceil(hdr.getBoundingClientRect().height) + 6;
+      var h = Math.ceil(hdr.getBoundingClientRect().height) + 4;
       document.documentElement.style.setProperty('--sf-sticky-top', h + 'px');
       return h;
     }
@@ -1108,12 +1108,19 @@
                 '<button type="button" data-act="v235-card-more" data-bid="' + esc(b.id) + '" class="' + (moreOpen ? 'bp' : 'bg') + ' !py-1 !px-2 !text-xs font-black" aria-label="More card options">⋯</button>' +
               '</div>' +
             '</div>' +
-            '<div class="flex items-center justify-between gap-2 pl-7">' +
-              '<div class="text-xs font-extrabold leading-snug flex-1 min-w-0 ' + (dn ? 'line-through text-slate-400' : 'text-slate-900') + '">' + esc(b.title) + '</div>' +
-              (primaryLinks.length ? '<div class="flex items-center gap-1 shrink-0">' + primaryLinks.map(function (lk) {
-                return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-700 !border-indigo-200">' + esc(lk.lbl) + '</button>';
-              }).join('') + '</div>' : '') +
-            '</div>' +
+            (primaryLinks.length > 1
+              ? '<div class="pl-7 space-y-1.5">' +
+                  '<div class="text-xs font-extrabold leading-snug ' + (dn ? 'line-through text-slate-400' : 'text-slate-900') + '">' + esc(b.title) + '</div>' +
+                  '<div class="flex flex-wrap items-center gap-1.5">' + primaryLinks.map(function (lk) {
+                    return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-700 !border-indigo-200">' + esc(lk.lbl) + '</button>';
+                  }).join('') + '</div>' +
+                '</div>'
+              : '<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pl-7">' +
+                  '<div class="text-xs font-extrabold leading-snug flex-1 basis-[58%] min-w-0 ' + (dn ? 'line-through text-slate-400' : 'text-slate-900') + '">' + esc(b.title) + '</div>' +
+                  (primaryLinks.length ? '<div class="flex items-center gap-1 shrink-0 ml-auto">' + primaryLinks.map(function (lk) {
+                    return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-0.5 !px-2 !text-[11px] !text-indigo-700 !border-indigo-200">' + esc(lk.lbl) + '</button>';
+                  }).join('') + '</div>' : '') +
+                '</div>') +
             phMoreDrawer +
             editDrawer +
           '</div>';
@@ -7735,7 +7742,7 @@
     tripsDeskRailMode: 'auto',
     tripsRailAutoHover: false,
     phoneTripsRailMode: 'icons',
-    phoneCmdRailMode: 'icons'
+    phoneCmdRailMode: 'hidden'
   });
 
   function isPhone() {
@@ -9455,7 +9462,13 @@
 
       /* ---------------- A. PHONE 3-STATE COMMAND SIDEBAR ---------------- */
       if (ph) {
-        var phMode = (TELC.state && TELC.state.phoneCmdRailMode === 'hidden') ? 'hidden' : 'icons';
+        if (TELC.state && !TELC.state._v2423CmdRailClean) {
+          TELC.state._v2423CmdRailClean = true;
+          if (!TELC.state.phoneCmdRailMode || TELC.state.phoneCmdRailMode === 'icons') {
+            TELC.state.phoneCmdRailMode = 'hidden';
+          }
+        }
+        var phMode = (TELC.state && TELC.state.phoneCmdRailMode === 'icons') ? 'icons' : 'hidden';
         var railInnerPh =
           '<button type="button" data-act="v240-cmd-open-drawer" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0" title="Expand Flow &amp; Coach Sidebar">&raquo;</button>' +
           sidebarBody +
