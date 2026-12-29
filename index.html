@@ -3621,6 +3621,289 @@
       .v241-stt-bar { display: none !important; }
     }
   </style>
+  <style id="v2411-sticky-phone-topbar-and-pc-themed-rails-css">
+    /* __V2411_STICKY_PHONE_TOPBAR_AND_PC_THEMED_RAILS_CSS__ */
+
+    /* =========================================================================
+       1. PHONE VIEW: FLOATING STICKY SIDEBAR TOP BAR ACROSS ALL 7 SECTIONS (1A + 3A)
+       ========================================================================= */
+    html[data-device="phone"] :is(
+      #v240-cmd-ph-hdr,
+      #v240-faith-hdr,
+      #v2381-study-pulse-bar,
+      #v240-ex-hdr,
+      #v240-fam-hdr,
+      #v239-hoth-hdr,
+      #v240-trips-hdr
+    ) {
+      position: sticky !important;
+      top: var(--sf-sticky-top, 6.2rem) !important;
+      z-index: 31 !important;
+      backdrop-filter: blur(12px) !important;
+      -webkit-backdrop-filter: blur(12px) !important;
+      background: rgba(238, 242, 255, 0.96) !important;
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--sf-pri, #4f46e5) 11%, var(--sf-cd, #ffffff)) 0%,
+        color-mix(in srgb, var(--sf-cd, #ffffff) 96%, transparent) 100%
+      ) !important;
+      border: 1.5px solid var(--sf-ring, #6366f1) !important;
+      box-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(79, 70, 229, 0.10) !important;
+    }
+
+    html[data-theme="dark"][data-device="phone"] :is(
+      #v240-cmd-ph-hdr,
+      #v240-faith-hdr,
+      #v2381-study-pulse-bar,
+      #v240-ex-hdr,
+      #v240-fam-hdr,
+      #v239-hoth-hdr,
+      #v240-trips-hdr
+    ) {
+      background: rgba(23, 32, 54, 0.96) !important;
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--sf-pri, #6366f1) 24%, var(--sf-cd, #0f172a)) 0%,
+        color-mix(in srgb, var(--sf-cd, #0f172a) 96%, transparent) 100%
+      ) !important;
+      border: 1.5px solid var(--sf-ring, #818cf8) !important;
+      box-shadow: 0 12px 26px -6px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(129, 140, 248, 0.22) !important;
+    }
+
+    /* Full-Page Sticky Span + Exact 46px Docked Icon Rail Clearance in `icons` Mode */
+    html[data-device="phone"] :is(#study-workspace, #hoth-workspace, .v240-ws)[data-phone-rail="icons"] {
+      grid-template-rows: var(--sf-phone-tophdr-h, 46px) minmax(0, 1fr) !important;
+    }
+    html[data-device="phone"] :is(#study-workspace, #hoth-workspace, .v240-ws)[data-phone-rail="icons"] > :is(
+      #v2381-study-pulse-bar,
+      #v239-hoth-hdr,
+      .v240-top-hdr
+    ) {
+      grid-column: 1 / -1 !important;
+      grid-row: 1 / -1 !important;
+      align-self: start !important;
+    }
+    html[data-device="phone"] :is(#study-workspace, #hoth-workspace, .v240-ws)[data-phone-rail="icons"] > :is(
+      #study-rail-slot,
+      #hoth-rail-slot,
+      .v240-rail-slot
+    ) {
+      grid-column: 1 !important;
+      grid-row: 2 !important;
+      top: calc(var(--sf-sticky-top, 6.2rem) + var(--sf-phone-tophdr-h, 46px) + 0.45rem) !important;
+      z-index: 26 !important;
+    }
+    html[data-device="phone"] :is(#study-workspace, #hoth-workspace, .v240-ws)[data-phone-rail="icons"] :is(
+      #study-subbar,
+      #hoth-subbar,
+      .v240-rail
+    ) {
+      max-height: calc(100dvh - var(--sf-sticky-top, 6.2rem) - var(--sf-phone-tophdr-h, 46px) - 4.85rem - env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* =========================================================================
+       2. PC VIEW: DISTINCT STEPPED/CUSTOMIZABLE SIDEBARS + AUTO TEXT CONTRAST
+       ========================================================================= */
+    @media (min-width: 720px) {
+      html[data-device="desktop"] :is(
+        #v2392-pc-flow-rail,
+        #study-subbar,
+        #hoth-subbar,
+        #v237-settings-sidebar,
+        .v240-rail
+      ) {
+        background: linear-gradient(
+          180deg,
+          var(--sf-pc-rail-bg1, color-mix(in srgb, var(--sf-hdr1, #1e1b4b) 74%, #4f5d82)) 0%,
+          var(--sf-pc-rail-bg2, color-mix(in srgb, var(--sf-hdr2, #17153b) 76%, #394668)) 100%
+        ) !important;
+        border: 1.5px solid var(--sf-pc-rail-bdr, color-mix(in srgb, var(--sf-ring, #6366f1) 48%, rgba(255, 255, 255, 0.22))) !important;
+        box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.28) !important;
+      }
+
+      /* A. DARK-TONE PC SIDEBARS (Default Stepped Header, Exact Header, Slate, Cobalt, Forest/Espresso, Dark Custom Hex) */
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(
+        #v2392-pc-flow-rail,
+        #study-subbar,
+        #hoth-subbar,
+        #v237-settings-sidebar,
+        .v240-rail
+      ) {
+        color: #f8fafc !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-rail-ctrl-row {
+        border-bottom-color: rgba(255, 255, 255, 0.16) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-rail-title {
+        color: var(--sf-pc-rail-title, var(--sf-acc, #fbbf24)) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-grp-hdr {
+        color: rgba(226, 232, 240, 0.78) !important;
+        border-top-color: rgba(255, 255, 255, 0.14) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-rail-sep {
+        background: rgba(255, 255, 255, 0.16) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-mod-btn {
+        color: #e2e8f0 !important;
+        background: transparent !important;
+        border-color: transparent !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-mod-btn:hover {
+        background: rgba(255, 255, 255, 0.13) !important;
+        border-color: rgba(255, 255, 255, 0.22) !important;
+        color: #ffffff !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-mod-btn.is-active {
+        background: linear-gradient(135deg, var(--sf-pri, #4f46e5), var(--sf-pri-h, #4338ca)) !important;
+        border-color: rgba(255, 255, 255, 0.30) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-vault-dot {
+        box-shadow: 0 0 0 1.5px var(--sf-pc-rail-bg2, #1e293b) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) .v2381-mod-ico.text-sky-700 {
+        color: #7dd3fc !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) .v2381-mod-ico.text-rose-600,
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) .v2381-mod-btn.\!text-rose-700 {
+        color: #fda4af !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) .v2381-mod-ico.text-indigo-600 {
+        color: #a5b4fc !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .sc {
+        background: rgba(255, 255, 255, 0.09) !important;
+        border-color: rgba(255, 255, 255, 0.17) !important;
+        color: #f8fafc !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) .sc.\!border-amber-400 {
+        background: rgba(245, 158, 11, 0.17) !important;
+        border-color: rgba(251, 191, 36, 0.52) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) .sc.\!border-emerald-300 {
+        background: rgba(16, 185, 129, 0.17) !important;
+        border-color: rgba(52, 211, 153, 0.48) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .bg {
+        background: rgba(255, 255, 255, 0.12) !important;
+        border-color: rgba(255, 255, 255, 0.22) !important;
+        color: #f8fafc !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .bg:hover {
+        background: rgba(255, 255, 255, 0.22) !important;
+        color: #ffffff !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) :is(.in, .sl) {
+        background: rgba(15, 23, 42, 0.56) !important;
+        border-color: rgba(255, 255, 255, 0.24) !important;
+        color: #f8fafc !important;
+        color-scheme: dark;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail .v2396-gap-bar {
+        background: rgba(255, 255, 255, 0.09) !important;
+        border-color: rgba(255, 255, 255, 0.17) !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail .v2396-gap-seg {
+        color: #e2e8f0 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail .v2396-gap-seg:hover {
+        background: rgba(255, 255, 255, 0.16) !important;
+        color: #ffffff !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail :is(.v240-pace-box, .v240-rail-alert-btn)[data-prio="critical"] {
+        background: rgba(225, 29, 72, 0.26) !important;
+        border-color: #fb7185 !important;
+        color: #ffe4e6 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail :is(.v240-pace-box, .v240-rail-alert-btn)[data-prio="important"] {
+        background: rgba(245, 158, 11, 0.22) !important;
+        border-color: #fbbf24 !important;
+        color: #fef3c7 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail :is(.v240-pace-box, .v240-rail-alert-btn)[data-prio="happy"] {
+        background: rgba(16, 185, 129, 0.22) !important;
+        border-color: #34d399 !important;
+        color: #d1fae5 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) #v2392-pc-flow-rail .sc p.bg-white\/85 {
+        background: rgba(2, 6, 23, 0.42) !important;
+        border-color: rgba(255, 255, 255, 0.16) !important;
+        color: #e2e8f0 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) :is(
+        #sched-live-clock,
+        #sched-live-clock-pc-mini
+      ) {
+        color: #ffffff !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) :is(
+        .text-slate-950,
+        .text-slate-900,
+        .text-slate-800
+      ):not(.tg):not(.ba) {
+        color: #f8fafc !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) :is(
+        .text-slate-700,
+        .text-slate-600,
+        .text-slate-500,
+        .text-slate-400
+      ):not(.tg):not(.ba) {
+        color: #cbd5e1 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) :is(.text-amber-900, .text-amber-950):not(.tg):not(.ba) {
+        color: #fde68a !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) :is(.text-emerald-800, .text-emerald-700):not(.tg):not(.ba) {
+        color: #6ee7b7 !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) :is(.text-sky-900, .text-sky-950):not(.tg):not(.ba) {
+        color: #bae6fd !important;
+      }
+      html[data-device="desktop"]:not([data-sf-pc-rail-tone="light"]) :is(#v2392-pc-flow-rail, .v240-rail) :is(.text-indigo-700, .text-indigo-800, .text-indigo-950):not(.tg):not(.ba) {
+        color: #c7d2fe !important;
+      }
+
+      /* B. LIGHT-TONE PC SIDEBARS (Soft Theme-Accent Wash, Classic Card Surface, or Light Custom Color) */
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(
+        #v2392-pc-flow-rail,
+        #study-subbar,
+        #hoth-subbar,
+        #v237-settings-sidebar,
+        .v240-rail
+      ) {
+        color: #0f172a !important;
+        box-shadow: 0 8px 22px -8px rgba(15, 23, 42, 0.12) !important;
+      }
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-rail-title {
+        color: var(--sf-pri, #4f46e5) !important;
+      }
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-grp-hdr {
+        color: #475569 !important;
+        border-top-color: rgba(15, 23, 42, 0.11) !important;
+      }
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-mod-btn {
+        color: #1e293b !important;
+      }
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .v2381-mod-btn:hover {
+        background: rgba(255, 255, 255, 0.65) !important;
+        border-color: rgba(15, 23, 42, 0.12) !important;
+        color: #0f172a !important;
+      }
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .sc {
+        background: rgba(255, 255, 255, 0.76) !important;
+        border-color: rgba(15, 23, 42, 0.12) !important;
+        color: #0f172a !important;
+      }
+      html[data-device="desktop"][data-sf-pc-rail-tone="light"] :is(#v2392-pc-flow-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, .v240-rail) .bg {
+        background: rgba(255, 255, 255, 0.85) !important;
+        border-color: rgba(15, 23, 42, 0.15) !important;
+        color: #1e293b !important;
+      }
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="err-banner" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 16px;font-size:12px;border-bottom:2px solid #ef4444;"></div>
@@ -3859,46 +4142,46 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="110.7" src="./modules/01-kernel.js?v=v24.1.0-24100"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v24.1.0-24100"></script>
-  <script data-module="app-views" data-kb="722.2" src="./modules/03-app-views.js?v=v24.1.0-24100"></script>
-  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v24.1.0-24100"></script>
-  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v24.1.0-24100"></script>
-  <script data-module="personal-gemini-api" data-kb="55.1" src="./modules/06-personal-gemini-api.js?v=v24.1.0-24100"></script>
-  <script data-module="adaptive-device-ui" data-kb="25.4" src="./modules/07-adaptive-device-ui.js?v=v24.1.0-24100"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v24.1.0-24100"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v24.1.0-24100"></script>
-  <script data-module="notifications-and-breaks" data-kb="81.0" src="./modules/10-notifications-and-breaks.js?v=v24.1.0-24100"></script>
-  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v24.1.0-24100"></script>
-  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v24.1.0-24100"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="49.8" src="./modules/13-completed-top-and-sync-v11.js?v=v24.1.0-24100"></script>
-  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v24.1.0-24100"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.8" src="./modules/15-theme-toggle-v13.js?v=v24.1.0-24100"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v24.1.0-24100"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v24.1.0-24100"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v24.1.0-24100"></script>
-  <script data-module="modern-nav-v15" data-kb="30.8" src="./modules/19-modern-nav-v15.js?v=v24.1.0-24100"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v24.1.0-24100"></script>
-  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v24.1.0-24100"></script>
-  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v24.1.0-24100"></script>
-  <script data-module="schedule-breaks-v19" data-kb="143.0" src="./modules/23-schedule-breaks-v19.js?v=v24.1.0-24100"></script>
-  <script data-module="adaptive-coach-v19" data-kb="42.7" src="./modules/24-adaptive-coach-v19.js?v=v24.1.0-24100"></script>
-  <script data-module="dynamic-calendar-v22" data-kb="32.4" src="./modules/26-dynamic-calendar-v22.js?v=v24.1.0-24100"></script>
-  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="56.9" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v24.1.0-24100"></script>
-  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v24.1.0-24100"></script>
-  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v24.1.0-24100"></script>
-  <script data-module="geistesblitz-ideas-v23" data-kb="60.9" src="./modules/30-geistesblitz-ideas-v23.js?v=v24.1.0-24100"></script>
-  <script data-module="bible-plans-soap-tts-v236" data-kb="99.2" src="./modules/31-bible-plans-soap-tts-v236.js?v=v24.1.0-24100"></script>
-  <script data-module="habits-household-v236" data-kb="84.6" src="./modules/32-habits-household-v236.js?v=v24.1.0-24100"></script>
-  <script data-module="trips-travel-bremen-v236" data-kb="64.4" src="./modules/33-trips-travel-bremen-v236.js?v=v24.1.0-24100"></script>
-  <script data-module="family-enrollment-birthdays-v237" data-kb="67.6" src="./modules/34-family-enrollment-birthdays-v237.js?v=v24.1.0-24100"></script>
-  <script data-module="themes-and-styles-studio-v237" data-kb="69.2" src="./modules/35-themes-and-styles-studio-v237.js?v=v24.1.0-24100"></script>
-  <script data-module="google-calendar-sync-v237" data-kb="44.0" src="./modules/36-google-calendar-sync-v237.js?v=v24.1.0-24100"></script>
-  <script data-module="universal-voice-input-v241" data-kb="23.8" src="./modules/37-universal-voice-input-v241.js?v=v24.1.0-24100"></script>
-  <script data-module="hybrid-local-first-tts-v241" data-kb="47.8" src="./modules/38-hybrid-local-first-tts-v241.js?v=v24.1.0-24100"></script>
-  <script data-module="about-and-updates" data-kb="41.7" src="./modules/25-about-and-updates.js?v=v24.1.0-24100"></script>
-  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v24.1.0-24100"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v24.1.0-24100"></script>
+  <script data-module="kernel" data-kb="110.7" src="./modules/01-kernel.js?v=v24.1.1-24104"></script>
+  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v24.1.1-24104"></script>
+  <script data-module="app-views" data-kb="723.8" src="./modules/03-app-views.js?v=v24.1.1-24104"></script>
+  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v24.1.1-24104"></script>
+  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v24.1.1-24104"></script>
+  <script data-module="personal-gemini-api" data-kb="55.1" src="./modules/06-personal-gemini-api.js?v=v24.1.1-24104"></script>
+  <script data-module="adaptive-device-ui" data-kb="25.4" src="./modules/07-adaptive-device-ui.js?v=v24.1.1-24104"></script>
+  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v24.1.1-24104"></script>
+  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v24.1.1-24104"></script>
+  <script data-module="notifications-and-breaks" data-kb="81.0" src="./modules/10-notifications-and-breaks.js?v=v24.1.1-24104"></script>
+  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v24.1.1-24104"></script>
+  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v24.1.1-24104"></script>
+  <script data-module="completed-top-and-sync-v11" data-kb="49.8" src="./modules/13-completed-top-and-sync-v11.js?v=v24.1.1-24104"></script>
+  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v24.1.1-24104"></script>
+  <script data-module="theme-toggle-v13" data-kb="2.8" src="./modules/15-theme-toggle-v13.js?v=v24.1.1-24104"></script>
+  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v24.1.1-24104"></script>
+  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v24.1.1-24104"></script>
+  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v24.1.1-24104"></script>
+  <script data-module="modern-nav-v15" data-kb="30.8" src="./modules/19-modern-nav-v15.js?v=v24.1.1-24104"></script>
+  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v24.1.1-24104"></script>
+  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v24.1.1-24104"></script>
+  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v24.1.1-24104"></script>
+  <script data-module="schedule-breaks-v19" data-kb="143.0" src="./modules/23-schedule-breaks-v19.js?v=v24.1.1-24104"></script>
+  <script data-module="adaptive-coach-v19" data-kb="42.7" src="./modules/24-adaptive-coach-v19.js?v=v24.1.1-24104"></script>
+  <script data-module="dynamic-calendar-v22" data-kb="32.4" src="./modules/26-dynamic-calendar-v22.js?v=v24.1.1-24104"></script>
+  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="56.9" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v24.1.1-24104"></script>
+  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v24.1.1-24104"></script>
+  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v24.1.1-24104"></script>
+  <script data-module="geistesblitz-ideas-v23" data-kb="60.9" src="./modules/30-geistesblitz-ideas-v23.js?v=v24.1.1-24104"></script>
+  <script data-module="bible-plans-soap-tts-v236" data-kb="99.2" src="./modules/31-bible-plans-soap-tts-v236.js?v=v24.1.1-24104"></script>
+  <script data-module="habits-household-v236" data-kb="84.6" src="./modules/32-habits-household-v236.js?v=v24.1.1-24104"></script>
+  <script data-module="trips-travel-bremen-v236" data-kb="64.7" src="./modules/33-trips-travel-bremen-v236.js?v=v24.1.1-24104"></script>
+  <script data-module="family-enrollment-birthdays-v237" data-kb="67.6" src="./modules/34-family-enrollment-birthdays-v237.js?v=v24.1.1-24104"></script>
+  <script data-module="themes-and-styles-studio-v237" data-kb="81.2" src="./modules/35-themes-and-styles-studio-v237.js?v=v24.1.1-24104"></script>
+  <script data-module="google-calendar-sync-v237" data-kb="44.0" src="./modules/36-google-calendar-sync-v237.js?v=v24.1.1-24104"></script>
+  <script data-module="universal-voice-input-v241" data-kb="23.8" src="./modules/37-universal-voice-input-v241.js?v=v24.1.1-24104"></script>
+  <script data-module="hybrid-local-first-tts-v241" data-kb="47.8" src="./modules/38-hybrid-local-first-tts-v241.js?v=v24.1.1-24104"></script>
+  <script data-module="about-and-updates" data-kb="42.1" src="./modules/25-about-and-updates.js?v=v24.1.1-24104"></script>
+  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v24.1.1-24104"></script>
+  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v24.1.1-24104"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>

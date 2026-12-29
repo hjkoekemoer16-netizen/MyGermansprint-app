@@ -603,13 +603,8 @@
       var list = getMergedLocalList(isMo ? 'monthly' : 'daily');
       var freeCnt = list.filter(function (x) { return (Number(x.familyCostEur) || 0) === 0; }).length;
 
-      topHdrHtml = '<div id="v240-trips-hdr" class="v240-top-hdr cd !p-2.5 space-y-2 text-xs">' +
-        (ph
-          ? '<div class="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-100">' +
-              '<div class="flex items-center gap-1.5 min-w-0">' + phLeftToggle + '<span class="font-extrabold text-slate-900 truncate">' + esc(tabMeta[1]) + '</span></div>' +
-              '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bg') + ' sf-slim-act !px-2">✍️+</button>' +
-            '</div>'
-          : '') +
+      /* __V2411_TRIPS_SLIM_PHONE_STICKY_HDR__ */
+      var localFiltersInner =
         '<div class="grid grid-cols-1 sm:grid-cols-' + (isMo ? '4' : '3') + ' gap-1.5">' +
           (isMo
             ? '<select data-tr33-month="1" aria-label="Select Month" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'w-full">' +
@@ -634,9 +629,15 @@
         '</div>' +
         '<div class="flex items-center justify-between text-[11px] text-slate-600 px-0.5">' +
           '<span>Showing <strong>' + list.length + '</strong> activities (<strong>' + freeCnt + ' FREE</strong> at top)</span>' +
-          '<span class="font-bold text-emerald-800">🟢 €0 &rarr; 💶 Paid (2A + Juandré + Divan + Daniel €0)</span>' +
-        '</div>' +
-      '</div>';
+          '<span class="font-bold text-emerald-800">🟢 €0 &rarr; 💶 Paid</span>' +
+        '</div>';
+
+      topHdrHtml = ph
+        ? '<div id="v240-trips-hdr" class="v240-top-hdr cd !py-2 !px-2.5 flex items-center justify-between gap-1.5 text-xs">' +
+            '<div class="flex items-center gap-1.5 min-w-0">' + phLeftToggle + '<span class="font-extrabold text-slate-900 truncate">' + esc(tabMeta[0] + ' ' + tabMeta[1]) + '</span></div>' +
+            '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bg') + ' sf-slim-act !px-2 shrink-0">✍️+</button>' +
+          '</div>'
+        : '<div id="v240-trips-hdr" class="v240-top-hdr cd !p-2.5 space-y-2 text-xs">' + localFiltersInner + '</div>';
 
       var stagedLocalBox = !ui.stagedLocal.length ? '' :
         '<div class="cd !border-2 !border-emerald-400 bg-emerald-50/80 space-y-2.5 text-xs">' +
@@ -654,7 +655,7 @@
           '</div>' +
         '</div>';
 
-      stageHtml = renderOwnSpotDrawerHtml() + stagedLocalBox +
+      stageHtml = (ph ? ('<div class="cd !p-2.5 space-y-2 text-xs">' + localFiltersInner + '</div>') : '') + renderOwnSpotDrawerHtml() + stagedLocalBox +
         '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
           (list.length
             ? list.map(function (it, idx) { return renderLocalActivityCard(it, idx + 1, false); }).join('')
@@ -662,13 +663,7 @@
         '</div>';
     } else if (ui.tab === 'getaways') {
       var gwList = getMergedGetawaysList();
-      topHdrHtml = '<div id="v240-trips-hdr" class="v240-top-hdr cd !p-2.5 space-y-2 text-xs">' +
-        (ph
-          ? '<div class="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-100">' +
-              '<div class="flex items-center gap-1.5 min-w-0">' + phLeftToggle + '<span class="font-extrabold text-slate-900 truncate">🚗 Day &amp; Weekend Trips</span></div>' +
-              '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bg') + ' sf-slim-act !px-2">✍️+</button>' +
-            '</div>'
-          : '') +
+      var gwFiltersInner =
         '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
           '<select data-tr33-gw-kind="1" aria-label="Trip Duration Scope" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'w-full">' +
             [['all','🗺️ All Day & Weekend Trips'],['day','☀️ Day Trips Only (1–2.5h • €0 Stay)'],['weekend','🏡 Weekend Getaways (1–2 Nights)']].map(function (o) {
@@ -689,8 +684,14 @@
         '<div class="flex flex-col sm:flex-row gap-2">' +
           '<input id="tr33-gw-prompt" type="text" value="' + esc(ui.gwPrompt) + '" placeholder="Optional trip wish (e.g., North Sea beaches, steam trains, engineering museum, forest cabin)..." class="in flex-1" />' +
           '<button type="button" data-act="tr33-ai-gw" class="bp !py-2 !px-4 shrink-0">' + (TELC.isBusy('trip-plan-ai') ? '⏳ Pricing Trips…' : '✨ AI Plan &amp; Price 3 Trips') + '</button>' +
-        '</div>' +
-      '</div>';
+        '</div>';
+
+      topHdrHtml = ph
+        ? '<div id="v240-trips-hdr" class="v240-top-hdr cd !py-2 !px-2.5 flex items-center justify-between gap-1.5 text-xs">' +
+            '<div class="flex items-center gap-1.5 min-w-0">' + phLeftToggle + '<span class="font-extrabold text-slate-900 truncate">🚗 Day &amp; Weekend Trips</span></div>' +
+            '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bg') + ' sf-slim-act !px-2 shrink-0">✍️+</button>' +
+          '</div>'
+        : '<div id="v240-trips-hdr" class="v240-top-hdr cd !p-2.5 space-y-2 text-xs">' + gwFiltersInner + '</div>';
 
       var stagedGwBox = !ui.stagedGetaways.length ? '' :
         '<div class="cd !border-2 !border-emerald-400 bg-emerald-50/80 space-y-2.5 text-xs">' +
@@ -708,7 +709,7 @@
           '</div>' +
         '</div>';
 
-      stageHtml = renderOwnSpotDrawerHtml() + stagedGwBox +
+      stageHtml = (ph ? ('<div class="cd !p-2.5 space-y-2 text-xs">' + gwFiltersInner + '</div>') : '') + renderOwnSpotDrawerHtml() + stagedGwBox +
         '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">' +
           gwList.map(function (g, idx) { return renderGetawayCard(g, idx + 1, false); }).join('') +
         '</div>';

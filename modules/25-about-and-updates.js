@@ -26,8 +26,9 @@
   /* __V2396_RELEASE_STAMP__ */
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
-  var APP_VERSION = 'v24.1.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v24.1.0 — 3-Tier Hybrid Local-First TTS Vault, Offline Piper VITS ONNX Worker, Platform-Wide Hands-Free Speech-to-Text & Dedicated Milestones/Events Page)';
+  /* __V2411_RELEASE_STAMP__ */
+  var APP_VERSION = 'v24.1.1';
+  var APP_BUILD_LABEL = 'Modular PWA (v24.1.1 — Floating Sticky Phone Sidebar Top Bars Across All 7 Sections & Header-Themed PC Sidebars)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -364,6 +365,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Floating Sticky Phone Top Bars &amp; Header-Themed PC Sidebars (v24.1.1):</strong> Frosted floating sidebar top bars stay pinned at the top while scrolling across all 7 Phone pillars (with automatic <code>Dock Icons</code> clearance and slim 1-line Trips header), and all 8 PC sidebars adopt the active Day/Night theme&rsquo;s top header surface so navigation stands out cleanly from content cards.</li>' +
           '<li><strong>3-Tier Cross-Platform Hybrid Local-First TTS Engine (v24.1):</strong> &lt;5ms offline playback via 4:1 IMA-ADPCM compressed IndexedDB vault, 1-tap <strong>🔄 Pre-Warm Today&rsquo;s Audio</strong>, cross-device audio cache sync via GitHub <code>/audio-cache/</code> &amp; portable <code>.sftts.json</code> packs, and a dedicated off-main-thread <strong>Piper VITS ONNX Web Worker</strong> (German <em>Lukas</em>/<em>Julia</em> &amp; English devotional voices + Browser Neural fallback).</li>' +
           '<li><strong>Platform-Wide Hands-Free Speech-to-Text &amp; Dedicated Milestones Page (v24.1):</strong> Corner <strong>🎙️</strong> voice dictation on every eligible text box across all 7 pillars with zero mobile keyboard pop-up, pillar-smart <code>🇩🇪 DE</code> / <code>🇬🇧 EN</code> switching, spoken punctuation &amp; 1-tap <strong>✨ Punctuate</strong> polish, plus a clean dedicated <strong>🎉 Milestones &amp; Events</strong> sidebar page in Family.</li>' +
           '<li><strong>Unified Collapsible Sidebars Across Every Pillar — PC &amp; Mobile (v24.0):</strong> Consistent flush-left collapsible PC sidebars (<code>248px</code> &harr; <code>54px</code> centered icons with <code>⚡</code> Auto-Hover Glide) and 3-state Mobile sidebars (<code>46px</code> fit-content icon rail, snug fit-content slide-over drawer &amp; <code>0px</code> full-width stage) across <em>Daily Command</em>, <em>Faith</em> (4 clean devotional pages), <em>German Study Hub</em>, <em>Exercise</em>, <em>Family</em> (3 pages + inline Birthday Prep), <em>Household Habits</em>, <em>Trips &amp; Travel</em>, and <em>Settings</em>.</li>' +

@@ -205,11 +205,79 @@
     ['zenburn',                 '🌙 Zenburn Low-Contrast (MIT)',    'dark']
   ];
 
+  /* __V2411_PC_SIDEBAR_COLOR_STUDIO__ */
+  var PC_RAIL_PRESETS = [
+    ['stepped_hdr',     '✨ Stepped Header Shade (Default — Slightly Different)'],
+    ['accent_wash',     '🎨 Soft Theme-Accent Wash / Deep Accent Slate'],
+    ['exact_hdr',       '🛡️ Exact Top Header Match'],
+    ['nordic_slate',    '❄️ Nordic Slate (#334155 / #1e293b)'],
+    ['cobalt',          '🌊 Hanseatic Cobalt (#1e3a8a / #172554)'],
+    ['forest_espresso', '🌲 Warm Espresso (Day) / Forest Pine (Night)'],
+    ['card_surface',    '📄 Classic Content Card Surface'],
+    ['custom',          '🖌️ Custom Color Picker (Hex)']
+  ];
+
+  function resolvePcRailSurface(th, mode, presetId, customHex) {
+    var pid = presetId || 'stepped_hdr';
+    var isDarkMode = (mode === 'dark');
+    var bg1 = '', bg2 = '', bdr = '';
+
+    if (pid === 'exact_hdr') {
+      bg1 = th.hdr1 || '#1e1b4b';
+      bg2 = th.hdr2 || '#17153b';
+    } else if (pid === 'accent_wash') {
+      bg1 = isDarkMode ? mixHex(th.cd || '#111827', th.pri || '#6366f1', 0.25) : mixHex(th.cd || '#ffffff', th.pri || '#4f46e5', 0.13);
+      bg2 = isDarkMode ? mixHex(th.bg || '#0b1120', th.pri || '#6366f1', 0.18) : mixHex(th.sc || '#f8fafc', th.pri || '#4f46e5', 0.19);
+    } else if (pid === 'nordic_slate') {
+      bg1 = isDarkMode ? '#1e293b' : '#334155';
+      bg2 = isDarkMode ? '#111827' : '#243044';
+    } else if (pid === 'cobalt') {
+      bg1 = isDarkMode ? '#172554' : '#1e3a8a';
+      bg2 = isDarkMode ? '#0f172a' : '#172554';
+    } else if (pid === 'forest_espresso') {
+      bg1 = isDarkMode ? '#082f26' : '#3d2f24';
+      bg2 = isDarkMode ? '#041f19' : '#2b2119';
+    } else if (pid === 'card_surface') {
+      bg1 = th.cd || (isDarkMode ? '#111827' : '#ffffff');
+      bg2 = th.sc || bg1;
+    } else if (pid === 'custom') {
+      var cHex = normHex(customHex) || (isDarkMode ? '#18243d' : '#2b3558');
+      bg1 = cHex;
+      bg2 = mixHex(cHex, '#000000', 0.16);
+    } else {
+      /* Default `stepped_hdr`: noticeably stepped apart from BOTH the top header and content cards! */
+      bg1 = isDarkMode
+        ? mixHex(th.hdr1 || '#1e1b4b', '#3b4a6b', 0.34)
+        : mixHex(th.hdr1 || '#1e1b4b', '#5b6b94', 0.30);
+      bg2 = isDarkMode
+        ? mixHex(th.hdr2 || '#17153b', '#26334d', 0.30)
+        : mixHex(th.hdr2 || '#17153b', '#435175', 0.28);
+    }
+
+    var lum = hexLuminance(bg1);
+    var tone = lum > 0.45 ? 'light' : 'dark';
+    bdr = tone === 'light'
+      ? mixHex(bg1, th.ring || th.pri || '#4f46e5', 0.36)
+      : mixHex(bg1, th.ring || '#818cf8', 0.38);
+
+    return {
+      bg1: bg1,
+      bg2: bg2,
+      bdr: bdr,
+      tone: tone,
+      titleCol: tone === 'light' ? (th.pri || '#4f46e5') : (th.acc || '#fbbf24')
+    };
+  }
+
   TELC.registerDefaults({
     dayThemeId: 'day_standfest',
     nightThemeId: 'night_standfest',
     themeSwitchMode: 'manual',     /* 'manual' | 'auto' | 'sunset' */
     uiStylePackId: 'style_standfest',
+    pcRailDayPreset: 'stepped_hdr',
+    pcRailDayHex: '#2b3558',
+    pcRailNightPreset: 'stepped_hdr',
+    pcRailNightHex: '#18243d',
     customScrapedThemes: [],
     customStylePacks: []
   });
@@ -222,6 +290,10 @@
     draftNightId: '',
     draftStyleId: '',
     draftSwitchMode: '',
+    draftRailDayPreset: '',
+    draftRailDayHex: '',
+    draftRailNightPreset: '',
+    draftRailNightHex: '',
     scraperOpen: false,
     scraperTab: 'catalog',         /* 'catalog' | 'github' | 'paste' | 'style_builder' */
     catalogPick: 'kanagawa',
@@ -384,6 +456,21 @@
         rootStyle.removeProperty(v);
       });
     }
+
+    /* 3. Apply PC Sidebar Color & Automatic Text-Contrast Tokens */
+    var railPreset = effMode === 'dark'
+      ? ((useDraft && ui.draftRailNightPreset) ? ui.draftRailNightPreset : (st.pcRailNightPreset || 'stepped_hdr'))
+      : ((useDraft && ui.draftRailDayPreset) ? ui.draftRailDayPreset : (st.pcRailDayPreset || 'stepped_hdr'));
+    var railHex = effMode === 'dark'
+      ? ((useDraft && ui.draftRailNightHex) ? ui.draftRailNightHex : (st.pcRailNightHex || '#18243d'))
+      : ((useDraft && ui.draftRailDayHex) ? ui.draftRailDayHex : (st.pcRailDayHex || '#2b3558'));
+    var railSurf = resolvePcRailSurface(activeTheme || BUILTIN_DAY_THEMES[0], effMode, railPreset, railHex);
+
+    htmlEl.setAttribute('data-sf-pc-rail-tone', railSurf.tone);
+    rootStyle.setProperty('--sf-pc-rail-bg1', railSurf.bg1);
+    rootStyle.setProperty('--sf-pc-rail-bg2', railSurf.bg2);
+    rootStyle.setProperty('--sf-pc-rail-bdr', railSurf.bdr);
+    rootStyle.setProperty('--sf-pc-rail-title', railSurf.titleCol);
 
     /* Update PWA status-bar theme-color meta cleanly */
     var metaTc = document.querySelector('meta[name="theme-color"]');
@@ -703,12 +790,70 @@
     if (!ui.draftNightId) ui.draftNightId = st.nightThemeId || 'night_standfest';
     if (!ui.draftStyleId) ui.draftStyleId = st.uiStylePackId || 'style_standfest';
     if (!ui.draftSwitchMode) ui.draftSwitchMode = st.themeSwitchMode || 'manual';
+    if (!ui.draftRailDayPreset) ui.draftRailDayPreset = st.pcRailDayPreset || 'stepped_hdr';
+    if (!ui.draftRailDayHex) ui.draftRailDayHex = st.pcRailDayHex || '#2b3558';
+    if (!ui.draftRailNightPreset) ui.draftRailNightPreset = st.pcRailNightPreset || 'stepped_hdr';
+    if (!ui.draftRailNightHex) ui.draftRailNightHex = st.pcRailNightHex || '#18243d';
+  }
+
+  function renderPcSidebarColorCard(selDay, selNight) {
+    var ph = isPhone();
+    var daySurf = resolvePcRailSurface(selDay, 'light', ui.draftRailDayPreset, ui.draftRailDayHex);
+    var nightSurf = resolvePcRailSurface(selNight, 'dark', ui.draftRailNightPreset, ui.draftRailNightHex);
+
+    function renderHalf(modeKey, label, presetVal, hexVal, surfObj, thObj) {
+      var isNight = (modeKey === 'night');
+      return '<div class="sc !p-3 space-y-2">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="font-extrabold ' + (isNight ? 'text-indigo-900' : 'text-amber-900') + '">' + label + '</span>' +
+          '<div class="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-500">' +
+            '<span>Header vs Sidebar:</span>' +
+            '<span class="w-4 h-4 rounded-full border border-slate-400/50" title="Top Header" style="background:' + esc(thObj.hdr1) + '"></span>' +
+            '<span class="w-4 h-4 rounded-full border border-slate-400/50" title="PC Sidebar" style="background:' + esc(surfObj.bg1) + '"></span>' +
+          '</div>' +
+        '</div>' +
+        '<select data-ts35-rail-preset="' + modeKey + '" aria-label="' + esc(label) + '" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'w-full">' +
+          PC_RAIL_PRESETS.map(function (p) {
+            return '<option value="' + p[0] + '" ' + (presetVal === p[0] ? 'selected' : '') + '>' + esc(p[1]) + '</option>';
+          }).join('') +
+        '</select>' +
+        '<div class="flex items-center justify-between gap-2 pt-0.5">' +
+          '<div class="flex flex-wrap items-center gap-1">' +
+            [['stepped_hdr','Stepped'],['accent_wash','Wash'],['nordic_slate','Slate'],['cobalt','Cobalt'],['forest_espresso',isNight?'Forest':'Espresso'],['card_surface','Card']].map(function (sw) {
+              var swSurf = resolvePcRailSurface(thObj, isNight ? 'dark' : 'light', sw[0], hexVal);
+              var isOn = (presetVal === sw[0]);
+              return '<button type="button" data-act="ts35-pick-rail-preset" data-mode="' + modeKey + '" data-p="' + sw[0] + '" class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold transition ' + (isOn ? 'ring-2 ring-indigo-500 border-indigo-600' : 'border-slate-300 opacity-85 hover:opacity-100') + '" style="background:' + esc(swSurf.bg1) + ';color:' + (swSurf.tone === 'light' ? '#0f172a' : '#f8fafc') + ';">' + sw[1] + '</button>';
+            }).join('') +
+          '</div>' +
+          '<label class="inline-flex items-center gap-1 shrink-0 cursor-pointer" title="Pick any custom PC sidebar color">' +
+            '<input type="color" data-ts35-rail-color="' + modeKey + '" value="' + esc(normHex(hexVal) || '#2b3558') + '" class="w-7 h-7 rounded cursor-pointer border border-slate-300 p-0 bg-transparent" data-no-stt="1" />' +
+            '<input type="text" data-ts35-rail-hex="' + modeKey + '" value="' + esc(hexVal) + '" maxlength="7" class="in !w-20 !py-1 !px-1.5 font-mono !text-[11px]" data-no-stt="1" />' +
+          '</label>' +
+        '</div>' +
+      '</div>';
+    }
+
+    return '<div class="cd space-y-2.5">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div>' +
+          '<span class="font-extrabold text-slate-900">🖥️ 3. PC Sidebar Color &amp; Contrast (Applies to All 8 PC Sidebars)</span>' +
+          '<p class="text-[11px] text-slate-500">Defaults to a stepped shade slightly distinct from your top header, with automatic light/dark text contrast.</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">' +
+        renderHalf('day', '☀️ Day View PC Sidebar', ui.draftRailDayPreset, ui.draftRailDayHex, daySurf, selDay) +
+        renderHalf('night', '🌙 Night View PC Sidebar', ui.draftRailNightPreset, ui.draftRailNightHex, nightSurf, selNight) +
+      '</div>' +
+    '</div>';
   }
 
   function renderInteractiveSandboxCard(dayTheme, nightTheme, stylePack) {
     var effNow = htmlEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     var pMode = ui.sandboxMode || effNow;
     var th = pMode === 'dark' ? nightTheme : dayTheme;
+    var railPreset = pMode === 'dark' ? ui.draftRailNightPreset : ui.draftRailDayPreset;
+    var railHex = pMode === 'dark' ? ui.draftRailNightHex : ui.draftRailDayHex;
+    var rSurf = resolvePcRailSurface(th, pMode, railPreset, railHex);
 
     var boxStyle = [
       'background:' + esc(th.bg),
@@ -716,7 +861,15 @@
       'border:2px solid ' + esc(th.ring || th.pri),
       'border-radius:' + esc(stylePack.radCd || '1rem'),
       'font-family:' + esc(stylePack.fontUi || 'inherit'),
-      'padding:0.9rem'
+      'padding:0.85rem'
+    ].join(';');
+
+    var railStyle = [
+      'background:linear-gradient(180deg,' + esc(rSurf.bg1) + ',' + esc(rSurf.bg2) + ')',
+      'color:' + (rSurf.tone === 'light' ? '#0f172a' : '#f8fafc'),
+      'border:1.5px solid ' + esc(rSurf.bdr),
+      'border-radius:' + esc(stylePack.radCd || '0.95rem'),
+      'padding:0.6rem'
     ].join(';');
 
     var cardStyle = [
@@ -728,14 +881,14 @@
       'padding:0.75rem'
     ].join(';');
 
-    var btnPriStyle = 'background:' + esc(th.pri) + ';color:#ffffff;border-radius:' + esc(stylePack.radBtn || '0.75rem') + ';padding:0.35rem 0.75rem;font-weight:800;font-size:11px;';
-    var btnAccStyle = 'background:' + esc(th.acc) + ';color:#0f172a;border-radius:' + esc(stylePack.radBtn || '0.75rem') + ';padding:0.35rem 0.75rem;font-weight:800;font-size:11px;';
+    var btnPriStyle = 'background:' + esc(th.pri) + ';color:#ffffff;border-radius:' + esc(stylePack.radBtn || '0.75rem') + ';padding:0.32rem 0.7rem;font-weight:800;font-size:11px;';
+    var btnAccStyle = 'background:' + esc(th.acc) + ';color:#0f172a;border-radius:' + esc(stylePack.radBtn || '0.75rem') + ';padding:0.32rem 0.7rem;font-weight:800;font-size:11px;';
     var headFontStyle = 'font-family:' + esc(stylePack.fontHead || 'inherit') + ';';
 
     return '<div class="cd space-y-2.5 text-xs !border-indigo-300">' +
       '<div class="flex flex-wrap items-center justify-between gap-2">' +
         '<div>' +
-          '<span class="tg bg-indigo-600 text-white">👁️ INTERACTIVE THEME &amp; STYLE SANDBOX</span>' +
+          '<span class="tg bg-indigo-600 text-white">👁️ 3-LAYER HEADER + SIDEBAR + CARD SANDBOX</span>' +
           '<span class="text-[11px] font-bold text-slate-600 ml-1.5">Previewing: <strong>' + esc(th.name) + '</strong> + <strong>' + esc(stylePack.name.replace(/^\d+\.\s*/, '')) + '</strong></span>' +
         '</div>' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -745,25 +898,39 @@
         '</div>' +
       '</div>' +
 
-      /* Isolated Zero-Lag Mini App Preview Canvas */
+      /* 3-Layer Canvas: Top Header + Distinct Left PC Sidebar + Right Main Content Card (Q4A) */
       '<div style="' + boxStyle + '" class="space-y-2">' +
         '<div style="background:linear-gradient(90deg,' + esc(th.hdr1) + ',' + esc(th.hdr2) + ');border-radius:' + esc(stylePack.radSc || '0.75rem') + ';padding:0.5rem 0.75rem;color:#fff;" class="flex items-center justify-between gap-2">' +
-          '<span style="' + headFontStyle + '" class="font-extrabold text-xs">🛡️ Standfest Header &bull; ' + (pMode === 'dark' ? 'Night View' : 'Day View') + '</span>' +
+          '<span style="' + headFontStyle + '" class="font-extrabold text-xs">🛡️ Standfest Top Header &bull; ' + (pMode === 'dark' ? 'Night View' : 'Day View') + '</span>' +
           '<span style="background:' + esc(th.acc) + ';color:#0f172a;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:900;">Exam &amp; C1</span>' +
         '</div>' +
-        '<div style="' + cardStyle + '" class="space-y-1.5">' +
-          '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
-            '<span class="font-mono text-[11px] font-extrabold">07:05–07:50 &bull; 45m</span>' +
-            '<div class="flex gap-1.5"><span style="' + btnPriStyle + '">▶ Start 45m</span><span style="' + btnAccStyle + '">⚡ Catch Back</span></div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-stretch">' +
+          '<div style="' + railStyle + '" class="space-y-1.5 flex flex-col justify-between">' +
+            '<div class="space-y-1">' +
+              '<div class="flex items-center justify-between pb-1" style="border-bottom:1px solid ' + (rSurf.tone === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.16)') + ';">' +
+                '<span style="color:' + esc(rSurf.titleCol) + ';font-size:9.5px;font-weight:900;letter-spacing:0.06em;">🎓 SIDEBAR</span>' +
+                '<span style="font-size:10px;opacity:0.75;font-weight:900;">&laquo;</span>' +
+              '</div>' +
+              '<div style="' + btnPriStyle + ';display:block;">🎓 AI Teacher</div>' +
+              '<div style="padding:0.25rem 0.5rem;font-size:11px;font-weight:700;opacity:0.86;">⚡ Daily Grammar</div>' +
+              '<div style="padding:0.25rem 0.5rem;font-size:11px;font-weight:700;opacity:0.86;">🔥 Verb Mastery</div>' +
+            '</div>' +
+            '<div style="font-size:9.5px;opacity:0.7;font-weight:700;">Tone: ' + (rSurf.tone === 'light' ? 'Dark Ink' : 'Crisp Light') + '</div>' +
           '</div>' +
-          '<div style="' + headFontStyle + '" class="text-sm font-extrabold">👩‍🏫 Daily C1 &amp; DIN VDE 0100 Engineering Fachsprache</div>' +
-          '<div class="text-xs leading-relaxed">5-Color German: Ich <span class="cy">prüfe</span> <span class="cm">den Schutzleiter</span> mit <span class="cn">dem Messgerät</span> in <span class="cf">der Anlage</span>.</div>' +
-          '<div style="' + headFontStyle + ';opacity:0.88;" class="text-[11px] italic pt-1 border-t border-slate-400/25">&ldquo;In peace I will both lie down and sleep; for you alone, O LORD, make me dwell in safety.&rdquo; — Psalm 4:8 (ESV)</div>' +
+          '<div style="' + cardStyle + '" class="sm:col-span-3 space-y-1.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+              '<span class="font-mono text-[11px] font-extrabold">07:05–07:50 &bull; 45m</span>' +
+              '<div class="flex gap-1.5"><span style="' + btnPriStyle + '">▶ Start 45m</span><span style="' + btnAccStyle + '">⚡ Catch Back</span></div>' +
+            '</div>' +
+            '<div style="' + headFontStyle + '" class="text-sm font-extrabold">👩‍🏫 Daily C1 &amp; DIN VDE 0100 Engineering Fachsprache</div>' +
+            '<div class="text-xs leading-relaxed">5-Color German: Ich <span class="cy">prüfe</span> <span class="cm">den Schutzleiter</span> mit <span class="cn">dem Messgerät</span> in <span class="cf">der Anlage</span>.</div>' +
+            '<div style="' + headFontStyle + ';opacity:0.88;" class="text-[11px] italic pt-1 border-t border-slate-400/25">&ldquo;In peace I will both lie down and sleep; for you alone, O LORD, make me dwell in safety.&rdquo; — Psalm 4:8 (ESV)</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
       '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
-        '<span class="text-[11px] text-slate-500">Zero performance penalty: themes compile to 14 CSS variables (&lt;0.1ms).</span>' +
+        '<span class="text-[11px] text-slate-500">Zero performance penalty: themes &amp; sidebar colors compile to pure CSS variables (&lt;0.1ms).</span>' +
         '<div class="flex items-center gap-1.5">' +
           '<button type="button" data-act="ts35-revert" class="bg !py-1.5 !px-3">↩ Revert</button>' +
           '<button type="button" data-act="ts35-apply-save" class="bp !py-1.5 !px-4">✅ Apply &amp; Save Setup</button>' +
@@ -1014,6 +1181,7 @@
         '</div>' +
       '</div>' +
 
+      renderPcSidebarColorCard(selDay, selNight) +
       renderInteractiveSandboxCard(selDay, selNight, selStyle) +
     '</div>';
   }
@@ -1095,17 +1263,30 @@
         false
       );
     },
+    'ts35-pick-rail-preset': function (el) {
+      ensureDraftsInitialized();
+      var m = el.getAttribute('data-mode') === 'night' ? 'night' : 'day';
+      var p = el.getAttribute('data-p') || 'stepped_hdr';
+      if (m === 'night') { ui.draftRailNightPreset = p; ui.sandboxMode = 'dark'; }
+      else { ui.draftRailDayPreset = p; ui.sandboxMode = 'light'; }
+      if (ui.livePreviewApp) applyVisualTokensToDom();
+      TELC.renderMain();
+    },
     'ts35-revert': function () {
       var st = TELC.state;
       ui.draftDayId = st.dayThemeId || 'day_standfest';
       ui.draftNightId = st.nightThemeId || 'night_standfest';
       ui.draftStyleId = st.uiStylePackId || 'style_standfest';
       ui.draftSwitchMode = st.themeSwitchMode || 'manual';
+      ui.draftRailDayPreset = st.pcRailDayPreset || 'stepped_hdr';
+      ui.draftRailDayHex = st.pcRailDayHex || '#2b3558';
+      ui.draftRailNightPreset = st.pcRailNightPreset || 'stepped_hdr';
+      ui.draftRailNightHex = st.pcRailNightHex || '#18243d';
       ui.sandboxMode = '';
       ui.livePreviewApp = false;
       applyVisualTokensToDom();
       TELC.renderMain();
-      TELC.showToast('↩ Reverted Theme & Style', 'Restored your saved appearance settings.', false);
+      TELC.showToast('↩ Reverted Theme & Sidebar Colors', 'Restored your saved appearance settings.', false);
     },
     'ts35-apply-save': function () {
       ensureDraftsInitialized();
@@ -1114,6 +1295,10 @@
       st.nightThemeId = ui.draftNightId;
       st.uiStylePackId = ui.draftStyleId;
       st.themeSwitchMode = ui.draftSwitchMode;
+      st.pcRailDayPreset = ui.draftRailDayPreset || 'stepped_hdr';
+      st.pcRailDayHex = normHex(ui.draftRailDayHex) || '#2b3558';
+      st.pcRailNightPreset = ui.draftRailNightPreset || 'stepped_hdr';
+      st.pcRailNightHex = normHex(ui.draftRailNightHex) || '#18243d';
       if (ui.sandboxMode && st.themeSwitchMode === 'manual') {
         try { if (window.localStorage) window.localStorage.setItem(THEME_KEY, ui.sandboxMode); } catch (e) {}
       }
@@ -1283,6 +1468,23 @@
     } else if (t.hasAttribute('data-ts35-scr-tab')) {
       ui.scraperTab = t.value || 'catalog';
       TELC.renderMain();
+    } else if (t.hasAttribute('data-ts35-rail-preset')) {
+      ensureDraftsInitialized();
+      var rm = t.getAttribute('data-ts35-rail-preset');
+      if (rm === 'night') { ui.draftRailNightPreset = t.value || 'stepped_hdr'; ui.sandboxMode = 'dark'; }
+      else { ui.draftRailDayPreset = t.value || 'stepped_hdr'; ui.sandboxMode = 'light'; }
+      if (ui.livePreviewApp) applyVisualTokensToDom();
+      TELC.renderMain();
+    } else if (t.hasAttribute('data-ts35-rail-color') || t.hasAttribute('data-ts35-rail-hex')) {
+      ensureDraftsInitialized();
+      var cm = t.getAttribute('data-ts35-rail-color') || t.getAttribute('data-ts35-rail-hex');
+      var hx = normHex(t.value);
+      if (hx) {
+        if (cm === 'night') { ui.draftRailNightHex = hx; ui.draftRailNightPreset = 'custom'; ui.sandboxMode = 'dark'; }
+        else { ui.draftRailDayHex = hx; ui.draftRailDayPreset = 'custom'; ui.sandboxMode = 'light'; }
+        if (ui.livePreviewApp) applyVisualTokensToDom();
+        TELC.renderMain();
+      }
     } else if (t.id === 'ts35-cat-sel') {
       ui.catalogPick = t.value;
     }
@@ -1307,7 +1509,7 @@
     var prevHydrate35 = TELC.hydrateState;
     var wrapHydrate35 = function () {
       var r = prevHydrate35.apply(TELC, arguments);
-      ui.draftDayId = ''; ui.draftNightId = ''; ui.draftStyleId = ''; ui.draftSwitchMode = '';
+      ui.draftDayId = ''; ui.draftNightId = ''; ui.draftStyleId = ''; ui.draftSwitchMode = ''; ui.draftRailDayPreset = ''; ui.draftRailDayHex = ''; ui.draftRailNightPreset = ''; ui.draftRailNightHex = '';
       applyVisualTokensToDom();
       return r;
     };
