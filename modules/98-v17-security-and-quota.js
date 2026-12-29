@@ -336,6 +336,31 @@
         return !e.deleted || (Number(e.updatedAt) || 0) >= cutoff;
       }).sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
 
+      /* Outermost additive union merge for AI-Indexed Google Drive Digests & Pinned PDF Pages */
+      var lGd = (local && local.driveDigestMap) || {}, rGd = (remote && remote.driveDigestMap) || {}, outGd = {};
+      Object.keys(rGd).concat(Object.keys(lGd)).forEach(function (fid) {
+        var a = lGd[fid], b = rGd[fid];
+        if (a && a.topic && (!b || !b.topic)) outGd[fid] = a;
+        else if (b && b.topic && (!a || !a.topic)) outGd[fid] = b;
+        else if (a && b && a.topic && b.topic) {
+          outGd[fid] = ((Number(b.updatedAt) || 0) > (Number(a.updatedAt) || 0)) ? b : a;
+        }
+      });
+      if (TELC.DriveSync && typeof TELC.DriveSync.reconcileDigestVault === 'function') {
+        var localVault = TELC.DriveSync.reconcileDigestVault(false) || {};
+        Object.keys(localVault).forEach(function (fid) {
+          var v = localVault[fid];
+          if (v && v.topic && (!outGd[fid] || (Number(v.updatedAt) || 0) > (Number(outGd[fid].updatedAt) || 0))) {
+            outGd[fid] = v;
+          }
+        });
+        if (Object.keys(outGd).length && TELC.DriveSync.persistDigestVault) {
+          TELC.DriveSync.persistDigestVault(outGd);
+        }
+      }
+      merged.driveDigestMap = outGd;
+      merged.drivePagePins = Object.assign({}, (remote && remote.drivePagePins) || {}, (local && local.drivePagePins) || {});
+
       var lAd = local && local.v22AiAdaptation, rAd = remote && remote.v22AiAdaptation;
       if (lAd || rAd) {
         merged.v22AiAdaptation = ((rAd && Number(rAd.updatedAt) || 0) > (lAd && Number(lAd.updatedAt) || 0)) ? rAd : (lAd || rAd);

@@ -1743,7 +1743,8 @@
     'telc_google_cal_vault_v1': 1,
     'telc_push_vault_v1': 1,
     'telc_theme_v1': 1,
-    'telc_hybrid_tts_prefs_v1': 1
+    'telc_hybrid_tts_prefs_v1': 1,
+    'telc_gdrive_digests_v242': 1
   };
 
   var EVICTABLE_PREFIXES = [
@@ -2294,6 +2295,13 @@
     var TELC = window.TELC;
     if (TELC && TELC.state && TELC.state.mockExamRun && !TELC.state.mockExamRun.finished) return;
     if (document.querySelector('[data-stt-active="1"]')) return;
+    if (TELC && TELC.isBusy && TELC.isBusy('gdrive-digest-ai')) {
+      setTimeout(safeReloadOnSwUpgrade, 2500);
+      return;
+    }
+    if (TELC && TELC.SafeStorage && typeof TELC.SafeStorage.flushAll === 'function') {
+      try { TELC.SafeStorage.flushAll(); } catch (e) {}
+    }
     _reloading = true;
     window.location.reload();
   }

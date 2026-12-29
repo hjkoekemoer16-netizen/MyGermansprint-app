@@ -1759,11 +1759,16 @@
                 '<button type="button" data-act="flg-map" data-m="' + vn + '" class="px-1.5 py-1 border-l text-[10px] ' + (vf ? 'bg-rose-600 text-white' : 'text-slate-400') + '" title="Flag">⚑</button></div>';
             }).join('') + '</div></div>';
 
+          if (pend.length > 0 && DS && DS.scheduleAutoIndex) DS.scheduleAutoIndex(450);
+          var stAutoRm = (DS && DS.getAutoIndexStatus) ? DS.getAutoIndexStatus() : { autoEnabled: true, running: TELC.isBusy('gdrive-digest-ai'), batchCap: 6 };
           var newBanner = !pend.length ? '' :
             '<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-              '<div><span class="tg bg-amber-300 text-amber-950 mr-1.5">🆕 ' + pend.length + ' NEW / UPDATED RESOURCE' + (pend.length === 1 ? '' : 'S') + '</span>' +
-              '<strong>Ready for AI Teacher Mode:</strong> Extract grammar rules, vocabulary &amp; visual study notes from new pictures/PDFs in your folder.</div>' +
-              '<button type="button" data-act="gd-index-new" class="ba !py-1 !px-3">' + (TELC.isBusy('gdrive-digest-ai') ? '⏳ Indexing for AI Teacher…' : '✨ Index for AI Teacher') + '</button></div>';
+              '<div><span class="tg bg-amber-300 text-amber-950 mr-1.5">' + (stAutoRm.running ? ('⏳ AUTO-INDEXING (' + pend.length + ' LEFT)') : ('🔄 ' + pend.length + ' QUEUED FOR AI')) + '</span>' +
+              '<strong>Autonomous AI Batch Indexer (' + stAutoRm.batchCap + ' files/batch):</strong> Automatically extracting &amp; saving grammar/vocab digests in the background.</div>' +
+              '<div class="flex items-center gap-1.5">' +
+                '<button type="button" data-act="gd-tog-auto-index" class="bg !py-1 !px-2.5">' + (stAutoRm.autoEnabled ? '⏸ Pause' : '▶ Resume Auto') + '</button>' +
+                (!stAutoRm.running ? '<button type="button" data-act="gd-index-new" class="ba !py-1 !px-3">⚡ Run Batch Now</button>' : '') +
+              '</div></div>';
 
           var galleryShelf = '<div class="cd space-y-2.5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +

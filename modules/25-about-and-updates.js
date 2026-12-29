@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.2.4';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.2.4 — Network-First SW HTML Sync, Cascade Fix, GPU-Pinned Bottom Nav & Silent Fast Auto-Router)';
+  var APP_VERSION = 'v24.2.5';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.2.5 — Autonomous AI-Sized Drive Batch Indexer, Zero-Loss Digest Vault & Hero Contrast Fix)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
