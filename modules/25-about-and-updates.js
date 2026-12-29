@@ -22,8 +22,9 @@
   /* __V2381_MP2_RELEASE_V2381__ */
   /* __V239_MP2_RELEASE_V2390__ */
   /* __V2391_SETTINGS_FAR_LEFT_RAIL__ */
-  var APP_VERSION = 'v23.9.4';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.9.4 — PC Collapsible Flow & AI Teacher Left Sidebar, Centered Duotone Teacher Vector Icon & Reordered Household Sidebar)';
+  /* __V2395_RELEASE_STAMP__ */
+  var APP_VERSION = 'v23.9.5';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.9.5 — Distinct Phone Flow Card Color, Jitter-Free Right-Aligned Status Layout, Critical Teacher ! Alerts & Bottom Hide Bar)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -358,6 +359,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Distinct Phone Flow Card, Teacher <code>!</code> Alerts &amp; Zero-Jitter Status Layout (v23.9.5):</strong> Distinct theme-adaptive command color on the Phone Flow card, right-aligned <em>Behind</em> badge with locked non-jumping <code>+Xm Free</code> row, pulsing Critical/Important AI Teacher <code>!</code> alerts (including <code>🎓!</code> on the scroll mini-pill), auto Pace Debrief, and a full-width bottom <strong>▲ Hide AI Teacher</strong> button.</li>' +
           '<li><strong>PC Collapsible &ldquo;Flow &amp; AI Teacher&rdquo; Left Sidebar &amp; Centered Vector Teacher Icon (v23.9.2):</strong> Converts the PC Daily Command Flow banner into a flush-left collapsible sidebar (<code>272px</code> &harr; <code>54px</code> icons with <code>⚡</code> Auto-Hover Glide, floating Quick-Add/Gap/Teacher popovers &amp; tucked Coach Advice), replaces the Study Hub AI Teacher emoji with a centered duotone vector crest, and stacks <code>[»]</code> / <code>[⚡]</code> dead-center when minimised.</li>' +
           '<li><strong>Dedicated &ldquo;🕯️ Habits of the Household&rdquo; Pillar &amp; Purpose-Built Layouts (v23.9):</strong> Promoted between <em>Family</em> and <em>Trips &amp; Travel</em> with its own Collapsible Icon-Only Sidebar, smart time-of-day landing, tucked AI/Custom drawers, Call-and-Response Bedtime Liturgy scripts, 18:15 Table Question Spinner, 4-Step <em>Pause &amp; Shepherd</em> Discipline stepper, 3-part Screen Covenant cards, and <em>Years Under Our Roof</em> SVG chart.</li>' +
           '<li><strong>Collapsible Icon-Only Study Sidebar &amp; Geistesblitz Mini-Bulb (v23.8.1):</strong> Semi-transparent 2D-draggable 💡 Geistesblitz lightbulb (with PC hover slide-out label &amp; Phone long-press drag), cleaner Daily Command top, zero-duplication Study Hub Pulse &amp; Auto-Start Re-Drill bar, Desktop 54px Icon Rail with <code>⚡</code> Auto-Hover Glide toggle, and Phone 3-State Icon/Drawer/Full-Width Sidebar.</li>' +
