@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V241_MP3_VOICE_UI_KEYS__ */ v241SttLangOverride: 1, v241TtsPanelUi: 1,
     /* __V240_MP3_SIDEBAR_UI_KEYS__ */ faithDeskRailMode: 1, faithRailAutoHover: 1, phoneFaithRailMode: 1, exDeskRailMode: 1, exRailAutoHover: 1, phoneExRailMode: 1, famDeskRailMode: 1, famRailAutoHover: 1, phoneFamRailMode: 1, tripsDeskRailMode: 1, tripsRailAutoHover: 1, phoneTripsRailMode: 1, phoneCmdRailMode: 1,
     /* __V2392_CMD_RAIL_UI_KEYS__ */ commandDeskRailMode: 1, commandRailAutoHover: 1,
     /* __V2391_DESK_RAIL_UI_KEYS__ */ studyDeskRailMode: 1, hothDeskRailMode: 1, settingsDeskRailMode: 1, settingsRailAutoHover: 1,

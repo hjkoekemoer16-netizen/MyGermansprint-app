@@ -83,7 +83,12 @@
       { id: 'v24_ffam',  cat: 'Faith Spaces', label: '👨‍👩‍👦‍👦 Faith: 2. 20:00 Family Devotional Space', kw: 'faith 20:00 family devotional boys table', run: function () { navMain('faith'); if (TELC.scrollToFaithSection) TELC.scrollToFaithSection('family'); } },
       { id: 'v24_feve',  cat: 'Faith Spaces', label: '🌙 Faith: 3. Evening Devotional & Night Examen', kw: 'faith evening devotional examen sleep', run: function () { navMain('faith'); if (TELC.scrollToFaithSection) TELC.scrollToFaithSection('evening'); } },
       { id: 'v24_fstu',  cat: 'Family Hub',   label: '🎯 Family: Combined Family & Brothers Activity Studio', kw: 'family activity studio brothers board game outing', run: function () { navMain('family'); if (TELC.actions && TELC.actions['v240-fam-page']) TELC.actions['v240-fam-page']({ getAttribute: function () { return 'studio'; } }); } },
-      { id: 'v24_fbdy',  cat: 'Family Hub',   label: '🎂 Family: Birthday Prep & Household Milestones', kw: 'family birthday prep countdown gift plan anniversary', run: function () { navMain('family'); if (TELC.actions && TELC.actions['v240-fam-page']) TELC.actions['v240-fam-page']({ getAttribute: function () { return 'birthdays'; } }); } }
+      { id: 'v24_fbdy',  cat: 'Family Hub',   label: '🎉 Family: Milestones, Anniversaries & Birthdays', kw: 'family birthday prep countdown gift plan anniversary', run: function () { navMain('family'); if (TELC.actions && TELC.actions['v240-fam-page']) TELC.actions['v240-fam-page']({ getAttribute: function () { return 'birthdays'; } }); } },
+      /* __V241_MP3_VOICE_CTRLK__ */
+      { id: 'v241_tts',   cat: 'Audio & Voice', label: '🔊 Hybrid Local-First TTS & Offline Neural Voices', kw: 'hybrid tts offline voice piper onnx lukas julia adpcm audio cache settings', run: function () { navSettings('hybrid_tts'); } },
+      { id: 'v241_warm',  cat: 'Audio & Voice', label: '🔄 Pre-Warm Today\'s German & Study Audio Queue', kw: 'prewarm pre-warm audio cache offline tts words in orbit grammar speaking', run: function () { if (TELC.HybridTTS && TELC.HybridTTS.prewarmToday) TELC.HybridTTS.prewarmToday(); else navSettings('hybrid_tts'); } },
+      { id: 'v241_async', cat: 'Audio & Voice', label: '☁️ Sync Compressed Audio Cache Across Devices (GitHub)', kw: 'sync audio cache github pack cross device phone pc tts', run: function () { if (TELC.HybridTTS && TELC.HybridTTS.syncGithubAudio) TELC.HybridTTS.syncGithubAudio(); else navSettings('hybrid_tts'); } },
+      { id: 'v241_sttsp', cat: 'Audio & Voice', label: '🎙️ Stop Active Hands-Free Voice Dictation', kw: 'stop mic microphone speech to text dictation voice input', run: function () { if (TELC.VoiceInput && TELC.VoiceInput.stop) TELC.VoiceInput.stop(); } }
     ];
 
     function navMain(tab) {

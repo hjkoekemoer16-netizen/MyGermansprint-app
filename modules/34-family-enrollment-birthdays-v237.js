@@ -816,7 +816,7 @@
     var addDrawer = !ui.addMode ? '' :
       '<div class="cd !border-teal-400 bg-teal-50/75 space-y-2.5 text-xs">' +
         '<div class="flex items-center justify-between">' +
-          '<span class="font-extrabold text-teal-950">' + (ui.addMode === 'anniversary' ? '💍 Add Wedding Anniversary' : '🎂 Add Extended Family Birthday / Milestone') + '</span>' +
+          '<span class="font-extrabold text-teal-950">' + (ui.addMode === 'anniversary' ? '💍 Add Wedding Anniversary' : (ui.addMode === 'event' ? '📅 Add Important Family Event / Milestone' : '🎂 Add Birthday')) + '</span>' +
           '<button type="button" data-act="fb34-add-close" class="bg !py-0.5 !px-2">&times;</button>' +
         '</div>' +
         '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
@@ -958,11 +958,41 @@
     }
   }
 
-  /* Wrap TELC.views.family to sync profiles & display Today Celebration + 30-Day Countdown Prep Cards */
+  /* __V241_MP1_MILESTONES_EVENTS_DEDICATED_PAGE__ */
+  function renderDedicatedMilestonesPageTopHtml(optDateIso) {
+    var dIso = optDateIso || toIso(todayNoon());
+    var todayCelebration = renderTodayCelebrationBanner(dIso);
+    var activePreps = getAllTimelines().filter(function (tl) { return tl.in30Window; }).map(function (tl) {
+      return render30DayPrepCard(tl, 'settings');
+    }).join('');
+    var inlineAddDrawer = !ui.addMode ? '' :
+      '<div class="cd !border-teal-400 bg-teal-50/75 space-y-2.5 text-xs mb-3">' +
+        '<div class="flex items-center justify-between">' +
+          '<span class="font-extrabold text-teal-950">' + (ui.addMode === 'anniversary' ? '💍 Add Anniversary' : (ui.addMode === 'event' ? '📅 Add Important Event / Milestone' : '🎂 Add Birthday')) + '</span>' +
+          '<button type="button" data-act="fb34-add-close" class="bg !py-0.5 !px-2">&times;</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+          '<input id="fb34-add-name" type="text" value="' + esc(ui.addName) + '" placeholder="Person or Event Title..." class="in" />' +
+          '<input id="fb34-add-role" type="text" value="' + esc(ui.addRole) + '" placeholder="Category / Relationship..." class="in" />' +
+          '<input id="fb34-add-dob" type="date" value="' + esc(ui.addDob) + '" class="in font-mono" />' +
+        '</div>' +
+        '<input id="fb34-add-int" type="text" value="' + esc(ui.addInterests) + '" placeholder="Notes, gift ideas, or celebration plan..." class="in" />' +
+        '<div class="flex justify-end gap-1.5">' +
+          '<button type="button" data-act="fb34-add-close" class="bg !py-1 !px-2.5">Cancel</button>' +
+          '<button type="button" data-act="fb34-add-save" class="bp !py-1 !px-3.5">💾 Save &amp; Arm 30-Day Countdown</button>' +
+        '</div>' +
+      '</div>';
+    return inlineAddDrawer + todayCelebration + activePreps;
+  }
+
+  /* Sync profiles on Family render WITHOUT dumping top prep banners above the workspace! */
   if (TELC.views && typeof TELC.views.family === 'function' && !TELC.views.family._v237BdayWrapped) {
     var prevFamView = TELC.views.family;
     var wrappedFamView = function () {
       syncEnrollmentToAppModels();
+      if (TELC.v240SidebarTabs && TELC.v240SidebarTabs.family) {
+        return prevFamView.apply(this, arguments);
+      }
       var html = prevFamView.apply(this, arguments);
       var d = (TELC.getLifeDayObj ? TELC.getLifeDayObj() : (TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : { id: toIso(todayNoon()) }));
       var bdayBanner = renderTodayCelebrationBanner(d.id);
@@ -1064,7 +1094,7 @@
       var kind = el.getAttribute('data-kind') || 'milestone';
       ui.addMode = kind;
       ui.addName = kind === 'anniversary' ? 'Hennie & Christelle Anniversary' : '';
-      ui.addRole = kind === 'anniversary' ? 'Wedding Anniversary' : 'Extended Family';
+      ui.addRole = kind === 'anniversary' ? 'Wedding Anniversary' : (kind === 'event' ? 'Important Event' : 'Family Birthday');
       ui.addDob = '';
       ui.addInterests = '';
       TELC.renderMain();
@@ -1081,16 +1111,17 @@
         return;
       }
       var isAnniv = (ui.addMode === 'anniversary');
+      var isEvt = (ui.addMode === 'event');
       var now = Date.now();
       var newId = 'mem_usr_' + now + '_' + Math.floor(Math.random() * 999);
       var list = ensureWritableMembersList();
       list.push({
         id: newId,
         memberKey: 'custom',
-        kind: isAnniv ? 'anniversary' : 'birthday',
-        icon: isAnniv ? '💍' : '🎂',
+        kind: isAnniv ? 'anniversary' : (isEvt ? 'event' : 'birthday'),
+        icon: isAnniv ? '💍' : (isEvt ? '📅' : '🎂'),
         name: nm,
-        role: rl || (isAnniv ? 'Wedding Anniversary' : 'Family Milestone'),
+        role: rl || (isAnniv ? 'Wedding Anniversary' : (isEvt ? 'Important Event' : 'Family Birthday')),
         dob: db,
         sizes: '',
         favTreat: '',
@@ -1293,7 +1324,8 @@
     getMatchesOnDate: getMatchesOnDate,
     getSolverBlocksForDate: getSolverBlocksForDate,
     getPendingAlerts: getPendingAlerts,
-    syncEnrollmentToAppModels: syncEnrollmentToAppModels
+    syncEnrollmentToAppModels: syncEnrollmentToAppModels,
+    renderDedicatedMilestonesPageTopHtml: renderDedicatedMilestonesPageTopHtml
   };
 
   syncEnrollmentToAppModels();

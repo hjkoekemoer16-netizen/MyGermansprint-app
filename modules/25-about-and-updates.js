@@ -25,8 +25,9 @@
   /* __V2395_RELEASE_STAMP__ */
   /* __V2396_RELEASE_STAMP__ */
   /* __V240_MP3_RELEASE_V2400__ */
-  var APP_VERSION = 'v24.0.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v24.0.0 — Unified App-Wide Collapsible Sidebars, Multi-Page Faith & Family Workspaces, Priority-Color-Coded Floating AI Teacher Prompt, Pace Progress Bar & Proactive Coach Notifications)';
+  /* __V241_MP3_RELEASE_V2410__ */
+  var APP_VERSION = 'v24.1.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v24.1.0 — 3-Tier Hybrid Local-First TTS Vault, Offline Piper VITS ONNX Worker, Platform-Wide Hands-Free Speech-to-Text & Dedicated Milestones/Events Page)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -89,7 +90,7 @@
       id: 'dom_household',
       label: '👨‍👩‍👦‍👦 Household & Calendars',
       items: [
-        ['family_enroll', '👨‍👩‍👦‍👦 Family Enrollment & Birthdays'],
+        ['family_enroll', '🎉 Family, Anniversaries & Events'],
         ['gcal',          '📅 Google Calendar Two-Way Sync'],
         ['family_loc',    '🏡 Location, Weather & Board Games']
       ]
@@ -106,6 +107,8 @@
       id: 'dom_notify',
       label: '🔔 Notifications & Audio',
       items: [
+        /* __V241_MP2_SETTINGS_HYBRID_TTS__ */
+        ['hybrid_tts',    '🔊 Hybrid Local-First TTS & Offline Voices'],
         ['push',          '📲 Mobile Background Push & Quiet Hours'],
         ['audio',         '🔔 Gentle Chime, TTS Voice & Alerts']
       ]
@@ -361,6 +364,8 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>3-Tier Cross-Platform Hybrid Local-First TTS Engine (v24.1):</strong> &lt;5ms offline playback via 4:1 IMA-ADPCM compressed IndexedDB vault, 1-tap <strong>🔄 Pre-Warm Today&rsquo;s Audio</strong>, cross-device audio cache sync via GitHub <code>/audio-cache/</code> &amp; portable <code>.sftts.json</code> packs, and a dedicated off-main-thread <strong>Piper VITS ONNX Web Worker</strong> (German <em>Lukas</em>/<em>Julia</em> &amp; English devotional voices + Browser Neural fallback).</li>' +
+          '<li><strong>Platform-Wide Hands-Free Speech-to-Text &amp; Dedicated Milestones Page (v24.1):</strong> Corner <strong>🎙️</strong> voice dictation on every eligible text box across all 7 pillars with zero mobile keyboard pop-up, pillar-smart <code>🇩🇪 DE</code> / <code>🇬🇧 EN</code> switching, spoken punctuation &amp; 1-tap <strong>✨ Punctuate</strong> polish, plus a clean dedicated <strong>🎉 Milestones &amp; Events</strong> sidebar page in Family.</li>' +
           '<li><strong>Unified Collapsible Sidebars Across Every Pillar — PC &amp; Mobile (v24.0):</strong> Consistent flush-left collapsible PC sidebars (<code>248px</code> &harr; <code>54px</code> centered icons with <code>⚡</code> Auto-Hover Glide) and 3-state Mobile sidebars (<code>46px</code> fit-content icon rail, snug fit-content slide-over drawer &amp; <code>0px</code> full-width stage) across <em>Daily Command</em>, <em>Faith</em> (4 clean devotional pages), <em>German Study Hub</em>, <em>Exercise</em>, <em>Family</em> (3 pages + inline Birthday Prep), <em>Household Habits</em>, <em>Trips &amp; Travel</em>, and <em>Settings</em>.</li>' +
           '<li><strong>Centered Priority AI Teacher Prompt, Color-Coded Pace Bar &amp; Coach Notifications (v24.0):</strong> Priority-color-coded Pace Progress Bar (<code>🔴 Critical</code> / <code>🟠 Behind</code> / <code>🟢 Teacher Happy ✓</code>), centered floating Coach Advice &amp; Pace Debrief prompt with persistent sidebar alert until caught back, and smart checkpoint + hourly-while-behind + celebration notifications.</li>' +
           '<li><strong>Centered PC Flow Status Stack, Inline Gap Selector &amp; Lean Teacher Pills (v23.9.6):</strong> Top big bold PC clock, centered Amber <em>Behind</em> + Sky <em>Next</em> pills, split Emerald <code>🍽️ 18:15</code> + Indigo <code>🌙 22:15</code> pills, bottom-centered <code>🟢 +Free</code> pill, inline <code>0m–20m</code> Transition Gap bar (plus 1-click <code>↔10</code> cycle when minimised), and cleaner AI Teacher telemetry across PC &amp; Phone.</li>' +

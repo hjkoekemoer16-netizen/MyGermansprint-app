@@ -8352,18 +8352,27 @@
     };
   }
 
-  function renderFullBirthdaysPageHtml(extractedPrepHtml, bdayModel) {
+  /* __V241_MP1_MILESTONES_EVENTS_AND_OUTER_LOCK__ */
+  function renderFullBirthdaysPageHtml(dId, extractedPrepHtml, bdayModel) {
     var timelines = bdayModel.allTimelines || [];
     var prepMap = (TELC.state && TELC.state.familyBirthdayPrep) || {};
+    var dedicatedTopHtml = (TELC.FamilyBirthdays && typeof TELC.FamilyBirthdays.renderDedicatedMilestonesPageTopHtml === 'function')
+      ? TELC.FamilyBirthdays.renderDedicatedMilestonesPageTopHtml(dId)
+      : (extractedPrepHtml || '');
 
-    var directoryGrid = !timelines.length ? '' :
+    var directoryGrid =
       '<section class="cd space-y-3 text-xs">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +
-            '<h3 class="text-sm font-extrabold text-slate-900">🎂 Household Birthdays &amp; Milestones Timeline (' + timelines.length + ')</h3>' +
+            '<h3 class="text-sm font-extrabold text-slate-900">🎉 Anniversaries, Birthdays &amp; Important Events (' + timelines.length + ')</h3>' +
             '<p class="text-[11px] text-slate-500">30-day weekly AI gift &amp; celebration countdowns activate automatically 1 month before each date.</p>' +
           '</div>' +
-          '<button type="button" data-act="fb34-open-enroll" data-id="" class="bp sf-slim-act !px-3">⚙️ Manage Profiles &amp; Wishlists</button>' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<button type="button" data-act="fb34-add-open" data-kind="birthday" class="bg sf-slim-act !px-2.5">🎂 + Birthday</button>' +
+            '<button type="button" data-act="fb34-add-open" data-kind="anniversary" class="bg sf-slim-act !px-2.5">💍 + Anniversary</button>' +
+            '<button type="button" data-act="fb34-add-open" data-kind="event" class="ba sf-slim-act !px-2.5">📅 + Event</button>' +
+            '<button type="button" data-act="fb34-open-enroll" data-id="" class="bp sf-slim-act !px-3">⚙️ Profiles &amp; Sizes</button>' +
+          '</div>' +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">' +
           timelines.map(function (tl) {
@@ -8391,7 +8400,7 @@
         '</div>' +
       '</section>';
 
-    return (extractedPrepHtml || '') + directoryGrid;
+    return dedicatedTopHtml + directoryGrid;
   }
 
   function buildFamilySidebarBodyHtml(d, bdayModel, taskSummary) {
@@ -8408,19 +8417,19 @@
 
     var bdayCountBadge = bdayModel.active30.length ? (' (' + bdayModel.active30.length + ')') : '';
     var navPages = [
-      ['cards',     '👨‍👩‍👦‍👦', 'Daily Family Cards',     '👨‍👩‍👦‍👦 Daily Family Cards (' + taskSummary + ')'],
-      ['studio',    '🎯',     'Activity Studio',        '🎯 Combined Family & Brothers Activity Studio'],
-      ['birthdays', '🎂',     'Birthdays & Prep' + bdayCountBadge, '🎂 Birthday Prep & Household Milestones']
+      ['cards',     '👨‍👩‍👦‍👦', 'Daily Family Cards',          '👨‍👩‍👦‍👦 Daily Family Cards (' + taskSummary + ')'],
+      ['studio',    '🎯',     'Activity Studio',             '🎯 Combined Family & Brothers Activity Studio'],
+      ['birthdays', '🎉',     'Milestones & Events' + bdayCountBadge, '🎉 Anniversaries, Birthdays & Important Events']
     ];
 
-    /* Q3A: Compact Interactive Birthday Prep Checklist Directly Inside Expanded Sidebar! */
+    /* Compact Interactive Upcoming Event / Anniversary / Birthday Prep Inside Expanded Sidebar */
     var inlineBdayWidgets = bdayModel.active30.map(function (tl) {
       var m = tl.member;
       var rec = prepMap[tl.prepKey] || {};
       var both = Boolean(rec.giftDone && rec.planDone);
       var shortNm = (m.kind === 'anniversary' && m.name.length > 18) ? 'Anniversary' : m.name;
       return '<div class="v240-only-exp pt-1">' +
-        '<div class="v2381-grp-hdr">🎂 UPCOMING (' + (tl.isToday ? 'TODAY!' : ('IN ' + tl.daysUntil + 'D')) + ')</div>' +
+        '<div class="v2381-grp-hdr">🎉 UPCOMING (' + (tl.isToday ? 'TODAY!' : ('IN ' + tl.daysUntil + 'D')) + ')</div>' +
         '<div class="sc !p-2.5 space-y-1.5 text-xs ' + (both ? '!border-emerald-300 bg-emerald-50/60' : '!border-amber-400 bg-amber-50/75') + '">' +
           '<div class="flex items-center justify-between gap-1">' +
             '<span class="font-extrabold text-slate-900 truncate">' + esc(m.icon + ' ' + shortNm) + (m.kind === 'anniversary' ? '' : (' → ' + tl.upcomingYears)) + '</span>' +
@@ -8551,10 +8560,9 @@
       if (famSideUi.page === 'studio') {
         stageHtml = dedicatedStudioHtml;
       } else if (famSideUi.page === 'birthdays') {
-        stageHtml = todayCelebrationHtml + renderFullBirthdaysPageHtml(bdayPrepSectionsHtml, bdayModel);
+        stageHtml = renderFullBirthdaysPageHtml(d.id, bdayPrepSectionsHtml, bdayModel);
       } else {
-        stageHtml = todayCelebrationHtml +
-          memberCardsSecEl.outerHTML +
+        stageHtml = memberCardsSecEl.outerHTML +
           (memoriesSecEl ? memoriesSecEl.outerHTML : '');
       }
 
@@ -8593,7 +8601,7 @@
       var pageMeta = {
         cards:     ['👨‍👩‍👦‍👦', 'Daily Family Stewardship Cards', taskSummary],
         studio:    ['🎯',     'Combined Family & Brothers Activity Studio', 'Time- & Weather-Smart'],
-        birthdays: ['🎂',     'Birthday Prep & Household Milestones', bdayModel.active30.length ? (bdayModel.active30.length + ' Active Countdown') : 'All Enrolled Dates']
+        birthdays: ['🎉',     'Milestones, Anniversaries & Birthdays', bdayModel.active30.length ? (bdayModel.active30.length + ' Active Countdown') : 'All Enrolled Dates']
       }[famSideUi.page] || ['👨‍👩‍👦‍👦', 'Daily Family Cards', taskSummary];
 
       var doneFam = Boolean(st.dayHabits && st.dayHabits[d.id] && st.dayHabits[d.id].family);
@@ -8610,7 +8618,7 @@
             '</div>' +
             '<div class="flex items-center gap-1 shrink-0">' +
               (bdayModel.active30.length && famSideUi.page !== 'birthdays'
-                ? '<button type="button" data-act="v240-fam-page" data-page="birthdays" class="' + (bdayModel.hasUnfinished30 ? 'ba' : 'bg') + ' sf-slim-act !px-2" title="Open 30-Day Birthday Prep">🎂</button>'
+                ? '<button type="button" data-act="v240-fam-page" data-page="birthdays" class="' + (bdayModel.hasUnfinished30 ? 'ba' : 'bg') + ' sf-slim-act !px-2" title="Open Milestones &amp; Events Prep">🎉</button>'
                 : '') +
               '<button type="button" data-act="fam-ai-daily" class="bp sf-slim-act !px-2" title="AI Refresh 4 Cards">✨</button>' +
               '<button type="button" data-act="toggle-habit" data-hk="family" class="' + (doneFam ? 'bp !bg-emerald-600' : 'bg') + ' sf-slim-act !px-2">' + (doneFam ? '✓' : 'Done') + '</button>' +
@@ -8653,23 +8661,25 @@
   function ensureOutermostFaithAndFamilyWrappers() {
     if (!TELC.views) return;
 
-    if (typeof TELC.views.faith === 'function' && !TELC.views.faith._v240FaithSidebar) {
+    if (typeof TELC.views.faith === 'function' && !TELC.views.faith._v240IsTopmostFaith) {
       var innerFaith = TELC.views.faith;
       var outerFaith = function () {
         var html = innerFaith.apply(this, arguments);
+        if (String(html || '').indexOf('id="faith-workspace"') !== -1) return html;
         return transformFaithToMultiPageWorkspace(html);
       };
-      outerFaith._v240FaithSidebar = true;
+      outerFaith._v240IsTopmostFaith = true;
       TELC.views.faith = outerFaith;
     }
 
-    if (typeof TELC.views.family === 'function' && !TELC.views.family._v240FamilySidebar) {
+    if (typeof TELC.views.family === 'function' && !TELC.views.family._v240IsTopmostFamily) {
       var innerFamily = TELC.views.family;
       var outerFamily = function () {
         var html = innerFamily.apply(this, arguments);
+        if (String(html || '').indexOf('id="fam-workspace"') !== -1) return html;
         return transformFamilyToMultiPageWorkspace(html);
       };
-      outerFamily._v240FamilySidebar = true;
+      outerFamily._v240IsTopmostFamily = true;
       TELC.views.family = outerFamily;
     }
 
