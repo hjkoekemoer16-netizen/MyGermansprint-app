@@ -244,9 +244,10 @@
       if (TELC.state.activeTab !== 'study') return;
       var curSub = TELC.state.studySubTab || 'roadmap';
       trackRecentSub(curSub);
-      if (htmlEl.getAttribute('data-device') === 'phone') {
-        var staleCrumb = document.getElementById('v15-study-crumb');
-        if (staleCrumb && staleCrumb.parentNode) staleCrumb.parentNode.removeChild(staleCrumb);
+      /* __V2381_MP2_SKIP_LEGACY_CRUMB__ */
+      var staleCrumb = document.getElementById('v15-study-crumb');
+      if (staleCrumb && staleCrumb.parentNode) staleCrumb.parentNode.removeChild(staleCrumb);
+      if (document.getElementById('v2381-study-pulse-bar')) {
         return;
       }
 

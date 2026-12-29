@@ -721,14 +721,17 @@
     var activeCnt = allLive.filter(function (x) { return !x.done; }).length;
     var appUpgradeCnt = allLive.filter(function (x) { return !x.done && x.tag === 'app'; }).length;
 
-    /* 1. Floating Side Tab */
+    /* 1. Floating Semi-Transparent Lightbulb Button (v23.8.1) */
     var tabBtn = document.getElementById('v234-gb-tab');
     if (tabBtn) {
+      tabBtn.removeAttribute('title');
+      tabBtn.setAttribute('aria-label', 'Geistesblitz Idea & Memory Vault (Ctrl+I)');
       tabBtn.setAttribute('data-side', side);
       tabBtn.innerHTML =
-        '<span class="text-sm leading-none">💡</span>' +
-        '<span class="v234-gb-vert">Geistesblitz</span>' +
-        '<span class="v234-gb-cnt">' + activeCnt + '</span>';
+        '<svg class="v2381-gb-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+          '<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-3.8 10.65c.54.45.8 1.1.8 1.8V16h6v-.55c0-.7.26-1.35.8-1.8A6 6 0 0 0 12 3z" fill="#fbbf24" fill-opacity="0.34" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>' +
+        '<span class="v2381-gb-lbl">GEISTESBLITZ</span>';
     }
 
     /* 2. Slide-Out Overlay & Drawer */
@@ -1023,19 +1026,26 @@
   renderGeistesblitzShell(false);
 })();
 
-/* __V2353_MP2_DRAGGABLE_GEISTESBLITZ__ */
-(function initV2353DraggableGeistesblitz() {
+/* __V2381_MP1_MINIBULB_2D_DRAG__ */
+(function initV2381MiniBulb2dDrag() {
   'use strict';
   var TELC = window.TELC;
   if (!TELC) return;
 
   var GB_TOP_LS_KEY = 'telc_gb_top_pct_v1';
-  var dragState = {
+  var GB_SIDE_LS_KEY = 'telc_gb_side_v1';
+
+  var drag = {
     active: false,
+    unlocked: false,
     moved: false,
     ptrId: null,
+    isMouse: false,
+    startX: 0,
     startY: 0,
-    startPct: 50,
+    lastX: 0,
+    lastY: 0,
+    lpTimer: null,
     suppressClickUntil: 0
   };
 
@@ -1047,12 +1057,16 @@
     return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
   }
 
+  function pulseHaptic(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms || 14); } catch (e) {}
+  }
+
   function clampTopPct(pct) {
     var vh = Math.max(420, window.innerHeight || document.documentElement.clientHeight || 780);
     var hdr = document.querySelector('header.sticky');
     var hdrH = hdr ? hdr.offsetHeight : (isPhoneMode() ? 96 : 84);
-    var minPct = Math.max(13, Math.min(35, Math.round(((hdrH + 44) / vh) * 100)));
-    var maxPct = isPhoneMode() ? 83 : 88;
+    var minPct = Math.max(13, Math.min(35, Math.round(((hdrH + 30) / vh) * 100)));
+    var maxPct = isPhoneMode() ? 84 : 89;
     var num = Number(pct);
     if (!num || !isFinite(num)) return isPhoneMode() ? 46 : 50;
     return Math.max(minPct, Math.min(maxPct, Math.round(num * 10) / 10));
@@ -1062,11 +1076,11 @@
     try {
       if (window.localStorage) {
         var raw = Number(window.localStorage.getItem(GB_TOP_LS_KEY));
-        if (raw && isFinite(raw) && raw >= 10 && raw <= 92) return clampTopPct(raw);
+        if (raw && isFinite(raw) && raw >= 10 && raw <= 93) return clampTopPct(raw);
       }
     } catch (e) {}
     var stPct = Number(TELC.state && TELC.state.geistesblitzTopPct);
-    if (stPct && isFinite(stPct) && stPct >= 10 && stPct <= 92) return clampTopPct(stPct);
+    if (stPct && isFinite(stPct) && stPct >= 10 && stPct <= 93) return clampTopPct(stPct);
     return isPhoneMode() ? 46 : 50;
   }
 
@@ -1082,134 +1096,220 @@
     return clean;
   }
 
-  function applyTabPositionAndControls() {
+  function getSavedSide() {
+    try {
+      if (window.localStorage) {
+        var sv = window.localStorage.getItem(GB_SIDE_LS_KEY);
+        if (sv === 'left' || sv === 'right') {
+          if (TELC.state) TELC.state.geistesblitzSide = sv;
+          return sv;
+        }
+      }
+    } catch (e) {}
+    return (TELC.state && TELC.state.geistesblitzSide === 'left') ? 'left' : 'right';
+  }
+
+  function saveSide(side) {
+    var clean = (side === 'left') ? 'left' : 'right';
+    try {
+      if (window.localStorage) window.localStorage.setItem(GB_SIDE_LS_KEY, clean);
+    } catch (e) {}
+    if (TELC.state) {
+      TELC.state.geistesblitzSide = clean;
+      TELC.saveState(false, true);
+    }
+    return clean;
+  }
+
+  function applyBulbDockedPosition() {
+    if (drag.active && drag.moved) return;
+    var side = getSavedSide();
+    var pct = getSavedTopPct();
     var tabBtn = document.getElementById('v234-gb-tab');
     if (tabBtn) {
-      var pct = getSavedTopPct();
+      tabBtn.removeAttribute('title');
+      tabBtn.setAttribute('aria-label', 'Geistesblitz Idea & Memory Vault (Ctrl+I)');
+      tabBtn.setAttribute('data-side', side);
+      tabBtn.style.left = '';
+      tabBtn.style.right = '';
       tabBtn.style.top = pct + '%';
-      if (!tabBtn.querySelector('.v2353-gb-grip')) {
-        var grip = document.createElement('span');
-        grip.className = 'v2353-gb-grip';
-        grip.setAttribute('aria-hidden', 'true');
-        grip.textContent = '⠿';
-        tabBtn.insertBefore(grip, tabBtn.firstChild);
-      }
     }
-    var headEl = document.getElementById('v234-gb-head');
-    if (headEl && !headEl.querySelector('[data-act="gb-pos-nudge"]')) {
-      var flipBtn = headEl.querySelector('[data-act="gb-flip-side"]');
-      if (flipBtn && flipBtn.parentNode) {
-        var wrap = document.createElement('span');
-        wrap.className = 'inline-flex items-center gap-1';
-        wrap.innerHTML =
-          '<button type="button" data-act="gb-pos-nudge" data-d="-8" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200" title="Move Geistesblitz tab higher">↑</button>' +
-          '<button type="button" data-act="gb-pos-nudge" data-d="8" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200" title="Move Geistesblitz tab lower">↓</button>';
-        flipBtn.parentNode.insertBefore(wrap, flipBtn);
-      }
+    var dr = document.getElementById('v234-gb-drawer');
+    if (dr) dr.setAttribute('data-side', side);
+  }
+
+  function clearLpTimer() {
+    if (drag.lpTimer) {
+      clearTimeout(drag.lpTimer);
+      drag.lpTimer = null;
     }
   }
 
-  TELC.registerActions({
-    'gb-pos-nudge': function (el) {
-      var delta = Number(el && el.getAttribute('data-d')) || 0;
-      var next = saveTopPct(getSavedTopPct() + delta);
-      applyTabPositionAndControls();
-      TELC.showToast('💡 Tab Position Updated', 'Docked at ' + Math.round(next) + '% screen height (or drag tab directly).', false);
-    }
-  });
+  function moveFloatingBulbTo(clientX, clientY) {
+    var tab = document.getElementById('v234-gb-tab');
+    if (!tab) return;
+    var vw = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 390);
+    var vh = Math.max(420, window.innerHeight || document.documentElement.clientHeight || 780);
+    var hdr = document.querySelector('header.sticky');
+    var minY = (hdr ? hdr.offsetHeight : 84) + 22;
+    var maxY = vh - (isPhoneMode() ? 74 : 36);
+    var cx = Math.max(18, Math.min(vw - 18, Math.round(clientX)));
+    var cy = Math.max(minY, Math.min(maxY, Math.round(clientY)));
+    tab.style.right = 'auto';
+    tab.style.left = cx + 'px';
+    tab.style.top = cy + 'px';
+  }
 
-  /* Suppress accidental drawer toggle right after a vertical drag release */
+  /* Block synthetic click after releasing a drag gesture */
   document.addEventListener('click', function (ev) {
     var tab = ev.target && ev.target.closest ? ev.target.closest('#v234-gb-tab') : null;
-    if (tab && Date.now() < dragState.suppressClickUntil) {
+    if (tab && Date.now() < drag.suppressClickUntil) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
     }
   }, true);
 
+  document.addEventListener('contextmenu', function (ev) {
+    var tab = ev.target && ev.target.closest ? ev.target.closest('#v234-gb-tab') : null;
+    if (tab) ev.preventDefault();
+  });
+
   document.addEventListener('pointerdown', function (ev) {
     var tab = ev.target && ev.target.closest ? ev.target.closest('#v234-gb-tab') : null;
     if (!tab) return;
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    dragState.active = true;
-    dragState.moved = false;
-    dragState.ptrId = ev.pointerId;
-    dragState.startY = ev.clientY;
-    dragState.startPct = getSavedTopPct();
+
+    clearLpTimer();
+    var isMouse = (ev.pointerType === 'mouse' && !isPhoneMode());
+    drag.active = true;
+    drag.isMouse = isMouse;
+    drag.unlocked = isMouse; /* PC unlocks drag immediately on movement; Phone unlocks after 350ms hold */
+    drag.moved = false;
+    drag.ptrId = ev.pointerId;
+    drag.startX = ev.clientX;
+    drag.startY = ev.clientY;
+    drag.lastX = ev.clientX;
+    drag.lastY = ev.clientY;
+
+    if (!isMouse) {
+      drag.lpTimer = setTimeout(function () {
+        drag.lpTimer = null;
+        if (!drag.active) return;
+        drag.unlocked = true;
+        drag.moved = true;
+        pulseHaptic(18);
+        var tNow = document.getElementById('v234-gb-tab');
+        if (tNow) {
+          tNow.classList.add('is-gb-dragging');
+          try { tNow.setPointerCapture(drag.ptrId); } catch (e) {}
+          moveFloatingBulbTo(drag.lastX, drag.lastY);
+        }
+      }, 350);
+    }
   });
 
   document.addEventListener('pointermove', function (ev) {
-    if (!dragState.active || ev.pointerId !== dragState.ptrId) return;
-    var dy = ev.clientY - dragState.startY;
+    if (!drag.active || ev.pointerId !== drag.ptrId) return;
+    drag.lastX = ev.clientX;
+    drag.lastY = ev.clientY;
+    var dist = Math.hypot(ev.clientX - drag.startX, ev.clientY - drag.startY);
+
+    if (!drag.unlocked) {
+      /* Phone: if user swipes finger >10px before 350ms elapses, cancel long-press */
+      if (dist > 10) {
+        clearLpTimer();
+        drag.active = false;
+      }
+      return;
+    }
+
     var tab = document.getElementById('v234-gb-tab');
     if (!tab) return;
 
-    if (!dragState.moved) {
-      if (Math.abs(dy) < 8) return;
-      dragState.moved = true;
+    if (!drag.moved) {
+      if (dist < 6) return;
+      drag.moved = true;
       tab.classList.add('is-gb-dragging');
       try { tab.setPointerCapture(ev.pointerId); } catch (e) {}
     }
 
     ev.preventDefault();
-    var vh = Math.max(420, window.innerHeight || document.documentElement.clientHeight || 780);
-    var nextPct = clampTopPct(dragState.startPct + (dy / vh) * 100);
-    tab.style.top = nextPct + '%';
+    moveFloatingBulbTo(ev.clientX, ev.clientY);
   }, { passive: false });
 
-  function finishTabDrag(ev) {
-    if (!dragState.active || (ev && ev.pointerId !== dragState.ptrId)) return;
-    var tab = document.getElementById('v234-gb-tab');
-    var wasMoved = dragState.moved;
-    dragState.active = false;
-    dragState.moved = false;
-    dragState.ptrId = null;
+  function finishBulbDrag(ev, cancelled) {
+    if (!drag.active || (ev && ev.pointerId !== drag.ptrId)) return;
+    clearLpTimer();
+    var wasMoved = drag.moved;
+    var finalX = (ev && typeof ev.clientX === 'number') ? ev.clientX : drag.lastX;
+    var finalY = (ev && typeof ev.clientY === 'number') ? ev.clientY : drag.lastY;
 
+    drag.active = false;
+    drag.unlocked = false;
+    drag.moved = false;
+    drag.ptrId = null;
+
+    var tab = document.getElementById('v234-gb-tab');
     if (tab) {
       tab.classList.remove('is-gb-dragging');
-      try { if (ev && tab.hasPointerCapture && tab.hasPointerCapture(ev.pointerId)) tab.releasePointerCapture(ev.pointerId); } catch (e) {}
-      if (wasMoved) {
-        dragState.suppressClickUntil = Date.now() + 420;
-        var curPct = parseFloat(tab.style.top) || dragState.startPct;
-        saveTopPct(curPct);
+      try {
+        if (ev && tab.hasPointerCapture && tab.hasPointerCapture(ev.pointerId)) {
+          tab.releasePointerCapture(ev.pointerId);
+        }
+      } catch (e) {}
+    }
+
+    if (wasMoved) {
+      drag.suppressClickUntil = Date.now() + 450;
+      if (!cancelled) {
+        var vw = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 390);
+        var vh = Math.max(420, window.innerHeight || document.documentElement.clientHeight || 780);
+        var nextSide = (finalX < vw / 2) ? 'left' : 'right';
+        saveSide(nextSide);
+        saveTopPct((finalY / vh) * 100);
+        if (!drag.isMouse) pulseHaptic(10);
       }
+      applyBulbDockedPosition();
     }
   }
 
-  document.addEventListener('pointerup', finishTabDrag);
-  document.addEventListener('pointercancel', finishTabDrag);
-  window.addEventListener('resize', applyTabPositionAndControls, { passive: true });
+  document.addEventListener('pointerup', function (ev) { finishBulbDrag(ev, false); });
+  document.addEventListener('pointercancel', function (ev) { finishBulbDrag(ev, true); });
+  window.addEventListener('resize', applyBulbDockedPosition, { passive: true });
 
-  /* Hook Geistesblitz refresh, renderMain & renderStudyStage so position & grip stay mounted */
-  if (TELC.Geistesblitz && typeof TELC.Geistesblitz.refresh === 'function' && !TELC.Geistesblitz.refresh._v2353Pos) {
-    var origGbRefresh = TELC.Geistesblitz.refresh;
-    var wrapGbRefresh = function () {
-      origGbRefresh.apply(this, arguments);
-      applyTabPositionAndControls();
-    };
-    wrapGbRefresh._v2353Pos = true;
-    TELC.Geistesblitz.refresh = wrapGbRefresh;
-  }
-
+  /* Keep drawer `⇄ Left/Right` button in sync with localStorage side preference */
   document.addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
-    if (!btn) return;
-    var act = btn.getAttribute('data-act') || '';
-    if (act.indexOf('gb-') === 0) {
-      setTimeout(applyTabPositionAndControls, 0);
+    var flip = ev.target && ev.target.closest ? ev.target.closest('[data-act="gb-flip-side"]') : null;
+    if (flip) {
+      setTimeout(function () {
+        if (TELC.state && TELC.state.geistesblitzSide) {
+          saveSide(TELC.state.geistesblitzSide);
+        }
+        applyBulbDockedPosition();
+      }, 0);
     }
   });
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2353GbPos) {
+  if (TELC.Geistesblitz && typeof TELC.Geistesblitz.refresh === 'function' && !TELC.Geistesblitz.refresh._v2381Bulb) {
+    var origRefresh = TELC.Geistesblitz.refresh;
+    var wrapRefresh = function () {
+      origRefresh.apply(this, arguments);
+      applyBulbDockedPosition();
+    };
+    wrapRefresh._v2381Bulb = true;
+    TELC.Geistesblitz.refresh = wrapRefresh;
+  }
+
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2381Bulb) {
     var prevRM = TELC.renderMain;
     var wrapRM = function () {
       prevRM.apply(TELC, arguments);
-      applyTabPositionAndControls();
+      applyBulbDockedPosition();
     };
-    wrapRM._v2353GbPos = true;
+    wrapRM._v2381Bulb = true;
     TELC.renderMain = wrapRM;
   }
 
-  applyTabPositionAndControls();
-  setTimeout(applyTabPositionAndControls, 80);
+  applyBulbDockedPosition();
+  setTimeout(applyBulbDockedPosition, 60);
 })();

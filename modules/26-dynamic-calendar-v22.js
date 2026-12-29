@@ -191,16 +191,13 @@
     var st = TELC.state, d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : CORE.days[0];
     var span = Math.max(1, diffDays(st.studyStartDate, st.examDate) + 1);
     var left = diffDays(isoToday(), st.examDate);
+    /* __V2381_MP1_CLEAN_DATE_BANNER__ */
     if (isPhone26()) {
-      var modePill = (d && d.isPostExam)
+      if (!(d && (d.isPostExam || d.isLifeOnly))) return '';
+      var modePill = d.isPostExam
         ? '<span class="tg bg-indigo-600 text-white">🚀 C1 &amp; Career Runway</span>'
-        : (d && d.isLifeOnly)
-          ? '<button type="button" data-act="v22-preview-day1" class="tg bg-teal-600 text-white">🏡 Life Mode &bull; Day 1 &rarr;</button>'
-          : '<span class="tg bg-indigo-100 text-indigo-900">🗓️ ' + (left >= 0 ? (left + 'd to Exam') : 'Post-Exam') + '</span>';
-      return '<div class="flex items-center justify-between gap-1.5 text-[11px] mb-1.5 px-0.5">' +
-        modePill +
-        '<button type="button" data-act="v22-open-sched-cal" class="bg !py-0.5 !px-2 !text-[11px]">📅 ' + esc(String(st.studyStartDate || '').slice(5)) + ' &rarr; ' + esc(String(st.examDate || '').slice(5)) + ' ✎</button>' +
-      '</div>';
+        : '<button type="button" data-act="v22-preview-day1" class="tg bg-teal-600 text-white">🏡 Life Mode &bull; Day 1 &rarr;</button>';
+      return '<div class="flex items-center justify-between gap-1.5 text-[11px] mb-1.5 px-0.5">' + modePill + '</div>';
     }
     var lifeNotice = (d && d.isPostExam)
       ? '<div class="cd !p-3 !border-indigo-300 bg-indigo-50/55 flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">' +
@@ -213,6 +210,7 @@
             '<strong>' + esc(d.shortDate) + '</strong> is before your selected study start date (<strong>' + esc(st.studyStartDate) + '</strong>). <strong>Faith, Exercise &amp; Family</strong> run daily while sprint cards wait for Day 1!</div>' +
             '<button type="button" data-act="v22-preview-day1" class="bp !py-1 !px-2.5">Preview Study Day 1 &rarr;</button></div>'
         : '';
+    return lifeNotice;
     if (st.v22HideDateTip) {
       return '<div class="flex justify-end mb-1"><button type="button" data-act="v22-open-sched-cal" class="bg !py-1 !px-2.5 !text-[11px]">🗓️ Study: ' + esc(st.studyStartDate) + ' &rarr; Exam: ' + esc(st.examDate) + ' (' + span + 'd • ' + (left >= 0 ? left + 'd left' : 'Done') + ') ✎</button></div>' + lifeNotice;
     }

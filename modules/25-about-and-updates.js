@@ -19,8 +19,9 @@
   /* __V237_MP6_RELEASE_V2370__ */
   /* __V2371_HF1_VER__ */
   /* __V238_MP4_RELEASE_V2380__ */
-  var APP_VERSION = 'v23.8.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.8.0 — Unified Zero-Pin Flow & Time-Aware AI Teacher Hub, Combined Start-Now Floating Prompt, Past-Floor & Shuffle Order Lock, Minimised Day Architecture & Floating Gap Popover)';
+  /* __V2381_MP2_RELEASE_V2381__ */
+  var APP_VERSION = 'v23.8.1';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.8.1 — Geistesblitz Mini-Lightbulb, Zero-Duplication Study Pulse Bar & Collapsible Icon-Only Sidebar for Desktop & Phone)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -341,6 +342,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Collapsible Icon-Only Study Sidebar &amp; Geistesblitz Mini-Bulb (v23.8.1):</strong> Semi-transparent 2D-draggable 💡 Geistesblitz lightbulb (with PC hover slide-out label &amp; Phone long-press drag), cleaner Daily Command top, zero-duplication Study Hub Pulse &amp; Auto-Start Re-Drill bar, Desktop 54px Icon Rail with <code>⚡</code> Auto-Hover Glide toggle, and Phone 3-State Icon/Drawer/Full-Width Sidebar.</li>' +
           '<li><strong>Unified Flow + Time-Aware AI Teacher Hub &amp; Scroll Auto-Expand (v23.8):</strong> Merges Zero-Pin Flow, <code>+Xm Free</code> capacity, a Floating <code>0m–20m</code> Gap Popover, and an independently collapsible AI Teacher &amp; Pace sub-drawer into one lean sticky hub that auto-minimises while scrolling on Phone and auto-expands in place when stopped.</li>' +
           '<li><strong>Combined &ldquo;⏩ Start Now&rdquo; Floating Prompt &amp; Past/Shuffle Lock (v23.8):</strong> Replaces <em>Move to Now</em> with a single <strong>⏩ Start Now</strong> card trigger opening a crystal-clear 2-choice prompt (<em>Keep normal breathing room &amp; durations</em> vs. <em>I&rsquo;m running behind — fit before 18:15</em>), eliminates late-completion past-window holes, locks Shuffle order 100%, and starts Adaptive Day Architecture minimised by default.</li>' +
           '<li><strong>5-Domain Grouped Settings Hub (v23.7):</strong> Clean 2-column categorized Settings Sidebar on Desktop and a single <code>&lt;optgroup&gt;</code> native dropdown on Phone, with 1-tap header cache refresh.</li>' +

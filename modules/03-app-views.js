@@ -1219,9 +1219,9 @@
               '<span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
               '<span class="tg bg-emerald-100 text-emerald-900">✓ ' + compList.length + '/' + meta.activeCount + '</span>' +
               (sch.split.total > 0 ? '<span class="tg bg-slate-100 text-slate-700">' + sch.split.total + 'm DE</span>' : '') +
-              (actCorrs ? '<button type="button" data-act="open-corrections" class="tg bg-rose-100 text-rose-900 border border-rose-300">🔧 ' + actCorrs + '</button>' : '') +
+              (actCorrs ? '<button type="button" data-act="v2381-open-redrill" class="tg bg-rose-100 text-rose-900 border border-rose-300" title="Auto-Start 10-Item Vault Re-Drill">🔧 ' + actCorrs + '</button>' : '') +
             '</div>' +
-            '<button type="button" data-act="v235-tog-cmd-brief" class="' + (v235CmdUi.briefOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px] font-extrabold shrink-0">' + (v235CmdUi.briefOpen ? '▲ Hide' : '▾ Habits &amp; Drills') + '</button>' +
+            '<button type="button" data-act="v235-tog-cmd-brief" class="' + (v235CmdUi.briefOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px] font-extrabold shrink-0">' + (v235CmdUi.briefOpen ? '▲ Hide' : '▾ Habits &amp; Faith') + '</button>' +
           '</div>' +
           (useIconPills ? iconHabitRow : '') +
           (!v235CmdUi.briefOpen ? '' :
@@ -1232,11 +1232,6 @@
                 var on = !!hab[p[0]];
                 return '<button type="button" data-act="toggle-habit" data-hk="' + p[0] + '" class="px-2.5 py-1 rounded-xl border text-[11px] font-bold ' + (on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-700') + '">' + (on ? '✓ ' : '○ ') + esc(p[2]) + '</button>';
               }).join('') + '</div>' : '') +
-              '<div class="flex flex-wrap gap-1.5">' +
-                [['teachermode','👩‍🏫 AI Teacher','bp'],['mockexams','🏛️ Mock','ba'],['grammar','⚡ Grammar','bg'],['verbs','🔥 Verbs','bg'],['sentbuilder','🧱 Sentences','bg'],['vocab','🎨 Vocab','bg']].map(function (b) {
-                  return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1 !px-2.5 !text-[11px]">' + b[1] + '</button>';
-                }).join('') +
-              '</div>' +
               (function () {
                 var BP = TELC.BiblePlans, mS = BP ? BP.resolveSlot(d, 'morning') : null, fS = BP ? BP.resolveSlot(d, 'family') : null, eS = BP ? BP.resolveSlot(d, 'evening') : null;
                 var line1 = mS ? ('☀️ ' + mS.scripture + ' (' + (st.bibleTranslation||'ESV') + ')') : (d.scripture + ' (' + (st.bibleTranslation||'ESV') + ')');
@@ -1249,10 +1244,8 @@
             '</div>') +
         '</section>';
       } else {
+        /* __V2381_MP1_CLEAN_CMD_TOP__ */
         topOverviewHtml =
-          '<div class="cd !border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="text-xs"><span class="tg bg-indigo-100 text-indigo-800 mr-1.5">DAILY DRILLS</span><strong>AI Teacher, Grammar, Verbs, Sentences &amp; ' + (st.vocabTargetCount||50) + '-Word Vocab</strong> <span class="text-slate-500">(' + vMast + '/200 words &bull; ' + actCorrs + ' active repairs)</span></div><div class="flex flex-wrap gap-1.5">' +
-            [['teachermode','👩‍🏫 AI Teacher','bp'],['mockexams','🏛️ Mock Exam','ba'],['grammar','⚡ Grammar','bp'],['verbs','🔥 Verbs','br'],['sentbuilder','🧱 Sentences','bd'],['vocab','🎨 Vocab','bg']].map(function (b) { return '<button type="button" data-act="jump-study" data-sub="' + b[0] + '" class="' + b[2] + ' !py-1.5 !px-3">' + b[1] + '</button>'; }).join('') + '</div></div>' +
-          (actCorrs ? '<div class="bg-violet-950 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs"><span><strong class="text-amber-300">🔧 25% Repair Radar:</strong> ' + actCorrs + ' active correction(s) ready for Re-Drill.</span><button type="button" data-act="open-corrections" class="ba !py-1 !px-3">🔄 Re-Drill Now &rarr;</button></div>' : '') +
           '<section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"><div class="lg:col-span-2 cd flex flex-col justify-between gap-3"><div><div class="flex flex-wrap gap-1.5"><span class="tg bg-indigo-100 text-indigo-800">' + esc(d.label + ' • ' + d.shortDate) + '</span>' +
             (d.isHoliday ? '<span class="tg bg-emerald-100 text-emerald-800">🎄 ' + esc(d.holidayName) + '</span>' : '') + (meta.isSunday ? '<span class="tg bg-amber-100 text-amber-900">⛪ Lord&rsquo;s Day</span>' : '') + (d.isMock ? '<span class="tg bg-rose-100 text-rose-800">🎯 ' + esc(d.mockLabel) + '</span>' : '') +
             '</div><h2 class="text-lg font-extrabold mt-1">' + esc(d.note) + '</h2><p class="text-xs text-slate-500">Integrated Pre-Dinner Budget: ' + sch.split.out + 'm Output &bull; ' + sch.split.rep + 'm AI Teacher/Repair &bull; ' + sch.split.inp + 'm Vocab (' + sch.split.total + 'm active)</p></div>' +
@@ -3242,49 +3235,242 @@
       return mod ? mod.render() : renderPendingSlot(cur[1], cur[2] || 'Pass 2');
     }
 
+    /* __V2381_MP2_STUDY_PULSE_AND_ICON_RAIL__ */
+    TELC.registerDefaults({
+      studyRailCollapsed: true,
+      studyRailAutoHover: false,
+      phoneStudyRailMode: 'icons'
+    });
+    var v2381StudyUi = { phoneDrawerOpen: false };
+
+    var STUDY_RAIL_GROUPS = [
+      ['', ['teachermode']],
+      ['🎯 EXAMS & ROADMAP', ['roadmap', 'mockexams', 'vgm']],
+      ['⚡ CORE BUILDERS', ['grammar', 'verbs', 'sentbuilder', 'vocab']],
+      ['✍️ SKILLS & REPAIR', ['lessons', 'cloze', 'drills', 'write', 'oral', 'corrections']]
+    ];
+
+    function splitTabIconAndLabel(rawLabel) {
+      var s = String(rawLabel || '').trim();
+      var sp = s.indexOf(' ');
+      if (sp > 0 && sp <= 5) {
+        return { icon: s.slice(0, sp).trim(), text: s.slice(sp + 1).trim(), full: s };
+      }
+      return { icon: '📘', text: s, full: s };
+    }
+
+    function buildMergedStudyPulseBarHtml(tabs) {
+      var st = TELC.state, sch = buildSchedule(curDay());
+      var vMast = Object.keys(st.vocabMastered || {}).filter(function (k) { return st.vocabMastered[k]; }).length;
+      var sbU = (Number(st.sb70Count) || 0) + (Number(st.sb40Count) || 0);
+      var actCorrs = (st.correctionsLog || []).filter(function (x) { return x && !x.mastered; }).length;
+      var isPh = isPhoneView();
+
+      if (isPh) {
+        var phMode = st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons';
+        var curTab = tabs.filter(function (t) { return t[0] === st.studySubTab; })[0] || tabs[0];
+        var curParsed = splitTabIconAndLabel(curTab ? curTab[1] : '👩‍🏫 AI Teacher');
+        var leftCtrl = phMode === 'hidden'
+          ? '<button type="button" data-act="v2381-phone-open-drawer" class="bd sf-slim-act !px-2" title="Open Study Modules Drawer">☰ ' + esc(curParsed.icon) + '</button>' +
+            '<button type="button" data-act="v2381-phone-set-rail" data-mode="icons" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Dock 46px Icon Sidebar">&raquo;</button>'
+          : '<button type="button" data-act="v2381-phone-set-rail" data-mode="hidden" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Hide Icon Sidebar for 100% Full Width">&laquo;</button>';
+
+        return '<div class="flex items-center justify-between gap-1.5 text-xs">' +
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            leftCtrl +
+            '<span class="text-[11px] font-extrabold text-slate-700 truncate">⏱️ ' + sch.split.total + 'm &bull; 🎨 ' + vMast + ' &bull; 🧩 ' + sbU + '/110</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1 shrink-0">' +
+            (actCorrs > 0
+              ? '<button type="button" data-act="v2381-open-redrill" class="ba sf-slim-act !px-2" title="Auto-Start 10-Item Vault Re-Drill">🔄 ' + actCorrs + '</button>'
+              : '<button type="button" data-act="study-sub" data-sub="corrections" class="bg sf-slim-toggle !px-2 !text-emerald-800">✓ 0</button>') +
+            '<button type="button" data-act="v15-open-palette" class="bd sf-slim-icon !min-w-[30px] !px-2" title="Search All Modules">🔍</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      /* Desktop Zero-Duplication Merged Study Pulse & 25% Repair Radar Bar */
+      return '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
+        '<div class="flex flex-wrap items-center gap-2 min-w-0">' +
+          '<span class="tg bg-indigo-100 text-indigo-900 border border-indigo-200 !text-xs !py-0.5 !px-2.5">⏱️ Split: ' + sch.split.out + 'm Out &bull; ' + sch.split.rep + 'm Rep &bull; ' + sch.split.inp + 'm Inp</span>' +
+          '<button type="button" data-act="study-sub" data-sub="vocab" class="bg sf-slim-act !px-2.5" title="Open Visual Anki Vocab">🎨 Vocab: <strong>' + vMast + '/200</strong> &nearr;</button>' +
+          '<button type="button" data-act="study-sub" data-sub="lessons" class="bg sf-slim-act !px-2.5" title="Open Sprachbausteine Signal Lessons">🧩 SB: <strong>' + sbU + '/110</strong> &nearr;</button>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+          (actCorrs > 0
+            ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300 !text-xs !py-0.5 !px-2.5">🔧 25% Repair Radar: ' + actCorrs + ' active</span>' +
+              '<button type="button" data-act="v2381-open-redrill" class="ba sf-slim-act !px-3" title="Open Corrections &amp; Auto-Start 10-Item Re-Drill">🔄 Re-Drill Now &rarr;</button>'
+            : '<button type="button" data-act="study-sub" data-sub="corrections" class="tg bg-emerald-100 text-emerald-900 border border-emerald-300 !text-xs !py-0.5 !px-2.5 cursor-pointer">✓ Vault Clear (0 active)</button>') +
+          '<button type="button" data-act="v15-open-palette" class="bg sf-slim-act !px-2.5" title="Quick-Jump Command Palette (Ctrl/⌘+K)">🔍 All (Ctrl+K)</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function buildGroupedRailItemsHtml(tabs, forSlideDrawer) {
+      var st = TELC.state;
+      var actCorrs = (st.correctionsLog || []).filter(function (x) { return x && !x.mastered; }).length;
+      var byId = {}, used = {};
+      tabs.forEach(function (t) { byId[t[0]] = t; });
+
+      var groups = STUDY_RAIL_GROUPS.slice();
+      var extras = tabs.filter(function (t) {
+        return !STUDY_RAIL_GROUPS.some(function (g) { return g[1].indexOf(t[0]) !== -1; });
+      }).map(function (t) { return t[0]; });
+      if (extras.length) groups.push(['📦 CUSTOM PACKS', extras]);
+
+      var out = '';
+      groups.forEach(function (grp, gIdx) {
+        var ids = grp[1].filter(function (id) { return Boolean(byId[id]); });
+        if (!ids.length) return;
+        if (grp[0]) {
+          if (!forSlideDrawer) out += '<div class="v2381-rail-sep" aria-hidden="true"></div>';
+          out += '<div class="v2381-grp-hdr">' + esc(grp[0]) + '</div>';
+        }
+        ids.forEach(function (id) {
+          used[id] = 1;
+          var item = byId[id];
+          var parsed = splitTabIconAndLabel(item[1]);
+          var isOn = (id === st.studySubTab);
+          var hasVaultDot = (id === 'corrections' && actCorrs > 0 && !isOn);
+          out += '<button type="button" data-act="study-sub" data-sub="' + esc(id) + '" data-tip="' + esc(parsed.full) + '" aria-label="' + esc(parsed.full) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico">' + esc(parsed.icon) + '</span>' +
+            '<span class="v2381-mod-lbl truncate">' + esc(parsed.text) + '</span>' +
+            (hasVaultDot ? '<span class="v2381-vault-dot" aria-hidden="true"></span>' : '') +
+          '</button>';
+        });
+      });
+      return out;
+    }
+
+    function buildStudyRailInnerHtml(tabs) {
+      var st = TELC.state;
+      if (isPhoneView()) {
+        return '<button type="button" data-act="v2381-phone-open-drawer" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0" title="Expand Full Module Titles">&raquo;</button>' +
+          buildGroupedRailItemsHtml(tabs, false) +
+          '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+          '<button type="button" data-act="v2381-phone-set-rail" data-mode="hidden" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0 !text-slate-500" title="Hide Rail for 100% Full-Width Screen">&laquo;</button>';
+      }
+
+      var collapsed = (st.studyRailCollapsed !== false);
+      var autoHover = Boolean(st.studyRailAutoHover);
+      return '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-1 border-b border-slate-200/80">' +
+        '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">🎓 Modules</span>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          (collapsed
+            ? '<button type="button" data-act="v2381-tog-rail-autohover" class="' + (autoHover ? 'ba' : 'bg') + ' !py-1 !px-1.5 !text-[11px] !rounded-lg font-extrabold" title="Auto-Expand Sidebar on Mouse Hover: ' + (autoHover ? 'ON (Glide)' : 'OFF (Tooltips)') + '">⚡</button>'
+            : '') +
+          '<button type="button" data-act="v2381-tog-desk-rail" class="bg !py-1 !px-2 !text-[11px] !rounded-lg font-black" title="' + (collapsed ? 'Pin Full Sidebar Open (228px)' : 'Collapse to Icon-Only Rail (54px)') + '">' + (collapsed ? '&raquo;' : '&laquo;') + '</button>' +
+        '</div>' +
+      '</div>' +
+      buildGroupedRailItemsHtml(tabs, false);
+    }
+
+    function buildPhoneSlideDrawerInnerHtml(tabs) {
+      if (!isPhoneView() || !v2381StudyUi.phoneDrawerOpen) return '';
+      var phMode = TELC.state.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons';
+      return '<div id="v2381-phone-drawer-overlay" class="v2381-ph-drawer-ov no-print" role="dialog" aria-modal="true" aria-label="German Study Modules">' +
+        '<div class="v2381-ph-drawer-bg" data-act="v2381-phone-close-drawer"></div>' +
+        '<aside class="v2381-ph-drawer-panel">' +
+          '<div class="p-3 bg-slate-900 text-white flex items-center justify-between gap-2">' +
+            '<span class="text-xs font-extrabold">🎓 German Study Modules</span>' +
+            '<button type="button" data-act="v2381-phone-close-drawer" class="bg !bg-slate-800 !text-white !border-slate-700 !py-0.5 !px-2 !text-xs font-black">&times;</button>' +
+          '</div>' +
+          '<div class="flex-1 overflow-y-auto p-2.5 space-y-0.5">' +
+            buildGroupedRailItemsHtml(tabs, true) +
+          '</div>' +
+          '<div class="p-2.5 border-t border-slate-200/80 flex items-center justify-between gap-1.5 text-[11px]">' +
+            '<span class="font-bold text-slate-500">Sidebar:</span>' +
+            '<div class="flex gap-1">' +
+              '<button type="button" data-act="v2381-phone-set-rail" data-mode="icons" class="' + (phMode === 'icons' ? 'bp' : 'bg') + ' sf-slim-toggle !px-2.5">Dock Icons</button>' +
+              '<button type="button" data-act="v2381-phone-set-rail" data-mode="hidden" class="' + (phMode === 'hidden' ? 'bp' : 'bg') + ' sf-slim-toggle !px-2.5">Full-Width</button>' +
+            '</div>' +
+          '</div>' +
+        '</aside>' +
+      '</div>';
+    }
+
+    /* Fixed-position Desktop 9A Icon Tooltip Pill (Zero overflow clipping) */
+    function hideStudyRailTooltip() {
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
+    }
+
+    document.addEventListener('pointerover', function (ev) {
+      if (isPhoneView()) return;
+      var st = TELC.state;
+      if (!st || st.activeTab !== 'study' || st.studyRailCollapsed === false || st.studyRailAutoHover) {
+        hideStudyRailTooltip();
+        return;
+      }
+      var btn = ev.target && ev.target.closest ? ev.target.closest('#study-subbar .v2381-mod-btn[data-tip]') : null;
+      if (!btn) return;
+      var tip = document.getElementById('v2381-rail-tip');
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.id = 'v2381-rail-tip';
+        tip.className = 'hidden no-print';
+        document.body.appendChild(tip);
+      }
+      var rect = btn.getBoundingClientRect();
+      tip.textContent = btn.getAttribute('data-tip') || '';
+      tip.style.left = Math.round(rect.right + 10) + 'px';
+      tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+      tip.classList.remove('hidden');
+    });
+
+    document.addEventListener('pointerout', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('#study-subbar .v2381-mod-btn[data-tip]') : null;
+      if (btn) hideStudyRailTooltip();
+    });
+    window.addEventListener('scroll', hideStudyRailTooltip, { passive: true });
+
     TELC.renderStudyStage = function () {
+      hideStudyRailTooltip();
+      v2381StudyUi.phoneDrawerOpen = false;
       var el = document.getElementById('study-stage'), bar = document.getElementById('study-subbar');
-      if (!el || TELC.state.activeTab !== 'study') { TELC.renderMain(); return; }
+      var ws = document.getElementById('study-workspace');
+      if (!el || !ws || TELC.state.activeTab !== 'study') { TELC.renderMain(); return; }
+
       var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
-      if (bar && !isPhoneView()) {
-        bar.innerHTML = tabs.map(function (t) {
-          var on = t[0] === TELC.state.studySubTab;
-          return '<button type="button" data-act="study-sub" data-sub="' + t[0] + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ' + (on ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200') + '">' + esc(t[1]) + '</button>';
-        }).join('');
+      var st = TELC.state;
+
+      ws.setAttribute('data-desk-rail', st.studyRailCollapsed !== false ? 'collapsed' : 'expanded');
+      ws.setAttribute('data-phone-rail', st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons');
+
+      if (bar) {
+        bar.setAttribute('data-auto-hover', st.studyRailAutoHover ? '1' : '0');
+        bar.innerHTML = buildStudyRailInnerHtml(tabs);
       }
-      var phBar = document.getElementById('v235-phone-study-bar');
-      if (phBar && isPhoneView()) {
-        phBar.innerHTML = buildPhoneStudyBarInner(tabs);
-      }
+      var pulseEl = document.getElementById('v2381-study-pulse-bar');
+      if (pulseEl) pulseEl.innerHTML = buildMergedStudyPulseBarHtml(tabs);
+
+      var drHost = document.getElementById('v2381-phone-drawer-host');
+      if (drHost) drHost.innerHTML = buildPhoneSlideDrawerInnerHtml(tabs);
+
       el.innerHTML = stageHtml;
       if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
     };
 
     TELC.views.study = function () {
-      var st = TELC.state, sch = buildSchedule(curDay());
-      var vMast = Object.keys(st.vocabMastered || {}).filter(function (k) { return st.vocabMastered[k]; }).length;
-      var sbU = (Number(st.sb70Count)||0) + (Number(st.sb40Count)||0);
-      var actCorrs = (st.correctionsLog || []).filter(function (x) { return !x.mastered; }).length;
+      hideStudyRailTooltip();
+      var st = TELC.state;
       var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
-      if (isPhoneView()) {
-        return renderTimerBanner() +
-          '<div id="v235-phone-study-bar" class="cd !p-2.5 space-y-1.5">' + buildPhoneStudyBarInner(tabs) + '</div>' +
-          '<div id="study-subbar" class="v235-desktop-only"></div>' +
-          '<div id="study-stage">' + stageHtml + '</div>';
-      }
+      var deskAttr = st.studyRailCollapsed !== false ? 'collapsed' : 'expanded';
+      var phAttr = st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons';
+
       return renderTimerBanner() +
-        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">' +
-          '<div class="cd !p-3"><div class="text-[10px] font-extrabold uppercase text-slate-500">Today\'s Split</div><div class="text-xs font-extrabold mt-0.5">' + sch.split.out + 'm Out • ' + sch.split.rep + 'm Rep • ' + sch.split.inp + 'm Inp</div></div>' +
-          '<button type="button" data-act="study-sub" data-sub="vocab" class="cd !p-3 text-left hover:border-purple-400"><div class="text-[10px] font-extrabold uppercase text-purple-700">A1–B2 Vocab</div><div class="text-xs font-extrabold mt-0.5">' + vMast + ' / 200 Mastered &rarr;</div></button>' +
-          '<button type="button" data-act="study-sub" data-sub="lessons" class="cd !p-3 text-left hover:border-indigo-400"><div class="text-[10px] font-extrabold uppercase text-indigo-700">Sprachbausteine</div><div class="text-xs font-extrabold mt-0.5">' + sbU + '/110 Units &rarr;</div></button>' +
-          '<button type="button" data-act="study-sub" data-sub="corrections" class="cd !p-3 text-left ' + (actCorrs ? '!border-rose-300 !bg-rose-50/40' : '') + '"><div class="text-[10px] font-extrabold uppercase text-rose-700">Corrections Vault</div><div class="text-xs font-extrabold mt-0.5">' + actCorrs + ' Active Repair &rarr;</div></button></div>' +
-        '<div id="study-subbar" class="cd !p-2 flex flex-wrap gap-1.5">' + tabs.map(function (t) {
-          var on = t[0] === st.studySubTab;
-          return '<button type="button" data-act="study-sub" data-sub="' + t[0] + '" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ' + (on ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200') + '">' + esc(t[1]) + '</button>';
-        }).join('') + '</div>' +
-        '<div id="study-stage">' + stageHtml + '</div>';
+        '<div id="v2381-study-pulse-bar" class="cd !py-2 !px-3">' + buildMergedStudyPulseBarHtml(tabs) + '</div>' +
+        '<div id="v2381-phone-drawer-host">' + buildPhoneSlideDrawerInnerHtml(tabs) + '</div>' +
+        '<div id="study-workspace" data-desk-rail="' + deskAttr + '" data-phone-rail="' + phAttr + '">' +
+          '<div id="study-rail-slot">' +
+            '<nav id="study-subbar" data-v2381-rail="1" data-auto-hover="' + (st.studyRailAutoHover ? '1' : '0') + '" aria-label="German Study Modules" class="cd !p-2 flex flex-col gap-1">' +
+              buildStudyRailInnerHtml(tabs) +
+            '</nav>' +
+          '</div>' +
+          '<div id="study-stage" class="min-w-0">' + stageHtml + '</div>' +
+        '</div>';
     };
 
     /* ---------------- TAB 4: EXERCISE ---------------- */
@@ -4298,6 +4484,41 @@
       'test-toast': function () { TELC.showToast('Block Complete!', 'Stand up, stretch, or snooze 10 minutes.', true); },
       'req-notif': function () { try { if (window.Notification) window.Notification.requestPermission().then(TELC.renderMain); } catch (e) {} },
       'study-sub': function (el) { TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderStudyStage(); },
+      'v2381-tog-desk-rail': function () {
+        hideStudyRailTooltip();
+        TELC.state.studyRailCollapsed = (TELC.state.studyRailCollapsed === false);
+        TELC.saveState(false, true);
+        TELC.renderStudyStage();
+      },
+      'v2381-tog-rail-autohover': function () {
+        hideStudyRailTooltip();
+        TELC.state.studyRailAutoHover = !TELC.state.studyRailAutoHover;
+        TELC.saveState(false, true);
+        TELC.renderStudyStage();
+        TELC.showToast(
+          TELC.state.studyRailAutoHover ? '⚡ Sidebar Auto-Hover: ON' : '💬 Sidebar Auto-Hover: OFF',
+          TELC.state.studyRailAutoHover ? 'Hover the 54px icon rail to glide open full titles.' : 'Stays 54px compact with floating icon tooltips.',
+          false
+        );
+      },
+      'v2381-phone-open-drawer': function () {
+        v2381StudyUi.phoneDrawerOpen = true;
+        var drHost = document.getElementById('v2381-phone-drawer-host');
+        if (drHost) drHost.innerHTML = buildPhoneSlideDrawerInnerHtml(getStudyTabList());
+        else TELC.renderMain();
+      },
+      'v2381-phone-close-drawer': function () {
+        v2381StudyUi.phoneDrawerOpen = false;
+        var drHost = document.getElementById('v2381-phone-drawer-host');
+        if (drHost) drHost.innerHTML = '';
+      },
+      'v2381-phone-set-rail': function (el) {
+        var mode = el.getAttribute('data-mode') === 'hidden' ? 'hidden' : 'icons';
+        v2381StudyUi.phoneDrawerOpen = false;
+        TELC.state.phoneStudyRailMode = mode;
+        TELC.saveState(false, true);
+        TELC.renderStudyStage();
+      },
       'jump-study': function (el) { TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderMain(); window.scrollTo({top:0,behavior:'smooth'}); },
       /* __V224_FAITH_DEEPLINKS__ */
       'jump-dest': function (el) {
@@ -4335,6 +4556,18 @@
         }
       },
       'open-corrections': function () { TELC.state.activeTab = 'study'; TELC.state.studySubTab = 'corrections'; TELC.saveState(); TELC.renderMain(); },
+      'v2381-open-redrill': function () {
+        var actIds = (TELC.state.correctionsLog || []).filter(function (x) { return x && !x.mastered; }).slice(0, 10).map(function (x) { return x.id; });
+        TELC.state.activeTab = 'study';
+        TELC.state.lastPrimaryTab = 'study';
+        TELC.state.studySubTab = 'corrections';
+        redrill = actIds.length
+          ? { active: true, ids: actIds, answers: {}, results: null }
+          : { active: false, ids: [], answers: {}, results: null };
+        TELC.saveState();
+        TELC.renderMain();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
       'apply-preset': function (el) {
         var p = PRESETS[el.getAttribute('data-preset')], d = curDay();
         if (p) {
