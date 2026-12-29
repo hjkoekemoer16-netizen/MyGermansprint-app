@@ -2359,6 +2359,256 @@
       border-color: #2e3d59 !important;
     }
   </style>
+  <style id="v2391-responsive-rails-and-drawers-css">
+    /* __V2391_RESPONSIVE_RAILS_AND_DRAWERS_CSS__ */
+
+    /* 1. Far-Left PC Sidebars & Fluid Auto-Adapting Stage (3B + 4A + 5A) */
+    @media (min-width: 720px) {
+      html[data-device="desktop"][data-active-tab="study"] #app-main,
+      html[data-device="desktop"][data-active-tab="household"] #app-main,
+      html[data-device="desktop"][data-active-tab="settings"] #app-main {
+        max-width: none !important;
+        width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding-left: 0.75rem !important;
+        padding-right: clamp(0.85rem, 1.8vw, 1.75rem) !important;
+      }
+      html[data-device="desktop"][data-active-tab="study"] #desktop-shortcut-inner,
+      html[data-device="desktop"][data-active-tab="household"] #desktop-shortcut-inner,
+      html[data-device="desktop"][data-active-tab="settings"] #desktop-shortcut-inner {
+        max-width: none !important;
+        width: 100% !important;
+      }
+
+      /* Shared 2-Column Fluid Grid for Study Hub, Household Habits & Settings */
+      html[data-device="desktop"] #study-workspace,
+      html[data-device="desktop"] #hoth-workspace,
+      html[data-device="desktop"] #v237-settings-grid {
+        display: grid !important;
+        grid-template-columns: var(--sf-rail-w, clamp(218px, 16vw, 248px)) minmax(0, 1fr) !important;
+        column-gap: 1.15rem !important;
+        row-gap: 0.75rem !important;
+        align-items: start !important;
+        width: 100% !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"],
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="expanded"],
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"] {
+        --sf-rail-w: clamp(218px, 16vw, 248px);
+        grid-template-columns: var(--sf-rail-w) minmax(0, 1fr) !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"],
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="collapsed"],
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] {
+        --sf-rail-w: 54px;
+        grid-template-columns: 54px minmax(0, 1fr) !important;
+        column-gap: 0.95rem !important;
+      }
+
+      /* Column 1: Flush-Left Sticky Sidebar Slot starting right below Navy Header (4A) */
+      html[data-device="desktop"] #study-rail-slot,
+      html[data-device="desktop"] #hoth-rail-slot,
+      html[data-device="desktop"] #v237-settings-rail-slot {
+        grid-column: 1 !important;
+        grid-row: 1 / span 4 !important;
+        position: sticky !important;
+        top: var(--sf-sticky-top, 7.35rem) !important;
+        z-index: 28 !important;
+        align-self: start !important;
+        height: fit-content !important;
+        min-width: 0 !important;
+      }
+
+      /* Column 2 Row 1: Top Pulse / Heading Bar aligned over Main Stage (4A) */
+      html[data-device="desktop"] #v2381-study-pulse-bar,
+      html[data-device="desktop"] #v239-hoth-hdr,
+      html[data-device="desktop"] #v237-settings-top-hdr {
+        grid-column: 2 !important;
+        grid-row: 1 !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+      }
+
+      /* Column 2 Row 2: Fluid Main Stage auto-adapting to Screen & Sidebar state (3B) */
+      html[data-device="desktop"] #study-stage,
+      html[data-device="desktop"] #hoth-stage,
+      html[data-device="desktop"] #v237-settings-stage {
+        grid-column: 2 !important;
+        grid-row: 2 !important;
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+
+      /* Expanded PC Sidebar Card Sizing */
+      html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"] #study-subbar,
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="expanded"] #hoth-subbar,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"] #v237-settings-sidebar {
+        width: 100% !important;
+        height: fit-content !important;
+        max-height: calc(100vh - 8.2rem) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        padding: 0.6rem !important;
+      }
+
+      /* Collapsed 54px PC Icon-Only Sidebar (Centered Icons & Zero Text Bleed!) */
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar,
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="collapsed"] #hoth-subbar,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar {
+        position: relative !important;
+        top: 0 !important;
+        width: 54px !important;
+        height: fit-content !important;
+        max-height: calc(100vh - 8.2rem) !important;
+        padding: 0.42rem 0.28rem !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 0.24rem !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-mod-lbl,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-mod-lbl,
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="collapsed"] #hoth-subbar[data-auto-hover="0"] .v2381-mod-lbl,
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="collapsed"] #hoth-subbar[data-auto-hover="1"]:not(:hover) .v2381-mod-lbl,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="0"] .v2381-mod-lbl,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:not(:hover) .v2381-mod-lbl,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="0"] .v2381-grp-hdr,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:not(:hover) .v2381-grp-hdr,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="0"] .v2381-rail-title,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:not(:hover) .v2381-rail-title {
+        display: none !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-mod-btn,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-mod-btn,
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="collapsed"] #hoth-subbar[data-auto-hover="0"] .v2381-mod-btn,
+      html[data-device="desktop"] #hoth-workspace[data-desk-rail="collapsed"] #hoth-subbar[data-auto-hover="1"]:not(:hover) .v2381-mod-btn,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="0"] .v2381-mod-btn,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:not(:hover) .v2381-mod-btn {
+        width: 38px !important;
+        min-width: 38px !important;
+        height: 36px !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0 !important;
+        border-radius: 0.72rem !important;
+      }
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="0"] .v2381-rail-ctrl-row,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:not(:hover) .v2381-rail-ctrl-row {
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 0.22rem !important;
+        padding-bottom: 0.28rem !important;
+      }
+      /* Settings Auto-Hover Glide Open (240px Overlay) */
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:hover {
+        width: 244px !important;
+        padding: 0.6rem !important;
+        align-items: stretch !important;
+        border-color: var(--sf-ring, #6366f1) !important;
+        box-shadow: 0 20px 42px -10px rgba(15, 23, 42, 0.34), 0 0 0 1px rgba(99, 102, 241, 0.18) !important;
+      }
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"] .v2381-rail-sep,
+      html[data-device="desktop"] #v237-settings-grid[data-desk-rail="collapsed"] #v237-settings-sidebar[data-auto-hover="1"]:hover .v2381-rail-sep {
+        display: none !important;
+      }
+    }
+
+    /* 2. Phone Grid Placement + Snug fit-content 46px Docked Rail (2A) */
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"],
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="icons"] {
+      display: grid !important;
+      grid-template-columns: 46px minmax(0, 1fr) !important;
+      column-gap: 0.48rem !important;
+      row-gap: 0.5rem !important;
+      align-items: start !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] > #v2381-study-pulse-bar,
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="icons"] > #v239-hoth-hdr {
+      grid-column: 1 / -1 !important;
+      grid-row: 1 !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] > #study-rail-slot,
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="icons"] > #hoth-rail-slot {
+      grid-column: 1 !important;
+      grid-row: 2 !important;
+      height: fit-content !important;
+      align-self: start !important;
+      position: sticky !important;
+      top: var(--sf-sticky-top, 6.2rem) !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar,
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="icons"] #hoth-subbar {
+      height: fit-content !important;
+      max-height: calc(100dvh - var(--sf-sticky-top, 6.2rem) - 4.4rem - env(safe-area-inset-bottom, 0px)) !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar .v2381-mod-btn,
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="icons"] #hoth-subbar .v2381-mod-btn {
+      width: 36px !important;
+      min-width: 36px !important;
+      height: 34px !important;
+      padding: 0 !important;
+      margin: 0 auto !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 0 !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] > #study-stage,
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="icons"] > #hoth-stage {
+      grid-column: 2 !important;
+      grid-row: 2 !important;
+      min-width: 0 !important;
+      width: 100% !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="hidden"],
+    html[data-device="phone"] #hoth-workspace[data-phone-rail="hidden"] {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0.5rem !important;
+    }
+
+    /* Icon Centering Guarantee across all Rails */
+    .v2381-mod-ico {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin: 0 !important;
+      text-align: center !important;
+    }
+
+    /* 3. Snug fit-content Phone Slide-Over Drawer Anchored Below Header (1A) */
+    html[data-device="phone"] .v2381-ph-drawer-ov {
+      top: var(--sf-sticky-top, calc(6.15rem + env(safe-area-inset-top, 0px))) !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      align-items: flex-start !important;
+    }
+    html[data-device="phone"] .v2381-ph-drawer-bg {
+      top: var(--sf-sticky-top, calc(6.15rem + env(safe-area-inset-top, 0px))) !important;
+    }
+    html[data-device="phone"] .v2381-ph-drawer-panel {
+      height: fit-content !important;
+      max-height: calc(100dvh - var(--sf-sticky-top, 6.2rem) - 4.35rem - env(safe-area-inset-bottom, 0px)) !important;
+      border-radius: 0 1rem 1rem 0 !important;
+      border-top: 1.5px solid var(--sf-ring, #6366f1) !important;
+      border-bottom: 1.5px solid var(--sf-ring, #6366f1) !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      overflow: hidden !important;
+    }
+    html[data-device="phone"] .v2381-ph-drawer-panel > .flex-1 {
+      flex: 0 1 auto !important;
+      overflow-y: auto !important;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="err-banner" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 16px;font-size:12px;border-bottom:2px solid #ef4444;"></div>
@@ -2597,44 +2847,44 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="110.3" src="./modules/01-kernel.js?v=v23.9.0-23900"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.9.0-23900"></script>
-  <script data-module="app-views" data-kb="569.5" src="./modules/03-app-views.js?v=v23.9.0-23900"></script>
-  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.9.0-23900"></script>
-  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.9.0-23900"></script>
-  <script data-module="personal-gemini-api" data-kb="54.9" src="./modules/06-personal-gemini-api.js?v=v23.9.0-23900"></script>
-  <script data-module="adaptive-device-ui" data-kb="25.3" src="./modules/07-adaptive-device-ui.js?v=v23.9.0-23900"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.9.0-23900"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.9.0-23900"></script>
-  <script data-module="notifications-and-breaks" data-kb="73.6" src="./modules/10-notifications-and-breaks.js?v=v23.9.0-23900"></script>
-  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.9.0-23900"></script>
-  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.9.0-23900"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="48.3" src="./modules/13-completed-top-and-sync-v11.js?v=v23.9.0-23900"></script>
-  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.9.0-23900"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.8" src="./modules/15-theme-toggle-v13.js?v=v23.9.0-23900"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.9.0-23900"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.9.0-23900"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.9.0-23900"></script>
-  <script data-module="modern-nav-v15" data-kb="27.8" src="./modules/19-modern-nav-v15.js?v=v23.9.0-23900"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.9.0-23900"></script>
-  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.9.0-23900"></script>
-  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.9.0-23900"></script>
-  <script data-module="schedule-breaks-v19" data-kb="143.0" src="./modules/23-schedule-breaks-v19.js?v=v23.9.0-23900"></script>
-  <script data-module="adaptive-coach-v19" data-kb="42.7" src="./modules/24-adaptive-coach-v19.js?v=v23.9.0-23900"></script>
-  <script data-module="dynamic-calendar-v22" data-kb="30.1" src="./modules/26-dynamic-calendar-v22.js?v=v23.9.0-23900"></script>
-  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="56.9" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.9.0-23900"></script>
-  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.9.0-23900"></script>
-  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.9.0-23900"></script>
-  <script data-module="geistesblitz-ideas-v23" data-kb="60.9" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.9.0-23900"></script>
-  <script data-module="bible-plans-soap-tts-v236" data-kb="99.2" src="./modules/31-bible-plans-soap-tts-v236.js?v=v23.9.0-23900"></script>
-  <script data-module="habits-household-v236" data-kb="84.3" src="./modules/32-habits-household-v236.js?v=v23.9.0-23900"></script>
-  <script data-module="trips-travel-bremen-v236" data-kb="57.2" src="./modules/33-trips-travel-bremen-v236.js?v=v23.9.0-23900"></script>
-  <script data-module="family-enrollment-birthdays-v237" data-kb="65.3" src="./modules/34-family-enrollment-birthdays-v237.js?v=v23.9.0-23900"></script>
-  <script data-module="themes-and-styles-studio-v237" data-kb="69.2" src="./modules/35-themes-and-styles-studio-v237.js?v=v23.9.0-23900"></script>
-  <script data-module="google-calendar-sync-v237" data-kb="44.0" src="./modules/36-google-calendar-sync-v237.js?v=v23.9.0-23900"></script>
-  <script data-module="about-and-updates" data-kb="30.0" src="./modules/25-about-and-updates.js?v=v23.9.0-23900"></script>
-  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.9.0-23900"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.9.0-23900"></script>
+  <script data-module="kernel" data-kb="110.3" src="./modules/01-kernel.js?v=v23.9.1-23901"></script>
+  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.9.1-23901"></script>
+  <script data-module="app-views" data-kb="574.3" src="./modules/03-app-views.js?v=v23.9.1-23901"></script>
+  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.9.1-23901"></script>
+  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.9.1-23901"></script>
+  <script data-module="personal-gemini-api" data-kb="54.9" src="./modules/06-personal-gemini-api.js?v=v23.9.1-23901"></script>
+  <script data-module="adaptive-device-ui" data-kb="25.4" src="./modules/07-adaptive-device-ui.js?v=v23.9.1-23901"></script>
+  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.9.1-23901"></script>
+  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.9.1-23901"></script>
+  <script data-module="notifications-and-breaks" data-kb="73.6" src="./modules/10-notifications-and-breaks.js?v=v23.9.1-23901"></script>
+  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.9.1-23901"></script>
+  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.9.1-23901"></script>
+  <script data-module="completed-top-and-sync-v11" data-kb="48.8" src="./modules/13-completed-top-and-sync-v11.js?v=v23.9.1-23901"></script>
+  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.9.1-23901"></script>
+  <script data-module="theme-toggle-v13" data-kb="2.8" src="./modules/15-theme-toggle-v13.js?v=v23.9.1-23901"></script>
+  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.9.1-23901"></script>
+  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.9.1-23901"></script>
+  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.9.1-23901"></script>
+  <script data-module="modern-nav-v15" data-kb="27.8" src="./modules/19-modern-nav-v15.js?v=v23.9.1-23901"></script>
+  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.9.1-23901"></script>
+  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.9.1-23901"></script>
+  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.9.1-23901"></script>
+  <script data-module="schedule-breaks-v19" data-kb="143.0" src="./modules/23-schedule-breaks-v19.js?v=v23.9.1-23901"></script>
+  <script data-module="adaptive-coach-v19" data-kb="42.7" src="./modules/24-adaptive-coach-v19.js?v=v23.9.1-23901"></script>
+  <script data-module="dynamic-calendar-v22" data-kb="30.1" src="./modules/26-dynamic-calendar-v22.js?v=v23.9.1-23901"></script>
+  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="56.9" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.9.1-23901"></script>
+  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.9.1-23901"></script>
+  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.9.1-23901"></script>
+  <script data-module="geistesblitz-ideas-v23" data-kb="60.9" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.9.1-23901"></script>
+  <script data-module="bible-plans-soap-tts-v236" data-kb="99.2" src="./modules/31-bible-plans-soap-tts-v236.js?v=v23.9.1-23901"></script>
+  <script data-module="habits-household-v236" data-kb="84.6" src="./modules/32-habits-household-v236.js?v=v23.9.1-23901"></script>
+  <script data-module="trips-travel-bremen-v236" data-kb="57.2" src="./modules/33-trips-travel-bremen-v236.js?v=v23.9.1-23901"></script>
+  <script data-module="family-enrollment-birthdays-v237" data-kb="65.3" src="./modules/34-family-enrollment-birthdays-v237.js?v=v23.9.1-23901"></script>
+  <script data-module="themes-and-styles-studio-v237" data-kb="69.2" src="./modules/35-themes-and-styles-studio-v237.js?v=v23.9.1-23901"></script>
+  <script data-module="google-calendar-sync-v237" data-kb="44.0" src="./modules/36-google-calendar-sync-v237.js?v=v23.9.1-23901"></script>
+  <script data-module="about-and-updates" data-kb="33.8" src="./modules/25-about-and-updates.js?v=v23.9.1-23901"></script>
+  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.9.1-23901"></script>
+  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.9.1-23901"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>
