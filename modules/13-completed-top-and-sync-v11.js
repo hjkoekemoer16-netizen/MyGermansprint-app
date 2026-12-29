@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V239_MP2_HOTH_RAIL_UI_KEYS__ */ hothRailCollapsed: 1, hothRailAutoHover: 1, phoneHothRailMode: 1,
     /* __V2381_MP2_RAIL_UI_KEYS__ */ studyRailCollapsed: 1, studyRailAutoHover: 1, phoneStudyRailMode: 1,
     /* __V238_MP4_UI_KEYS__ */ v238ArchOpen: 1, v238GapOpen: 1, v238TeacherOpen: 1,
     /* __V2353_MP1_UI_KEYS__ */ phoneSchedActionsIcons: 1, geistesblitzTopPct: 1, v2353FlowMini: 1,
@@ -267,6 +268,9 @@
     if (local.dayPresetFilter) merged.dayPresetFilter = local.dayPresetFilter;
     if (local.deviceModeOverride) merged.deviceModeOverride = local.deviceModeOverride;
     if (local.phoneHabitDisplay) merged.phoneHabitDisplay = local.phoneHabitDisplay;
+    if (typeof local.hothRailCollapsed === 'boolean') merged.hothRailCollapsed = local.hothRailCollapsed;
+    if (typeof local.hothRailAutoHover === 'boolean') merged.hothRailAutoHover = local.hothRailAutoHover;
+    if (local.phoneHothRailMode) merged.phoneHothRailMode = local.phoneHothRailMode;
     if (typeof local.studyRailCollapsed === 'boolean') merged.studyRailCollapsed = local.studyRailCollapsed;
     if (typeof local.studyRailAutoHover === 'boolean') merged.studyRailAutoHover = local.studyRailAutoHover;
     if (local.phoneStudyRailMode) merged.phoneStudyRailMode = local.phoneStudyRailMode;

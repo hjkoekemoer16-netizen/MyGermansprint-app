@@ -180,12 +180,14 @@
       customCartridges: [], cartridgeAnswers: {}
     });
 
+    /* __V239_MP1_NAV7_HOUSEHOLD__ */
     var NAV = [
       { id: 'command', icon: '📅', short: 'Command', label: 'Daily Command' },
       { id: 'faith', icon: '✝️', short: 'Faith', label: 'Faith' },
       { id: 'study', icon: '🎓', short: 'Study', label: 'German Study Hub' },
-      { id: 'exercise', icon: '💪', short: 'Exercise', label: 'Exercise' },
+      { id: 'exercise', icon: '💪', short: 'Fit', label: 'Exercise' },
       { id: 'family', icon: '👨‍👩‍👦‍👦', short: 'Family', label: 'Family' },
+      { id: 'household', icon: '🕯️', short: 'Habits', label: 'Household Habits', title: 'Habits of the Household — Faith & Family Formation' },
       { id: 'trips', icon: '🗺️', short: 'Trips', label: 'Trips & Travel' }
     ];
     /* __V234_MP2_STICKY_FLOW_AND_DAY_SETTINGS__ */
@@ -4374,7 +4376,7 @@
       if (cb) cb.innerHTML = (TELC.icon ? TELC.icon(st.chimeEnabled ? 'bell' : 'bellOff') : (st.chimeEnabled ? '🔔' : '🔕')) + '<span>' + (st.chimeEnabled ? 'ON' : 'OFF') + '</span>';
       var dot = document.getElementById('hdr-ai-dot'); if (dot) dot.className = 'w-2 h-2 rounded-full ' + ((st.geminiKey && st.geminiKey.trim()) ? 'bg-emerald-400' : 'bg-amber-400');
       var top = document.getElementById('top-nav'), bot = document.getElementById('bottom-nav');
-      if (top) top.innerHTML = NAV.map(function (t) { var on = st.activeTab === t.id, ic = TELC.icon ? TELC.icon(t.id, 'sf-ico-lg') : t.icon; return '<button type="button" data-act="nav" data-tab="' + t.id + '" class="py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 ' + (on ? 'border-indigo-400 text-white bg-slate-900/80' : 'border-transparent text-slate-400 hover:text-slate-200') + '"><span class="inline-flex items-center">' + ic + '</span><span>' + esc(t.label) + '</span></button>'; }).join('');
+      if (top) top.innerHTML = NAV.map(function (t) { var on = st.activeTab === t.id, ic = TELC.icon ? TELC.icon(t.id, 'sf-ico-lg') : t.icon; return '<button type="button" data-act="nav" data-tab="' + t.id + '" title="' + esc(t.title || t.label) + '" class="py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 ' + (on ? 'border-indigo-400 text-white bg-slate-900/80' : 'border-transparent text-slate-400 hover:text-slate-200') + '"><span class="inline-flex items-center">' + ic + '</span><span>' + esc(t.label) + '</span></button>'; }).join('');
       if (bot) bot.innerHTML = NAV.map(function (t) { var on = st.activeTab === t.id, ic = TELC.icon ? TELC.icon(t.id, 'sf-ico-lg') : t.icon; return '<button type="button" data-act="nav" data-tab="' + t.id + '" class="py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold ' + (on ? 'text-indigo-300 bg-slate-900 border-t-2 border-indigo-400' : 'text-slate-400') + '"><span class="text-sm leading-none inline-flex items-center">' + ic + '</span><span>' + esc(t.short) + '</span></button>'; }).join('');
     }
 

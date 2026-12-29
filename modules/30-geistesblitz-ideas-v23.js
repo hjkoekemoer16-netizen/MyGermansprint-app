@@ -67,6 +67,7 @@
     if (tab === 'faith') return 'Faith';
     if (tab === 'exercise') return 'Exercise';
     if (tab === 'family') return 'Family';
+    if (tab === 'household') return 'Habits of the Household';
     if (tab === 'trips') return 'Trips & Travel';
     if (tab === 'settings') return 'Settings';
     if (tab === 'study') {
