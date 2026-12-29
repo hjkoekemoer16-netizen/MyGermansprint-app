@@ -76,7 +76,14 @@
       { id: 'set_gc',  cat: 'Settings Hub', label: '📅 Google Calendar Two-Way Family Sync (OAuth 2.0)', kw: 'google calendar sync gmail oauth family appointments birthdays two way', run: function () { navSettings('gcal'); } },
       { id: 'set_ts',  cat: 'Settings Hub', label: '🎨 Split Day/Night Themes, UI Style Packs & Open-Source Scraper', kw: 'day night theme style pack scraper base16 catppuccin nord oled parchment sandbox', run: function () { navSettings('theme'); } },
       { id: 'set_ps',  cat: 'Settings Hub', label: '📲 Mobile Background Push Notifications & Quiet Hours', kw: 'mobile push notifications background lock screen vapid cloudflare worker quiet hours', run: function () { navSettings('push'); } },
-      { id: 'set_dl',  cat: 'Settings Hub', label: '📱 Adaptive Device Layout & Phone Bars', kw: 'device layout phone desktop habits bar schedule actions icons', run: function () { navSettings('device_layout'); } }
+      { id: 'set_dl',  cat: 'Settings Hub', label: '📱 Adaptive Device Layout & Phone Bars', kw: 'device layout phone desktop habits bar schedule actions icons', run: function () { navSettings('device_layout'); } },
+      /* __V240_MP3_CTRLK_SHORTCUTS__ */
+      { id: 'v24_coach', cat: 'AI Teacher', label: '🎓 Open AI Teacher Priority Debrief & Pace Prompt', kw: 'ai teacher pace debrief coach advice critical important catch back modal', run: function () { navMain('command'); if (TELC.v240OpenCoachModal) setTimeout(function () { TELC.v240OpenCoachModal(); }, 40); } },
+      { id: 'v24_fmorn', cat: 'Faith Spaces', label: '☀️ Faith: 1. Morning Devotional & S.O.A.P.', kw: 'faith morning devotional soap scripture', run: function () { navMain('faith'); if (TELC.scrollToFaithSection) TELC.scrollToFaithSection('morning'); } },
+      { id: 'v24_ffam',  cat: 'Faith Spaces', label: '👨‍👩‍👦‍👦 Faith: 2. 20:00 Family Devotional Space', kw: 'faith 20:00 family devotional boys table', run: function () { navMain('faith'); if (TELC.scrollToFaithSection) TELC.scrollToFaithSection('family'); } },
+      { id: 'v24_feve',  cat: 'Faith Spaces', label: '🌙 Faith: 3. Evening Devotional & Night Examen', kw: 'faith evening devotional examen sleep', run: function () { navMain('faith'); if (TELC.scrollToFaithSection) TELC.scrollToFaithSection('evening'); } },
+      { id: 'v24_fstu',  cat: 'Family Hub',   label: '🎯 Family: Combined Family & Brothers Activity Studio', kw: 'family activity studio brothers board game outing', run: function () { navMain('family'); if (TELC.actions && TELC.actions['v240-fam-page']) TELC.actions['v240-fam-page']({ getAttribute: function () { return 'studio'; } }); } },
+      { id: 'v24_fbdy',  cat: 'Family Hub',   label: '🎂 Family: Birthday Prep & Household Milestones', kw: 'family birthday prep countdown gift plan anniversary', run: function () { navMain('family'); if (TELC.actions && TELC.actions['v240-fam-page']) TELC.actions['v240-fam-page']({ getAttribute: function () { return 'birthdays'; } }); } }
     ];
 
     function navMain(tab) {

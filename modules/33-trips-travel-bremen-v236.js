@@ -1,20 +1,24 @@
 /* =====================================================================
-   MODULE 33 (Standfest v23.6): "🗺️ TRIPS & TRAVEL" — BREMEN & NEARBY
-   DAILY/MONTHLY EXPLORER (FREE -> €€€) & DAY/WEEKEND TRIP BUDGET PLANNER
+   MODULE 33 (Standfest v24.0): "🗺️ TRIPS & TRAVEL" — UNIFIED COLLAPSIBLE
+   SIDEBAR (PC & 3-STATE MOBILE) + BREMEN FREE -> €€€ EXPLORER & BUDGET AI
    - Strictly Sorted Cheapest (🟢 FREE €0) -> Most Expensive for Family of 5:
      2 Adults + Juandré (12y) + Divan (8y) + Baby Daniel (5m, €0 infant)
-   - AI Discovery & Trip Budget Planner with Confirm / Decline Staging
+   - Hero controls, Burglesum Weather, Sub-Tabs, +Add Own Spot & Life Date
+     housed cleanly inside the Collapsible Sidebar (zero top banner clutter!)
    ===================================================================== */
 /* __V236_MP5_TRIPS_TRAVEL_BREMEN__ */
+/* __V240_MP1_TRIPS_UNIFIED_SIDEBAR__ */
 (function () {
   'use strict';
   var TELC = window.TELC;
   if (!TELC) return;
   var esc = TELC.kit.esc;
 
+  TELC.v240SidebarTabs = TELC.v240SidebarTabs || {};
+  TELC.v240SidebarTabs.trips = 1;
+
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-  /* Curated Burglesum, Bremen-Nord, Bremen City & Nearby Baseline (Sorted FREE -> Paid) */
   var SEED_LOCAL_ACTIVITIES = [
     {
       id: 'tr_loc_1', scope: 'daily', areaKey: 'north', indoor: false, tags: ['fam5','outdoor','date'],
@@ -42,7 +46,7 @@
     },
     {
       id: 'tr_loc_4', scope: 'daily', areaKey: 'city', indoor: false, tags: ['fam5','outdoor'],
-      title: 'Bürgerpark Bremen Animal Enclosure, Forest Playgrounds & lakes',
+      title: 'Bürgerpark Bremen Animal Enclosure, Forest Playgrounds & Lakes',
       where: 'Bremen-Schwachhausen (20m drive)', travelMin: 20, durMin: 90, familyCostEur: 0,
       costNote: 'FREE (€0 • voluntary donation box)',
       boysNote: 'Juandré & Divan: adventure playground, alpacas/deer & rowing lake • Daniel: flat forest stroller paths.',
@@ -114,7 +118,6 @@
     }
   ];
 
-  /* Seasonal Monthly Bremen Highlights (Months 1..12, Always Sorted FREE -> Paid) */
   var SEED_MONTHLY = [
     { id:'tr_mo_1',  months:[12,1], areaKey:'city', indoor:false, tags:['fam5','outdoor','date'], title:'Lichter der City & Winter Promenade Lights (Bremen Altstadt / Schlachte)', where:'Bremen Altstadt (22m RS1)', travelMin:22, durMin:75, familyCostEur:0, costNote:'FREE (€0 walk • optional €10 warm cocoa)', boysNote:'Festive winter illuminations along Weser & Wallanlagen; paved stroller walkways.', bestWindow:'Late afternoon 16:00–18:00' },
     { id:'tr_mo_2',  months:[1,2],  areaKey:'city', indoor:false, tags:['fam5','outdoor'], title:'Bremer Eiswette Tradition & Winter Weser Dyke Walk', where:'Osterdeich / Punkendeich (24m)', travelMin:24, durMin:60, familyCostEur:0, costNote:'FREE (€0 historic Bremen tradition)', boysNote:'Historic tailor-checks-if-Weser-freezes January custom + brisk river walk.', bestWindow:'Mid-January & winter weekends' },
@@ -128,7 +131,6 @@
     { id:'tr_mo_10', months:[10,11], areaKey:'city', indoor:false, tags:['fam5','outdoor'], title:'Bremer Freimarkt — Afternoon Family Walk & Kleine Freimarkt', where:'Bürgerweide / Marktplatz (22m RS1)', travelMin:22, durMin:90, familyCostEur:0, costNote:'FREE (€0 entry • optional €15 snack/ride cap)', boysNote:'Germany\'s oldest folk festival — visit early afternoon for calm family atmosphere.', bestWindow:'Late October 13:00–16:30' }
   ];
 
-  /* Curated Day & Weekend Getaways from Burglesum (Itemized Family-of-5 Budgets, Sorted € -> €€€) */
   var SEED_GETAWAYS = [
     {
       id: 'tr_gw_1', tripKind: 'day', transport: 'car', indoor: false,
@@ -191,20 +193,24 @@
   TELC.registerDefaults({
     tripsDiscoveredLocal: [],
     tripsDiscoveredGetaways: [],
-    tripsSavedItems: []
+    tripsSavedItems: [],
+    tripsDeskRailMode: 'auto',
+    tripsRailAutoHover: false,
+    phoneTripsRailMode: 'icons'
   });
 
   var ui = {
     tab: 'daily',         /* 'daily' | 'monthly' | 'getaways' | 'saved' */
+    phoneDrawerOpen: false,
     audFilter: 'all',
     areaFilter: 'all',
     monthNum: (new Date().getMonth() + 1),
-    gwKind: 'all',        /* 'all' | 'day' | 'weekend' */
+    gwKind: 'all',
     gwTrans: 'car',
     gwBudget: 'moderate',
     gwPrompt: '',
-    stagedLocal: [],      /* AI candidate activities awaiting Confirm / Decline */
-    stagedGetaways: [],   /* AI candidate trips awaiting Confirm / Decline */
+    stagedLocal: [],
+    stagedGetaways: [],
     ownOpen: false,
     ownTitle: '',
     ownWhere: 'Burglesum / Bremen',
@@ -228,18 +234,10 @@
 
   function formatCostBadge(costEur, costNote, isWeekend) {
     var n = Math.max(0, Math.round(Number(costEur) || 0));
-    if (n === 0) {
-      return '<span class="tg bg-emerald-600 text-white font-extrabold">🟢 FREE (€0)</span>';
-    }
-    if (n <= 25) {
-      return '<span class="tg bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold">🟢 ~€' + n + ' Family</span>';
-    }
-    if (n <= 65) {
-      return '<span class="tg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold">🟡 ~€' + n + ' Family</span>';
-    }
-    if (n <= 140) {
-      return '<span class="tg bg-orange-100 text-orange-950 border border-orange-300 font-extrabold">🟠 ~€' + n + (isWeekend ? ' Total' : ' Family') + '</span>';
-    }
+    if (n === 0) return '<span class="tg bg-emerald-600 text-white font-extrabold">🟢 FREE (€0)</span>';
+    if (n <= 25) return '<span class="tg bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold">🟢 ~€' + n + ' Family</span>';
+    if (n <= 65) return '<span class="tg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold">🟡 ~€' + n + ' Family</span>';
+    if (n <= 140) return '<span class="tg bg-orange-100 text-orange-950 border border-orange-300 font-extrabold">🟠 ~€' + n + (isWeekend ? ' Total' : ' Family') + '</span>';
     return '<span class="tg bg-violet-100 text-violet-950 border border-violet-300 font-extrabold">🟣 ~€' + n + ' Total</span>';
   }
 
@@ -282,20 +280,17 @@
   }
 
   /* =====================================================================
-     1. AI DISCOVERY & BUDGET PLANNER (WITH CONFIRM / DECLINE STAGING)
+     1. AI DISCOVERY & BUDGET PLANNER (CONFIRM / DECLINE STAGING)
      ===================================================================== */
   function runAiBremenDiscovery(isMonthly) {
     if (TELC.isBusy('trip-bremen-ai')) return;
-    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
-      TELC.openAiModal();
-      return;
-    }
+    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
     var FL = TELC.FamLocGames;
     var wx = FL ? FL.getWeather(true) : null;
     var moName = MONTHS[(Number(ui.monthNum) || 1) - 1] || 'Current Month';
     var existingTitles = getMergedLocalList(isMonthly ? 'monthly' : 'daily').slice(0, 14).map(function (x) { return x.title; }).join(' | ');
 
-    var sys = 'You are a local Bremen & Northern Germany family outing expert helping a family of 5 in Burglesum, Bremen (28717): Dad, Mom, Juandré (12y), Divan (8y), and baby Daniel (5m, €0 infant entry, stroller/carrier). ' +
+    var sys = 'You are a local Bremen & Northern Germany family outing expert helping a family of 5 in Burglesum, Bremen (28717): Dad, Christelle, Juandré (12y), Divan (8y), and baby Daniel (5m, €0 infant entry, stroller/carrier). ' +
       (isMonthly
         ? ('Suggest 4 distinct, real family activities, seasonal happenings, or venues in Bremen / Bremen-Nord / <=35km for the month of ' + moName + '. ')
         : ('Suggest 4 distinct, real family activities in Burglesum, Bremen-Nord, Bremen City, or <=30km matched to today\'s season & weather' + (wx ? (' (' + wx.badge + ')') : '') + '. ')) +
@@ -345,10 +340,7 @@
     if (TELC.isBusy('trip-plan-ai')) return;
     var pIn = document.getElementById('tr33-gw-prompt');
     if (pIn) ui.gwPrompt = pIn.value;
-    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
-      TELC.openAiModal();
-      return;
-    }
+    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) { TELC.openAiModal(); return; }
 
     var kindSpec = ui.gwKind === 'weekend' ? '1-to-2 Night Weekend Getaways (within 1.5 to 3 hours of Bremen)'
       : (ui.gwKind === 'day' ? 'Day Trips (within 40 to 150 minutes of Burglesum, Bremen, €0 lodging)' : '2 Day Trips and 1 Weekend Getaway from Burglesum, Bremen');
@@ -376,7 +368,6 @@
           var acE = Math.max(0, Math.round(Number(g.activityEur) || 0));
           var fdE = Math.max(0, Math.round(Number(g.foodEur) || 0));
           var lgE = g.tripKind === 'weekend' ? Math.max(0, Math.round(Number(g.lodgingEur) || 0)) : 0;
-          var sumE = trE + acE + fdE + lgE;
           return {
             id: 'tr_gw_ai_' + Date.now() + '_' + idx,
             tripKind: g.tripKind === 'weekend' ? 'weekend' : 'day',
@@ -385,7 +376,7 @@
             title: String(g.title || 'Northern Germany Family Trip').trim(),
             distLabel: String(g.distLabel || 'From Burglesum').trim(),
             transportEur: trE, activityEur: acE, foodEur: fdE, lodgingEur: lgE,
-            familyCostEur: sumE,
+            familyCostEur: trE + acE + fdE + lgE,
             boysNote: String(g.boysNote || '').trim(),
             tip: String(g.tip || '').trim(),
             src: 'ai',
@@ -401,7 +392,7 @@
   }
 
   /* =====================================================================
-     2. CARD & VIEW RENDERERS (STRICTLY SORTED FREE -> €€€)
+     2. CARD & UNIFIED COLLAPSIBLE SIDEBAR RENDERERS
      ===================================================================== */
   function findItemAcrossPools(id) {
     var pools = [].concat(
@@ -464,7 +455,6 @@
         '<span class="text-[11px] font-bold text-slate-500">' + esc(g.distLabel) + '</span>' +
       '</div>' +
       '<h3 class="text-sm sm:text-base font-extrabold text-slate-900">' + esc(g.title) + '</h3>' +
-      /* Itemized Family-of-5 Budget Breakdown Table */
       '<div class="grid grid-cols-5 gap-1 text-center bg-slate-50 border border-slate-200 rounded-xl p-2">' +
         '<div><div class="text-[9.5px] font-extrabold uppercase text-slate-500">' + (g.transport === 'train' ? '🚆 Rail' : '⛽ Fuel/Pk') + '</div><div class="font-mono font-extrabold text-slate-900 mt-0.5">€' + g.transportEur + '</div></div>' +
         '<div><div class="text-[9.5px] font-extrabold uppercase text-slate-500">🎟️ Entry</div><div class="font-mono font-extrabold ' + (g.activityEur === 0 ? 'text-emerald-700' : 'text-slate-900') + ' mt-0.5">' + (g.activityEur === 0 ? 'FREE' : ('€' + g.activityEur)) + '</div></div>' +
@@ -487,65 +477,139 @@
     '</div>';
   }
 
+  function buildTripsSidebarBodyHtml(savedCount, areaLbl, wx) {
+    var wxSummary = '📍 ' + areaLbl + (wx ? (' • ' + wx.badge) : '') + ' • Sorted FREE (€0) → €€€';
+    var navItems = [
+      ['daily',    '📅', 'Today & This Week',     '📅 Today & This Week in Bremen'],
+      ['monthly',  '🗓️', 'Monthly Highlights',    '🗓️ Monthly Bremen Highlights'],
+      ['getaways', '🚗', 'Day & Weekend Trips',   '🚗🚆 Day & Weekend Trips (Budget AI)'],
+      ['saved',    '⭐', 'Saved & Custom (' + savedCount + ')', '⭐ Saved & Custom (' + savedCount + ')']
+    ];
+
+    var dateWidget = (typeof TELC.renderSidebarLifeDateWidget === 'function')
+      ? TELC.renderSidebarLifeDateWidget()
+      : '';
+
+    return '<div class="v240-only-mini flex flex-col items-center py-0.5" data-tip="' + esc(wxSummary) + '">' +
+        '<span class="w-8 h-7 rounded-lg bg-sky-50 border border-sky-200 flex items-center justify-center text-xs">📍</span>' +
+      '</div>' +
+      '<div class="v240-only-exp sc !p-2.5 space-y-1.5 text-xs">' +
+        '<div class="flex items-center justify-between gap-1">' +
+          '<span class="font-extrabold text-slate-900 truncate">📍 ' + esc(areaLbl) + '</span>' +
+          '<button type="button" data-act="fl-wx-refresh" class="px-1.5 py-0.5 rounded-lg border border-sky-200 bg-white text-[10px] font-bold shrink-0" title="Refresh local weather">🔄</button>' +
+        '</div>' +
+        (wx ? '<div class="text-[11px] font-semibold text-sky-900 leading-snug">' + esc(wx.badge) + '</div>' : '') +
+        '<div class="pt-1 border-t border-slate-200/70 flex items-center justify-between gap-1">' +
+          '<span class="tg bg-emerald-100 text-emerald-950 border border-emerald-300">↕️ FREE (€0) &rarr; €€€</span>' +
+          '<span class="text-[10px] font-bold text-slate-500">5p Family</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+      '<div class="v2381-grp-hdr">🧭 EXPLORE &amp; BUDGET</div>' +
+      navItems.map(function (t) {
+        var on = (ui.tab === t[0]);
+        return '<button type="button" data-act="tr33-tab" data-tab="' + t[0] + '" data-tip="' + esc(t[3]) + '" aria-label="' + esc(t[3]) + '" class="v2381-mod-btn' + (on ? ' is-active' : '') + '">' +
+          '<span class="v2381-mod-ico">' + t[1] + '</span>' +
+          '<span class="v2381-mod-lbl truncate">' + esc(t[2]) + '</span>' +
+        '</button>';
+      }).join('') +
+      '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+      '<div class="v2381-grp-hdr">➕ CUSTOM SPOT</div>' +
+      '<button type="button" data-act="tr33-own-tog" data-tip="✍️ + Add Own Bremen Spot or Family Trip" aria-label="Add Own Spot" class="v2381-mod-btn' + (ui.ownOpen ? ' is-active' : '') + '">' +
+        '<span class="v2381-mod-ico">✍️</span>' +
+        '<span class="v2381-mod-lbl truncate">+ Add Own Spot</span>' +
+      '</button>' +
+      dateWidget;
+  }
+
+  function renderOwnSpotDrawerHtml() {
+    if (!ui.ownOpen) return '';
+    return '<div class="cd !p-3 !border-sky-400 bg-sky-50/70 space-y-2 text-xs">' +
+      '<div class="flex items-center justify-between gap-2">' +
+        '<span class="font-extrabold text-sky-950">✍️ Save Custom Bremen Spot or Family Trip</span>' +
+        '<button type="button" data-act="tr33-own-tog" class="bg sf-slim-toggle">&times; Close</button>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+        '<input id="tr33-own-title" type="text" value="' + esc(ui.ownTitle) + '" placeholder="Activity or trip name..." class="in" />' +
+        '<input id="tr33-own-where" type="text" value="' + esc(ui.ownWhere) + '" placeholder="Location / drive time..." class="in" />' +
+        '<input id="tr33-own-cost" type="number" min="0" max="5000" value="' + (Number(ui.ownCost) || 0) + '" placeholder="Est. 5p Cost (€, 0 = FREE)" class="in font-mono" />' +
+      '</div>' +
+      '<input id="tr33-own-notes" type="text" value="' + esc(ui.ownNotes) + '" placeholder="Notes for Juandré, Divan & baby Daniel (stroller, hours, tip)..." class="in" />' +
+      '<div class="flex justify-end gap-1.5">' +
+        '<button type="button" data-act="tr33-own-tog" class="bg !py-1 !px-2.5">Cancel</button>' +
+        '<button type="button" data-act="tr33-own-save" class="bp !py-1 !px-3.5">💾 Save to Trips</button>' +
+      '</div>' +
+    '</div>';
+  }
+
   function renderTripsView() {
+    var st = TELC.state;
     var ph = isPhone();
     var FL = TELC.FamLocGames;
     var loc = FL ? FL.getLoc() : {};
     var areaLbl = FL ? FL.areaLabel(loc) : 'Burglesum, Bremen';
     var wx = FL ? FL.getWeather(true) : null;
-    var savedList = sortCheapestFirst(((TELC.state.tripsSavedItems) || []).filter(function (s) { return s && !s.deleted; }));
+    var savedList = sortCheapestFirst(((st.tripsSavedItems) || []).filter(function (s) { return s && !s.deleted; }));
 
-    var subTabs = [
-      ['daily',    '📅 Today & This Week in Bremen'],
-      ['monthly',  '🗓️ Monthly Bremen Highlights'],
-      ['getaways', '🚗🚆 Day & Weekend Trips (Budget AI)'],
-      ['saved',    '⭐ Saved & Custom (' + savedList.length + ')']
-    ];
+    var deskMode = TELC.RailLayout ? TELC.RailLayout.resolve('tripsDeskRailMode') : 'expanded';
+    var collapsed = (deskMode === 'collapsed');
+    var autoHover = Boolean(st.tripsRailAutoHover);
+    var phMode = st.phoneTripsRailMode === 'hidden' ? 'hidden' : 'icons';
 
-    var headerCard = '<section class="cd bg-gradient-to-br from-sky-50/85 via-white to-emerald-50/50 !border-sky-300 space-y-2.5 text-xs">' +
-      '<div class="flex flex-wrap items-start justify-between gap-2">' +
-        '<div>' +
-          '<div class="flex flex-wrap items-center gap-1.5">' +
-            '<span class="tg bg-sky-700 text-white">🗺️ TRIPS &amp; TRAVEL</span>' +
-            '<span class="tg bg-emerald-100 text-emerald-950 border border-emerald-300">↕️ Sorted: 🟢 FREE (€0) &rarr; €€€</span>' +
-            '<span class="tg bg-slate-100 text-slate-800">📍 ' + esc(areaLbl) + (wx ? (' • ' + esc(wx.badge)) : '') + '</span>' +
+    var sidebarBody = buildTripsSidebarBodyHtml(savedList.length, areaLbl, wx);
+    var railInner = ph
+      ? '<button type="button" data-act="v240-trips-open-drawer" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0" title="Expand Trips Sidebar">&raquo;</button>' +
+        sidebarBody +
+        '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+        '<button type="button" data-act="v240-trips-phone-rail" data-mode="hidden" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0 !text-slate-500" title="Hide Sidebar for Full-Width Screen">&laquo;</button>'
+      : '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-0.5 border-b border-slate-200/80">' +
+          '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">🗺️ Trips &amp; Travel</span>' +
+          '<div class="flex items-center gap-1 shrink-0">' +
+            (collapsed
+              ? '<button type="button" data-act="v240-trips-autohover" class="' + (autoHover ? 'ba' : 'bg') + ' !py-1 !px-1.5 !text-[11px] !rounded-lg font-extrabold" title="Auto-Expand Sidebar on Hover: ' + (autoHover ? 'ON (Glide)' : 'OFF (Tooltips)') + '">⚡</button>'
+              : '') +
+            '<button type="button" data-act="v240-trips-desk-rail" class="bg !py-1 !px-2 !text-[11px] !rounded-lg font-black" title="' + (collapsed ? 'Pin Full Sidebar Open' : 'Collapse to 54px Icon Rail') + '">' + (collapsed ? '&raquo;' : '&laquo;') + '</button>' +
           '</div>' +
-          '<h2 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Bremen Explorer &amp; Family-of-5 Trip Budget Planner</h2>' +
-          '<p class="text-[11px] text-slate-600">Priced for 2 Adults + Juandré (12y) + Divan (8y) + Baby Daniel (5m, €0 infant) using Familienkarte &amp; stroller-ready routes.</p>' +
         '</div>' +
-        '<button type="button" data-act="tr33-own-tog" class="bg !py-1.5 !px-2.5 !text-[11px] shrink-0">✍️ + Add Own Spot</button>' +
-      '</div>' +
-      (ph
-        ? '<select data-tr33-tab-sel="1" aria-label="Select Trips & Travel View" class="sl v235-mob-sel w-full">' +
-            subTabs.map(function (t) { return '<option value="' + t[0] + '" ' + (ui.tab === t[0] ? 'selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') +
-          '</select>'
-        : '<div class="flex flex-wrap gap-1.5 pt-1">' +
-            subTabs.map(function (t) {
-              return '<button type="button" data-act="tr33-tab" data-tab="' + t[0] + '" class="' + (ui.tab === t[0] ? 'bp' : 'bg') + ' !py-1.5 !px-3">' + esc(t[1]) + '</button>';
-            }).join('') +
-          '</div>') +
-      (!ui.ownOpen ? '' :
-        '<div class="p-2.5 rounded-xl bg-white border border-sky-300 space-y-2">' +
-          '<div class="font-extrabold text-sky-950">✍️ Save Custom Bremen Spot or Family Trip</div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
-            '<input id="tr33-own-title" type="text" value="' + esc(ui.ownTitle) + '" placeholder="Activity or trip name..." class="in" />' +
-            '<input id="tr33-own-where" type="text" value="' + esc(ui.ownWhere) + '" placeholder="Location / drive time..." class="in" />' +
-            '<input id="tr33-own-cost" type="number" min="0" max="5000" value="' + (Number(ui.ownCost) || 0) + '" placeholder="Est. 5p Cost (€, 0 = FREE)" class="in font-mono" />' +
-          '</div>' +
-          '<input id="tr33-own-notes" type="text" value="' + esc(ui.ownNotes) + '" placeholder="Notes for Juandré, Divan & baby Daniel (stroller, hours, tip)..." class="in" />' +
-          '<div class="flex justify-end gap-1.5">' +
-            '<button type="button" data-act="tr33-own-tog" class="bg !py-1 !px-2.5">Cancel</button>' +
-            '<button type="button" data-act="tr33-own-save" class="bp !py-1 !px-3">💾 Save to Trips</button>' +
-          '</div>' +
-        '</div>') +
-    '</section>';
+        sidebarBody;
+
+    var phoneDrawerHtml = (ph && ui.phoneDrawerOpen && typeof TELC.v240BuildPhoneDrawerHtml === 'function')
+      ? TELC.v240BuildPhoneDrawerHtml({
+          title: '🗺️ Trips & Travel — Bremen',
+          phMode: phMode,
+          closeAct: 'v240-trips-close-drawer',
+          setRailAct: 'v240-trips-phone-rail',
+          bodyHtml: sidebarBody
+        })
+      : '';
+
+    var tabMeta = {
+      daily:    ['📅', 'Today & This Week in Bremen'],
+      monthly:  ['🗓️', 'Monthly Bremen Highlights'],
+      getaways: ['🚗', 'Day & Weekend Trips (Budget AI)'],
+      saved:    ['⭐', 'Saved & Custom (' + savedList.length + ')']
+    }[ui.tab] || ['📅', 'Today & This Week in Bremen'];
+
+    var phLeftToggle = !ph ? '' : (phMode === 'hidden'
+      ? '<button type="button" data-act="v240-trips-open-drawer" class="bd sf-slim-act !px-2" title="Open Trips Sidebar">☰ ' + tabMeta[0] + '</button>' +
+        '<button type="button" data-act="v240-trips-phone-rail" data-mode="icons" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Dock 46px Icon Sidebar">&raquo;</button>'
+      : '<button type="button" data-act="v240-trips-phone-rail" data-mode="hidden" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Hide Sidebar for Full Width">&laquo;</button>');
+
+    var topHdrHtml = '';
+    var stageHtml = '';
 
     if (ui.tab === 'daily' || ui.tab === 'monthly') {
       var isMo = (ui.tab === 'monthly');
       var list = getMergedLocalList(isMo ? 'monthly' : 'daily');
       var freeCnt = list.filter(function (x) { return (Number(x.familyCostEur) || 0) === 0; }).length;
 
-      var filterBar = '<div class="cd !p-2.5 space-y-2 text-xs">' +
+      topHdrHtml = '<div id="v240-trips-hdr" class="v240-top-hdr cd !p-2.5 space-y-2 text-xs">' +
+        (ph
+          ? '<div class="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-100">' +
+              '<div class="flex items-center gap-1.5 min-w-0">' + phLeftToggle + '<span class="font-extrabold text-slate-900 truncate">' + esc(tabMeta[1]) + '</span></div>' +
+              '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bg') + ' sf-slim-act !px-2">✍️+</button>' +
+            '</div>'
+          : '') +
         '<div class="grid grid-cols-1 sm:grid-cols-' + (isMo ? '4' : '3') + ' gap-1.5">' +
           (isMo
             ? '<select data-tr33-month="1" aria-label="Select Month" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'w-full">' +
@@ -570,7 +634,7 @@
         '</div>' +
         '<div class="flex items-center justify-between text-[11px] text-slate-600 px-0.5">' +
           '<span>Showing <strong>' + list.length + '</strong> activities (<strong>' + freeCnt + ' FREE</strong> at top)</span>' +
-          '<span class="font-bold text-emerald-800">🟢 €0 &rarr; 💶 Paid</span>' +
+          '<span class="font-bold text-emerald-800">🟢 €0 &rarr; 💶 Paid (2A + Juandré + Divan + Daniel €0)</span>' +
         '</div>' +
       '</div>';
 
@@ -590,22 +654,21 @@
           '</div>' +
         '</div>';
 
-      return (TELC.activeTimer && TELC.activeTimer.mode ? '' : '') +
-        '<div class="space-y-3">' +
-          headerCard +
-          filterBar +
-          stagedLocalBox +
-          '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
-            (list.length
-              ? list.map(function (it, idx) { return renderLocalActivityCard(it, idx + 1, false); }).join('')
-              : '<div class="cd md:col-span-2 text-center text-xs text-slate-500 py-6">No activities match this filter — switch Radius/Audience to All or tap ✨ AI Discover!</div>') +
-          '</div>' +
+      stageHtml = renderOwnSpotDrawerHtml() + stagedLocalBox +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+          (list.length
+            ? list.map(function (it, idx) { return renderLocalActivityCard(it, idx + 1, false); }).join('')
+            : '<div class="cd md:col-span-2 text-center text-xs text-slate-500 py-6">No activities match this filter — switch Radius/Audience to All or tap ✨ AI Discover!</div>') +
         '</div>';
-    }
-
-    if (ui.tab === 'getaways') {
+    } else if (ui.tab === 'getaways') {
       var gwList = getMergedGetawaysList();
-      var gwControls = '<div class="cd !p-3 space-y-2.5 text-xs">' +
+      topHdrHtml = '<div id="v240-trips-hdr" class="v240-top-hdr cd !p-2.5 space-y-2 text-xs">' +
+        (ph
+          ? '<div class="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-100">' +
+              '<div class="flex items-center gap-1.5 min-w-0">' + phLeftToggle + '<span class="font-extrabold text-slate-900 truncate">🚗 Day &amp; Weekend Trips</span></div>' +
+              '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bg') + ' sf-slim-act !px-2">✍️+</button>' +
+            '</div>'
+          : '') +
         '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
           '<select data-tr33-gw-kind="1" aria-label="Trip Duration Scope" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'w-full">' +
             [['all','🗺️ All Day & Weekend Trips'],['day','☀️ Day Trips Only (1–2.5h • €0 Stay)'],['weekend','🏡 Weekend Getaways (1–2 Nights)']].map(function (o) {
@@ -645,51 +708,64 @@
           '</div>' +
         '</div>';
 
-      return '<div class="space-y-3">' +
-        headerCard +
-        gwControls +
-        stagedGwBox +
+      stageHtml = renderOwnSpotDrawerHtml() + stagedGwBox +
         '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">' +
           gwList.map(function (g, idx) { return renderGetawayCard(g, idx + 1, false); }).join('') +
+        '</div>';
+    } else {
+      topHdrHtml = '<div id="v240-trips-hdr" class="v240-top-hdr cd !py-2.5 !px-3.5 flex items-center justify-between gap-2 text-xs">' +
+        '<div class="flex items-center gap-1.5 min-w-0">' +
+          phLeftToggle +
+          '<span class="font-extrabold text-slate-900 truncate">⭐ Saved Bremen Spots &amp; Trip Itineraries (' + savedList.length + ')</span>' +
         '</div>' +
+        '<button type="button" data-act="tr33-own-tog" class="' + (ui.ownOpen ? 'bd' : 'bp') + ' sf-slim-act !px-2.5 shrink-0">✍️ + Add Own Spot</button>' +
       '</div>';
+
+      stageHtml = renderOwnSpotDrawerHtml() +
+        (savedList.length
+          ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+              savedList.map(function (it, idx) {
+                var askDel = (ui.delAskId === it.id);
+                return '<div class="cd space-y-2 text-xs">' +
+                  '<div class="flex items-center justify-between gap-1.5">' +
+                    '<div class="flex items-center gap-1.5">' +
+                      '<span class="font-mono text-[11px] font-extrabold text-slate-400">#' + (idx + 1) + '</span>' +
+                      formatCostBadge(it.familyCostEur, it.costNote, it.tripKind === 'weekend') +
+                    '</div>' +
+                    (askDel
+                      ? '<div class="flex gap-1"><button type="button" data-act="tr33-del-saved-yes" data-id="' + esc(it.id) + '" class="br !py-0.5 !px-2 !text-[10px]">Remove</button><button type="button" data-act="tr33-del-saved-no" class="bg !py-0.5 !px-1.5 !text-[10px]">No</button></div>'
+                      : '<button type="button" data-act="tr33-del-saved-ask" data-id="' + esc(it.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-rose-700">🗑️</button>') +
+                  '</div>' +
+                  '<h3 class="text-sm font-extrabold text-slate-900">' + esc(it.title) + '</h3>' +
+                  '<div class="text-[11px] text-slate-500 font-semibold">📍 ' + esc(it.where || it.distLabel || 'Bremen') + '</div>' +
+                  (it.boysNote ? '<div class="sc !p-2 text-[11px] text-slate-700">' + esc(it.boysNote) + '</div>' : '') +
+                  '<div class="flex flex-wrap gap-1.5 pt-1">' +
+                    '<button type="button" data-act="tr33-push-sched" data-id="' + esc(it.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-300 !text-indigo-900">📅 + Schedule</button>' +
+                    '<button type="button" data-act="tr33-push-family" data-id="' + esc(it.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">👨‍👩‍👦‍👦 Do Today</button>' +
+                  '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>'
+          : '<div class="cd text-center text-xs text-slate-500 py-8">Star any Bremen outing or Weekend Getaway with <strong>☆ Save</strong> (or tap <strong>✍️ + Add Own Spot</strong>) to build your sorted family bucket list!</div>');
     }
 
-    /* Saved & Custom Tab */
-    return '<div class="space-y-3">' +
-      headerCard +
-      (savedList.length
-        ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
-            savedList.map(function (it, idx) {
-              var askDel = (ui.delAskId === it.id);
-              return '<div class="cd space-y-2 text-xs">' +
-                '<div class="flex items-center justify-between gap-1.5">' +
-                  '<div class="flex items-center gap-1.5">' +
-                    '<span class="font-mono text-[11px] font-extrabold text-slate-400">#' + (idx + 1) + '</span>' +
-                    formatCostBadge(it.familyCostEur, it.costNote, it.tripKind === 'weekend') +
-                  '</div>' +
-                  (askDel
-                    ? '<div class="flex gap-1"><button type="button" data-act="tr33-del-saved-yes" data-id="' + esc(it.id) + '" class="br !py-0.5 !px-2 !text-[10px]">Remove</button><button type="button" data-act="tr33-del-saved-no" class="bg !py-0.5 !px-1.5 !text-[10px]">No</button></div>'
-                    : '<button type="button" data-act="tr33-del-saved-ask" data-id="' + esc(it.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-rose-700">🗑️</button>') +
-                '</div>' +
-                '<h3 class="text-sm font-extrabold text-slate-900">' + esc(it.title) + '</h3>' +
-                '<div class="text-[11px] text-slate-500 font-semibold">📍 ' + esc(it.where || it.distLabel || 'Bremen') + '</div>' +
-                (it.boysNote ? '<div class="sc !p-2 text-[11px] text-slate-700">' + esc(it.boysNote) + '</div>' : '') +
-                '<div class="flex flex-wrap gap-1.5 pt-1">' +
-                  '<button type="button" data-act="tr33-push-sched" data-id="' + esc(it.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-300 !text-indigo-900">📅 + Schedule</button>' +
-                  '<button type="button" data-act="tr33-push-family" data-id="' + esc(it.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">👨‍👩‍👦‍👦 Do Today</button>' +
-                '</div>' +
-              '</div>';
-            }).join('') +
-          '</div>'
-        : '<div class="cd text-center text-xs text-slate-500 py-8">Star any Bremen outing or Weekend Getaway with <strong>☆ Save</strong> (or tap <strong>✍️ + Add Own Spot</strong> above) to build your sorted family bucket list!</div>') +
-    '</div>';
+    return '<div id="v240-trips-drawer-host">' + phoneDrawerHtml + '</div>' +
+      '<div id="trips-workspace" class="v240-ws" data-desk-rail="' + deskMode + '" data-phone-rail="' + phMode + '">' +
+        topHdrHtml +
+        '<div class="v240-rail-slot">' +
+          '<aside id="trips-subbar" data-auto-hover="' + (autoHover ? '1' : '0') + '" aria-label="Trips &amp; Travel Navigation" class="v240-rail cd !p-2 flex flex-col gap-1">' +
+            railInner +
+          '</aside>' +
+        '</div>' +
+        '<div id="trips-stage" class="v240-stage space-y-3 min-w-0">' + stageHtml + '</div>' +
+      '</div>';
   }
 
   TELC.views.trips = renderTripsView;
   TELC.TripsTravel = {
     openTab: function (subTab) {
       if (subTab) ui.tab = subTab;
+      ui.phoneDrawerOpen = false;
       TELC.state.lastPrimaryTab = 'trips';
       TELC.state.activeTab = 'trips';
       TELC.saveState();
@@ -701,10 +777,45 @@
   TELC.registerActions({
     'tr33-tab': function (el) {
       ui.tab = el.getAttribute('data-tab') || 'daily';
+      ui.phoneDrawerOpen = false;
       TELC.renderMain();
     },
     'tr33-own-tog': function () {
       ui.ownOpen = !ui.ownOpen;
+      ui.phoneDrawerOpen = false;
+      TELC.renderMain();
+    },
+    'v240-trips-desk-rail': function () {
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
+      if (TELC.RailLayout) TELC.RailLayout.toggle('tripsDeskRailMode');
+      TELC.renderMain();
+    },
+    'v240-trips-autohover': function () {
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
+      TELC.state.tripsRailAutoHover = !TELC.state.tripsRailAutoHover;
+      TELC.saveState(false, true);
+      TELC.renderMain();
+      TELC.showToast(
+        TELC.state.tripsRailAutoHover ? '⚡ Trips Sidebar Auto-Hover: ON' : '💬 Trips Sidebar Auto-Hover: OFF',
+        TELC.state.tripsRailAutoHover ? 'Hover the 54px icon rail to glide open full titles.' : 'Stays 54px compact with floating icon tooltips.',
+        false
+      );
+    },
+    'v240-trips-open-drawer': function () {
+      ui.phoneDrawerOpen = true;
+      TELC.renderMain();
+    },
+    'v240-trips-close-drawer': function () {
+      ui.phoneDrawerOpen = false;
+      TELC.renderMain();
+    },
+    'v240-trips-phone-rail': function (el) {
+      var mode = el.getAttribute('data-mode') === 'hidden' ? 'hidden' : 'icons';
+      ui.phoneDrawerOpen = false;
+      TELC.state.phoneTripsRailMode = mode;
+      TELC.saveState(false, true);
       TELC.renderMain();
     },
     'tr33-own-save': function () {
@@ -886,8 +997,7 @@
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (!t) return;
-    if (t.hasAttribute('data-tr33-tab-sel')) { ui.tab = t.value || 'daily'; TELC.renderMain(); }
-    else if (t.hasAttribute('data-tr33-month')) { ui.monthNum = Number(t.value) || 1; TELC.renderMain(); }
+    if (t.hasAttribute('data-tr33-month')) { ui.monthNum = Number(t.value) || 1; TELC.renderMain(); }
     else if (t.hasAttribute('data-tr33-aud')) { ui.audFilter = t.value || 'all'; TELC.renderMain(); }
     else if (t.hasAttribute('data-tr33-area')) { ui.areaFilter = t.value || 'all'; TELC.renderMain(); }
     else if (t.hasAttribute('data-tr33-gw-kind')) { ui.gwKind = t.value || 'all'; TELC.renderMain(); }

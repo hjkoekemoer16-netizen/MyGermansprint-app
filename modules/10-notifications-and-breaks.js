@@ -514,6 +514,7 @@
       catTimer: true,
       catBirthdays: true,
       catFamilyDevo: true,
+      catTeacherCoach: true,
       useLocalTriggers: true,
       lastRelaySyncAt: 0,
       lastRelayStatus: 'Not synced yet'
@@ -814,6 +815,55 @@
               tab: 'family'
             });
           });
+        }
+      }
+
+      /* 4. v24.0 AI Teacher Smart Checkpoints (12A) + Hourly-While-Behind Prompts (12B) */
+      if (vault.catTeacherCoach !== false && typeof TELC.v240GetCoachPrioritySnapshot === 'function') {
+        var snap = TELC.v240GetCoachPrioritySnapshot();
+        if (snap && !snap.isLifeOnly && !snap.coachQuiet && snap.targetMin >= 30) {
+          var cutoffM = (snap.meta && snap.meta.studyCutoffMin) ? Number(snap.meta.studyCutoffMin) : 1095;
+          var safeStopM = Math.max(780, cutoffM - 30); /* Stop nudges 30m before 18:15 Family Sanctuary! */
+
+          /* 12A: Smart Daily Checkpoints (12:15 Midday, 15:15 Afternoon, 17:00 Final Push) */
+          if (snap.pct < 85 || snap.prio !== 'happy') {
+            [[735, 'Midday Pace Check'], [915, 'Afternoon Study Rescue'], [1020, 'Pre-Dinner Final Sprint']].forEach(function (cp) {
+              if (cp[0] > safeStopM) return;
+              var cpDt = dateAtTodayMin(cp[0]);
+              if (cpDt.getTime() > nowMs + 60000 && !isWithinQuietHours(cpDt)) {
+                items.push({
+                  id: 'tcoach_cp_' + tIso + '_' + cp[0],
+                  fireAtMs: cpDt.getTime(),
+                  title: '🎓 AI Teacher • ' + cp[1] + ' (' + snap.loggedMin + '/' + snap.targetMin + 'm)',
+                  body: snap.remStudyMin > 0
+                    ? (snap.remStudyMin + 'm remaining before ' + (snap.meta.studyCutoffHm || '18:15') + ' Sanctuary — knock out 1 focused block next!')
+                    : 'Keep your 60/25/15 momentum rolling before dinner!',
+                  tag: 'sf-teacher-cp-' + cp[0],
+                  tab: 'command'
+                });
+              }
+            });
+          }
+
+          /* 12B: Hourly-While-Behind Nudges (+60m & +120m while 🔴 Critical or 🟠 Important) */
+          if (snap.prio === 'critical' || snap.prio === 'important') {
+            [60, 120].forEach(function (addM) {
+              var fireMs = nowMs + addM * 60000;
+              var fDt = new Date(fireMs);
+              var fHm = fDt.getHours() * 60 + fDt.getMinutes();
+              if (fHm >= 540 && fHm <= safeStopM && !isWithinQuietHours(fDt)) {
+                var hrBucket = fDt.getHours();
+                items.push({
+                  id: 'tcoach_hr_' + tIso + '_' + hrBucket,
+                  fireAtMs: fireMs,
+                  title: (snap.prio === 'critical' ? '🔴 ' : '🟠 ') + 'AI Teacher Nudge (' + snap.pct + '% • ' + snap.loggedMin + '/' + snap.targetMin + 'm)',
+                  body: snap.reasonShort + ' — Open Standfest to Catch Back or complete 25m now!',
+                  tag: 'sf-teacher-hourly',
+                  tab: 'command'
+                });
+              }
+            });
+          }
         }
       }
 
@@ -1291,6 +1341,7 @@
             '<label class="sc flex items-center gap-2 cursor-pointer font-bold"><input type="checkbox" data-mp4-bool="catTimer" ' + (vault.catTimer ? 'checked' : '') + ' /> <span>⏳ Focus &amp; Break Countdown Timer Done</span></label>' +
             '<label class="sc flex items-center gap-2 cursor-pointer font-bold"><input type="checkbox" data-mp4-bool="catBirthdays" ' + (vault.catBirthdays ? 'checked' : '') + ' /> <span>🎂 Birthday &amp; Anniversary Countdown (Weekly + T-1)</span></label>' +
             '<label class="sc flex items-center gap-2 cursor-pointer font-bold"><input type="checkbox" data-mp4-bool="catFamilyDevo" ' + (vault.catFamilyDevo ? 'checked' : '') + ' /> <span>👨‍👩‍👦‍👦 20:00 Family Devotional Reminder</span></label>' +
+            '<label class="sc sm:col-span-2 flex items-center gap-2 cursor-pointer font-bold !border-indigo-300"><input type="checkbox" data-mp4-bool="catTeacherCoach" ' + (vault.catTeacherCoach !== false ? 'checked' : '') + ' /> <span>🎓 AI Teacher Pace Prompts (Smart Checkpoints + Hourly While Behind) &amp; Encouragement Celebrations</span></label>' +
           '</div>' +
         '</div>' +
 
@@ -1440,6 +1491,102 @@
         syncVaultInputsFromDom();
         syncPushQueueToRelay(false);
         TELC.renderMain();
+      }
+    });
+
+    /* __V240_MP3_TEACHER_COACH_NOTIFICATIONS__ */
+    var TCOACH_LS_KEY = 'telc_v240_tcoach_notifs_v1';
+    function loadTCoachLog() {
+      try { return JSON.parse(window.localStorage.getItem(TCOACH_LS_KEY) || '{}') || {}; }
+      catch (e) { return {}; }
+    }
+    function saveTCoachLog(obj) {
+      try { window.localStorage.setItem(TCOACH_LS_KEY, JSON.stringify(obj)); } catch (e) {}
+    }
+
+    var liveTCoach = {
+      dayId: '',
+      prevLoggedMin: -1,
+      prevPrio: ''
+    };
+
+    function evaluateLiveTeacherNudgesAndCelebrations(fromCompletionAction) {
+      if (vault.catTeacherCoach === false || typeof TELC.v240GetCoachPrioritySnapshot !== 'function') return;
+      var tIso = getTodayId();
+      var dCur = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      if (!dCur || dCur.id !== tIso) return;
+
+      var snap = TELC.v240GetCoachPrioritySnapshot(dCur);
+      if (!snap || snap.isLifeOnly || snap.coachQuiet || snap.targetMin < 30) return;
+
+      if (liveTCoach.dayId !== tIso) {
+        liveTCoach.dayId = tIso;
+        liveTCoach.prevLoggedMin = snap.loggedMin;
+        liveTCoach.prevPrio = snap.prio;
+      }
+
+      var gainedMin = snap.loggedMin - liveTCoach.prevLoggedMin;
+      var flippedToHappy = (
+        (liveTCoach.prevPrio === 'critical' || liveTCoach.prevPrio === 'important') &&
+        snap.prio === 'happy'
+      );
+
+      liveTCoach.prevLoggedMin = snap.loggedMin;
+      liveTCoach.prevPrio = snap.prio;
+
+      /* A. Instant Celebration & Encouragement on Study Progress / Turning Teacher Green 🟢! */
+      if (flippedToHappy && (gainedMin > 0 || fromCompletionAction)) {
+        var happyTitle = '🟢 AI Teacher Happy! (' + snap.loggedMin + '/' + snap.targetMin + 'm • ' + snap.pct + '%)';
+        var happySub = 'Schedule & German pace caught back before ' + (snap.meta.studyCutoffHm || '18:15') + ' Sanctuary — great discipline!';
+        origShowToast(happyTitle, happySub, false);
+        if (!isWithinQuietHours()) dispatchSystemNotification(happyTitle, happySub, 'sf-teacher-happy');
+        syncPushQueueToRelay(false);
+        return;
+      }
+      if (gainedMin >= 10) {
+        var encTitle = '🎉 +' + gainedMin + 'm German Logged! (' + snap.loggedMin + '/' + snap.targetMin + 'm • ' + snap.pct + '%)';
+        var encSub = snap.remStudyMin > 0
+          ? ('Strong momentum — only ' + snap.remStudyMin + 'm left to hit today\'s target!')
+          : '100% of today\'s German study target complete!';
+        origShowToast(encTitle, encSub, false);
+        if (!isWithinQuietHours() && document.visibilityState === 'hidden') {
+          dispatchSystemNotification(encTitle, encSub, 'sf-teacher-encourage');
+        }
+        syncPushQueueToRelay(false);
+        return;
+      }
+
+      /* B. Foreground Hourly Prompting Nudge While Behind (09:15–17:45, Max 1 per 60m) */
+      if (snap.prio !== 'critical' && snap.prio !== 'important') return;
+      if (isWithinQuietHours()) return;
+      var now = new Date();
+      var hm = now.getHours() * 60 + now.getMinutes();
+      var cutoffM = (snap.meta && snap.meta.studyCutoffMin) ? Number(snap.meta.studyCutoffMin) : 1095;
+      if (hm < 555 || hm > Math.max(780, cutoffM - 30)) return;
+
+      var log = loadTCoachLog();
+      var lastTs = Number(log.lastNudgeTs) || 0;
+      if (log.dayId === tIso && (Date.now() - lastTs) < 60 * 60000) return;
+
+      log.dayId = tIso;
+      log.lastNudgeTs = Date.now();
+      saveTCoachLog(log);
+
+      var nudgeTitle = (snap.prio === 'critical' ? '🔴 ' : '🟠 ') + 'AI Teacher Nudge (' + snap.loggedMin + '/' + snap.targetMin + 'm • ' + snap.pct + '%)';
+      var nudgeBody = snap.reasonShort + ' — Knock out 1 focused study block before ' + (snap.meta.studyCutoffHm || '18:15') + '!';
+      dispatchSystemNotification(nudgeTitle, nudgeBody, 'sf-teacher-nudge');
+    }
+
+    setInterval(function () {
+      evaluateLiveTeacherNudgesAndCelebrations(false);
+    }, 60000);
+
+    document.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!btn) return;
+      var act = btn.getAttribute('data-act') || '';
+      if (act === 'toggle-block' || act === 'sched-catch-back' || act === 'v240-modal-catch-back' || act === 'v238-start-now-confirm') {
+        setTimeout(function () { evaluateLiveTeacherNudgesAndCelebrations(true); }, 120);
       }
     });
 

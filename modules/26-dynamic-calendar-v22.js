@@ -161,7 +161,50 @@
     return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
   }
 
+  /* __V240_MP1_SIDEBAR_LIFE_DATE__ */
+  TELC.v240SidebarTabs = TELC.v240SidebarTabs || {};
+
+  TELC.renderSidebarLifeDateWidget = function () {
+    var ld = TELC.getLifeDayObj(), today = isoToday(), isToday = (ld.id === today);
+    var tip = '🌿 Life Date: ' + ld.shortDate + (!isToday ? ' (Click to return to Today)' : '');
+    return '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+      '<button type="button" data-act="v240-life-date-mini" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '" class="v240-only-mini v2381-mod-btn">' +
+        '<span class="v2381-mod-ico">🌿</span>' +
+        (!isToday ? '<span class="v2381-vault-dot !bg-amber-500" aria-hidden="true"></span>' : '') +
+      '</button>' +
+      '<div class="v240-only-exp pt-1">' +
+        '<div class="v2381-grp-hdr">🌿 DAILY RHYTHM DATE</div>' +
+        '<div class="sc !p-2 space-y-1.5 text-xs">' +
+          '<div class="flex items-center justify-between gap-1">' +
+            '<span class="font-extrabold text-emerald-800 truncate">🌿 ' + esc(ld.shortDate) + '</span>' +
+            (!isToday
+              ? '<button type="button" data-act="v22-life-today" class="ba sf-slim-toggle !px-2">Today</button>'
+              : '<span class="text-[10px] font-bold text-emerald-700">Today</span>') +
+          '</div>' +
+          '<div class="flex items-center gap-1">' +
+            '<button type="button" data-act="v22-life-step" data-d="-1" class="bg !py-1 !px-2 !text-xs font-black shrink-0" title="Previous Day">&larr;</button>' +
+            '<input type="date" data-v22-life-date="1" value="' + esc(ld.id) + '" class="in !py-1 !px-1.5 font-mono !text-[11px] flex-1 min-w-0" />' +
+            '<button type="button" data-act="v22-life-step" data-d="1" class="bg !py-1 !px-2 !text-xs font-black shrink-0" title="Next Day">&rarr;</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  };
+
+  TELC.registerActions({
+    'v240-life-date-mini': function () {
+      var ld = TELC.getLifeDayObj(), today = isoToday();
+      if (ld.id !== today && TELC.actions['v22-life-today']) {
+        TELC.actions['v22-life-today']();
+      } else {
+        TELC.showToast('🌿 Active Date: ' + ld.shortDate, 'Expand the sidebar ([»]) anytime to pick a different 365-day date.', false);
+      }
+    }
+  });
+
   function renderLifeIndependenceBar(pillarName) {
+    if (TELC.v240SidebarTabs && TELC.state && TELC.v240SidebarTabs[TELC.state.activeTab]) {
+      return '';
+    }
     var ld = TELC.getLifeDayObj(), today = isoToday(), isToday = (ld.id === today);
     if (isPhone26()) {
       return '<div class="cd !py-1.5 !px-2.5 !border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-1.5 text-xs mb-2">' +

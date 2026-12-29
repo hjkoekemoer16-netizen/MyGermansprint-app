@@ -23,8 +23,10 @@
   /* __V239_MP2_RELEASE_V2390__ */
   /* __V2391_SETTINGS_FAR_LEFT_RAIL__ */
   /* __V2395_RELEASE_STAMP__ */
-  var APP_VERSION = 'v23.9.5';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.9.5 — Distinct Phone Flow Card Color, Jitter-Free Right-Aligned Status Layout, Critical Teacher ! Alerts & Bottom Hide Bar)';
+  /* __V2396_RELEASE_STAMP__ */
+  /* __V240_MP3_RELEASE_V2400__ */
+  var APP_VERSION = 'v24.0.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v24.0.0 — Unified App-Wide Collapsible Sidebars, Multi-Page Faith & Family Workspaces, Priority-Color-Coded Floating AI Teacher Prompt, Pace Progress Bar & Proactive Coach Notifications)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -359,6 +361,9 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Unified Collapsible Sidebars Across Every Pillar — PC &amp; Mobile (v24.0):</strong> Consistent flush-left collapsible PC sidebars (<code>248px</code> &harr; <code>54px</code> centered icons with <code>⚡</code> Auto-Hover Glide) and 3-state Mobile sidebars (<code>46px</code> fit-content icon rail, snug fit-content slide-over drawer &amp; <code>0px</code> full-width stage) across <em>Daily Command</em>, <em>Faith</em> (4 clean devotional pages), <em>German Study Hub</em>, <em>Exercise</em>, <em>Family</em> (3 pages + inline Birthday Prep), <em>Household Habits</em>, <em>Trips &amp; Travel</em>, and <em>Settings</em>.</li>' +
+          '<li><strong>Centered Priority AI Teacher Prompt, Color-Coded Pace Bar &amp; Coach Notifications (v24.0):</strong> Priority-color-coded Pace Progress Bar (<code>🔴 Critical</code> / <code>🟠 Behind</code> / <code>🟢 Teacher Happy ✓</code>), centered floating Coach Advice &amp; Pace Debrief prompt with persistent sidebar alert until caught back, and smart checkpoint + hourly-while-behind + celebration notifications.</li>' +
+          '<li><strong>Centered PC Flow Status Stack, Inline Gap Selector &amp; Lean Teacher Pills (v23.9.6):</strong> Top big bold PC clock, centered Amber <em>Behind</em> + Sky <em>Next</em> pills, split Emerald <code>🍽️ 18:15</code> + Indigo <code>🌙 22:15</code> pills, bottom-centered <code>🟢 +Free</code> pill, inline <code>0m–20m</code> Transition Gap bar (plus 1-click <code>↔10</code> cycle when minimised), and cleaner AI Teacher telemetry across PC &amp; Phone.</li>' +
           '<li><strong>Distinct Phone Flow Card, Teacher <code>!</code> Alerts &amp; Zero-Jitter Status Layout (v23.9.5):</strong> Distinct theme-adaptive command color on the Phone Flow card, right-aligned <em>Behind</em> badge with locked non-jumping <code>+Xm Free</code> row, pulsing Critical/Important AI Teacher <code>!</code> alerts (including <code>🎓!</code> on the scroll mini-pill), auto Pace Debrief, and a full-width bottom <strong>▲ Hide AI Teacher</strong> button.</li>' +
           '<li><strong>PC Collapsible &ldquo;Flow &amp; AI Teacher&rdquo; Left Sidebar &amp; Centered Vector Teacher Icon (v23.9.2):</strong> Converts the PC Daily Command Flow banner into a flush-left collapsible sidebar (<code>272px</code> &harr; <code>54px</code> icons with <code>⚡</code> Auto-Hover Glide, floating Quick-Add/Gap/Teacher popovers &amp; tucked Coach Advice), replaces the Study Hub AI Teacher emoji with a centered duotone vector crest, and stacks <code>[»]</code> / <code>[⚡]</code> dead-center when minimised.</li>' +
           '<li><strong>Dedicated &ldquo;🕯️ Habits of the Household&rdquo; Pillar &amp; Purpose-Built Layouts (v23.9):</strong> Promoted between <em>Family</em> and <em>Trips &amp; Travel</em> with its own Collapsible Icon-Only Sidebar, smart time-of-day landing, tucked AI/Custom drawers, Call-and-Response Bedtime Liturgy scripts, 18:15 Table Question Spinner, 4-Step <em>Pause &amp; Shepherd</em> Discipline stepper, 3-part Screen Covenant cards, and <em>Years Under Our Roof</em> SVG chart.</li>' +

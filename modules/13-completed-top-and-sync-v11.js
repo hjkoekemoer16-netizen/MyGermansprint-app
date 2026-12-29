@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V240_MP3_SIDEBAR_UI_KEYS__ */ faithDeskRailMode: 1, faithRailAutoHover: 1, phoneFaithRailMode: 1, exDeskRailMode: 1, exRailAutoHover: 1, phoneExRailMode: 1, famDeskRailMode: 1, famRailAutoHover: 1, phoneFamRailMode: 1, tripsDeskRailMode: 1, tripsRailAutoHover: 1, phoneTripsRailMode: 1, phoneCmdRailMode: 1,
     /* __V2392_CMD_RAIL_UI_KEYS__ */ commandDeskRailMode: 1, commandRailAutoHover: 1,
     /* __V2391_DESK_RAIL_UI_KEYS__ */ studyDeskRailMode: 1, hothDeskRailMode: 1, settingsDeskRailMode: 1, settingsRailAutoHover: 1,
     /* __V239_MP2_HOTH_RAIL_UI_KEYS__ */ hothRailCollapsed: 1, hothRailAutoHover: 1, phoneHothRailMode: 1,
@@ -270,6 +271,8 @@
     if (local.dayPresetFilter) merged.dayPresetFilter = local.dayPresetFilter;
     if (local.deviceModeOverride) merged.deviceModeOverride = local.deviceModeOverride;
     if (local.phoneHabitDisplay) merged.phoneHabitDisplay = local.phoneHabitDisplay;
+    ['faithDeskRailMode','phoneFaithRailMode','exDeskRailMode','phoneExRailMode','famDeskRailMode','phoneFamRailMode','tripsDeskRailMode','phoneTripsRailMode','phoneCmdRailMode'].forEach(function (k) { if (local[k]) merged[k] = local[k]; });
+    ['faithRailAutoHover','exRailAutoHover','famRailAutoHover','tripsRailAutoHover'].forEach(function (k) { if (typeof local[k] === 'boolean') merged[k] = local[k]; });
     if (local.commandDeskRailMode) merged.commandDeskRailMode = local.commandDeskRailMode;
     if (typeof local.commandRailAutoHover === 'boolean') merged.commandRailAutoHover = local.commandRailAutoHover;
     if (local.studyDeskRailMode) merged.studyDeskRailMode = local.studyDeskRailMode;
