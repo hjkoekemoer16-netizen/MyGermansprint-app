@@ -27,7 +27,7 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.1.2';
+  var APP_VERSION = 'v24.1.3';
   var APP_BUILD_LABEL = 'Modular PWA (v24.1.2 — Phone Settings 3-State Collapsible Sidebar & Floating Sticky Top Bar, Distinct Stepped PC Sidebar Color Studio & Universal Voice Suite)';
 
   function getLoadedCounts() {
@@ -87,8 +87,35 @@
   };
 
   /* __V2412_PHONE_SETTINGS_SIDEBAR__ */
+  /* __V2413_FIX_PHONE_SETTINGS_DRAWER_AND_FULLWIDTH__ */
+  var SET_PH_RAIL_LS_KEY = 'telc_ph_settings_rail_v1';
   TELC.registerDefaults({ phoneSettingsRailMode: 'icons' });
   var setPhUi = { drawerOpen: false };
+
+  function getPhoneSettingsRailMode() {
+    try {
+      if (window.localStorage) {
+        var sv = window.localStorage.getItem(SET_PH_RAIL_LS_KEY);
+        if (sv === 'hidden' || sv === 'icons') {
+          if (TELC.state) TELC.state.phoneSettingsRailMode = sv;
+          return sv;
+        }
+      }
+    } catch (e) {}
+    return (TELC.state && TELC.state.phoneSettingsRailMode === 'hidden') ? 'hidden' : 'icons';
+  }
+
+  function savePhoneSettingsRailMode(mode) {
+    var clean = (mode === 'hidden') ? 'hidden' : 'icons';
+    try {
+      if (window.localStorage) window.localStorage.setItem(SET_PH_RAIL_LS_KEY, clean);
+    } catch (e) {}
+    if (TELC.state) {
+      TELC.state.phoneSettingsRailMode = clean;
+      TELC.saveState(true, true);
+    }
+    return clean;
+  }
 
   function buildPhoneSettingsSidebarBody(domains, activeSub, forDrawer) {
     return domains.map(function (dom, dIdx) {
@@ -100,7 +127,7 @@
           var sp = rawLbl.indexOf(' ');
           var ico = (sp > 0 && sp <= 5) ? rawLbl.slice(0, sp).trim() : '⚙️';
           var txt = (sp > 0 && sp <= 5) ? rawLbl.slice(sp + 1).trim() : rawLbl;
-          return '<button type="button" data-act="set-sub" data-sub="' + esc(it[0]) + '" aria-label="' + esc(rawLbl) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
+          return '<button type="button" data-act="v2413-set-sub" data-sub="' + esc(it[0]) + '" aria-label="' + esc(rawLbl) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
             '<span class="v2381-mod-ico">' + esc(ico) + '</span>' +
             '<span class="v2381-mod-lbl truncate">' + esc(txt) + '</span>' +
           '</button>';
@@ -262,7 +289,7 @@
       '</div>';
 
     if (ph) {
-      var phMode = (TELC.state && TELC.state.phoneSettingsRailMode === 'hidden') ? 'hidden' : 'icons';
+      var phMode = getPhoneSettingsRailMode();
       var rawActLbl = String(activeMeta.label || 'Settings').trim();
       var spAct = rawActLbl.indexOf(' ');
       var actIco = (spAct > 0 && spAct <= 5) ? rawActLbl.slice(0, spAct).trim() : '⚙️';
@@ -540,13 +567,21 @@
   });
 
   document.addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act="set-sub"], [data-act="toggle-settings"]') : null;
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act="set-sub"], [data-act="v2413-set-sub"], [data-act="toggle-settings"]') : null;
     if (btn && setPhUi.drawerOpen) {
       setPhUi.drawerOpen = false;
     }
   }, true);
 
   TELC.registerActions({
+    'v2413-set-sub': function (el) {
+      var nextSub = el.getAttribute('data-sub') || 'ai';
+      setPhUi.drawerOpen = false;
+      TELC.state.settingsSubTab = nextSub;
+      TELC.saveState();
+      TELC.renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
     'v2412-set-open-drawer': function () {
       setPhUi.drawerOpen = true;
       TELC.renderMain();
@@ -556,10 +591,9 @@
       TELC.renderMain();
     },
     'v2412-set-phone-rail': function (el) {
-      var mode = el.getAttribute('data-mode') === 'hidden' ? 'hidden' : 'icons';
+      var mode = (el && el.getAttribute('data-mode') === 'hidden') ? 'hidden' : 'icons';
       setPhUi.drawerOpen = false;
-      TELC.state.phoneSettingsRailMode = mode;
-      TELC.saveState(false, true);
+      savePhoneSettingsRailMode(mode);
       TELC.renderMain();
     },
     'v2391-set-desk-rail': function () {
