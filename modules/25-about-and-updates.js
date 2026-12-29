@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.2.0';
-  var APP_BUILD_LABEL = 'Modular Zero-Build PWA (v24.2.0 — Precompiled Local CSS, 5-Domain Views Split, Silent Fast AI Auto-Router & Storage Quota Shield)';
+  var APP_VERSION = 'v24.2.2';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.2.2 — Precompiled Local CSS, 5-Domain Views Split, Silent Fast Auto-Router & Persistent Storage Quota Shield)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -421,7 +421,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
-          '<li><strong>Full-Codebase Engineering Refactor, 5-Domain Split &amp; Storage Quota Shield (v24.2.0):</strong> Replaces runtime Tailwind JIT with precompiled local stylesheets (<code>standfest-tailwind.css</code> &amp; <code>standfest-ui.css</code>) and parallel <code>defer</code> script loading, splits the 741 KB views monolith into 5 clean domain modules, unifies <code>TELC.CoachModel</code> &amp; <code>TELC.Sidebar</code> with zero fighting <code>MutationObserver</code>s, makes Gemini Auto-Router failovers 100% silent with persistent model-health memory &amp; a non-blocking <strong>✨ Thinking…</strong> pill, fixes lock-screen Focus Timer accuracy, eliminates duplicate uncompressed WAV databases, compacts GitHub sync payloads by ~30%, and activates <code>navigator.storage.persist()</code> + a 1-tap Storage Optimizer.</li>' +
+          '<li><strong>Full-Codebase Engineering Refactor, 5-Domain Split &amp; Storage Quota Shield (v24.2.2):</strong> Replaces runtime Tailwind JIT with precompiled local stylesheets (<code>standfest-tailwind.css</code> &amp; <code>standfest-ui.css</code>) and parallel <code>defer</code> script loading, splits the 741 KB views monolith into 5 clean domain modules, unifies <code>TELC.CoachModel</code> &amp; <code>TELC.Sidebar</code> with zero fighting <code>MutationObserver</code>s, makes Gemini Auto-Router failovers 100% silent with persistent model-health memory &amp; a non-blocking <strong>✨ Thinking…</strong> pill, fixes lock-screen Focus Timer accuracy, eliminates duplicate uncompressed WAV databases, compacts GitHub sync payloads by ~30%, and activates <code>navigator.storage.persist()</code> + a 1-tap Storage Optimizer.</li>' +
           '<li><strong>Phone Settings Collapsible Sidebar &amp; Floating Sticky Top Bar (v24.1.2):</strong> Replaces the Phone Settings dropdown with the unified 3-state collapsible sidebar (<code>46px</code> fit-content icon rail, snug 5-domain slide-over drawer &amp; <code>0px</code> full-width stage) and pins a single floating sticky top bar with <strong>🔄 Cache Update</strong> and <strong>&larr; Back</strong> while scrolling.</li>' +
           '<li><strong>Floating Sticky Phone Top Bars &amp; Header-Themed PC Sidebars (v24.1.1):</strong> Frosted floating sidebar top bars stay pinned at the top while scrolling across all 7 Phone pillars (with automatic <code>Dock Icons</code> clearance and slim 1-line Trips header), and all 8 PC sidebars adopt the active Day/Night theme&rsquo;s top header surface so navigation stands out cleanly from content cards.</li>' +
           '<li><strong>3-Tier Cross-Platform Hybrid Local-First TTS Engine (v24.1):</strong> &lt;5ms offline playback via 4:1 IMA-ADPCM compressed IndexedDB vault, 1-tap <strong>🔄 Pre-Warm Today&rsquo;s Audio</strong>, cross-device audio cache sync via GitHub <code>/audio-cache/</code> &amp; portable <code>.sftts.json</code> packs, and a dedicated off-main-thread <strong>Piper VITS ONNX Web Worker</strong> (German <em>Lukas</em>/<em>Julia</em> &amp; English devotional voices + Browser Neural fallback).</li>' +

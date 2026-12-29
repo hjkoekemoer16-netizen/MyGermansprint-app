@@ -787,12 +787,14 @@
       TELC.renderMain();
     },
     'v240-trips-desk-rail': function () {
-      if (TELC.Sidebar && TELC.Sidebar.hideTooltip) TELC.Sidebar.hideTooltip();
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
       if (TELC.RailLayout) TELC.RailLayout.toggle('tripsDeskRailMode');
       TELC.renderMain();
     },
     'v240-trips-autohover': function () {
-      if (TELC.Sidebar && TELC.Sidebar.hideTooltip) TELC.Sidebar.hideTooltip();
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
       TELC.state.tripsRailAutoHover = !TELC.state.tripsRailAutoHover;
       TELC.saveState(false, true);
       TELC.renderMain();

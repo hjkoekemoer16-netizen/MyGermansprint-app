@@ -545,7 +545,7 @@
     function saveVault(v) {
       try {
         if (window.localStorage) {
-          (TELC.SafeStorage ? TELC.SafeStorage.setItem(PUSH_VAULT_KEY, JSON.stringify(v)) : localStorage.setItem(PUSH_VAULT_KEY, JSON.stringify(v)));
+          window.localStorage.setItem(PUSH_VAULT_KEY, JSON.stringify(v));
         }
       } catch (e) {}
     }

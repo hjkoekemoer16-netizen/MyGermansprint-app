@@ -431,8 +431,7 @@
         return st.ctx;
       }
 
-      function idbTts(mode, fn) { fn(null); 
-      }
+      function idbTts(mode, fn) { fn(null); }
 
       function cleanDe(raw) {
         return stripTags(String(raw || '')).replace(/\[[^\]]*\]/g, '').replace(/❌[^→\n]+→/g, '').replace(/✅/g, '')
@@ -1637,6 +1636,8 @@
 
   /* -------------------------------------------------------------------
      B. Singleton IndexedDB Key-Value Vault (TELC.IdbKV) & Quota Healer
+        (Extends TELC.SafeStorage IN-PLACE so .get/.set/.del/.remove and
+         .getItem/.setItem/.removeItem all work seamlessly!)
      ------------------------------------------------------------------- */
   var KV_DB_NAME = 'telc_app_kv_v1';
   var KV_STORE = 'kv';
@@ -1736,7 +1737,6 @@
     }
   };
 
-  /* Never evict isolated auth/credential vaults or theme preference */
   var PROTECTED_LS_KEYS = {
     'telc_personal_ai_v1': 1,
     'telc_cloud_sync_v1': 1,
@@ -1803,57 +1803,139 @@
     return pruned;
   }
 
+  var _targetSS = (TELC.SafeStorage && typeof TELC.SafeStorage === 'object') ? TELC.SafeStorage : {};
+  var _origGetFn = typeof _targetSS.get === 'function' ? _targetSS.get.bind(_targetSS)
+    : (typeof _targetSS.getItem === 'function' ? _targetSS.getItem.bind(_targetSS) : null);
+  var _origSetFn = typeof _targetSS.set === 'function' ? _targetSS.set.bind(_targetSS)
+    : (typeof _targetSS.setItem === 'function' ? _targetSS.setItem.bind(_targetSS) : null);
+  var _origRemFn = typeof _targetSS.remove === 'function' ? _targetSS.remove.bind(_targetSS)
+    : (typeof _targetSS.del === 'function' ? _targetSS.del.bind(_targetSS)
+    : (typeof _targetSS.removeItem === 'function' ? _targetSS.removeItem.bind(_targetSS) : null));
+  var _origFlushFn = typeof _targetSS.flushAll === 'function' ? _targetSS.flushAll.bind(_targetSS)
+    : (typeof _targetSS.flush === 'function' ? _targetSS.flush.bind(_targetSS) : null);
+  if (_origFlushFn) {
+    try { _origFlushFn(); } catch (e) {}
+  }
+
+  var _memOverflow = {};
   var _lastQuotaWarnMs = 0;
-  TELC.SafeStorage = {
-    isProtectedKey: function (k) { return Boolean(PROTECTED_LS_KEYS[k]); },
-    evictCachesToIdb: evictBulkyLocalStorageCaches,
-    getItem: function (key) {
-      try {
-        return window.localStorage ? window.localStorage.getItem(key) : null;
-      } catch (e) { return null; }
-    },
-    removeItem: function (key) {
-      try {
-        if (window.localStorage) window.localStorage.removeItem(key);
-      } catch (e) {}
-    },
-    setItem: function (key, value) {
-      var str = String(value == null ? '' : value);
-      try {
-        if (window.localStorage) {
+
+  function safeGet(key) {
+    if (Object.prototype.hasOwnProperty.call(_memOverflow, key)) {
+      return _memOverflow[key];
+    }
+    try {
+      if (window.localStorage) return window.localStorage.getItem(key);
+    } catch (e) {}
+    if (_origGetFn) {
+      try { return _origGetFn(key); } catch (e2) {}
+    }
+    return null;
+  }
+
+  function safeRemove(key) {
+    delete _memOverflow[key];
+    if (_origRemFn) {
+      try { _origRemFn(key); } catch (e) {}
+    }
+    try {
+      if (window.localStorage) window.localStorage.removeItem(key);
+    } catch (e) {}
+  }
+
+  function safeSet(key, value) {
+    var str = String(value == null ? '' : value);
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(key, str);
+        delete _memOverflow[key];
+        return true;
+      }
+    } catch (err) {
+      if (isQuotaError(err)) {
+        evictBulkyLocalStorageCaches(key);
+        try {
           window.localStorage.setItem(key, str);
+          delete _memOverflow[key];
           return true;
-        }
-      } catch (err) {
-        if (isQuotaError(err)) {
-          evictBulkyLocalStorageCaches(key);
-          try {
-            window.localStorage.setItem(key, str);
-            return true;
-          } catch (err2) {
-            if (pruneDeletedTombstonesInState() && key.indexOf('state') !== -1) {
-              try {
-                var slim = JSON.stringify(TELC.state);
-                window.localStorage.setItem(key, slim);
-                return true;
-              } catch (err3) {}
-            }
-            if (Date.now() - _lastQuotaWarnMs > 15000 && typeof TELC.showToast === 'function') {
-              _lastQuotaWarnMs = Date.now();
-              TELC.showToast(
-                '⚠️ Browser localStorage Full (5 MB Limit)',
-                'Export old AI Mock Exams or run Storage Cleaner in Settings → Backup.',
-                false
-              );
-            }
+        } catch (err2) {
+          if (pruneDeletedTombstonesInState() && String(key).indexOf('state') !== -1) {
+            try {
+              var slim = JSON.stringify(TELC.state);
+              window.localStorage.setItem(key, slim);
+              delete _memOverflow[key];
+              return true;
+            } catch (err3) {}
+          }
+          if (Date.now() - _lastQuotaWarnMs > 15000 && typeof TELC.showToast === 'function') {
+            _lastQuotaWarnMs = Date.now();
+            TELC.showToast(
+              '⚠️ Browser localStorage Full (5 MB Limit)',
+              'Export old AI Mock Exams or run Storage Cleaner in Settings → Backup.',
+              false
+            );
           }
         }
       }
+      _memOverflow[key] = str;
+      if (_origSetFn) {
+        try { _origSetFn(key, str); } catch (e4) {}
+      }
       return false;
     }
-  };
+    _memOverflow[key] = str;
+    if (_origSetFn) {
+      try { _origSetFn(key, str); return true; } catch (e5) {}
+    }
+    return false;
+  }
 
-  /* Boot-time relocation of bulky pre-merge backup out of 5 MB localStorage into IdbKV */
+  function safeFlushAll() {
+    if (_origFlushFn) {
+      try { _origFlushFn(); } catch (e) {}
+    }
+    var pendingKeys = Object.keys(_memOverflow);
+    if (!pendingKeys.length) return true;
+    evictBulkyLocalStorageCaches('');
+    var allFlushed = true;
+    pendingKeys.forEach(function (k) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(k, _memOverflow[k]);
+          delete _memOverflow[k];
+        }
+      } catch (e) {
+        allFlushed = false;
+      }
+    });
+    return allFlushed;
+  }
+
+  _targetSS.isProtectedKey = function (k) { return Boolean(PROTECTED_LS_KEYS[k]); };
+  _targetSS.evictCachesToIdb = evictBulkyLocalStorageCaches;
+  _targetSS.get = safeGet;
+  _targetSS.getItem = safeGet;
+  _targetSS.set = safeSet;
+  _targetSS.setItem = safeSet;
+  _targetSS.remove = safeRemove;
+  _targetSS.del = safeRemove;
+  _targetSS.removeItem = safeRemove;
+  _targetSS.flushAll = safeFlushAll;
+  _targetSS.flush = safeFlushAll;
+  if (typeof _targetSS.getJSON !== 'function') {
+    _targetSS.getJSON = function (key, fallback) {
+      var raw = safeGet(key);
+      if (raw == null || raw === '') return fallback !== undefined ? fallback : null;
+      try { return JSON.parse(raw); } catch (e) { return fallback !== undefined ? fallback : null; }
+    };
+  }
+  if (typeof _targetSS.setJSON !== 'function') {
+    _targetSS.setJSON = function (key, obj) {
+      try { return safeSet(key, JSON.stringify(obj)); } catch (e) { return false; }
+    };
+  }
+  TELC.SafeStorage = _targetSS;
+
   setTimeout(function () {
     try {
       if (window.localStorage) {
@@ -1865,11 +1947,9 @@
             }
           });
         } else {
-          /* Pre-hydrate mirror if backup already lives in IdbKV */
           TELC.IdbKV.get('telc_pre_merge_backup_v1');
         }
       }
-      /* Reclaim disk space from retired duplicate uncompressed WAV DB ('telc_studio_tts_v1') */
       if (window.indexedDB && typeof window.indexedDB.deleteDatabase === 'function') {
         var legDone = window.localStorage && window.localStorage.getItem('telc_retired_wav_db_v242');
         if (!legDone) {
@@ -1890,7 +1970,7 @@
   var _ramAudioMap = {};
   var MAX_RAM_CLIPS = 24;
 
-  TELC.Audio = {
+  TELC.Audio = Object.assign(TELC.Audio || {}, {
     getContext: function () {
       var Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
@@ -1926,7 +2006,7 @@
       _ramAudioOrder.length = 0;
       _ramAudioMap = {};
     }
-  };
+  });
 
   /* -------------------------------------------------------------------
      D. Centralized Visibility-Aware Background Scheduler (TELC.Clock)
@@ -1957,7 +2037,7 @@
     }, 1000);
   }
 
-  TELC.Clock = {
+  TELC.Clock = Object.assign(TELC.Clock || {}, {
     subscribe: function (id, intervalMs, fn, opts) {
       if (!id || typeof fn !== 'function') return;
       var o = opts || {};
@@ -1974,7 +2054,7 @@
     unsubscribe: function (id) {
       delete _clockJobs[id];
     }
-  };
+  });
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
@@ -1996,7 +2076,6 @@
       var _running = Boolean(t.running);
       var _remSec = Math.max(0, Number(t.remainingSec) || 0);
       var _endAtMs = _running && _remSec > 0 ? (Date.now() + _remSec * 1000) : 0;
-      var _lastSetMs = Date.now();
 
       try {
         Object.defineProperties(t, {
@@ -2021,33 +2100,24 @@
                 _endAtMs = 0;
               }
               _running = nxt;
-              _lastSetMs = Date.now();
             }
           },
           remainingSec: {
             configurable: true,
             enumerable: true,
-            get: function () {
-              return _remSec;
-            },
+            get: function () { return _remSec; },
             set: function (v) {
               var now = Date.now();
               var num = Math.max(0, Math.round(Number(v) || 0));
               var isNormalOneSecTick = (_running && num === _remSec - 1);
-              var wasThrottledByLockScreen = (now - _lastSetMs > 1750);
-
               if (_running && _endAtMs > 0 && isNormalOneSecTick) {
-                /* Reconcile against true wall-clock endAtMs so screen-lock drift is 0.0s! */
-                var wallRem = Math.max(0, Math.ceil((_endAtMs - now) / 1000));
-                _remSec = wasThrottledByLockScreen ? wallRem : wallRem;
+                _remSec = Math.max(0, Math.ceil((_endAtMs - now) / 1000));
               } else {
-                /* External jump: new block started, +5m added, or reset */
                 _remSec = num;
                 if (_running) {
                   _endAtMs = num > 0 ? (now + num * 1000) : 0;
                 }
               }
-              _lastSetMs = now;
             }
           }
         });
@@ -2056,7 +2126,6 @@
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible' && t.running && t.endAtMs > 0) {
           var wallRem = Math.max(0, Math.ceil((t.endAtMs - Date.now()) / 1000));
-          /* If timer expired while locked, set to 1 so kernel's native completion tick fires chime/UI cleanly */
           _remSec = wallRem <= 0 ? 1 : wallRem;
           var disp = document.getElementById('timer-readout') || document.getElementById('timer-time');
           if (disp) disp.textContent = fmtMMSS(wallRem);
@@ -2097,7 +2166,6 @@
   if (typeof TELC.showToast === 'function' && !TELC.showToast._v242Disciplined) {
     var _origShowToast = TELC.showToast;
     var _disciplinedToast = function (title, body, thirdArg) {
-      /* Always pass false to kernel's inner toast so it never fires raw `new Notification` on trivial/error toasts */
       var res = _origShowToast.call(TELC, title, body, false);
       var wantOs = false;
       var tag = 'standfest-reminder';
@@ -2165,7 +2233,7 @@
     pill.classList.remove('hidden');
   }
 
-  TELC.AiStatus = {
+  TELC.AiStatus = Object.assign(TELC.AiStatus || {}, {
     start: function (taskId, optLabel) {
       var id = String(taskId || 'ai_default');
       if (!_aiTasks[id]) _aiOrder.push(id);
@@ -2199,7 +2267,7 @@
       _aiOrder.length = 0;
       updateAiPillDom();
     }
-  };
+  });
 
   if (typeof TELC.callAI === 'function' && !TELC.callAI._v242AiStatus) {
     var _baseCallAI = TELC.callAI;
