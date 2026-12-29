@@ -1840,6 +1840,364 @@
       background: rgba(245, 158, 11, 0.28) !important;
     }
   </style>
+  <style id="v2381-geistesblitz-minibulb-css">
+    /* __V2381_GEISTESBLITZ_MINIBULB_CSS__ */
+    #v234-gb-tab.v234-gb-tab {
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 0 !important;
+      min-width: 34px !important;
+      height: 34px !important;
+      padding: 0 0.48rem !important;
+      opacity: 0.45;
+      background: rgba(15, 23, 42, 0.72) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fde68a !important;
+      border: 1.5px solid rgba(251, 191, 36, 0.65) !important;
+      border-right: 0 !important;
+      border-radius: 9999px 0 0 9999px !important;
+      box-shadow: -2px 4px 12px rgba(15, 23, 42, 0.22) !important;
+      transition: opacity 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease !important;
+    }
+    #v234-gb-tab.v234-gb-tab[data-side="left"] {
+      left: 0;
+      right: auto;
+      border-left: 0 !important;
+      border-right: 1.5px solid rgba(251, 191, 36, 0.65) !important;
+      border-radius: 0 9999px 9999px 0 !important;
+      box-shadow: 2px 4px 12px rgba(15, 23, 42, 0.22) !important;
+    }
+    #v234-gb-tab.v234-gb-tab:hover,
+    #v234-gb-tab.v234-gb-tab:focus-visible {
+      opacity: 1 !important;
+      background: linear-gradient(135deg, var(--sf-hdr1, #1e1b4b) 0%, var(--sf-pri, #4f46e5) 100%) !important;
+      color: #ffffff !important;
+      border-color: var(--sf-acc, #fbbf24) !important;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.44) !important;
+    }
+    .v2381-gb-svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      pointer-events: none;
+      filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.35));
+    }
+    .v2381-gb-lbl {
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-left: 0;
+      pointer-events: none;
+      transition: max-width 0.2s ease, opacity 0.16s ease, margin-left 0.2s ease;
+    }
+    html[data-device="desktop"] #v234-gb-tab.v234-gb-tab:hover:not(.is-gb-dragging) .v2381-gb-lbl,
+    html[data-device="desktop"] #v234-gb-tab.v234-gb-tab:focus-visible:not(.is-gb-dragging) .v2381-gb-lbl {
+      max-width: 112px;
+      opacity: 1;
+      margin-left: 0.36rem;
+      padding-right: 0.16rem;
+    }
+    html[data-device="phone"] .v2381-gb-lbl {
+      display: none !important;
+    }
+    /* Free 2D Dragging Floating Bulb State */
+    #v234-gb-tab.v234-gb-tab.is-gb-dragging {
+      opacity: 1 !important;
+      width: 38px !important;
+      min-width: 38px !important;
+      height: 38px !important;
+      padding: 0 !important;
+      border-radius: 9999px !important;
+      border: 2px solid var(--sf-acc, #fbbf24) !important;
+      background: linear-gradient(135deg, var(--sf-hdr1, #1e1b4b) 0%, var(--sf-pri, #4f46e5) 100%) !important;
+      color: #ffffff !important;
+      transform: translate(-50%, -50%) scale(1.12) !important;
+      box-shadow: 0 14px 30px rgba(79, 70, 229, 0.58) !important;
+      transition: none !important;
+      cursor: grabbing !important;
+    }
+  </style>
+  <style id="v2381-study-hub-sidebar-css">
+    /* __V2381_STUDY_SIDEBAR_CSS__ */
+    #study-subbar::before {
+      display: none !important;
+      content: none !important;
+    }
+
+    /* ---------------- DESKTOP COLLAPSIBLE ICON RAIL + AUTO-HOVER GLIDE ---------------- */
+    @media (min-width: 720px) {
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] {
+        display: grid !important;
+        grid-template-columns: 54px minmax(0, 1fr) !important;
+        gap: 0.85rem !important;
+        align-items: start !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"] {
+        display: grid !important;
+        grid-template-columns: 228px minmax(0, 1fr) !important;
+        gap: 1rem !important;
+        align-items: start !important;
+      }
+      html[data-device="desktop"] #study-rail-slot {
+        position: sticky !important;
+        top: var(--sf-sticky-top, 7.35rem) !important;
+        z-index: 28 !important;
+        min-width: 0;
+      }
+      html[data-device="desktop"] #study-rail-slot > #study-subbar {
+        position: relative !important;
+        top: 0 !important;
+        max-height: calc(100vh - 8.2rem) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        scrollbar-width: thin;
+        transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, padding 0.16s ease !important;
+      }
+      /* Collapsed 54px Icon-Only State */
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar {
+        width: 54px !important;
+        padding: 0.42rem 0.3rem !important;
+        align-items: center !important;
+        gap: 0.24rem !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar:not([data-auto-hover="1"]):not(:hover) .v2381-mod-lbl,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-mod-lbl,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-grp-hdr,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-rail-title,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-mod-lbl,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-grp-hdr,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-rail-title {
+        display: none !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-mod-btn,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-mod-btn {
+        width: 38px !important;
+        height: 36px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+        border-radius: 0.72rem !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="0"] .v2381-rail-ctrl-row,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:not(:hover) .v2381-rail-ctrl-row {
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 0.22rem !important;
+        padding-bottom: 0.28rem !important;
+      }
+
+      /* 9C: Auto-Hover Glide Open (228px Overlay over Stage — Zero Stage Reflow!) */
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:hover {
+        width: 228px !important;
+        padding: 0.6rem !important;
+        align-items: stretch !important;
+        border-color: var(--sf-ring, #6366f1) !important;
+        box-shadow: 0 20px 42px -10px rgba(15, 23, 42, 0.34), 0 0 0 1px rgba(99, 102, 241, 0.18) !important;
+      }
+      html[data-theme="dark"][data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:hover {
+        box-shadow: 0 22px 46px -8px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(129, 140, 248, 0.32) !important;
+      }
+      html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"] .v2381-rail-sep,
+      html[data-device="desktop"] #study-workspace[data-desk-rail="collapsed"] #study-subbar[data-auto-hover="1"]:hover .v2381-rail-sep {
+        display: none !important;
+      }
+    }
+
+    /* ---------------- PHONE 3-STATE COLLAPSIBLE SIDEBAR (10A + 10B + 10C) ---------------- */
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] {
+      display: grid !important;
+      grid-template-columns: 46px minmax(0, 1fr) !important;
+      gap: 0.48rem !important;
+      align-items: start !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="hidden"] {
+      display: block !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="hidden"] > #study-rail-slot {
+      display: none !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] > #study-rail-slot {
+      position: sticky !important;
+      top: var(--sf-sticky-top, 6.2rem) !important;
+      z-index: 24 !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar {
+      width: 46px !important;
+      padding: 0.32rem 0.2rem !important;
+      border-radius: 0.9rem !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 0.22rem !important;
+      max-height: calc(100vh - 10.7rem) !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      scrollbar-width: none;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar::-webkit-scrollbar {
+      display: none;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar .v2381-mod-lbl,
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar .v2381-grp-hdr,
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar .v2381-rail-title {
+      display: none !important;
+    }
+    html[data-device="phone"] #study-workspace[data-phone-rail="icons"] #study-subbar .v2381-mod-btn {
+      width: 36px !important;
+      height: 34px !important;
+      padding: 0 !important;
+      justify-content: center !important;
+      border-radius: 0.65rem !important;
+      flex-shrink: 0 !important;
+    }
+
+    /* Shared Module Button, Group Header, Divider & Vault Dot Tokens */
+    .v2381-mod-btn {
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.75rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #334155;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .v2381-mod-btn:hover {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+      color: #0f172a;
+    }
+    html[data-theme="dark"] .v2381-mod-btn {
+      color: #cbd5e1;
+    }
+    html[data-theme="dark"] .v2381-mod-btn:hover {
+      background: #1e293b;
+      border-color: #334155;
+      color: #ffffff;
+    }
+    .v2381-mod-btn.is-active {
+      background: linear-gradient(135deg, var(--sf-pri, #4f46e5), var(--sf-pri-h, #4338ca)) !important;
+      border-color: transparent !important;
+      color: #ffffff !important;
+      box-shadow: 0 3px 10px rgba(79, 70, 229, 0.32);
+    }
+    .v2381-mod-ico {
+      font-size: 0.98rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .v2381-vault-dot {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #f43f5e;
+      box-shadow: 0 0 0 1.5px #ffffff;
+      pointer-events: none;
+    }
+    html[data-theme="dark"] .v2381-vault-dot {
+      box-shadow: 0 0 0 1.5px #111827;
+    }
+    .v2381-grp-hdr {
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #64748b;
+      padding: 0.42rem 0.45rem 0.14rem;
+      margin-top: 0.2rem;
+      border-top: 1px solid #e2e8f0;
+    }
+    html[data-theme="dark"] .v2381-grp-hdr {
+      color: #94a3b8;
+      border-top-color: #26334d;
+    }
+    .v2381-rail-sep {
+      width: 68%;
+      height: 1px;
+      background: #e2e8f0;
+      margin: 0.14rem auto;
+      flex-shrink: 0;
+    }
+    html[data-theme="dark"] .v2381-rail-sep {
+      background: #26334d;
+    }
+
+    /* 9A Floating Tooltip Pill (Never clipped by overflow!) */
+    #v2381-rail-tip {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      padding: 0.32rem 0.62rem;
+      border-radius: 0.6rem;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--sf-ring, #6366f1);
+      font-size: 11.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.45);
+      transform: translateY(-50%);
+    }
+    #v2381-rail-tip.hidden {
+      display: none !important;
+    }
+
+    /* Phone Mode 2 Slide-Over Full-Labels Drawer */
+    .v2381-ph-drawer-ov {
+      position: fixed;
+      inset: 0;
+      z-index: 76;
+      display: flex;
+    }
+    .v2381-ph-drawer-ov.hidden {
+      display: none !important;
+    }
+    .v2381-ph-drawer-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.56);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+    .v2381-ph-drawer-panel {
+      position: relative;
+      z-index: 77;
+      width: min(82vw, 252px);
+      height: 100%;
+      background: #ffffff;
+      border-right: 2px solid var(--sf-ring, #6366f1);
+      box-shadow: 14px 0 36px rgba(2, 6, 23, 0.45);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html[data-theme="dark"] .v2381-ph-drawer-panel {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+    }
+    html[data-sf-tokens="1"] .v2381-ph-drawer-panel {
+      background: var(--sf-cd) !important;
+      color: var(--sf-txt) !important;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="err-banner" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 16px;font-size:12px;border-bottom:2px solid #ef4444;"></div>
@@ -2078,44 +2436,44 @@
 
   <!-- TELC_V17_SCRIPTS_START -->
   <script src="./packs/core.pack.js"></script>
-  <script data-module="kernel" data-kb="109.9" src="./modules/01-kernel.js?v=v23.8.0-23800"></script>
-  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.8.0-23800"></script>
-  <script data-module="app-views" data-kb="558.7" src="./modules/03-app-views.js?v=v23.8.0-23800"></script>
-  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.8.0-23800"></script>
-  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.8.0-23800"></script>
-  <script data-module="personal-gemini-api" data-kb="54.9" src="./modules/06-personal-gemini-api.js?v=v23.8.0-23800"></script>
-  <script data-module="adaptive-device-ui" data-kb="25.3" src="./modules/07-adaptive-device-ui.js?v=v23.8.0-23800"></script>
-  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.8.0-23800"></script>
-  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.8.0-23800"></script>
-  <script data-module="notifications-and-breaks" data-kb="73.6" src="./modules/10-notifications-and-breaks.js?v=v23.8.0-23800"></script>
-  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.8.0-23800"></script>
-  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.8.0-23800"></script>
-  <script data-module="completed-top-and-sync-v11" data-kb="47.5" src="./modules/13-completed-top-and-sync-v11.js?v=v23.8.0-23800"></script>
-  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.8.0-23800"></script>
-  <script data-module="theme-toggle-v13" data-kb="2.8" src="./modules/15-theme-toggle-v13.js?v=v23.8.0-23800"></script>
-  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.8.0-23800"></script>
-  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.8.0-23800"></script>
-  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.8.0-23800"></script>
-  <script data-module="modern-nav-v15" data-kb="26.9" src="./modules/19-modern-nav-v15.js?v=v23.8.0-23800"></script>
-  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.8.0-23800"></script>
-  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.8.0-23800"></script>
-  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.8.0-23800"></script>
-  <script data-module="schedule-breaks-v19" data-kb="143.0" src="./modules/23-schedule-breaks-v19.js?v=v23.8.0-23800"></script>
-  <script data-module="adaptive-coach-v19" data-kb="42.7" src="./modules/24-adaptive-coach-v19.js?v=v23.8.0-23800"></script>
-  <script data-module="dynamic-calendar-v22" data-kb="30.4" src="./modules/26-dynamic-calendar-v22.js?v=v23.8.0-23800"></script>
-  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="56.9" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.8.0-23800"></script>
-  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.8.0-23800"></script>
-  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.8.0-23800"></script>
-  <script data-module="geistesblitz-ideas-v23" data-kb="58.3" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.8.0-23800"></script>
-  <script data-module="bible-plans-soap-tts-v236" data-kb="99.2" src="./modules/31-bible-plans-soap-tts-v236.js?v=v23.8.0-23800"></script>
-  <script data-module="habits-household-v236" data-kb="53.2" src="./modules/32-habits-household-v236.js?v=v23.8.0-23800"></script>
-  <script data-module="trips-travel-bremen-v236" data-kb="57.2" src="./modules/33-trips-travel-bremen-v236.js?v=v23.8.0-23800"></script>
-  <script data-module="family-enrollment-birthdays-v237" data-kb="65.3" src="./modules/34-family-enrollment-birthdays-v237.js?v=v23.8.0-23800"></script>
-  <script data-module="themes-and-styles-studio-v237" data-kb="69.2" src="./modules/35-themes-and-styles-studio-v237.js?v=v23.8.0-23800"></script>
-  <script data-module="google-calendar-sync-v237" data-kb="44.0" src="./modules/36-google-calendar-sync-v237.js?v=v23.8.0-23800"></script>
-  <script data-module="about-and-updates" data-kb="29.1" src="./modules/25-about-and-updates.js?v=v23.8.0-23800"></script>
-  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.8.0-23800"></script>
-  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.8.0-23800"></script>
+  <script data-module="kernel" data-kb="109.9" src="./modules/01-kernel.js?v=v23.8.1-23801"></script>
+  <script data-module="v17-plugin-bridge" data-kb="5.7" src="./modules/02-v17-plugin-bridge.js?v=v23.8.1-23801"></script>
+  <script data-module="app-views" data-kb="569.3" src="./modules/03-app-views.js?v=v23.8.1-23801"></script>
+  <script data-module="pass2-plugins" data-kb="61.1" src="./modules/04-pass2-plugins.js?v=v23.8.1-23801"></script>
+  <script data-module="pass3-sentence-builder" data-kb="57.4" src="./modules/05-pass3-sentence-builder.js?v=v23.8.1-23801"></script>
+  <script data-module="personal-gemini-api" data-kb="54.9" src="./modules/06-personal-gemini-api.js?v=v23.8.1-23801"></script>
+  <script data-module="adaptive-device-ui" data-kb="25.3" src="./modules/07-adaptive-device-ui.js?v=v23.8.1-23801"></script>
+  <script data-module="pwa-installer" data-kb="44.6" src="./modules/08-pwa-installer.js?v=v23.8.1-23801"></script>
+  <script data-module="cloud-sync" data-kb="35.0" src="./modules/09-cloud-sync.js?v=v23.8.1-23801"></script>
+  <script data-module="notifications-and-breaks" data-kb="73.6" src="./modules/10-notifications-and-breaks.js?v=v23.8.1-23801"></script>
+  <script data-module="pass4-visual-maps" data-kb="90.1" src="./modules/11-pass4-visual-maps.js?v=v23.8.1-23801"></script>
+  <script data-module="schedule-anchor-v10" data-kb="0.4" src="./modules/12-schedule-anchor-v10.js?v=v23.8.1-23801"></script>
+  <script data-module="completed-top-and-sync-v11" data-kb="47.9" src="./modules/13-completed-top-and-sync-v11.js?v=v23.8.1-23801"></script>
+  <script data-module="refresh-perf-v12" data-kb="3.0" src="./modules/14-refresh-perf-v12.js?v=v23.8.1-23801"></script>
+  <script data-module="theme-toggle-v13" data-kb="2.8" src="./modules/15-theme-toggle-v13.js?v=v23.8.1-23801"></script>
+  <script data-module="mock-exams-engine-v14" data-kb="99.7" src="./modules/16-mock-exams-engine-v14.js?v=v23.8.1-23801"></script>
+  <script data-module="mock-exams-ai-grader-v14" data-kb="30.8" src="./modules/17-mock-exams-ai-grader-v14.js?v=v23.8.1-23801"></script>
+  <script data-module="mock-exams-generator-v14" data-kb="15.7" src="./modules/18-mock-exams-generator-v14.js?v=v23.8.1-23801"></script>
+  <script data-module="modern-nav-v15" data-kb="27.0" src="./modules/19-modern-nav-v15.js?v=v23.8.1-23801"></script>
+  <script data-module="phone-calendar-bar" data-kb="4.3" src="./modules/20-phone-calendar-bar.js?v=v23.8.1-23801"></script>
+  <script data-module="teacher-mode" data-kb="31.5" src="./modules/21-teacher-mode.js?v=v23.8.1-23801"></script>
+  <script data-module="teacher-diagnostics-ai" data-kb="64.7" src="./modules/22-teacher-diagnostics-ai.js?v=v23.8.1-23801"></script>
+  <script data-module="schedule-breaks-v19" data-kb="143.0" src="./modules/23-schedule-breaks-v19.js?v=v23.8.1-23801"></script>
+  <script data-module="adaptive-coach-v19" data-kb="42.7" src="./modules/24-adaptive-coach-v19.js?v=v23.8.1-23801"></script>
+  <script data-module="dynamic-calendar-v22" data-kb="30.1" src="./modules/26-dynamic-calendar-v22.js?v=v23.8.1-23801"></script>
+  <script data-module="faith-prayer-gratitude-wall-v22" data-kb="56.9" src="./modules/27-faith-prayer-gratitude-wall-v22.js?v=v23.8.1-23801"></script>
+  <script data-module="visual-anki-vocab-v23" data-kb="64.5" src="./modules/29-visual-anki-vocab-v23.js?v=v23.8.1-23801"></script>
+  <script data-module="speaking-studio-v23" data-kb="176.7" src="./modules/28-speaking-studio-v23.js?v=v23.8.1-23801"></script>
+  <script data-module="geistesblitz-ideas-v23" data-kb="60.8" src="./modules/30-geistesblitz-ideas-v23.js?v=v23.8.1-23801"></script>
+  <script data-module="bible-plans-soap-tts-v236" data-kb="99.2" src="./modules/31-bible-plans-soap-tts-v236.js?v=v23.8.1-23801"></script>
+  <script data-module="habits-household-v236" data-kb="53.2" src="./modules/32-habits-household-v236.js?v=v23.8.1-23801"></script>
+  <script data-module="trips-travel-bremen-v236" data-kb="57.2" src="./modules/33-trips-travel-bremen-v236.js?v=v23.8.1-23801"></script>
+  <script data-module="family-enrollment-birthdays-v237" data-kb="65.3" src="./modules/34-family-enrollment-birthdays-v237.js?v=v23.8.1-23801"></script>
+  <script data-module="themes-and-styles-studio-v237" data-kb="69.2" src="./modules/35-themes-and-styles-studio-v237.js?v=v23.8.1-23801"></script>
+  <script data-module="google-calendar-sync-v237" data-kb="44.0" src="./modules/36-google-calendar-sync-v237.js?v=v23.8.1-23801"></script>
+  <script data-module="about-and-updates" data-kb="29.5" src="./modules/25-about-and-updates.js?v=v23.8.1-23801"></script>
+  <script data-module="v17-security-and-quota" data-kb="8.8" src="./modules/98-v17-security-and-quota.js?v=v23.8.1-23801"></script>
+  <script data-module="boot-scheduler" data-kb="0.7" src="./modules/99-boot-scheduler.js?v=v23.8.1-23801"></script>
   <!-- TELC_V17_SCRIPTS_END -->
 </body>
 </html>
