@@ -2283,3 +2283,22 @@
     TELC.callAI = _wrappedBaseCallAI;
   }
 })();
+
+/* __V2424_SW_AUTORELOAD__ */
+(function initV2424SwAutoReload() {
+  'use strict';
+  if (!('serviceWorker' in navigator)) return;
+  var _reloading = false;
+  function safeReloadOnSwUpgrade() {
+    if (_reloading) return;
+    var TELC = window.TELC;
+    if (TELC && TELC.state && TELC.state.mockExamRun && !TELC.state.mockExamRun.finished) return;
+    if (document.querySelector('[data-stt-active="1"]')) return;
+    _reloading = true;
+    window.location.reload();
+  }
+  navigator.serviceWorker.addEventListener('message', function (ev) {
+    var d = ev && ev.data;
+    if (d && d.type === 'SW_ACTIVATED_RELOAD') safeReloadOnSwUpgrade();
+  });
+})();

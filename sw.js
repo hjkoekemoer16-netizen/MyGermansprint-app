@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v24.2.3';
+const CACHE_NAME = 'telc-sprint-pwa-v24.2.4';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -83,9 +83,18 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : Promise.resolve())))
-    ).then(() => self.clients.claim())
+    caches.keys().then(async (keys) => {
+      const stale = keys.filter((k) => k !== CACHE_NAME);
+      await Promise.all(stale.map((k) => caches.delete(k)));
+      await self.clients.claim();
+      if (stale.length > 0) {
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const c of clients) {
+          c.postMessage({ type: 'APP_UPDATED', version: CACHE_NAME });
+          c.postMessage({ type: 'SW_ACTIVATED_RELOAD', version: CACHE_NAME });
+        }
+      }
+    })
   );
 });
 
@@ -240,17 +249,16 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = (await cache.match('./index.html')) || (await cache.match(req)) || (await cache.match('./'));
-        fetch(req, { cache: 'no-cache' }).then(async (netRes) => {
+        try {
+          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          const tId = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 1800) : null;
+          const netRes = await fetch(req, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined });
+          if (tId) clearTimeout(tId);
           if (netRes && netRes.status === 200) {
-            const prevEtag = cached ? (cached.headers.get('etag') || '') : '';
-            const nextEtag = netRes.headers.get('etag') || '';
             await cache.put('./index.html', netRes.clone());
-            if (cached && prevEtag && nextEtag && prevEtag !== nextEtag) {
-              const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-              for (const c of clients) c.postMessage({ type: 'APP_UPDATED' });
-            }
+            return netRes;
           }
-        }).catch(() => {});
+        } catch (e) {}
         return cached || fetch(req, { cache: 'no-cache' });
       })
     );
