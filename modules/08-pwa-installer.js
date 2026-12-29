@@ -273,21 +273,30 @@
     }
 
     /* 5. Automatic Service Worker Registration on HTTPS / localhost */
+    var _lastVisSwCheck = 0;
     function registerServiceWorker() {
       if (!pwa.isSecureHost || !('serviceWorker' in navigator)) return;
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=v24.2.6', { scope: './', updateViaCache: 'none' }).then(function (reg) {
         pwa.swRegistered = true;
         pwa.swReg = reg;
+        try { reg.update(); } catch (e) {}
         if (reg.waiting) {
           pwa.swUpdateReady = true;
+          try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
         }
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && Date.now() - _lastVisSwCheck > 30000) {
+            _lastVisSwCheck = Date.now();
+            try { reg.update(); } catch (e) {}
+          }
+        });
         reg.addEventListener('updatefound', function () {
           var nw = reg.installing;
           if (!nw) return;
           nw.addEventListener('statechange', function () {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
               pwa.swUpdateReady = true;
-              TELC.showToast('App Update Ready', 'Open ⚙️ Settings or 📲 Installer to activate the latest offline cache.', false);
+              try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
               syncInstallUi();
             }
           });

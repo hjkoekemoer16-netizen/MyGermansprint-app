@@ -250,10 +250,10 @@
 
       function readLsDigestVault() {
         try {
-          var raw = (TELC.SafeStorage && TELC.SafeStorage.get)
-            ? TELC.SafeStorage.get(DIGEST_VAULT_KEY)
+          var raw = (TELC.SafeStorage && TELC.SafeStorage.getItem)
+            ? TELC.SafeStorage.getItem(DIGEST_VAULT_KEY)
             : (window.localStorage ? window.localStorage.getItem(DIGEST_VAULT_KEY) : null);
-          var parsed = raw ? JSON.parse(raw) : null;
+          var parsed = (raw && typeof raw === 'object') ? raw : (raw ? JSON.parse(raw) : null);
           return (parsed && typeof parsed === 'object') ? parsed : {};
         } catch (e) {
           return {};
@@ -265,7 +265,7 @@
         _vaultMem = mapObj;
         try {
           var ser = JSON.stringify(mapObj);
-          if (TELC.SafeStorage && TELC.SafeStorage.set) TELC.SafeStorage.set(DIGEST_VAULT_KEY, ser);
+          if (TELC.SafeStorage && TELC.SafeStorage.setItem) TELC.SafeStorage.setItem(DIGEST_VAULT_KEY, ser);
           else if (window.localStorage) window.localStorage.setItem(DIGEST_VAULT_KEY, ser);
         } catch (e) {}
         if (TELC.IdbKV && typeof TELC.IdbKV.set === 'function') {
@@ -347,8 +347,8 @@
         }
         if (mirror && Array.isArray(mirror.files) && mirror.files.length) return mirror;
         try {
-          var r = (TELC.SafeStorage && TELC.SafeStorage.get)
-            ? TELC.SafeStorage.get(CAT_LS_KEY)
+          var r = (TELC.SafeStorage && TELC.SafeStorage.getItem)
+            ? TELC.SafeStorage.getItem(CAT_LS_KEY)
             : (window.localStorage && window.localStorage.getItem(CAT_LS_KEY));
           var parsed = r ? JSON.parse(r) : null;
           if (parsed && Array.isArray(parsed.files)) return parsed;
@@ -359,7 +359,7 @@
       function writeCatalog(cat) {
         try {
           var ser = JSON.stringify(cat);
-          if (TELC.SafeStorage && TELC.SafeStorage.set) TELC.SafeStorage.set(CAT_LS_KEY, ser);
+          if (TELC.SafeStorage && TELC.SafeStorage.setItem) TELC.SafeStorage.setItem(CAT_LS_KEY, ser);
           else if (window.localStorage) window.localStorage.setItem(CAT_LS_KEY, ser);
           if (TELC.IdbKV && TELC.IdbKV.set) TELC.IdbKV.set(CAT_LS_KEY, cat);
         } catch (e) {}

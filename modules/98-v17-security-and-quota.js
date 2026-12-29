@@ -336,6 +336,24 @@
         return !e.deleted || (Number(e.updatedAt) || 0) >= cutoff;
       }).sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
 
+      /* Outermost additive union merge for Corrections Vault (`correctionsLog`) & Grade History */
+      var normC = TELC.normAns || function (s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+      var cSeen = {}, cOut = [];
+      [].concat((merged && merged.correctionsLog) || [], (local && local.correctionsLog) || [], (remote && remote.correctionsLog) || []).forEach(function (it) {
+        if (!it || it.deleted || (!it.correctedPlain && !it.correctedTagged)) return;
+        var sig = normC(it.original || '') + '::' + normC(it.correctedPlain || '');
+        if (sig === '::') return;
+        if (!cSeen[sig]) {
+          var cp = Object.assign({}, it);
+          cSeen[sig] = cp;
+          cOut.push(cp);
+        } else {
+          cSeen[sig].repeatCount = Math.max(Number(cSeen[sig].repeatCount) || 1, Number(it.repeatCount) || 1);
+          cSeen[sig].mastered = Boolean(cSeen[sig].mastered || it.mastered);
+        }
+      });
+      merged.correctionsLog = cOut;
+
       /* Outermost additive union merge for AI-Indexed Google Drive Digests & Pinned PDF Pages */
       var lGd = (local && local.driveDigestMap) || {}, rGd = (remote && remote.driveDigestMap) || {}, outGd = {};
       Object.keys(rGd).concat(Object.keys(lGd)).forEach(function (fid) {

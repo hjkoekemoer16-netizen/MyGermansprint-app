@@ -1533,16 +1533,36 @@
 
     TELC.metrics.bootMs = +(performance.now() - bootT0).toFixed(2);
   })();
+
 /* __V242_KERNEL_SSOT__ */
-(function initV242KernelSSoT() {
+(function initV2426KernelSSoT() {
   'use strict';
   var TELC = window.TELC;
-  if (!TELC || TELC._v242KernelSSoT) return;
-  TELC._v242KernelSSoT = true;
+  if (!TELC || TELC._v2426KernelSSoT) return;
+  TELC._v2426KernelSSoT = true;
 
   var htmlEl = document.documentElement;
   var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var WEEKDAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  /* -------------------------------------------------------------------
+     0. Self-Heal Any Corrupt "[object Object]" localStorage Entries Immediately
+     ------------------------------------------------------------------- */
+  try {
+    if (window.localStorage) {
+      var badKeys = [];
+      for (var bi = 0; bi < window.localStorage.length; bi++) {
+        var bk = window.localStorage.key(bi) || '';
+        var bv = window.localStorage.getItem(bk);
+        if (bv === '[object Object]' || bv === '"[object Object]"') {
+          badKeys.push(bk);
+        }
+      }
+      badKeys.forEach(function (bk) {
+        try { window.localStorage.removeItem(bk); } catch (e) {}
+      });
+    }
+  } catch (e) {}
 
   /* -------------------------------------------------------------------
      A. Canonical Device Check, Safe URL Sanitizer & Time SSoT Toolkit
@@ -1635,9 +1655,12 @@
   };
 
   /* -------------------------------------------------------------------
-     B. Singleton IndexedDB Key-Value Vault (TELC.IdbKV) & Quota Healer
-        (Extends TELC.SafeStorage IN-PLACE so .get/.set/.del/.remove and
-         .getItem/.setItem/.removeItem all work seamlessly!)
+     B. Singleton IndexedDB Key-Value Vault (TELC.IdbKV) & SafeStorage
+        CRITICAL CONTRACT:
+        - `.get(key, fb)` / `.set(key, objVal, immediate)` / `.del(key)` / `.flushAll()`
+          preserve native OBJECT JSON serialization (JSON.parse / JSON.stringify)!
+        - `.getItem(key)` / `.setItem(key, rawStr)` / `.removeItem(key)`
+          provide RAW STRING localStorage compatibility with QuotaExceededError healing!
      ------------------------------------------------------------------- */
   var KV_DB_NAME = 'telc_app_kv_v1';
   var KV_STORE = 'kv';
@@ -1752,6 +1775,7 @@
     'telc_gdrive_catalog',
     'telc_google_cal_cache',
     'telc_wx_cache',
+    'telc_local_weather',
     'telc_state_backup'
   ];
 
@@ -1805,51 +1829,25 @@
   }
 
   var _targetSS = (TELC.SafeStorage && typeof TELC.SafeStorage === 'object') ? TELC.SafeStorage : {};
-  var _origGetFn = typeof _targetSS.get === 'function' ? _targetSS.get.bind(_targetSS)
-    : (typeof _targetSS.getItem === 'function' ? _targetSS.getItem.bind(_targetSS) : null);
-  var _origSetFn = typeof _targetSS.set === 'function' ? _targetSS.set.bind(_targetSS)
-    : (typeof _targetSS.setItem === 'function' ? _targetSS.setItem.bind(_targetSS) : null);
-  var _origRemFn = typeof _targetSS.remove === 'function' ? _targetSS.remove.bind(_targetSS)
-    : (typeof _targetSS.del === 'function' ? _targetSS.del.bind(_targetSS)
-    : (typeof _targetSS.removeItem === 'function' ? _targetSS.removeItem.bind(_targetSS) : null));
-  var _origFlushFn = typeof _targetSS.flushAll === 'function' ? _targetSS.flushAll.bind(_targetSS)
-    : (typeof _targetSS.flush === 'function' ? _targetSS.flush.bind(_targetSS) : null);
-  if (_origFlushFn) {
-    try { _origFlushFn(); } catch (e) {}
-  }
+  var _nativeGet = typeof _targetSS.get === 'function' ? _targetSS.get.bind(_targetSS) : null;
+  var _nativeSet = typeof _targetSS.set === 'function' ? _targetSS.set.bind(_targetSS) : null;
+  var _nativeDel = typeof _targetSS.del === 'function' ? _targetSS.del.bind(_targetSS)
+    : (typeof _targetSS.remove === 'function' ? _targetSS.remove.bind(_targetSS) : null);
+  var _nativeFlush = typeof _targetSS.flushAll === 'function' ? _targetSS.flushAll.bind(_targetSS) : null;
 
-  var _memOverflow = {};
+  var _rawOverflow = {};
   var _lastQuotaWarnMs = 0;
 
-  function safeGet(key) {
-    if (Object.prototype.hasOwnProperty.call(_memOverflow, key)) {
-      return _memOverflow[key];
+  function writeRawStringWithQuotaHeal(key, rawStr) {
+    var str = String(rawStr == null ? '' : rawStr);
+    /* Guard against accidental unserialized object passed to setItem */
+    if (typeof rawStr === 'object' && rawStr !== null) {
+      try { str = JSON.stringify(rawStr); } catch (e) {}
     }
-    try {
-      if (window.localStorage) return window.localStorage.getItem(key);
-    } catch (e) {}
-    if (_origGetFn) {
-      try { return _origGetFn(key); } catch (e2) {}
-    }
-    return null;
-  }
-
-  function safeRemove(key) {
-    delete _memOverflow[key];
-    if (_origRemFn) {
-      try { _origRemFn(key); } catch (e) {}
-    }
-    try {
-      if (window.localStorage) window.localStorage.removeItem(key);
-    } catch (e) {}
-  }
-
-  function safeSet(key, value) {
-    var str = String(value == null ? '' : value);
     try {
       if (window.localStorage) {
         window.localStorage.setItem(key, str);
-        delete _memOverflow[key];
+        delete _rawOverflow[key];
         return true;
       }
     } catch (err) {
@@ -1857,14 +1855,14 @@
         evictBulkyLocalStorageCaches(key);
         try {
           window.localStorage.setItem(key, str);
-          delete _memOverflow[key];
+          delete _rawOverflow[key];
           return true;
         } catch (err2) {
           if (pruneDeletedTombstonesInState() && String(key).indexOf('state') !== -1) {
             try {
               var slim = JSON.stringify(TELC.state);
               window.localStorage.setItem(key, slim);
-              delete _memOverflow[key];
+              delete _rawOverflow[key];
               return true;
             } catch (err3) {}
           }
@@ -1878,70 +1876,103 @@
           }
         }
       }
-      _memOverflow[key] = str;
-      if (_origSetFn) {
-        try { _origSetFn(key, str); } catch (e4) {}
-      }
+      _rawOverflow[key] = str;
       return false;
     }
-    _memOverflow[key] = str;
-    if (_origSetFn) {
-      try { _origSetFn(key, str); return true; } catch (e5) {}
-    }
+    _rawOverflow[key] = str;
     return false;
   }
 
-  function safeFlushAll() {
-    if (_origFlushFn) {
-      try { _origFlushFn(); } catch (e) {}
+  function readRawString(key) {
+    if (Object.prototype.hasOwnProperty.call(_rawOverflow, key)) {
+      return _rawOverflow[key];
     }
-    var pendingKeys = Object.keys(_memOverflow);
-    if (!pendingKeys.length) return true;
-    evictBulkyLocalStorageCaches('');
-    var allFlushed = true;
-    pendingKeys.forEach(function (k) {
-      try {
-        if (window.localStorage) {
-          window.localStorage.setItem(k, _memOverflow[k]);
-          delete _memOverflow[k];
+    try {
+      if (window.localStorage) {
+        var r = window.localStorage.getItem(key);
+        if (r === '[object Object]' || r === '"[object Object]"') {
+          window.localStorage.removeItem(key);
+          return null;
         }
-      } catch (e) {
-        allFlushed = false;
+        return r;
       }
+    } catch (e) {}
+    return null;
+  }
+
+  function removeKeyEverywhere(key) {
+    delete _rawOverflow[key];
+    if (_nativeDel) {
+      try { _nativeDel(key); } catch (e) {}
+    }
+    try {
+      if (window.localStorage) window.localStorage.removeItem(key);
+    } catch (e) {}
+  }
+
+  /* Object-level `.get(key, fb)` & `.set(key, val, immediate)` (100% compatible with 01-kernel & 03-shell!) */
+  function objectGet(key, fb) {
+    if (_nativeGet) {
+      var res = _nativeGet(key, fb);
+      if (res !== '[object Object]') return res;
+    }
+    var raw = readRawString(key);
+    if (raw == null || raw === '') return fb;
+    try { return JSON.parse(raw); } catch (e) { return fb; }
+  }
+
+  function objectSet(key, val, immediate) {
+    if (_nativeSet) {
+      _nativeSet(key, val, immediate);
+    }
+    if (immediate) {
+      try {
+        writeRawStringWithQuotaHeal(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+    return true;
+  }
+
+  function flushAllSafe() {
+    if (_nativeFlush) {
+      try { _nativeFlush(); } catch (e) {}
+    }
+    /* Verify STATE_KEY actually landed in localStorage (if native flush hit silent QuotaExceededError, heal it!) */
+    try {
+      if (TELC.state && window.localStorage) {
+        var curRaw = window.localStorage.getItem('telc_sprint_state_v1');
+        if (!curRaw || curRaw === '[object Object]') {
+          writeRawStringWithQuotaHeal('telc_sprint_state_v1', JSON.stringify(TELC.state));
+        }
+      }
+    } catch (e) {}
+    var pend = Object.keys(_rawOverflow);
+    pend.forEach(function (k) {
+      writeRawStringWithQuotaHeal(k, _rawOverflow[k]);
     });
-    return allFlushed;
+    return true;
   }
 
   _targetSS.isProtectedKey = function (k) { return Boolean(PROTECTED_LS_KEYS[k]); };
   _targetSS.evictCachesToIdb = evictBulkyLocalStorageCaches;
-  _targetSS.get = safeGet;
-  _targetSS.getItem = safeGet;
-  _targetSS.set = safeSet;
-  _targetSS.setItem = safeSet;
-  _targetSS.remove = safeRemove;
-  _targetSS.del = safeRemove;
-  _targetSS.removeItem = safeRemove;
-  _targetSS.flushAll = safeFlushAll;
-  _targetSS.flush = safeFlushAll;
-  if (typeof _targetSS.getJSON !== 'function') {
-    _targetSS.getJSON = function (key, fallback) {
-      var raw = safeGet(key);
-      if (raw == null || raw === '') return fallback !== undefined ? fallback : null;
-      try { return JSON.parse(raw); } catch (e) { return fallback !== undefined ? fallback : null; }
-    };
-  }
-  if (typeof _targetSS.setJSON !== 'function') {
-    _targetSS.setJSON = function (key, obj) {
-      try { return safeSet(key, JSON.stringify(obj)); } catch (e) { return false; }
-    };
-  }
+  _targetSS.get = objectGet;
+  _targetSS.set = objectSet;
+  _targetSS.del = removeKeyEverywhere;
+  _targetSS.remove = removeKeyEverywhere;
+  _targetSS.flushAll = flushAllSafe;
+  _targetSS.flush = flushAllSafe;
+  _targetSS.getItem = readRawString;
+  _targetSS.setItem = writeRawStringWithQuotaHeal;
+  _targetSS.removeItem = removeKeyEverywhere;
+  _targetSS.getJSON = function (key, fb) { return objectGet(key, fb !== undefined ? fb : null); };
+  _targetSS.setJSON = function (key, obj) { return writeRawStringWithQuotaHeal(key, JSON.stringify(obj)); };
   TELC.SafeStorage = _targetSS;
 
   setTimeout(function () {
     try {
       if (window.localStorage) {
         var pm = window.localStorage.getItem('telc_pre_merge_backup_v1');
-        if (pm) {
+        if (pm && pm !== '[object Object]') {
           TELC.IdbKV.set('telc_pre_merge_backup_v1', pm).then(function (ok) {
             if (ok) {
               try { window.localStorage.removeItem('telc_pre_merge_backup_v1'); } catch (e) {}
@@ -2295,7 +2326,7 @@
     var TELC = window.TELC;
     if (TELC && TELC.state && TELC.state.mockExamRun && !TELC.state.mockExamRun.finished) return;
     if (document.querySelector('[data-stt-active="1"]')) return;
-    if (TELC && TELC.isBusy && TELC.isBusy('gdrive-digest-ai')) {
+    if (TELC && TELC.isBusy && (TELC.isBusy('gdrive-digest-ai') || TELC.isBusy('vault-recovery'))) {
       setTimeout(safeReloadOnSwUpgrade, 2500);
       return;
     }

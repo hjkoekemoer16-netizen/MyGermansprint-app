@@ -742,8 +742,8 @@
           '<span class="tg bg-slate-800 text-indigo-200 border border-slate-700">⏱️ ' + m.activeMin + '/' + ctx.planMin + 'm • 🧩 SB Signals ' + ctx.sbDoneCnt + '/' + ctx.sbTotalCnt + '</span>' +
           (m.avg7d != null ? '<span class="tg bg-slate-800 text-emerald-300 border border-slate-700">7d Acc: ' + m.avg7d + '%</span>' : '') + '</div>' +
           '<h4 class="text-sm sm:text-base font-extrabold mt-1">Orchestrating Your Exam Priority, C1 + Engineering/VDE Fachsprache &amp; Words in Orbit</h4></div>' +
-        '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<select id="tm-hol-mod" class="sl !bg-slate-800 !text-white !border-slate-700 !py-1 !text-xs">' +
+        '<div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0 max-w-full">' +
+          '<select id="tm-hol-mod" class="sl !bg-slate-800 !text-white !border-slate-700 !py-1 !text-xs w-full sm:w-auto flex-1 min-w-0 max-w-full">' +
             Object.keys(HOL_MOD_NAMES).map(function (k) { return '<option value="' + k + '" ' + (holUi.targetMod === k ? 'selected' : '') + '>' + esc(HOL_MOD_NAMES[k]) + '</option>'; }).join('') +
           '</select>' +
           '<button type="button" data-act="tm-holistic-assign" class="ba !py-1.5 !px-3">' + (TELC.isBusy('tm-holistic-ai') ? '⏳ Creating…' : '🎯 Assign &amp; Open') + '</button>' +

@@ -114,9 +114,13 @@
     if (!el.parentNode) return;
 
     var isTa = (el.tagName === 'TEXTAREA');
+    var rawCls = String(el.className || '');
+    var wantsFullBlock = /\b(?:in|ta|w-full|flex-1)\b/.test(rawCls) && !/\b(?:!w-auto|w-auto|inline)\b/.test(rawCls);
     var compDisp = '';
-    try { compDisp = window.getComputedStyle(el).display; } catch (e) {}
-    var isInline = !isTa && (compDisp === 'inline' || compDisp === 'inline-block');
+    if (!isTa && !wantsFullBlock) {
+      try { compDisp = window.getComputedStyle(el).display; } catch (e) {}
+    }
+    var isInline = !isTa && !wantsFullBlock && (compDisp === 'inline' || compDisp === 'inline-block');
 
     var wrap = document.createElement(isInline ? 'span' : 'div');
     var mirrored = ['v241-stt-wrap', isTa ? 'is-ta' : 'is-in'];

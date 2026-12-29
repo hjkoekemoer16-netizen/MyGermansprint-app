@@ -2108,7 +2108,7 @@
       return '<div class="space-y-3">' +
         '<div class="cd space-y-2">' + srcBanner +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<select id="sel-wp" class="sl flex-1 min-w-[240px]"' + (isLocked ? ' disabled style="opacity:.5;cursor:not-allowed"' : '') + '>' +
+            '<select id="sel-wp" class="sl flex-1 min-w-0 sm:min-w-[240px] max-w-full"' + (isLocked ? ' disabled style="opacity:.5;cursor:not-allowed"' : '') + '>' +
               WRITE_PROMPTS.map(function (w, idx) { return '<option value="' + w.id + '" ' + (w.id === st.activeWritePrompt ? 'selected' : '') + '>' + (idx + 1) + '. [' + esc(w.lvl) + '] ' + esc(w.title) + '</option>'; }).join('') +
             '</select>' +
             (isLocked ? '<button type="button" data-act="ss-tog-override" data-mod="write" class="ba">🔓 Unlock to Switch Theme</button>'
@@ -3192,7 +3192,11 @@
           return '<div class="sc !bg-white space-y-1"><div class="flex justify-between items-center text-[11px]"><span class="font-bold text-violet-800">' + (i+1) + '. ' + esc(it.category) + ' • ' + esc(it.explanation) + '</span>' + (rs && TELC.ttsBtn ? TELC.ttsBtn(it.correctedTagged || it.correctedPlain, 'Listen') : '') + '</div><div class="text-xs font-bold">' + esc(it.quizPrompt) + '</div><input type="text" data-rd-id="' + id + '" value="' + esc(redrill.answers[id]||'') + '" class="in' + (rs ? (rs.ok ? ' ok' : ' er') : '') + '" />' + (rs ? '<div class="text-xs font-semibold">' + (rs.ok ? '✓ Mastered! ' : 'Answer: ') + TELC.highlightDE(it.correctedTagged) + '</div>' : '') + '</div>';
         }).join('') + '<div class="flex justify-end"><button type="button" data-act="rd-check" class="bp">✓ Check Re-Drill</button></div></div>';
       return '<div class="space-y-3"><div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-2"><div><h3 class="text-sm font-extrabold">🔧 Master Corrections &amp; Active Repair Vault</h3><p class="text-xs text-slate-500">Active: <strong class="text-rose-700">' + actList.length + '</strong> • Mastered: <strong class="text-emerald-700">' + (log.length - actList.length) + '</strong></p></div>' +
-        '<div class="flex gap-1.5"><button type="button" data-act="rd-start" class="bp" ' + (!actList.length ? 'disabled style="opacity:.5"' : '') + '>🔄 Re-Drill (' + Math.min(10, actList.length) + ')</button>' + (!log.length ? '<button type="button" data-act="seed-corrs" class="bg">➕ Sample 3</button>' : '') + '</div></div>' + TELC.renderLegend() +
+        '<div class="flex flex-wrap gap-1.5">' +
+          '<button type="button" data-act="rd-start" class="bp" ' + (!actList.length ? 'disabled style="opacity:.5"' : '') + '>🔄 Re-Drill (' + Math.min(10, actList.length) + ')</button>' +
+          '<button type="button" data-act="v2426-recover-vault" class="' + (!log.length ? 'ba' : 'bg') + '" title="Restore historical Corrections &amp; Digests from GitHub Cloud Sync commits &amp; local IndexedDB snapshots">' + (TELC.isBusy('vault-recovery') ? '⏳ Scanning History…' : '🛟 Recover Vault') + '</button>' +
+          (!log.length ? '<button type="button" data-act="seed-corrs" class="bg">➕ Sample 3</button>' : '') +
+        '</div></div>' + TELC.renderLegend() +
         '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
           '<select data-cfilt="corrFilterSrc" class="sl">' + srcs.map(function (o) { return '<option value="' + o + '" ' + (st.corrFilterSrc === o ? 'selected' : '') + '>Source: ' + o + '</option>'; }).join('') + '</select>' +
           '<select data-cfilt="corrFilterCat" class="sl">' + cats.map(function (o) { return '<option value="' + o + '" ' + (st.corrFilterCat === o ? 'selected' : '') + '>Category: ' + o + '</option>'; }).join('') + '</select>' +
@@ -3534,7 +3538,7 @@
             return '<div class="sc"><div class="text-[11px] font-extrabold">' + r[1] + '</div><div class="flex gap-1 mt-1"><button type="button" data-act="ex-rep" data-f="' + r[0] + '" data-d="-5" class="bg !px-2">-5</button><input type="number" data-ex-in="' + r[0] + '" value="' + (lg[r[0]]||0) + '" class="in text-center !px-1" /><button type="button" data-act="ex-rep" data-f="' + r[0] + '" data-d="5" class="br !px-2">+5</button></div></div>';
           }).join('') + '</div><textarea rows="2" data-ex-in="notes" placeholder="Session notes (Crosstrainer level, reps, walk)..." class="ta">' + esc(lg.notes||'') + '</textarea></div>' +
           '<div class="cd flex flex-col justify-between gap-3"><div class="space-y-2"><div class="flex justify-between items-center"><span class="tg bg-rose-100 text-rose-900">Smart Coach</span><button type="button" data-act="ex-adapt" class="bd">' + (TELC.isBusy('ex-ai') ? '⏳...' : '✨ Adapt') + '</button></div><div class="sc text-xs leading-relaxed whitespace-pre-wrap">' + esc(st.exerciseAdvice[d.id] || defAdv) + '</div></div>' +
-          '<div><div class="text-xs font-extrabold mb-1.5">Daily Streak Grid</div><div class="grid grid-cols-9 gap-1">' + CORE.days.map(function (x) { var l = st.exerciseLogs[x.id], ok = !!((st.dayHabits[x.id]&&st.dayHabits[x.id].fitness)||(l&&l.logged)); return '<button type="button" data-act="jump-day-stay" data-dayid="' + x.id + '" class="h-8 rounded-lg border text-[11px] font-extrabold ' + (x.id===d.id?'ring-2 ring-indigo-500 ':'') + (ok?'bg-emerald-600 text-white':'bg-slate-50') + '">' + (x.isExamDay?'★':x.dayNum) + '</button>'; }).join('') + '</div></div></div></section>';
+          '<div><div class="text-xs font-extrabold mb-1.5">Daily Streak Grid</div><div class="grid grid-cols-7 sm:grid-cols-9 gap-1">' + CORE.days.map(function (x) { var l = st.exerciseLogs[x.id], ok = !!((st.dayHabits[x.id]&&st.dayHabits[x.id].fitness)||(l&&l.logged)); return '<button type="button" data-act="jump-day-stay" data-dayid="' + x.id + '" class="h-8 rounded-lg border text-[11px] font-extrabold ' + (x.id===d.id?'ring-2 ring-indigo-500 ':'') + (ok?'bg-emerald-600 text-white':'bg-slate-50') + '">' + (x.isExamDay?'★':x.dayNum) + '</button>'; }).join('') + '</div></div></div></section>';
     };
 
     /* ---------------- TAB 5: FAMILY ---------------- */

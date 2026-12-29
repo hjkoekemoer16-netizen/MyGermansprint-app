@@ -630,10 +630,10 @@
       : '<span class="tg bg-amber-100 text-amber-950 border border-amber-300 shrink-0">' + esc(res.badge) + '</span>';
 
     return '<div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/90 space-y-2 text-xs">' +
-      '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
-        '<div class="flex items-center gap-1.5 flex-1 min-w-[200px]">' +
+      '<div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0 max-w-full">' +
+        '<div class="flex items-center gap-1.5 flex-1 basis-full sm:basis-[220px] min-w-0 max-w-full">' +
           '<span class="text-[10px] font-extrabold uppercase text-amber-900 shrink-0">' + (ph ? 'Plan:' : 'Reading Plan:') + '</span>' +
-          '<select data-bp31-slot-sel="' + slot + '" aria-label="Select Reading Plan for ' + slot + '" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'flex-1 min-w-0 !py-1">' +
+          '<select data-bp31-slot-sel="' + slot + '" aria-label="Select Reading Plan for ' + slot + '" class="sl ' + (ph ? 'v235-mob-sel ' : '') + 'flex-1 w-full min-w-0 max-w-full !py-1">' +
             slotOptionsHtml +
           '</select>' +
         '</div>' +
