@@ -150,6 +150,7 @@
   }
 
   function injectCoachBanner() {
+    if (TELC.v238UnifiedTeacherHub) return;
     if (TELC.state.activeTab !== 'command') return;
     var dayId = getDayId();
     syncDailyAssignments(dayId);
@@ -392,6 +393,7 @@
 
   function renderTimeAwareCoachBanner() {
     /* __V2351_HF1_COACH_CUTOFFHM__ */
+    if (TELC.v238UnifiedTeacherHub) return;
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
     var dayId = getDayId();
     if (!dayId) return;
@@ -601,6 +603,7 @@
   };
 
   function renderV22BannerOverlay() {
+    if (TELC.v238UnifiedTeacherHub) return;
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
     var prof = TELC.v22GetPacingProfile(), ad = TELC.state.v22AiAdaptation, busy = TELC.isBusy && TELC.isBusy('v22-adapt');
     /* __V228_MP6_HOLISTIC_TEACHER__ */
@@ -636,6 +639,96 @@
   var _v22PrevRender = TELC.renderMain;
   TELC.renderMain = function () { _v22PrevRender(); try { renderV22BannerOverlay(); } catch (e) { console.warn('[v22-p2]', e); } };
   setTimeout(function () { try { renderV22BannerOverlay(); } catch (e) {} }, 400);
+
+  /* __V238_MP2_TEACHER_HUB_MODEL__ */
+  TELC.v238UnifiedTeacherHub = true;
+
+  /* Clean up any stray legacy standalone #v19-coach-banner if present */
+  var _staleCoach = document.getElementById('v19-coach-banner');
+  if (_staleCoach && _staleCoach.parentNode) _staleCoach.parentNode.removeChild(_staleCoach);
+
+  TELC.v238GetTeacherHubModel = function (optDayId) {
+    var dayId = optDayId || getDayId();
+    syncDailyAssignments(dayId);
+    var prof = TELC.v22GetPacingProfile();
+    var ad = TELC.state.v22AiAdaptation;
+    var busyAdapt = Boolean(TELC.isBusy && TELC.isBusy('v22-adapt'));
+
+    var curSolved = (TELC.DaySolver && TELC.getCurrentDayObj)
+      ? ((TELC.DaySolver.getLastSolved && TELC.DaySolver.getLastSolved(dayId)) || TELC.DaySolver.solve(TELC.getCurrentDayObj()))
+      : null;
+    var coachQuiet = Boolean(curSolved && curSolved.meta && curSolved.meta.coachQuiet);
+    var cutoffHm = (curSolved && curSolved.meta && curSolved.meta.studyCutoffHm) || '18:15';
+
+    if (prof.isLifeOnly) {
+      return {
+        isLifeOnly: true,
+        coachQuiet: false,
+        cutoffHm: cutoffHm,
+        busyAdapt: busyAdapt,
+        oneLine: '🌿 365-Day Life Mode • Faith, Exercise & Family Active (Study Paused)',
+        lifeNote: (ad && ad.lifeRhythmNote) || 'Outside your selected Study Start → Exam window: enjoy ESV Scripture, movement & unplugged family presence with zero study pressure.',
+        sug: null,
+        paceStripHtml: ''
+      };
+    }
+
+    var analysis = TELC.v19AnalyzeWeaknesses();
+    var top = (analysis.ranked && analysis.ranked.length) ? analysis.ranked[0] : null;
+    var dismissed = TELC.state.v19DismissedSug || {};
+    var sug = null;
+
+    if (top && !coachQuiet) {
+      var sid = dayId + '|v21_timeaware_' + top.cat;
+      if (!dismissed[sid]) {
+        var neededMin = Number(top.target.mins) || 35;
+        var todayFree = estimateRemainingFreeMin(dayId, true);
+        var fitsToday = todayFree >= neededMin;
+        var altDay = !fitsToday ? findNextOpenDay(neededMin, dayId) : null;
+        var targetDayId = fitsToday ? dayId : (altDay ? altDay.id : dayId);
+        var targetDayLabel = fitsToday ? 'Today' : (altDay ? altDay.label : 'Today');
+        sug = {
+          sid: sid,
+          cat: top.cat,
+          weight: top.weight,
+          dur: neededMin,
+          sub: top.target.sub,
+          subName: top.target.subName,
+          uid: top.target.unitId,
+          todayFree: todayFree,
+          fitsToday: fitsToday,
+          altDay: altDay,
+          targetDayId: targetDayId,
+          targetDayLabel: targetDayLabel,
+          cutoffHm: cutoffHm
+        };
+      }
+    }
+
+    var matchedAd = ad && ad.start === TELC.state.studyStartDate && ad.exam === TELC.state.examDate;
+    var sprintBadge = prof.mode.label + ' • ' + prof.span + 'd';
+    var sprintFocus = matchedAd ? (ad.studyFocus + ' • ' + ad.lifeRhythmNote) : prof.mode.focus;
+    var paceStripHtml = (typeof TELC.renderCommandPaceStrip === 'function') ? TELC.renderCommandPaceStrip() : '';
+    var vaultCnt = Number(analysis.totalActive) || 0;
+    var daysLeftStr = prof.daysLeft >= 0 ? (prof.daysLeft + 'd to Exam') : 'C1 Runway';
+    var oneLine = sug
+      ? ('Top Weakness: ' + sug.cat + ' (' + sug.weight + '×) • ~' + sug.todayFree + 'm free <' + cutoffHm)
+      : (prof.mode.label + ' • ' + daysLeftStr + (vaultCnt ? (' • Vault: ' + vaultCnt) : ''));
+
+    return {
+      isLifeOnly: false,
+      coachQuiet: coachQuiet,
+      cutoffHm: cutoffHm,
+      busyAdapt: busyAdapt,
+      sprintBadge: sprintBadge,
+      sprintFocus: sprintFocus,
+      vaultCnt: vaultCnt,
+      daysLeft: prof.daysLeft,
+      oneLine: oneLine,
+      sug: sug,
+      paceStripHtml: paceStripHtml
+    };
+  };
 
 })();
 
@@ -690,6 +783,12 @@
   function jumpToBalancedSprintSection() {
     var st = TELC.state;
     if (!st) return;
+    if (typeof TELC.v238FocusUnifiedTeacher === 'function') {
+      if (st.activeTab !== 'command') { st.activeTab = 'command'; st.lastPrimaryTab = 'command'; }
+      if (TELC.DaySolver && TELC.DaySolver.isShuffleMode && TELC.DaySolver.isShuffleMode()) TELC.DaySolver.setShuffleMode(false);
+      TELC.v238FocusUnifiedTeacher();
+      return;
+    }
 
     var needsRender = false;
     if (st.activeTab !== 'command') {

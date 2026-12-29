@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V238_MP4_UI_KEYS__ */ v238ArchOpen: 1, v238GapOpen: 1, v238TeacherOpen: 1,
     /* __V2353_MP1_UI_KEYS__ */ phoneSchedActionsIcons: 1, geistesblitzTopPct: 1, v2353FlowMini: 1,
     vocabViewMode: 1, vocabDeckFilter: 1, vocabFocusIdx: 1, vocabFlipStyle: 1, vocabPage: 1, vocabQuery: 1,
     speakingSubTab: 1, spkShowEnAndSlots: 1, spkActiveTier: 1, spkActiveScenId: 1,

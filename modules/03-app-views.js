@@ -193,7 +193,7 @@
     var v234FlowWasStuck = false, v234DesktopMini = false, v234FlowObserver = null, v234HdrResizeObs = null;
     /* __V235_MP2_LEAN_COMMAND_AND_CARDS__ */
     /* __V235_MP4_SPEAKING_ANKI_LIFE_MOBILE__ */
-    var v235CmdUi = { briefOpen: false, rhythmOpen: false, compOpen: false, cardMore: {}, oralCoachOpen: false, famToolsOpen: false };
+    var v235CmdUi = { briefOpen: false, rhythmOpen: false, compOpen: false, cardMore: {}, oralCoachOpen: false, famToolsOpen: false, archOpen: false };
     function isPhoneView() {
       return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
     }
@@ -1032,6 +1032,7 @@
           [15,20,30].map(function (m) { return '<button type="button" data-act="v221-kindle-dur" data-dur="' + m + '" class="px-1.5 py-0.5 rounded-lg font-bold ' + (meta.kindleEveOn && meta.kindleEveMin === m ? 'bg-cyan-100 text-cyan-950 border border-cyan-300' : 'text-slate-600 hover:bg-white') + '">' + m + 'm</button>'; }).join('') + '</div>' +
         '<button type="button" data-act="v20-toggle-ex-lock" class="' + (st.exProtected ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px] ml-auto">' + (st.exProtected ? ('⚓ Exercise Soft Anchor (' + esc(cfg.exerciseTime||'15:30') + ')') : '🔓 Exercise Floating') + '</button></div>';
 
+      var firstMovablePending = activeList.filter(function (x) { return !x.isDone && !x.zone && x.cardType !== 'HARD_ANCHOR'; })[0] || null;
       var renderCard = function (b, idx, isDoneList) {
         var dn = !!b.isDone, editOpen = !!openSchedEditors[b.id];
         var durNote = (b.dur !== b.baseDur) ? ' (base ' + b.baseDur + 'm)' : '';
@@ -1048,7 +1049,7 @@
               '<button type="button" data-act="sched-apply-time" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px] col-span-2 sm:col-span-1">✓ Apply</button></div>' +
             '<div class="flex flex-wrap items-center gap-1">' + [-15,-5,5,15].map(function (dl) { return '<button type="button" data-act="sched-nudge" data-bid="' + b.id + '" data-d="' + dl + '" class="bg !py-1 !px-2 !text-[11px] font-mono">' + (dl>0?'+':'') + dl + 'm</button>'; }).join('') + '</div>' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
-              '<button type="button" data-act="sched-start-now" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px]">▶ Start Now</button>' +
+              '<button type="button" data-act="sched-start-now" data-bid="' + b.id + '" class="bp !py-1 !px-2.5 !text-[11px]">▶ Timer Now</button>' +
               (b.hasOverride ? '<button type="button" data-act="sched-reset-card" data-bid="' + b.id + '" class="bg !py-1 !px-2 !text-[11px]">↺ Reset Card</button>' : '') + '</div></div>';
 
         var cardLinks = (b.links && b.links.length) ? b.links : (b.jTab && b.jTab !== 'command' ? [{ tab:b.jTab, sub:b.jSub||'', lbl:b.jLbl, uid:b.targetUnitId||'' }] : []);
@@ -1075,8 +1076,8 @@
                 return '<button type="button" data-act="jump-dest" data-jtab="' + esc(lk.tab) + '" data-jsub="' + esc(lk.sub||'') + '" data-juid="' + esc(lk.uid||'') + '" data-joral="' + esc(lk.oral||'') + '" data-jdiag="' + esc(lk.diag||'') + '" data-jfsec="' + esc(lk.fsec||'') + '" class="bg !py-1 !px-2.5 !text-[11px] !text-indigo-700 !border-indigo-200">' + esc(lk.lbl) + '</button>';
               }).join('') + '</div>' : '') +
               '<div class="flex flex-wrap items-center gap-1.5">' +
+                (!isDoneList && !dn && !b.isProtectedSanctuary && !b.isFinalCard && b.cardType !== 'HARD_ANCHOR' ? '<button type="button" data-act="v238-start-now-open" data-bid="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px] font-extrabold">⏩ Start Now</button>' : '') +
                 (!b.isProtectedSanctuary ? '<button type="button" data-act="sched-tog-edit" data-bid="' + esc(b.id) + '" class="' + (editOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">🕒 Time</button>' : '') +
-                (!dn && !b.isProtectedSanctuary && !b.isFinalCard ? '<button type="button" data-act="sched-shift-now" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">📍 Move to Now</button>' : '') +
                 (!dn && !b.isProtectedSanctuary && !b.isFinalCard && !(b.isUserCard && b.kind === 'appt') ? '<button type="button" data-act="sched-pin" data-bid="' + esc(b.id) + '" class="' + (b.userPinned ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">📌 ' + (b.userPinned ? 'Unpin' : 'Pin') + '</button>' : '') +
                 (!isDoneList && !dn && b.cardType !== 'HARD_ANCHOR' ? '<button type="button" data-act="v235-tog-shuffle" class="bg !py-1 !px-2.5 !text-[11px] !border-indigo-300 !text-indigo-900">🔀 Shuffle</button>' : '') +
                 (b.isUserCard && (b.kind === 'appt' || b.kind === 'task') && !dn ? '<button type="button" data-act="v227-edit-card" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2.5 !text-[11px]">✏️ Edit</button>' : '') +
@@ -1096,6 +1097,7 @@
                 phStatus +
               '</div>' +
               '<div class="flex items-center gap-1 shrink-0">' +
+                (!isDoneList && !dn && meta.isToday && meta.driftMin > 10 && firstMovablePending && firstMovablePending.id === b.id ? '<button type="button" data-act="v238-start-now-open" data-bid="' + esc(b.id) + '" class="ba !py-1 !px-2 !text-[11px]" title="Start Now (Normal Flow or Catch Back)">⏩</button>' : '') +
                 '<button type="button" data-act="start-timer" data-dur="' + b.dur + '" data-lbl="' + esc(b.title) + '" class="bd !py-1 !px-2 !text-[11px]" title="Start Focus Timer">▶</button>' +
                 '<button type="button" data-act="v235-card-more" data-bid="' + esc(b.id) + '" class="' + (moreOpen ? 'bp' : 'bg') + ' !py-1 !px-2 !text-xs font-black" aria-label="More card options">⋯</button>' +
               '</div>' +
@@ -1140,8 +1142,8 @@
             '</div></div>' +
           (!dn && !b.isProtectedSanctuary && !b.isFinalCard ? '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
+              (b.cardType !== 'HARD_ANCHOR' ? '<button type="button" data-act="v238-start-now-open" data-bid="' + esc(b.id) + '" class="bg !border-indigo-300 !text-indigo-900 !py-0.5 !px-2.5 !text-[10px] font-extrabold">⏩ Start Now ▾</button>' : '') +
               (!(b.isUserCard && b.kind === 'appt') ? '<button type="button" data-act="sched-pin" data-bid="' + esc(b.id) + '" class="' + (b.userPinned ? 'ba' : 'bg') + ' !py-0.5 !px-2 !text-[10px] font-extrabold">' + ((TELC.icon ? TELC.icon('pin') : '📌') + '<span>' + (b.userPinned ? 'Pinned (Unpin)' : 'Pin Hard Anchor') + '</span>') + '</button>' : '') +
-              '<button type="button" data-act="sched-shift-now" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] font-extrabold">📍 Move to Now</button>' +
               scaleRow + '</div>' +
             '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-0.5 !px-2 !text-[10px] !text-rose-700">' + ((TELC.icon ? TELC.icon('skip') : '⏭️') + '<span>' + (b.isRecurring ? 'Skip Today' : 'Skip') + '</span>') + '</button></div>' : '') +
           editDrawer + '</div>';
@@ -1160,6 +1162,19 @@
       var activeHtml = '', eveHeaderShown = false;
       if (shufOn && TELC.DaySolver && typeof TELC.DaySolver.renderShuffleList === 'function') {
         activeHtml += TELC.DaySolver.renderShuffleList(d, sch);
+      } else {
+        activeHtml +=
+          '<div class="flex items-center justify-between gap-2 px-1 pt-0.5 text-xs">' +
+            '<span class="font-extrabold text-slate-800 truncate">📋 ' +
+              (isPhone
+                ? ('Today\u2019s Schedule (' + activeList.length + ')')
+                : ('Today\u2019s Schedule (' + activeList.length + ' Remaining \u2022 Protected Wall ' + esc(meta.studyCutoffHm) + ')')) +
+            '</span>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              (!meta.isToday ? '<button type="button" data-act="v233-jump-today-now" class="bg sf-slim-toggle !px-2.5" title="Jump back to Today">🎯 Today</button>' : '') +
+              '<button type="button" data-act="v235-tog-shuffle" class="bg sf-slim-act !px-2.5 !border-indigo-300 !text-indigo-900" title="Reorder movable schedule cards">🔀 ' + (isPhone ? 'Shuffle' : 'Shuffle Order') + '</button>' +
+            '</div>' +
+          '</div>';
       }
       activeList.forEach(function (b, idx) {
         if (b.zone === 'eve' && !eveHeaderShown) {
@@ -1310,51 +1325,102 @@
             '<button type="button" data-act="v234-add-teacher-task" class="ba !py-1 !px-2.5 !text-[11px]" title="AI Teacher inspects your open window, due Anki cards, SB Signals &amp; Vault to pick the ideal duration and focus">👩‍🏫 + Teacher Task</button>';
 
           var activeCustPreset = custList.filter(function (cp) { return cp.id === cfg.id; })[0] || null;
-          var archSection = isPhone
-            ? '<section class="cd !p-2.5 space-y-2">' +
-                '<div class="flex items-center gap-1.5">' +
-                  '<select data-v235-preset-sel="1" aria-label="Select Day Scenario" class="sl v235-mob-sel flex-1 min-w-0">' +
-                    (cfg.id === 'custom' ? '<option value="__custom__" selected>✍️ Custom Edited (' + esc((cfg.wakeTime||'06:00') + '–' + (cfg.bedTime||'22:15')) + ')</option>' : '') +
-                    '<optgroup label="💼 Work &amp; Travel">' +
-                      workKeys.map(function (k) { return '<option value="' + esc(k) + '" ' + (cfg.id === k ? 'selected' : '') + '>' + esc(pMap[k].name) + '</option>'; }).join('') +
-                    '</optgroup>' +
-                    '<optgroup label="🎓 Sabbatical &amp; Family">' +
-                      sabKeys.map(function (k) { return '<option value="' + esc(k) + '" ' + (cfg.id === k ? 'selected' : '') + '>' + esc(pMap[k].name) + '</option>'; }).join('') +
-                    '</optgroup>' +
-                    (custList.length ? '<optgroup label="⭐ Custom Scenarios">' +
-                      custList.map(function (cp) { return '<option value="' + esc(cp.id) + '" ' + (cfg.id === cp.id ? 'selected' : '') + '>' + esc(cp.name) + '</option>'; }).join('') +
-                    '</optgroup>' : '') +
-                  '</select>' +
-                  '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-2 !px-2.5 !text-xs shrink-0">' + (settingsOpen ? '▲ Day' : '⚙️ Day') + '</button>' +
-                  '<button type="button" data-act="v235-tog-cmd-rhythm" class="' + (v235CmdUi.rhythmOpen ? 'bd' : 'bg') + ' !py-2 !px-2 !text-xs shrink-0" title="Boys, Kindle, Exercise Anchor &amp; Clean Slate">▾</button>' +
-                '</div>' +
-                (v235CmdUi.rhythmOpen ? '<div class="space-y-2">' + rhythmPills +
-                  '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-100">' +
-                    (activeCustPreset ? '<button type="button" data-act="v234-del-custom-preset" data-preset="' + esc(activeCustPreset.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !text-rose-700">🗑️ Delete "' + esc(activeCustPreset.name) + '"</button>' : '<span class="text-[11px] text-slate-400">Day Rhythm &amp; Reset</span>') +
-                    '<button type="button" data-act="reset-order" class="bg !py-1 !px-2.5 !text-[11px]">↺ Clean Slate</button>' +
-                  '</div></div>' : '') +
-                (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
-              '</section>'
-            : '<section class="cd space-y-2.5">' +
-                '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                  '<div class="flex flex-wrap items-center gap-2 text-xs">' +
-                    '<strong class="text-sm text-slate-900">Adaptive Day Architecture</strong>' +
-                    '<div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 gap-0.5 m-rail">' +
-                      [['all', 'All (' + allCnt + ')'], ['work', '💼 Work & Travel (' + workCnt + ')'], ['sab', '🎓 Sabbatical & Family (' + sabCnt + ')']].map(function (fp) {
-                        var onF = (pFilt === fp[0]);
-                        return '<button type="button" data-act="v234-preset-filt" data-filt="' + fp[0] + '" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ' + (onF ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white') + '">' + esc(fp[1]) + '</button>';
-                      }).join('') +
+          var activePresetObj = pMap[cfg.id] || activeCustPreset || null;
+          var activeArchTitle = cfg.id === 'custom'
+            ? ('✍️ Custom Edited (' + (cfg.wakeTime || '06:00') + '–' + (cfg.bedTime || '22:15') + ')')
+            : (activePresetObj ? activePresetObj.name : 'Standard Full-Time Sprint');
+          var activeArchHours = (cfg.wakeTime || '06:30') + '–' + (cfg.bedTime || '22:15');
+          var archExpanded = Boolean(v235CmdUi.archOpen);
+
+          var archSection = '';
+          if (isPhone) {
+            archSection = !archExpanded
+              ? '<section class="cd !py-2 !px-2.5 space-y-2">' +
+                  '<div class="flex items-center justify-between gap-1.5 text-xs">' +
+                    '<button type="button" data-act="v238-tog-arch" class="flex items-center gap-1.5 min-w-0 flex-1 text-left" title="Expand Day Architecture &amp; Rhythm">' +
+                      '<span class="shrink-0">🏗️</span>' +
+                      '<span class="font-extrabold text-slate-900 truncate">' + esc(activeArchTitle) + '</span>' +
+                    '</button>' +
+                    '<div class="flex items-center gap-1 shrink-0">' +
+                      '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' sf-slim-act !px-2">' + (settingsOpen ? '▲ Day' : '⚙️ Day') + '</button>' +
+                      '<button type="button" data-act="v238-tog-arch" class="bg sf-slim-act !px-2">▾ Mode</button>' +
                     '</div>' +
                   '</div>' +
-                  '<div class="flex gap-1.5">' +
-                    '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-1.5 !px-3">' + (settingsOpen ? '▲ Hide My Day Settings' : '⚙️ My Day Settings') + '</button>' +
-                    '<button type="button" data-act="reset-order" class="bg">↺ Clean Slate</button>' +
+                  (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
+                '</section>'
+              : '<section class="cd !p-2.5 space-y-2">' +
+                  '<div class="flex items-center justify-between gap-1.5 text-[11px]">' +
+                    '<span class="font-extrabold text-slate-700">🏗️ Adaptive Day Architecture</span>' +
+                    '<button type="button" data-act="v238-tog-arch" class="bg sf-slim-toggle">▲ Minimise</button>' +
                   '</div>' +
-                '</div>' +
-                '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">' + shelfItems.map(renderPresetCard).join('') + '</div>' +
-                rhythmPills +
-                (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
-              '</section>';
+                  '<div class="flex items-center gap-1.5">' +
+                    '<select data-v235-preset-sel="1" aria-label="Select Day Scenario" class="sl v235-mob-sel flex-1 min-w-0">' +
+                      (cfg.id === 'custom' ? '<option value="__custom__" selected>✍️ Custom Edited (' + esc((cfg.wakeTime||'06:00') + '–' + (cfg.bedTime||'22:15')) + ')</option>' : '') +
+                      '<optgroup label="💼 Work &amp; Travel">' +
+                        workKeys.map(function (k) { return '<option value="' + esc(k) + '" ' + (cfg.id === k ? 'selected' : '') + '>' + esc(pMap[k].name) + '</option>'; }).join('') +
+                      '</optgroup>' +
+                      '<optgroup label="🎓 Sabbatical &amp; Family">' +
+                        sabKeys.map(function (k) { return '<option value="' + esc(k) + '" ' + (cfg.id === k ? 'selected' : '') + '>' + esc(pMap[k].name) + '</option>'; }).join('') +
+                      '</optgroup>' +
+                      (custList.length ? '<optgroup label="⭐ Custom Scenarios">' +
+                        custList.map(function (cp) { return '<option value="' + esc(cp.id) + '" ' + (cfg.id === cp.id ? 'selected' : '') + '>' + esc(cp.name) + '</option>'; }).join('') +
+                      '</optgroup>' : '') +
+                    '</select>' +
+                    '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-2 !px-2.5 !text-xs shrink-0">' + (settingsOpen ? '▲ Day' : '⚙️ Day') + '</button>' +
+                    '<button type="button" data-act="v235-tog-cmd-rhythm" class="' + (v235CmdUi.rhythmOpen ? 'bd' : 'bg') + ' !py-2 !px-2 !text-xs shrink-0" title="Boys, Kindle, Exercise Anchor &amp; Clean Slate">▾</button>' +
+                  '</div>' +
+                  (v235CmdUi.rhythmOpen ? '<div class="space-y-2">' + rhythmPills +
+                    '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-100">' +
+                      (activeCustPreset ? '<button type="button" data-act="v234-del-custom-preset" data-preset="' + esc(activeCustPreset.id) + '" class="bg !py-1 !px-2.5 !text-[11px] !text-rose-700">🗑️ Delete "' + esc(activeCustPreset.name) + '"</button>' : '<span class="text-[11px] text-slate-400">Day Rhythm &amp; Reset</span>') +
+                      '<button type="button" data-act="reset-order" class="bg !py-1 !px-2.5 !text-[11px]">↺ Clean Slate</button>' +
+                    '</div></div>' : '') +
+                  (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
+                '</section>';
+          } else {
+            archSection = !archExpanded
+              ? '<section class="cd !py-2.5 !px-3.5 space-y-2.5">' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                    '<div class="flex flex-wrap items-center gap-2 min-w-0">' +
+                      '<span class="font-extrabold text-slate-900">🏗️ Day Architecture:</span>' +
+                      '<button type="button" data-act="v238-tog-arch" class="tg bg-indigo-100 text-indigo-900 border border-indigo-200 !text-xs !py-0.5 !px-2.5 cursor-pointer hover:bg-indigo-200" title="Click to switch Day Architecture preset">' +
+                        esc(activeArchTitle) + ' &bull; ' + esc(activeArchHours) +
+                      '</button>' +
+                      '<span class="text-[11px] text-slate-500 font-semibold">' +
+                        (st.exProtected ? ('⚓ Ex ' + esc(cfg.exerciseTime || '15:30')) : '🔓 Ex Float') +
+                        (meta.kindleEveOn ? (' &bull; 📖 Kindle ' + meta.kindleEveMin + 'm') : '') +
+                        (meta.postLunchOn ? (' &bull; 👦 Boys ' + meta.postLunchMin + 'm') : '') +
+                      '</span>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                      '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-1 !px-2.5 !text-xs">' + (settingsOpen ? '▲ Hide Day Settings' : '⚙️ My Day Settings') + '</button>' +
+                      '<button type="button" data-act="reset-order" class="bg !py-1 !px-2.5 !text-xs">↺ Clean Slate</button>' +
+                      '<button type="button" data-act="v238-tog-arch" class="bg !py-1 !px-2.5 !text-xs font-extrabold">▾ Change Mode</button>' +
+                    '</div>' +
+                  '</div>' +
+                  (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
+                '</section>'
+              : '<section class="cd space-y-2.5">' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                    '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+                      '<strong class="text-sm text-slate-900">🏗️ Adaptive Day Architecture</strong>' +
+                      '<div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 gap-0.5 m-rail">' +
+                        [['all', 'All (' + allCnt + ')'], ['work', '💼 Work & Travel (' + workCnt + ')'], ['sab', '🎓 Sabbatical & Family (' + sabCnt + ')']].map(function (fp) {
+                          var onF = (pFilt === fp[0]);
+                          return '<button type="button" data-act="v234-preset-filt" data-filt="' + fp[0] + '" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ' + (onF ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white') + '">' + esc(fp[1]) + '</button>';
+                        }).join('') +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="flex gap-1.5">' +
+                      '<button type="button" data-act="toggle-finetune" class="' + (settingsOpen ? 'bd' : 'bp') + ' !py-1.5 !px-3">' + (settingsOpen ? '▲ Hide My Day Settings' : '⚙️ My Day Settings') + '</button>' +
+                      '<button type="button" data-act="reset-order" class="bg">↺ Clean Slate</button>' +
+                      '<button type="button" data-act="v238-tog-arch" class="bg !py-1.5 !px-2.5 font-extrabold">▲ Minimise</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">' + shelfItems.map(renderPresetCard).join('') + '</div>' +
+                  rhythmPills +
+                  (settingsOpen ? renderMyDaySettingsStudio(d, cfg, meta) : '') +
+                '</section>';
+          }
 
           var stickyFlowSection =
             '<div id="v234-flow-sentinel" class="h-px w-full -mb-px pointer-events-none" aria-hidden="true"></div>' +
@@ -1406,14 +1472,7 @@
               '</div>' +
             '</section>';
 
-          var freeWinBanner = ((!d.isLifeOnly || meta.isPostExam || meta.isCareerMode) && ((meta.freedTodayMin || 0) >= 10 || (meta.preDinnerFreeMin || 0) >= 20))
-            ? '<div class="cd !p-3 !border-emerald-300 bg-emerald-50/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-                '<div><span class="tg bg-emerald-600 text-white mr-1.5">🟢 +' + Math.max(meta.preDinnerFreeMin || 0, meta.freedTodayMin || 0) + 'm FREE WINDOW</span>' +
-                '<strong>' + ((meta.freedTodayMin || 0) > 0 ? ('Reclaimed +' + meta.freedTodayMin + 'm from early/skipped blocks &bull; ') : '') +
-                (meta.preDinnerFreeMin || 0) + 'm unscheduled capacity before ' + esc(meta.studyCutoffHm) + '.</strong>' +
-                (defList.length ? ' Tap <em>Compress &amp; Fit</em> on Overrun or schedule an item:' : ' Add a break, appointment, task, or AI-sized study:') + '</div>' +
-                '<div class="flex flex-wrap items-center gap-1.5">' + schedActionsRow + '</div></div>'
-            : '';
+          var freeWinBanner = '';
 
           return archSection + stickyFlowSection + compDrawer + freeWinBanner + '<section class="space-y-2">' + activeHtml + skippedHtml + '</section>';
         })();
@@ -4327,6 +4386,9 @@
         v235CmdUi.famToolsOpen = !v235CmdUi.famToolsOpen;
         TELC.renderMain();
       },
+      'v238-clear-card-more': function () {
+        v235CmdUi.cardMore = {};
+      },
       'v235-card-more': function (el) {
         var bid = el.getAttribute('data-bid') || '';
         if (!bid) return;
@@ -5721,7 +5783,7 @@
       }
       if (!target) return false;
       var hdr = document.querySelector('header.sticky');
-      var flowSticky = document.getElementById('v234-sticky-flow');
+      var flowSticky = document.getElementById('v2353-flow-card') || document.getElementById('v234-sticky-flow');
       var flowAllowance = flowSticky ? Math.min(118, Math.max(54, flowSticky.offsetHeight)) : 0;
       var off = (hdr ? hdr.offsetHeight : 88) + flowAllowance + 14;
       var destY = Math.max(0, target.getBoundingClientRect().top + window.pageYOffset - off);
@@ -5743,8 +5805,8 @@
     TELC.boot();
   })();
 
-/* __V2353_MP1_FLOW_AND_SLIM_ACTIONS__ */
-(function initV2353FlowAndSlimActions() {
+/* __V238_MP2_UNIFIED_FLOW_TEACHER_AND_SCROLL__ */
+(function initV238UnifiedFlowTeacherAndScroll() {
   'use strict';
   var TELC = window.TELC;
   if (!TELC || !TELC.views || typeof TELC.views.command !== 'function') return;
@@ -5754,11 +5816,23 @@
     phoneSchedActionsIcons: false
   });
 
+  /* Pure ephemeral UI & Scroll-Physics state — ZERO passive Cloud Sync dirtying! */
   var flowUi = TELC.flowUi = {
     mini: false,
-    expandedAtY: 0,
-    lastScrollY: 0
+    gapOpen: false,
+    phoneTeacherOpen: false,
+    desktopTeacherManual: null,     /* null = auto (open at top, 1-line when scrolled), true = pinned open, false = hidden */
+    restY: 0,
+    lastScrollY: 0,
+    layoutLockUntil: 0,
+    touchDown: false,
+    expandTimer: null,
+    minTimer: null
   };
+
+  function isPhoneDevice() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
 
   function nowHm() {
     var n = new Date();
@@ -5776,236 +5850,531 @@
     document.documentElement.style.setProperty('--sf-sticky-top', Math.max(48, h + 4) + 'px');
   }
 
-  function serializeDataAttrs(el, fallbackAttrs) {
-    var pairs = [];
-    if (el && el.attributes) {
-      for (var i = 0; i < el.attributes.length; i++) {
-        var a = el.attributes[i];
-        if (a && a.name.indexOf('data-') === 0 && a.name !== 'data-slot') {
-          pairs.push(a.name + '="' + esc(a.value) + '"');
-        }
-      }
-    }
-    if (!pairs.length && fallbackAttrs) return fallbackAttrs;
-    return pairs.join(' ');
-  }
-
   function getIco(name, fb) {
     return (TELC.icon ? TELC.icon(name) : fb);
   }
 
-  function buildScheduleActionsHtml(spec, iconsOn, isFreeWindow) {
-    var topBorder = isFreeWindow ? 'pt-1.5 mt-1 border-t border-emerald-200/70' : 'pt-2 border-t border-slate-200/70';
-    var lblText = isFreeWindow ? '+ Quick Add:' : '+ Schedule Actions:';
-    var icoCoffee = getIco('coffee', '☕');
-    var icoAppt = getIco('plusCal', '📅');
-    var icoTask = getIco('plusChk', '✅');
+  function buildMiniBadgeHtml(rawIcon, rawVal, toneCls) {
+    return '<span class="tg ' + toneCls + ' v2355-mini-badge">' +
+      '<span class="v2355-mb-ico">' + esc(rawIcon) + '</span>' +
+      '<span class="v2355-mb-val">' + esc(rawVal) + '</span>' +
+    '</span>';
+  }
 
-    if (iconsOn) {
-      return '<div class="v2353-act-wrap ' + topBorder + '" data-icons="1">' +
-        '<div class="flex items-center gap-1.5 min-w-0">' +
-          '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">' + (isFreeWindow ? '+ Add:' : '+ Actions:') + '</span>' +
-          '<button type="button" ' + spec.breakAttrs + ' class="bg sf-slim-icon" title="+ Add Break (10/15/25m)" aria-label="Add Break">' + icoCoffee + '</button>' +
-          '<button type="button" ' + spec.apptAttrs + ' class="br sf-slim-icon" title="+ Add Appointment" aria-label="Add Appointment">' + icoAppt + '</button>' +
-          '<button type="button" ' + spec.taskAttrs + ' class="bp sf-slim-icon" title="+ Add Task" aria-label="Add Task">' + icoTask + '</button>' +
-          '<span class="text-slate-300 text-xs select-none">|</span>' +
-          '<button type="button" ' + spec.teachAttrs + ' class="ba sf-slim-icon" title="+ Teacher Task (AI-Sized)" aria-label="Add Teacher Task">👩‍🏫</button>' +
+  function buildGapButtonAndPopoverHtml(gapMin, compactMini) {
+    var btnCls = compactMini
+      ? ((flowUi.gapOpen ? 'bp' : 'bg') + ' sf-slim-act !px-2 font-mono')
+      : ((flowUi.gapOpen ? 'bp' : 'bg') + ' sf-slim-act !px-2.5 font-mono');
+    var lbl = compactMini ? ('↔ ' + gapMin + 'm') : ('↔ Gap: ' + gapMin + 'm ▾');
+    var pop = !flowUi.gapOpen ? '' :
+      '<div id="v238-gap-popover" class="v238-gap-pop" role="dialog" aria-label="Transition Gap Options">' +
+        '<div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">' +
+          '<span>↔ Transition Gap</span>' +
+          '<button type="button" data-act="v238-tog-gap-pop" class="text-slate-400 hover:text-slate-700 px-1 text-xs font-black">&times;</button>' +
         '</div>' +
-        '<button type="button" data-act="v2353-tog-act-icons" class="bg sf-slim-toggle shrink-0" title="Show full text labels">🔤 Text</button>' +
+        '<div class="grid grid-cols-5 gap-1">' +
+          [0, 5, 10, 15, 20].map(function (g) {
+            var on = (Number(gapMin) === g);
+            return '<button type="button" data-act="v238-pick-gap" data-gap="' + g + '" class="py-1.5 rounded-lg border text-[11px] font-mono font-extrabold transition ' +
+              (on ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-indigo-50') + '">' +
+              g + 'm</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="text-[10px] text-slate-500 mt-1.5 leading-snug">Breathing room inserted automatically between movable blocks.</div>' +
       '</div>';
-    }
 
-    return '<div class="v2353-act-wrap ' + topBorder + '" data-icons="0">' +
-      '<div class="v2353-act-hdr">' +
-        '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">' + lblText + '</span>' +
-        '<button type="button" data-act="v2353-tog-act-icons" class="bg sf-slim-toggle" title="Switch to compact 1-line icon-only buttons">🎛️ Icons</button>' +
-      '</div>' +
-      '<div class="v2353-act-line1">' +
-        '<button type="button" data-slot="break" ' + spec.breakAttrs + ' class="bg sf-slim-act">' + icoCoffee + '<span>+ Add Break</span></button>' +
-        '<button type="button" data-slot="appt" ' + spec.apptAttrs + ' class="br sf-slim-act">' + icoAppt + '<span>+ Add Appointment</span></button>' +
-        '<button type="button" data-slot="task" ' + spec.taskAttrs + ' class="bp sf-slim-act">' + icoTask + '<span>+ Add Task</span></button>' +
-      '</div>' +
-      '<span class="v2353-act-sep text-slate-300 mx-0.5 select-none">|</span>' +
-      '<div class="v2353-act-line2">' +
-        '<button type="button" data-slot="teacher" ' + spec.teachAttrs + ' class="ba sf-slim-act"><span>👩‍🏫</span><span>+ Teacher Task</span></button>' +
-      '</div>' +
+    return '<div class="relative inline-flex shrink-0" data-v238-gap-wrap="1">' +
+      '<button type="button" data-act="v238-tog-gap-pop" class="' + btnCls + '" title="Adjust breathing gap between schedule cards">' + esc(lbl) + '</button>' +
+      pop +
     '</div>';
   }
 
+  function buildTeacherSubDrawerHtml(dayId, isPh, scrollYNow) {
+    if (typeof TELC.v238GetTeacherHubModel !== 'function') return '';
+    var tm = TELC.v238GetTeacherHubModel(dayId);
+    if (!tm || (tm.coachQuiet && !tm.isLifeOnly)) return '';
+
+    var isOpen;
+    if (isPh) {
+      isOpen = Boolean(flowUi.phoneTeacherOpen);
+    } else if (flowUi.desktopTeacherManual === true) {
+      isOpen = true;
+    } else if (flowUi.desktopTeacherManual === false) {
+      isOpen = false;
+    } else {
+      isOpen = (scrollYNow <= 220);
+    }
+
+    var sug = tm.sug;
+    var quickSugBtn = '';
+    if (sug) {
+      if (sug.fitsToday) {
+        quickSugBtn = '<button type="button" data-act="v21-coach-accept" data-sid="' + esc(sug.sid) + '" data-tday="' + esc(sug.targetDayId) + '" data-tlabel="' + esc(sug.targetDayLabel) + '" data-cat="' + esc(sug.cat) + '" data-dur="' + sug.dur + '" data-sub="' + esc(sug.sub) + '" data-subname="' + esc(sug.subName) + '" data-uid="' + esc(sug.uid) + '" class="bp sf-slim-toggle !px-2">✅ +' + sug.dur + 'm ' + esc(isPh ? '' : sug.cat) + '</button>';
+      } else {
+        quickSugBtn = '<button type="button" data-act="v221-coach-swap" data-sid="' + esc(sug.sid) + '" data-sub="' + esc(sug.sub) + '" data-uid="' + esc(sug.uid) + '" data-cat="' + esc(sug.cat) + '" class="ba sf-slim-toggle !px-2">🔄 Swap 0m</button>';
+      }
+    }
+
+    var condensedBar =
+      '<div class="v238-teach-condensed flex items-center justify-between gap-1.5 text-xs">' +
+        '<button type="button" data-act="v238-tog-teacher" class="flex items-center gap-1.5 min-w-0 flex-1 text-left" title="Expand Time-Aware AI Teacher &amp; Pace">' +
+          '<span class="tg ' + (tm.isLifeOnly ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-950') + ' shrink-0">' + (tm.isLifeOnly ? '🌿 Life' : '👩‍🏫 Teacher') + '</span>' +
+          '<span class="text-[11px] font-extrabold text-slate-800 truncate">' + esc(tm.oneLine) + '</span>' +
+        '</button>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          quickSugBtn +
+          '<button type="button" data-act="v238-tog-teacher" class="bg sf-slim-toggle">▾ ' + (isPh ? 'Open' : 'Show Teacher') + '</button>' +
+        '</div>' +
+      '</div>';
+
+    var expandedBody = '';
+    if (tm.isLifeOnly) {
+      expandedBody =
+        '<div class="v238-teach-expanded v238-teach-box space-y-1.5 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+            '<div class="flex items-center gap-1.5"><span class="tg bg-emerald-600 text-white">🌿 365-DAY DAILY LIFE COACH</span><span class="font-extrabold text-slate-900">Faith, Exercise &amp; Family Active</span></div>' +
+            '<div class="flex items-center gap-1">' +
+              '<button type="button" data-act="v22-ai-adapt-plan" class="bp sf-slim-toggle !px-2.5">' + (tm.busyAdapt ? '⏳...' : '✨ Refresh Focus') + '</button>' +
+              '<button type="button" data-act="v238-tog-teacher" class="bg sf-slim-toggle">▲ Hide</button>' +
+            '</div>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-700 font-medium leading-snug">' + esc(tm.lifeNote) + '</p>' +
+        '</div>';
+    } else {
+      var sugRow = !sug ? '' :
+        '<div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-amber-300/60">' +
+          '<div class="min-w-0 flex-1">' +
+            '<span class="tg ' + (sug.fitsToday ? 'bg-amber-200 text-amber-950' : 'bg-indigo-600 text-white') + ' mr-1.5">' + (sug.fitsToday ? 'TIME-AWARE AI TEACHER' : 'GAP SUGGESTION') + '</span>' +
+            '<strong class="text-slate-900">Top Weakness: ' + esc(sug.cat) + ' (' + sug.weight + '×)</strong> ' +
+            '<span class="text-[11px] text-slate-700">— ' +
+              (sug.fitsToday
+                ? ('~' + sug.todayFree + 'm open before ' + esc(sug.cutoffHm) + '. Slot ' + sug.dur + 'm ' + esc(sug.subName) + '?')
+                : ('Pre-' + esc(sug.cutoffHm) + ' full (~' + sug.todayFree + 'm left). Swap focus in-place (0m)' + (sug.altDay ? (' or queue on ' + esc(sug.altDay.label)) : '') + '?')) +
+            '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-1 shrink-0">' +
+            (!sug.fitsToday ? '<button type="button" data-act="v221-coach-swap" data-sid="' + esc(sug.sid) + '" data-sub="' + esc(sug.sub) + '" data-uid="' + esc(sug.uid) + '" data-cat="' + esc(sug.cat) + '" class="ba sf-slim-toggle !px-2.5">🔄 Swap In-Place (0m)</button>' : '') +
+            (sug.fitsToday || sug.altDay ? '<button type="button" data-act="v21-coach-accept" data-sid="' + esc(sug.sid) + '" data-tday="' + esc(sug.targetDayId) + '" data-tlabel="' + esc(sug.targetDayLabel) + '" data-cat="' + esc(sug.cat) + '" data-dur="' + sug.dur + '" data-sub="' + esc(sug.sub) + '" data-subname="' + esc(sug.subName) + '" data-uid="' + esc(sug.uid) + '" class="bp sf-slim-toggle !px-2.5">' + (sug.fitsToday ? ('✅ +' + sug.dur + 'm Today') : ('✅ ' + esc(sug.altDay.id))) + '</button>' : '') +
+            '<button type="button" data-act="v19-coach-decline" data-sid="' + esc(sug.sid) + '" class="bg sf-slim-toggle !px-2" title="Dismiss suggestion">&times;</button>' +
+          '</div>' +
+        '</div>';
+
+      expandedBody =
+        '<div class="v238-teach-expanded v238-teach-box text-xs">' +
+          sugRow +
+          '<div class="flex flex-wrap items-start justify-between gap-2">' +
+            '<div class="min-w-0 flex-1 text-[11px] leading-snug v238-clamp-2">' +
+              '<span class="tg bg-indigo-100 text-indigo-900 mr-1.5">' + esc(tm.sprintBadge) + '</span>' +
+              '<span class="text-slate-700 font-semibold">' + esc(tm.sprintFocus) + '</span>' +
+            '</div>' +
+            '<div class="flex items-center gap-1 shrink-0">' +
+              '<button type="button" data-act="v22-ai-adapt-plan" class="bd sf-slim-toggle !px-2.5">' + (tm.busyAdapt ? '⏳ Adapting…' : '✨ Adapt Dates') + '</button>' +
+              '<button type="button" data-act="v238-tog-teacher" class="bg sf-slim-toggle">▲ Hide</button>' +
+            '</div>' +
+          '</div>' +
+          (tm.paceStripHtml || '') +
+        '</div>';
+    }
+
+    return '<div id="v238-teacher-subdrawer" class="v238-teach-wrap' + (isOpen ? '' : ' is-condensed') + '">' +
+      condensedBar +
+      expandedBody +
+    '</div>';
+  }
+
+  /* Wrap TELC.views.command to mount the Unified Lean Flow + Free Window + Gap Popover + AI Teacher Card */
   var prevCmdView = TELC.views.command;
   TELC.views.command = function () {
+    var isPh = isPhoneDevice();
+    if (!isPh) flowUi.mini = false;
+
     var html = prevCmdView.apply(this, arguments);
     try {
       var tpl = document.createElement('template');
       tpl.innerHTML = html;
 
-      var gapSel = tpl.content.querySelector('[data-sched-gap]');
-      var flowSec = gapSel ? gapSel.closest('section, .cd') : null;
+      var flowSec = tpl.content.querySelector('#v234-sticky-flow') ||
+                    (tpl.content.querySelector('[data-sched-gap]') && tpl.content.querySelector('[data-sched-gap]').closest('section, .cd'));
       if (!flowSec) return html;
 
-      /* Remove any empty legacy sentinel div right above flowSec to save vertical space */
       var prevSib = flowSec.previousElementSibling;
-      if (prevSib && prevSib.tagName === 'DIV' && !(prevSib.textContent || '').trim() && !prevSib.children.length) {
+      if (prevSib && prevSib.id === 'v234-flow-sentinel') {
         prevSib.parentNode.removeChild(prevSib);
       }
 
-      /* Extract exact action attributes from existing rendered buttons */
-      var brkEl = flowSec.querySelector('button[data-mode="break"], button[data-act*="break"]');
-      var apptEl = flowSec.querySelector('button[data-mode="appt"]');
-      var taskEl = flowSec.querySelector('button[data-mode="task"]');
-      var teachEl = flowSec.querySelector('button[data-act*="teacher"], button[data-act*="teach"]');
-      var shufEl = flowSec.querySelector('button[data-act*="shuffle"]');
-
-      var actionSpec = {
-        breakAttrs: serializeDataAttrs(brkEl, 'data-act="v227-qa-open" data-mode="break"'),
-        apptAttrs: serializeDataAttrs(apptEl, 'data-act="v227-qa-open" data-mode="appt"'),
-        taskAttrs: serializeDataAttrs(taskEl, 'data-act="v227-qa-open" data-mode="task"'),
-        teachAttrs: serializeDataAttrs(teachEl, 'data-act="v234-teacher-task"'),
-        shufAttrs: shufEl ? serializeDataAttrs(shufEl, '') : '',
-        shufActive: Boolean(shufEl && /\bbp\b|\bba\b|\bbd\b|bg-indigo|bg-amber/.test(shufEl.className || ''))
-      };
-
       var d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
       var sch = (TELC.DaySolver && d) ? (TELC.DaySolver.getLastSolved(d.id) || TELC.DaySolver.solve(d)) : null;
-      var meta = (sch && sch.meta) || { isToday: true, gapMin: 10, studyCutoffHm: '18:15', bedHm: '22:15', endOfDayLabel: '22:15', spillMin: 0, driftMin: 0, firstPending: null, hasAnyOverride: false };
+      var meta = (sch && sch.meta) || {
+        isToday: true, gapMin: 10, studyCutoffHm: '18:15', bedHm: '22:15', endOfDayLabel: '22:15',
+        spillMin: 0, driftMin: 0, firstPending: null, hasAnyOverride: false,
+        preDinnerFreeMin: 0, freedTodayMin: 0, isPostExam: false, isCareerMode: false
+      };
 
-      var driftBadge = !meta.firstPending
-        ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ All Complete</span>'
-        : meta.isToday
-          ? (meta.driftMin > 10
-              ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ ' + meta.driftMin + 'm Behind &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>'
-              : meta.driftMin < -15
-                ? '<span class="tg bg-indigo-100 text-indigo-800 border border-indigo-200">⚡ ' + Math.abs(meta.driftMin) + 'm Ahead &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>'
-                : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track &bull; Next: ' + esc(meta.firstPending.startHm) + '</span>')
-          : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Starts ' + esc(meta.firstPending.startHm) + '</span>';
-
-      var miniStatusBadge = !meta.firstPending
-        ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Done</span>'
-        : meta.isToday && meta.driftMin > 10
-          ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ +' + meta.driftMin + 'm</span>'
-          : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ ' + esc(meta.firstPending.startHm) + '</span>';
-
-      var spillBadge = meta.spillMin > 0
-        ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm past ' + esc(meta.bedHm) + '</span>'
-        : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ Cutoff ' + esc(meta.studyCutoffHm) + ' &bull; 🌙 ' + esc(meta.endOfDayLabel) + '</span>';
-
+      var shufActive = Boolean(TELC.DaySolver && typeof TELC.DaySolver.isShuffleMode === 'function' && TELC.DaySolver.isShuffleMode());
       var drawerHtml = (TELC.DaySolver && typeof TELC.DaySolver.renderQuickAddDrawer === 'function')
         ? (TELC.DaySolver.renderQuickAddDrawer() || '')
         : '';
-      if (drawerHtml) flowUi.mini = false;
+      if (drawerHtml || flowUi.gapOpen) flowUi.mini = false;
 
-      var iconsOn = Boolean(TELC.state && TELC.state.phoneSchedActionsIcons);
       var clockStr = nowHm();
       var scrollYNow = window.scrollY || window.pageYOffset || 0;
+      var iconsOn = Boolean(TELC.state && TELC.state.phoneSchedActionsIcons);
 
+      /* Merged Free Window Capacity Pill (replaces old duplicate green card!) */
+      var freeCapMin = Math.max(Number(meta.preDinnerFreeMin) || 0, Number(meta.freedTodayMin) || 0);
+      var showFreeBadge = Boolean((!d || !d.isLifeOnly || meta.isPostExam || meta.isCareerMode) && freeCapMin >= 15);
+      var freeBadgeFull = showFreeBadge
+        ? '<span class="tg bg-emerald-600 text-white" title="' + (meta.preDinnerFreeMin || 0) + 'm unscheduled capacity before ' + esc(meta.studyCutoffHm) + '">🟢 +' + freeCapMin + 'm Free</span>'
+        : '';
+      var freeBadgeMini = showFreeBadge
+        ? '<span class="tg bg-emerald-600 text-white shrink-0">+' + freeCapMin + 'm</span>'
+        : '';
+
+      /* Drift & Cutoff Badges (Lean, No Duplication) */
+      var driftBadgeFull = !meta.firstPending
+        ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Done</span>'
+        : meta.isToday
+          ? (meta.driftMin > 10
+              ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ ' + meta.driftMin + 'm Behind &bull; Next ' + esc(meta.firstPending.startHm) + '</span>'
+              : meta.driftMin < -15
+                ? '<span class="tg bg-indigo-100 text-indigo-800 border border-indigo-200">⚡ ' + Math.abs(meta.driftMin) + 'm Ahead &bull; Next ' + esc(meta.firstPending.startHm) + '</span>'
+                : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track &bull; Next ' + esc(meta.firstPending.startHm) + '</span>')
+          : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Starts ' + esc(meta.firstPending.startHm) + '</span>';
+
+      var miniCircleBadge = !meta.firstPending
+        ? buildMiniBadgeHtml('✓', 'Done', 'bg-emerald-100 text-emerald-900 border border-emerald-300')
+        : (meta.isToday && meta.driftMin > 10
+            ? buildMiniBadgeHtml('⏳', '+' + meta.driftMin + 'm', 'bg-amber-100 text-amber-950 border border-amber-300')
+            : buildMiniBadgeHtml('✓', meta.firstPending.startHm, 'bg-emerald-100 text-emerald-900 border border-emerald-300'));
+
+      var spillBadge = meta.spillMin > 0
+        ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm &gt;' + esc(meta.bedHm) + '</span>'
+        : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ ' + esc(meta.studyCutoffHm) + (isPh ? '' : (' &bull; 🌙 ' + esc(meta.endOfDayLabel))) + '</span>';
+
+      var icoCoffee = getIco('coffee', '☕');
+      var icoAppt = getIco('plusCal', '📅');
+      var icoTask = getIco('plusChk', '✅');
+
+      /* 1. Sticky Shuffle Morph Row (Phone Shuffle Mode) */
+      var shuffleMorphRow =
+        '<div class="v2354-flow-shuffle-row">' +
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            '<span class="tg bg-indigo-600 text-white shrink-0">🔀 SHUFFLE</span>' +
+            '<span class="text-[11px] font-extrabold text-slate-800 truncate">Drag ☰ or tap ↑↓</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<button type="button" data-act="reset-order" class="bg sf-slim-act !px-2.5" title="Reset card order">↺ Reset</button>' +
+            '<button type="button" data-act="v235-shuf-done" class="bp sf-slim-act !px-3" title="Finish shuffling">✓ Done</button>' +
+          '</div>' +
+        '</div>';
+
+      /* 2. Active-Scroll Mini-Pill Row (Phone while scrolling) */
       var miniRowHtml =
         '<div class="v2353-flow-mini-row items-center justify-between gap-1.5 w-full">' +
-          '<div class="flex items-center gap-1.5 min-w-0">' +
-                        '<span id="sched-live-clock-mini" class="font-mono text-[11px] font-extrabold text-slate-800 shrink-0">⏱️ ' + esc(clockStr) + '</span>' +
-            miniStatusBadge +
+          '<div class="v2355-mini-left">' +
+            '<span id="sched-live-clock-mini" class="font-mono text-[11px] font-extrabold text-slate-800 shrink-0">⏱️ ' + esc(clockStr) + '</span>' +
+            miniCircleBadge +
+            freeBadgeMini +
           '</div>' +
-          '<div class="flex items-center gap-1 shrink-0">' +
-            '<button type="button" data-act="v233-jump-today-now" class="bp sf-slim-icon !min-w-[32px] !px-2" title="Jump to Today &amp; NOW">🎯</button>' +
-            '<button type="button" data-act="sched-catch-back" class="ba sf-slim-icon !min-w-[32px] !px-2" title="Catch Back before ' + esc(meta.studyCutoffHm) + '">⚡</button>' +
-            (actionSpec.shufAttrs ? '<button type="button" ' + actionSpec.shufAttrs + ' class="' + (actionSpec.shufActive ? 'bp' : 'bg') + ' sf-slim-icon !min-w-[32px] !px-2" title="Toggle Touch Shuffle Mode">🔀</button>' : '') +
-            '<button type="button" data-act="v2353-flow-expand" class="bd sf-slim-act !px-2.5" title="Expand Flow &amp; Schedule Actions">▼ +Act</button>' +
+          '<div class="v2355-mini-btns">' +
+            '<button type="button" data-act="v227-qa-open" data-mode="break" class="bg sf-slim-icon" title="+ Add Break" aria-label="Add Break">' + icoCoffee + '</button>' +
+            '<button type="button" data-act="v227-qa-open" data-mode="appt" class="br sf-slim-icon" title="+ Add Appointment" aria-label="Add Appointment">' + icoAppt + '</button>' +
+            '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp sf-slim-icon" title="+ Add Task" aria-label="Add Task">' + icoTask + '</button>' +
+            buildGapButtonAndPopoverHtml(meta.gapMin, true) +
           '</div>' +
         '</div>';
 
-      var fullBodyHtml =
-        '<div class="v2353-flow-full-body space-y-2">' +
-          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">' +
-            '<div class="space-y-1">' +
-              '<div class="flex flex-wrap items-center justify-between sm:justify-start gap-1.5">' +
-                '<div class="flex items-center gap-1.5">' +
-                  '<span class="text-xs font-extrabold text-slate-900">⏱️ Zero-Pin Flow &amp; Pre-Dinner Catch Back</span>' +
-                  '<span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + esc(clockStr) + ')</span>' +
-                '</div>' +
-                '<button type="button" data-act="v2353-flow-collapse" class="bg sf-slim-toggle" title="Minimise flow bar into compact pill">▲ Mini</button>' +
+      /* 3. Ultra-Compact Expanded Flow + Actions + Merged AI Teacher Body */
+      var fullBodyHtml = '';
+      if (isPh) {
+        var phActionsRow = iconsOn
+          ? '<div class="v238-act-row pt-1.5 border-t border-slate-200/70">' +
+              '<button type="button" data-act="v227-qa-open" data-mode="break" class="bg sf-slim-icon v238-grow-btn" title="+ Add Break">' + icoCoffee + '</button>' +
+              '<button type="button" data-act="v227-qa-open" data-mode="appt" class="br sf-slim-icon v238-grow-btn" title="+ Add Appointment">' + icoAppt + '</button>' +
+              '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp sf-slim-icon v238-grow-btn" title="+ Add Task">' + icoTask + '</button>' +
+              '<button type="button" data-act="v2353-tog-act-icons" class="bg sf-slim-toggle shrink-0" title="Show text labels">🔤</button>' +
+              (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg sf-slim-toggle !text-rose-700 !border-rose-200 shrink-0" title="Reset schedule overrides">↺</button>' : '') +
+            '</div>'
+          : '<div class="v238-act-row pt-1.5 border-t border-slate-200/70">' +
+              '<button type="button" data-act="v227-qa-open" data-mode="break" class="bg sf-slim-act v238-grow-btn !border-sky-300 !text-sky-950">' + icoCoffee + '<span>+ Break</span></button>' +
+              '<button type="button" data-act="v227-qa-open" data-mode="appt" class="br sf-slim-act v238-grow-btn">' + icoAppt + '<span>+ Appt</span></button>' +
+              '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp sf-slim-act v238-grow-btn">' + icoTask + '<span>+ Task</span></button>' +
+              '<button type="button" data-act="v2353-tog-act-icons" class="bg sf-slim-toggle shrink-0" title="Compact icon buttons">🎛️</button>' +
+              (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg sf-slim-toggle !text-rose-700 !border-rose-200 shrink-0" title="Reset schedule overrides">↺</button>' : '') +
+            '</div>';
+
+        fullBodyHtml =
+          '<div class="v2353-flow-full-body space-y-1.5">' +
+            '<div class="flex items-center justify-between gap-1.5">' +
+              '<div class="flex flex-wrap items-center gap-1 min-w-0">' +
+                '<span id="sched-live-clock" class="font-mono text-xs font-extrabold text-slate-900">⏱️ ' + esc(clockStr) + '</span>' +
+                driftBadgeFull +
+                freeBadgeFull +
+                spillBadge +
               '</div>' +
-              '<div class="flex flex-wrap items-center gap-1.5">' + driftBadge + spillBadge + '</div>' +
-              '<p class="v2353-flow-sub text-[11px] text-slate-500">Shifting &amp; Catch Back move your flow cursor <strong>without pinning cards</strong>. Meals hold Soft Anchors (⚓); active study stops by Dinner.</p>' +
+              buildGapButtonAndPopoverHtml(meta.gapMin, true) +
             '</div>' +
-            '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
-              '<button type="button" data-act="v233-jump-today-now" class="bp sf-flow-ctrl" title="Jump to Today and scroll straight to the current time slot">🎯 ' + (meta.isToday ? 'NOW' : 'Today &amp; NOW') + '</button>' +
-              '<button type="button" data-act="sched-resume-now" class="bg sf-flow-ctrl !border-indigo-300 !text-indigo-800 !font-extrabold">⏩ Resume</button>' +
-              '<button type="button" data-act="sched-catch-back" class="ba sf-flow-ctrl">⚡ Catch Back (' + esc(meta.studyCutoffHm) + ')</button>' +
-              (actionSpec.shufAttrs ? '<button type="button" ' + actionSpec.shufAttrs + ' class="' + (actionSpec.shufActive ? 'bp' : 'bg') + ' sf-flow-ctrl">🔀 Shuffle</button>' : '') +
-              '<label class="sf-flow-ctrl inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-2 py-1"><span>Gap</span><select data-sched-gap="1" class="bg-transparent font-extrabold text-slate-900">' +
-                [0, 5, 10, 15].map(function (g) { return '<option value="' + g + '" ' + (meta.gapMin === g ? 'selected' : '') + '>' + g + 'm</option>'; }).join('') +
-              '</select></label>' +
-              (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg sf-flow-ctrl !text-rose-700 !border-rose-200">↺ Reset Times</button>' : '') +
+            phActionsRow +
+            drawerHtml +
+            buildTeacherSubDrawerHtml(d ? d.id : '', true, scrollYNow) +
+          '</div>';
+      } else {
+        /* Desktop Single-Row Compact Zero-Pin Flow + Attached AI Teacher */
+        fullBodyHtml =
+          '<div class="v2353-flow-full-body space-y-1.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
+                '<span class="text-xs font-extrabold text-slate-900">⏱️ Flow</span>' +
+                '<span id="sched-live-clock" class="font-mono text-[11px] font-bold text-slate-500">(' + esc(clockStr) + ')</span>' +
+                driftBadgeFull +
+                freeBadgeFull +
+                spillBadge +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+                '<button type="button" data-act="v227-qa-open" data-mode="break" class="bg sf-slim-act !border-sky-300 !text-sky-950">' + icoCoffee + '<span>+ Add Break</span></button>' +
+                '<button type="button" data-act="v227-qa-open" data-mode="appt" class="br sf-slim-act">' + icoAppt + '<span>+ Add Appointment</span></button>' +
+                '<button type="button" data-act="v227-qa-open" data-mode="task" class="bp sf-slim-act">' + icoTask + '<span>+ Add Task</span></button>' +
+                buildGapButtonAndPopoverHtml(meta.gapMin, false) +
+                (meta.hasAnyOverride ? '<button type="button" data-act="sched-reset-times" class="bg sf-slim-act !text-rose-700 !border-rose-200" title="Restore default times &amp; gaps">↺ Reset</button>' : '') +
+              '</div>' +
             '</div>' +
-          '</div>' +
-          buildScheduleActionsHtml(actionSpec, iconsOn, false) +
-          drawerHtml +
-        '</div>';
+            drawerHtml +
+            buildTeacherSubDrawerHtml(d ? d.id : '', false, scrollYNow) +
+          '</div>';
+      }
 
       var newFlowSec = document.createElement('section');
       newFlowSec.id = 'v2353-flow-card';
-      newFlowSec.className = 'cd !p-3 ' +
+      newFlowSec.className = 'cd !py-2.5 !px-3 ' +
         (meta.spillMin > 0 ? '!border-rose-300 ' : '!border-slate-200 ') +
-        (flowUi.mini ? 'is-flow-mini ' : '') +
+        (isPh && flowUi.mini && !shufActive ? 'is-flow-mini ' : '') +
+        (isPh && shufActive ? 'is-shuffle-sticky ' : '') +
         (scrollYNow > 24 ? 'is-scrolled-stuck' : '');
-      newFlowSec.innerHTML = miniRowHtml + fullBodyHtml;
+      newFlowSec.innerHTML = shuffleMorphRow + miniRowHtml + fullBodyHtml;
       flowSec.parentNode.replaceChild(newFlowSec, flowSec);
-
-      /* Upgrade Green FREE WINDOW card to use the exact same slim 3+1 / Icon-Only layout */
-      var allCards = Array.prototype.slice.call(tpl.content.querySelectorAll('.cd'));
-      for (var ci = 0; ci < allCards.length; ci++) {
-        var cEl = allCards[ci];
-        if (cEl.id === 'v2353-flow-card') continue;
-        var tg = cEl.querySelector('.tg');
-        if (tg && /FREE WINDOW/i.test(tg.textContent || '')) {
-          cEl.className = 'cd !p-3 !border-emerald-300 bg-emerald-50/60 space-y-1.5 text-xs';
-          var btnWrap = null;
-          var divs = cEl.querySelectorAll('div');
-          for (var di = divs.length - 1; di >= 0; di--) {
-            if (divs[di].querySelector('button[data-act]')) { btnWrap = divs[di]; break; }
-          }
-          var tmp = document.createElement('template');
-          tmp.innerHTML = buildScheduleActionsHtml(actionSpec, iconsOn, true);
-          if (btnWrap && btnWrap.parentNode) {
-            btnWrap.parentNode.replaceChild(tmp.content.firstElementChild, btnWrap);
-          } else {
-            cEl.appendChild(tmp.content.firstElementChild);
-          }
-          break;
-        }
-      }
 
       return tpl.innerHTML;
     } catch (err) {
-      console.warn('[v2353-flow]', err);
+      console.warn('[v238-unified-flow]', err);
       return html;
     }
   };
 
-  function applyDomMiniState(makeMini) {
-    if (document.documentElement.getAttribute('data-device') === 'desktop') makeMini = false;
-    flowUi.mini = Boolean(makeMini);
-    if (!flowUi.mini) {
-      flowUi.expandedAtY = window.scrollY || window.pageYOffset || 0;
-    }
-    var card = document.getElementById('v2353-flow-card');
-    if (card) {
-      card.classList.toggle('is-flow-mini', flowUi.mini);
-    }
-  }
-
-  function hasActiveQuickAddDrawer(card) {
+  /* =====================================================================
+     OSCILLATION-PROOF PHONE SCROLL AUTO-MINIMISE / AUTO-EXPAND ENGINE
+     ===================================================================== */
+  function hasBlockingOverlayInFlow(card) {
     if (!card) return false;
-    if (card.querySelector('[data-act="v227-qa-close"], [data-act*="qa-close"], #v227-qa-title')) return true;
+    if (flowUi.gapOpen) return true;
+    if (card.classList.contains('is-shuffle-sticky')) return true;
+    if (card.querySelector('[data-act="v227-qa-close"], #v227-qa-title')) return true;
     var ae = document.activeElement;
     return Boolean(ae && card.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
   }
 
+  function setPhoneFlowMiniDom(makeMini) {
+    if (!isPhoneDevice()) makeMini = false;
+    var nextMini = Boolean(makeMini);
+    var card = document.getElementById('v2353-flow-card');
+    if (flowUi.mini === nextMini && (!card || card.classList.contains('is-flow-mini') === nextMini)) {
+      return;
+    }
+    /* Lock scroll listener for 280ms so sticky height change never triggers a feedback loop! */
+    flowUi.layoutLockUntil = Date.now() + 280;
+    flowUi.mini = nextMini;
+    flowUi.restY = window.scrollY || window.pageYOffset || 0;
+    if (card) {
+      card.classList.toggle('is-flow-mini', nextMini);
+    }
+  }
+
+  function scheduleAutoExpandOnIdle(delayMs) {
+    if (flowUi.expandTimer) clearTimeout(flowUi.expandTimer);
+    flowUi.expandTimer = setTimeout(function () {
+      flowUi.expandTimer = null;
+      if (!TELC.state || TELC.state.activeTab !== 'command' || !isPhoneDevice()) return;
+      if (flowUi.touchDown) {
+        /* Finger still touching screen -> wait until lifted */
+        scheduleAutoExpandOnIdle(180);
+        return;
+      }
+      var card = document.getElementById('v2353-flow-card');
+      if (!card || card.classList.contains('is-shuffle-sticky')) return;
+      setPhoneFlowMiniDom(false);
+    }, delayMs || 340);
+  }
+
+  window.addEventListener('touchstart', function () {
+    flowUi.touchDown = true;
+    if (flowUi.expandTimer) { clearTimeout(flowUi.expandTimer); flowUi.expandTimer = null; }
+  }, { passive: true });
+
+  function onTouchRelease() {
+    if (!flowUi.touchDown) return;
+    flowUi.touchDown = false;
+    if (isPhoneDevice() && flowUi.mini) {
+      scheduleAutoExpandOnIdle(260);
+    }
+  }
+  window.addEventListener('touchend', onTouchRelease, { passive: true });
+  window.addEventListener('touchcancel', onTouchRelease, { passive: true });
+  window.addEventListener('pointerup', onTouchRelease, { passive: true });
+
+  window.addEventListener('scroll', function () {
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    var card = document.getElementById('v2353-flow-card');
+    if (!card) return;
+
+    var y = window.scrollY || window.pageYOffset || 0;
+    card.classList.toggle('is-scrolled-stuck', y > 24);
+
+    if (!isPhoneDevice()) {
+      /* Desktop: Flow stays expanded; auto-condense AI Teacher sub-drawer when scrolled deep down */
+      if (card.classList.contains('is-flow-mini')) card.classList.remove('is-flow-mini');
+      var tSub = document.getElementById('v238-teacher-subdrawer');
+      if (tSub && flowUi.desktopTeacherManual === null) {
+        if (y > 220 && !tSub.classList.contains('is-condensed')) {
+          tSub.classList.add('is-condensed');
+        } else if (y < 90 && tSub.classList.contains('is-condensed')) {
+          tSub.classList.remove('is-condensed');
+        }
+      }
+      flowUi.lastScrollY = y;
+      return;
+    }
+
+    /* Phone Scroll Physics: ignore synthetic scroll events during layout-lock window */
+    if (Date.now() < flowUi.layoutLockUntil) {
+      flowUi.lastScrollY = y;
+      flowUi.restY = y;
+      return;
+    }
+
+    flowUi.lastScrollY = y;
+    if (hasBlockingOverlayInFlow(card)) {
+      flowUi.restY = y;
+      return;
+    }
+
+    /* 1. Auto-minimise shortly after scrolling starts (>= 14px movement from rest) */
+    if (!flowUi.mini && Math.abs(y - flowUi.restY) >= 14) {
+      if (!flowUi.minTimer) {
+        flowUi.minTimer = setTimeout(function () {
+          flowUi.minTimer = null;
+          var cNow = document.getElementById('v2353-flow-card');
+          if (cNow && !hasBlockingOverlayInFlow(cNow)) {
+            setPhoneFlowMiniDom(true);
+            scheduleAutoExpandOnIdle(340);
+          }
+        }, 35);
+      }
+    }
+
+    /* 2. Re-debounce auto-expand timer so it expands cleanly once scrolling stops */
+    scheduleAutoExpandOnIdle(340);
+  }, { passive: true });
+
+  /* Auto-close Floating Gap Popover on outside tap or Escape, and auto-collapse Arch on preset change */
+  document.addEventListener('pointerdown', function (ev) {
+    if (!flowUi.gapOpen) return;
+    var wrap = ev.target && ev.target.closest ? ev.target.closest('[data-v238-gap-wrap]') : null;
+    if (!wrap) {
+      flowUi.gapOpen = false;
+      var pop = document.getElementById('v238-gap-popover');
+      if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && flowUi.gapOpen) {
+      flowUi.gapOpen = false;
+      TELC.renderMain();
+    }
+  });
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'apply-preset') {
+      v235CmdUi.archOpen = false;
+    }
+    if ((act === 'nav' && btn.getAttribute('data-tab') === 'command') ||
+        act === 'day-step' || act === 'jump-day' || act === 'phone-jump-today') {
+      flowUi.mini = false;
+      flowUi.gapOpen = false;
+      flowUi.restY = 0;
+    }
+  }, true);
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!t) return;
+    if (t.hasAttribute('data-v235-preset-sel')) {
+      v235CmdUi.archOpen = false;
+    } else if (t.id === 'day-select') {
+      flowUi.mini = false;
+      flowUi.gapOpen = false;
+      flowUi.restY = 0;
+    }
+  }, true);
+
+  TELC.v238FocusUnifiedTeacher = function () {
+    if (isPhoneDevice()) {
+      flowUi.mini = false;
+      flowUi.phoneTeacherOpen = true;
+    } else {
+      flowUi.desktopTeacherManual = true;
+    }
+    TELC.renderMain();
+    requestAnimationFrame(function () {
+      var sub = document.getElementById('v238-teacher-subdrawer');
+      if (sub) {
+        sub.classList.remove('v2354-sprint-focus');
+        void sub.offsetWidth;
+        sub.classList.add('v2354-sprint-focus');
+        setTimeout(function () { if (sub) sub.classList.remove('v2354-sprint-focus'); }, 2200);
+      }
+    });
+  };
+
   TELC.registerActions({
+    'v238-tog-arch': function () {
+      v235CmdUi.archOpen = !v235CmdUi.archOpen;
+      TELC.renderMain();
+    },
+    'v238-tog-gap-pop': function () {
+      flowUi.gapOpen = !flowUi.gapOpen;
+      if (flowUi.gapOpen) flowUi.mini = false;
+      TELC.renderMain();
+    },
+    'v238-pick-gap': function (el) {
+      var g = Math.max(0, Math.min(30, Number(el.getAttribute('data-gap')) || 0));
+      flowUi.gapOpen = false;
+      var d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      if (d) {
+        TELC.state.dayTransitionMin = TELC.state.dayTransitionMin || {};
+        TELC.state.dayTransitionMin[d.id] = g;
+        TELC.saveState(true);
+      }
+      TELC.renderMain();
+      TELC.showToast('↔ Transition Gap: ' + g + 'm', g === 0 ? 'Back-to-back blocks (0m gap).' : (g + 'm breathing room between movable blocks.'), false);
+    },
+    'v238-tog-teacher': function () {
+      if (isPhoneDevice()) {
+        flowUi.phoneTeacherOpen = !flowUi.phoneTeacherOpen;
+      } else {
+        var sub = document.getElementById('v238-teacher-subdrawer');
+        var curOpen = sub ? !sub.classList.contains('is-condensed') : true;
+        flowUi.desktopTeacherManual = !curOpen;
+      }
+      TELC.renderMain();
+    },
     'v2353-flow-collapse': function () {
-      applyDomMiniState(true);
+      setPhoneFlowMiniDom(true);
     },
     'v2353-flow-expand': function () {
-      applyDomMiniState(false);
+      setPhoneFlowMiniDom(false);
     },
     'v2353-tog-act-icons': function () {
       TELC.state.phoneSchedActionsIcons = !TELC.state.phoneSchedActionsIcons;
@@ -6014,51 +6383,15 @@
     }
   });
 
-  /* Reset flow bar to expanded when freshly navigating to Daily Command or switching days */
-  document.addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
-    if (!btn) return;
-    var act = btn.getAttribute('data-act');
-    if ((act === 'nav' && btn.getAttribute('data-tab') === 'command') ||
-        act === 'day-step' || act === 'jump-day' || act === 'phone-jump-today') {
-      flowUi.mini = false;
-      flowUi.expandedAtY = 0;
-      flowUi.lastScrollY = 0;
-    }
-  }, true);
-
-  document.addEventListener('change', function (ev) {
-    if (ev.target && ev.target.id === 'day-select') {
-      flowUi.mini = false;
-      flowUi.expandedAtY = 0;
-      flowUi.lastScrollY = 0;
-    }
-  }, true);
-
-  /* Passive Scroll Watcher: Auto-minimises as soon as user scrolls down */
-  window.addEventListener('scroll', function () {
-    if (!TELC.state || TELC.state.activeTab !== 'command') return;
-    var card = document.getElementById('v2353-flow-card');
-    if (!card) return;
-    var y = window.scrollY || window.pageYOffset || 0;
-    var dy = y - flowUi.lastScrollY;
-    flowUi.lastScrollY = y;
-
-    card.classList.toggle('is-scrolled-stuck', y > 24);
-
-    if (document.documentElement.getAttribute('data-device') === 'phone' && !flowUi.mini && dy > 6 && y > Math.max(42, flowUi.expandedAtY + 28)) {
-      if (!hasActiveQuickAddDrawer(card)) {
-        applyDomMiniState(true);
-      }
-    }
-  }, { passive: true });
-
-  /* Keep collapsed Mini-Pill clock synced with main live clock */
+  /* Keep both live clocks synced cleanly */
   setInterval(function () {
     if (document.visibilityState === 'hidden') return;
+    var hm = nowHm();
     var mc = document.getElementById('sched-live-clock-mini');
-    if (mc) mc.textContent = '⏱️ ' + nowHm();
-  }, 15000);
+    if (mc) mc.textContent = '⏱️ ' + hm;
+    var fc = document.getElementById('sched-live-clock');
+    if (fc) fc.textContent = isPhoneDevice() ? ('⏱️ ' + hm) : ('(' + hm + ')');
+  }, 10000);
 
   var prevRenderMain = TELC.renderMain;
   TELC.renderMain = function () {
@@ -6071,142 +6404,123 @@
   setTimeout(syncStickyTopOffset, 60);
 })();
 
-/* __V2354_MP1_FLOW_SHUFFLE_PC_EXPANDED__ */
-(function initV2354FlowShuffleAndPcExpanded() {
+/* __V238_MP3_TIMELINE_HDR_AND_START_NOW_MODAL__ */
+(function initV238StartNowDecisionModal() {
   'use strict';
   var TELC = window.TELC;
-  if (!TELC || !TELC.views || typeof TELC.views.command !== 'function') return;
-
-  function isPhoneDevice() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
-  }
-
-  /* Wrap TELC.views.command non-destructively to inject the Phone Sticky Shuffle Row & enforce PC Expanded state */
-  var prevCmd = TELC.views.command;
-  TELC.views.command = function () {
-    if (!isPhoneDevice() && TELC.flowUi) {
-      TELC.flowUi.mini = false;
-    }
-    var html = prevCmd.apply(this, arguments);
-    try {
-      var tpl = document.createElement('template');
-      tpl.innerHTML = html;
-      var flowCard = tpl.content.querySelector('#v2353-flow-card');
-      if (!flowCard) return html;
-
-      if (!isPhoneDevice()) {
-        flowCard.classList.remove('is-flow-mini');
-      }
-
-      var shufActive = Boolean(TELC.DaySolver && typeof TELC.DaySolver.isShuffleMode === 'function' && TELC.DaySolver.isShuffleMode());
-      flowCard.classList.toggle('is-shuffle-sticky', Boolean(shufActive && isPhoneDevice()));
-
-      if (!flowCard.querySelector('.v2354-flow-shuffle-row')) {
-        var shufBar = document.createElement('div');
-        shufBar.className = 'v2354-flow-shuffle-row';
-        shufBar.innerHTML =
-          '<div class="flex items-center gap-1.5 min-w-0">' +
-            '<span class="tg bg-indigo-600 text-white shrink-0">🔀 SHUFFLE</span>' +
-            '<span class="text-[11px] font-extrabold text-slate-800 truncate">Drag ☰ or tap ↑↓</span>' +
-          '</div>' +
-          '<div class="flex items-center gap-1.5 shrink-0">' +
-            '<button type="button" data-act="reset-order" class="bg sf-slim-act !px-2.5" title="Reset card order to default">↺ Reset</button>' +
-            '<button type="button" data-act="v235-shuf-done" class="bp sf-slim-act !px-3" title="Finish shuffling">✓ Done</button>' +
-          '</div>';
-        flowCard.insertBefore(shufBar, flowCard.firstChild);
-      }
-      return tpl.innerHTML;
-    } catch (err) {
-      console.warn('[v2354-flow]', err);
-      return html;
-    }
-  };
-
-  /* Guarantee PC never gets stuck in .is-flow-mini if user switches Phone -> Desktop or scrolls on PC */
-  window.addEventListener('scroll', function () {
-    if (!isPhoneDevice()) {
-      if (TELC.flowUi && TELC.flowUi.mini) TELC.flowUi.mini = false;
-      var card = document.getElementById('v2353-flow-card');
-      if (card && card.classList.contains('is-flow-mini')) {
-        card.classList.remove('is-flow-mini');
-      }
-    }
-  }, { passive: true });
-})();
-
-/* __V2355_HF1_MINI_CLOCK_AND_HOURGLASS__ */
-(function initV2355MiniClockAndHourglassFix() {
-  'use strict';
-  var TELC = window.TELC;
-  if (!TELC || !TELC.views || typeof TELC.views.command !== 'function') return;
+  if (!TELC) return;
   var esc = TELC.kit.esc;
 
-  function fmtNowWithClockIcon() {
-    var n = new Date();
-    var hm = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
-    return '⏱️ ' + hm;
+  var activeBid = '';
+
+  function ensureModalHost() {
+    var host = document.getElementById('v238-start-now-overlay');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'v238-start-now-overlay';
+      host.className = 'v238-sn-overlay hidden no-print';
+      host.setAttribute('role', 'dialog');
+      host.setAttribute('aria-modal', 'true');
+      document.body.appendChild(host);
+
+      host.addEventListener('click', function (ev) {
+        if (ev.target === host) closeStartNowModal();
+      });
+    }
+    return host;
   }
 
-  var prevCmd = TELC.views.command;
-  TELC.views.command = function () {
-    var html = prevCmd.apply(this, arguments);
-    try {
-      var tpl = document.createElement('template');
-      tpl.innerHTML = html;
-      var miniRow = tpl.content.querySelector('#v2353-flow-card .v2353-flow-mini-row');
-      if (!miniRow) return html;
-
-      /* 1. Remove any standalone ⏱️ span next to #sched-live-clock-mini & ensure single '⏱️ HH:MM' */
-      var clk = miniRow.querySelector('#sched-live-clock-mini');
-      if (clk) {
-        var leftGroup = clk.parentElement;
-        if (leftGroup && leftGroup !== miniRow) {
-          Array.prototype.slice.call(leftGroup.children).forEach(function (ch) {
-            if (ch !== clk && ch.tagName === 'SPAN' && (ch.textContent || '').trim() === '⏱️') {
-              leftGroup.removeChild(ch);
-            }
-          });
-          leftGroup.classList.remove('min-w-0');
-          leftGroup.classList.add('v2355-mini-left');
-        }
-        var rawClk = (clk.textContent || '').replace(/⏱️/g, '').trim();
-        clk.textContent = '⏱️ ' + (rawClk || fmtNowWithClockIcon().slice(3));
-      }
-
-      /* 2. Make the Hourglass / Status Badge a compact centered circle (.v2355-mini-badge) */
-      var badge = miniRow.querySelector('.tg');
-      if (badge) {
-        var rawTxt = (badge.textContent || '').replace(/\s+/g, ' ').trim();
-        var spIdx = rawTxt.indexOf(' ');
-        if (spIdx > 0) {
-          var icoPart = rawTxt.slice(0, spIdx).trim();
-          var valPart = rawTxt.slice(spIdx + 1).trim();
-          badge.innerHTML =
-            '<span class="v2355-mb-ico">' + esc(icoPart) + '</span>' +
-            '<span class="v2355-mb-val">' + esc(valPart) + '</span>';
-        } else {
-          badge.innerHTML = '<span class="v2355-mb-val">' + esc(rawTxt) + '</span>';
-        }
-        badge.classList.add('v2355-mini-badge');
-      }
-
-      /* 3. Tag right-hand button container so Flexbox never overlaps the hourglass circle */
-      var children = Array.prototype.slice.call(miniRow.children);
-      if (children.length >= 2) {
-        children[children.length - 1].classList.add('v2355-mini-btns');
-      }
-
-      return tpl.innerHTML;
-    } catch (err) {
-      console.warn('[v2355-mini-fix]', err);
-      return html;
+  function closeStartNowModal() {
+    activeBid = '';
+    var host = document.getElementById('v238-start-now-overlay');
+    if (host) {
+      host.classList.add('hidden');
+      host.innerHTML = '';
     }
-  };
+  }
 
-  /* Keep #sched-live-clock-mini consistently formatted with a single '⏱️ HH:MM' */
-  setInterval(function () {
-    if (document.visibilityState === 'hidden') return;
-    var mc = document.getElementById('sched-live-clock-mini');
-    if (mc) mc.textContent = fmtNowWithClockIcon();
-  }, 5000);
+  function openStartNowModal(bid) {
+    if (!bid || !TELC.DaySolver || typeof TELC.DaySolver.previewStartCard !== 'function') return;
+    var d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+    var info = TELC.DaySolver.previewStartCard(d, bid);
+    if (!info || !info.block) return;
+
+    activeBid = bid;
+    var host = ensureModalHost();
+    var earlier = info.earlierPending || [];
+    var earlierNames = earlier.slice(0, 2).map(function (x) { return x.title; }).join(', ');
+    if (earlier.length > 2) earlierNames += ' +' + (earlier.length - 2) + ' more';
+
+    var rotateBanner = !earlier.length ? '' :
+      '<div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-950 font-semibold leading-snug">' +
+        '🔄 Earlier unchecked card' + (earlier.length > 1 ? 's' : '') + ' (<strong>' + esc(earlierNames) + '</strong>) will queue right after this block.' +
+      '</div>';
+
+    host.innerHTML =
+      '<div class="v238-sn-dialog space-y-3 text-xs">' +
+        '<div class="flex items-start justify-between gap-2">' +
+          '<div class="min-w-0">' +
+            '<div class="flex items-center gap-1.5">' +
+              '<span class="tg bg-indigo-600 text-white">⏩ START CARD NOW</span>' +
+              '<span class="font-mono text-[11px] font-extrabold text-indigo-700">' + esc(info.snapHm) + '</span>' +
+            '</div>' +
+            '<h3 class="text-sm font-extrabold mt-1 leading-snug">' + esc(info.block.title) + '</h3>' +
+          '</div>' +
+          '<button type="button" data-act="v238-start-now-close" class="bg !py-0.5 !px-2 !text-sm font-black shrink-0" aria-label="Close">&times;</button>' +
+        '</div>' +
+        rotateBanner +
+        '<div class="space-y-2">' +
+          '<button type="button" data-act="v238-start-now-confirm" data-bid="' + esc(bid) + '" data-mode="resume" class="v238-sn-opt">' +
+            '<span class="text-base leading-none mt-0.5 shrink-0">⏩</span>' +
+            '<div class="min-w-0">' +
+              '<div class="font-extrabold text-xs">Keep normal breathing room &amp; durations</div>' +
+              '<div class="text-[11px] text-slate-600 mt-0.5 leading-snug">Starts at <strong>' + esc(info.snapHm) + '</strong> &bull; Preserves your <strong>' + info.gapMin + 'm</strong> gaps &amp; full study/break lengths.</div>' +
+            '</div>' +
+          '</button>' +
+          '<button type="button" data-act="v238-start-now-confirm" data-bid="' + esc(bid) + '" data-mode="catchback" class="v238-sn-opt is-catch">' +
+            '<span class="text-base leading-none mt-0.5 shrink-0">⚡</span>' +
+            '<div class="min-w-0">' +
+              '<div class="font-extrabold text-xs">I&rsquo;m running behind &mdash; fit everything before ' + esc(info.cutoffHm) + '</div>' +
+              '<div class="text-[11px] text-slate-600 mt-0.5 leading-snug">Starts at <strong>' + esc(info.snapHm) + '</strong> &bull; Tightens gaps/breaks first &amp; scales study to protect Evening Sanctuary.</div>' +
+            '</div>' +
+          '</button>' +
+        '</div>' +
+        '<div class="flex justify-end pt-1">' +
+          '<button type="button" data-act="v238-start-now-close" class="bg !py-1 !px-3">Cancel</button>' +
+        '</div>' +
+      '</div>';
+
+    host.classList.remove('hidden');
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && activeBid) {
+      ev.preventDefault();
+      closeStartNowModal();
+    }
+  });
+
+  TELC.openStartNowPrompt = openStartNowModal;
+
+  TELC.registerActions({
+    'v238-start-now-open': function (el) {
+      var bid = el.getAttribute('data-bid') || '';
+      openStartNowModal(bid);
+    },
+    'v238-start-now-close': function () {
+      closeStartNowModal();
+    },
+    'v238-start-now-confirm': function (el) {
+      var bid = el.getAttribute('data-bid') || activeBid;
+      var mode = el.getAttribute('data-mode') === 'catchback' ? 'catchback' : 'resume';
+      closeStartNowModal();
+      if (TELC.actions && typeof TELC.actions['v238-clear-card-more'] === 'function') {
+        TELC.actions['v238-clear-card-more']();
+      }
+      if (bid && TELC.DaySolver && typeof TELC.DaySolver.startCardFromHere === 'function') {
+        var d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+        TELC.DaySolver.startCardFromHere(d, bid, mode);
+      }
+    }
+  });
 })();

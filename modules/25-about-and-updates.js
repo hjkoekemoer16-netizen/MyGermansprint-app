@@ -18,8 +18,9 @@
   /* __V236_MP6_RELEASE_V2360__ */
   /* __V237_MP6_RELEASE_V2370__ */
   /* __V2371_HF1_VER__ */
-  var APP_VERSION = 'v23.7.2';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.7.0 — 5-Domain Grouped Settings Hub, Family Enrollment & 30-Day Birthday AI, Split Day/Night Themes + Open-Source Scraper, Mobile Background Push & Google Calendar Two-Way Sync)';
+  /* __V238_MP4_RELEASE_V2380__ */
+  var APP_VERSION = 'v23.8.0';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.8.0 — Unified Zero-Pin Flow & Time-Aware AI Teacher Hub, Combined Start-Now Floating Prompt, Past-Floor & Shuffle Order Lock, Minimised Day Architecture & Floating Gap Popover)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -340,6 +341,8 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Unified Flow + Time-Aware AI Teacher Hub &amp; Scroll Auto-Expand (v23.8):</strong> Merges Zero-Pin Flow, <code>+Xm Free</code> capacity, a Floating <code>0m–20m</code> Gap Popover, and an independently collapsible AI Teacher &amp; Pace sub-drawer into one lean sticky hub that auto-minimises while scrolling on Phone and auto-expands in place when stopped.</li>' +
+          '<li><strong>Combined &ldquo;⏩ Start Now&rdquo; Floating Prompt &amp; Past/Shuffle Lock (v23.8):</strong> Replaces <em>Move to Now</em> with a single <strong>⏩ Start Now</strong> card trigger opening a crystal-clear 2-choice prompt (<em>Keep normal breathing room &amp; durations</em> vs. <em>I&rsquo;m running behind — fit before 18:15</em>), eliminates late-completion past-window holes, locks Shuffle order 100%, and starts Adaptive Day Architecture minimised by default.</li>' +
           '<li><strong>5-Domain Grouped Settings Hub (v23.7):</strong> Clean 2-column categorized Settings Sidebar on Desktop and a single <code>&lt;optgroup&gt;</code> native dropdown on Phone, with 1-tap header cache refresh.</li>' +
           '<li><strong>Family Enrollment &amp; Smart 30-Day Weekly Birthday AI (v23.7):</strong> Pre-enrolls Hennie, Christelle, Juandré, Divan, Daniel &amp; 09.03.2013 Wedding Anniversary, syncs profiles across Family Hub &amp; Shared-Years SVG chart, slots 90m celebration blocks, and runs a 30-day Gift + Celebration tracker that silences weekly alerts once both are checked while preserving the mandatory <strong>T-1 Day</strong> final check.</li>' +
           '<li><strong>Split Day/Night Themes, UI Style Packs &amp; Zero-Lag Open-Source Scraper (v23.7):</strong> Independent Day &amp; Night palettes, Bremen Sunrise/Sunset auto-switching, 6 UI Style Packs, Interactive Live Sandbox, and an Open-Source Theme/Style Compiler (Base16, GitHub repos, shadcn CSS &amp; VS Code JSON in &lt;0.1ms).</li>' +

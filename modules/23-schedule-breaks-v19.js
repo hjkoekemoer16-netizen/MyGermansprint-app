@@ -222,15 +222,16 @@
   /* =====================================================================
      CORE 3-STAGE HIERARCHICAL PIPELINE (Q1–Q14)
      ===================================================================== */
+  /* __V238_MP1_SOLVER_ORDER_AND_START_NOW__ */
   function buildPreWindows(floorMin, cutoffMin, locked, pad) {
     var wins = [], cur = floorMin;
     locked.forEach(function (w) {
       if (w.start >= cutoffMin) return;
       if (w.end <= cur) { cur = Math.max(cur, w.end + (w.isBreak ? 0 : pad)); return; }
-      if (w.start > cur) wins.push({ start:cur, end:Math.min(cutoffMin, w.start), blocker:w.title||'Hard Anchor', blockerEnd:w.end });
+      if (w.start > cur) wins.push({ start:cur, end:Math.min(cutoffMin, w.start), blocker:w.title||'Hard Anchor', blockerEnd:w.end, blockerKind:w.kind||'HARD_ANCHOR' });
       cur = Math.max(cur, w.end + (w.isBreak ? 0 : pad));
     });
-    if (cur < cutoffMin) wins.push({ start:cur, end:cutoffMin, blocker:'Protected Family Wall (' + m2hm(cutoffMin) + ')', blockerEnd:cutoffMin });
+    if (cur < cutoffMin) wins.push({ start:cur, end:cutoffMin, blocker:'Protected Family Wall (' + m2hm(cutoffMin) + ')', blockerEnd:cutoffMin, blockerKind:'WALL' });
     return wins;
   }
 
@@ -248,47 +249,49 @@
     var wins = buildPreWindows(floorMin, cutoff, locked, gap);
     var cap = wins.reduce(function (s, w) { return s + Math.max(0, w.end - w.start); }, 0);
     var dem = demandOf(queue, gap);
-
-    /* Step A1: Shrink transition gaps (10 -> 5 -> 0m) when total day demand exceeds capacity */
-    if (dem > cap && gap > 5) { gap = 5; wins = buildPreWindows(floorMin, cutoff, locked, 5); cap = wins.reduce(function (s, w) { return s + Math.max(0, w.end - w.start); }, 0); dem = demandOf(queue, 5); }
-    if (dem > cap && gap > 0) { gap = 0; wins = buildPreWindows(floorMin, cutoff, locked, 0); cap = wins.reduce(function (s, w) { return s + Math.max(0, w.end - w.start); }, 0); dem = demandOf(queue, 0); }
-
-    /* Step A2: Shrink BUFFER_BREAK cards down to 5m minimum FIRST (Q5:A) */
-    if (dem > cap) {
-      var over = dem - cap;
-      queue.forEach(function (c) {
-        if (over <= 0 || c.cardType !== 'BUFFER_BREAK') return;
-        var cut = Math.min(over, Math.max(0, c.dur - 5));
-        if (cut > 0) { c.dur -= cut; c.compressed = true; over -= cut; }
-      });
-      dem = demandOf(queue, gap);
-    }
-
-    /* Step A3: Drop BUFFER_BREAKs to OVERRUN before compressing German STUDY_MODULEs (Q5:A, Q6) */
     var droppedBreaks = [];
-    if (dem > cap) {
-      var kept = [];
-      queue.forEach(function (c) {
-        if (dem > cap && c.cardType === 'BUFFER_BREAK') {
-          c.status = 'OVERRUN'; c.deferred = true; c.overrunReason = 'Buffer Break yielded to fit core tasks before ' + m2hm(cutoff);
-          droppedBreaks.push(c); dem -= c.dur;
-        } else kept.push(c);
-      });
-      queue = kept;
-    }
 
-    /* Step A4: Proportionally compress scalable STUDY_MODULEs toward 20m floor ONLY if total pre-18:15 capacity is still exceeded (Q6.1:B) */
-    if (dem > cap) {
-      var needCut = dem - cap;
-      var scalables = queue.filter(function (c) { return c.scalable && !c.hasDurOverride; });
-      var maxShrink = scalables.reduce(function (s, c) { return s + Math.max(0, c.dur - (c.floorDur || 20)); }, 0);
-      if (maxShrink > 0) {
-        var ratio = Math.min(1, needCut / maxShrink);
-        scalables.forEach(function (c) {
-          var fl = c.floorDur || 20, room = Math.max(0, c.dur - fl);
-          var cut = Math.min(room, Math.ceil((room * ratio) / 5) * 5);
-          if (cut > 0) { c.dur -= cut; c.compressed = true; }
+    if (bounds.allowCompress !== false) {
+      /* Step A1: Shrink transition gaps (20/15/10 -> 5 -> 0m) when total day demand exceeds capacity */
+      if (dem > cap && gap > 5) { gap = 5; wins = buildPreWindows(floorMin, cutoff, locked, 5); cap = wins.reduce(function (s, w) { return s + Math.max(0, w.end - w.start); }, 0); dem = demandOf(queue, 5); }
+      if (dem > cap && gap > 0) { gap = 0; wins = buildPreWindows(floorMin, cutoff, locked, 0); cap = wins.reduce(function (s, w) { return s + Math.max(0, w.end - w.start); }, 0); dem = demandOf(queue, 0); }
+
+      /* Step A2: Shrink BUFFER_BREAK cards down to 5m minimum FIRST (Q5:A) */
+      if (dem > cap) {
+        var over = dem - cap;
+        queue.forEach(function (c) {
+          if (over <= 0 || c.cardType !== 'BUFFER_BREAK') return;
+          var cut = Math.min(over, Math.max(0, c.dur - 5));
+          if (cut > 0) { c.dur -= cut; c.compressed = true; over -= cut; }
         });
+        dem = demandOf(queue, gap);
+      }
+
+      /* Step A3: Drop BUFFER_BREAKs to OVERRUN before compressing German STUDY_MODULEs (Q5:A, Q6) */
+      if (dem > cap) {
+        var kept = [];
+        queue.forEach(function (c) {
+          if (dem > cap && c.cardType === 'BUFFER_BREAK') {
+            c.status = 'OVERRUN'; c.deferred = true; c.overrunReason = 'Buffer Break yielded to fit core tasks before ' + m2hm(cutoff);
+            droppedBreaks.push(c); dem -= c.dur;
+          } else kept.push(c);
+        });
+        queue = kept;
+      }
+
+      /* Step A4: Proportionally compress scalable STUDY_MODULEs toward 20m floor ONLY if total pre-18:15 capacity is still exceeded (Q6.1:B) */
+      if (dem > cap) {
+        var needCut = dem - cap;
+        var scalables = queue.filter(function (c) { return c.scalable && !c.hasDurOverride; });
+        var maxShrink = scalables.reduce(function (s, c) { return s + Math.max(0, c.dur - (c.floorDur || 20)); }, 0);
+        if (maxShrink > 0) {
+          var ratio = Math.min(1, needCut / maxShrink);
+          scalables.forEach(function (c) {
+            var fl = c.floorDur || 20, room = Math.max(0, c.dur - fl);
+            var cut = Math.min(room, Math.ceil((room * ratio) / 5) * 5);
+            if (cut > 0) { c.dur -= cut; c.compressed = true; }
+          });
+        }
       }
     }
     bounds.effGapMin = gap;
@@ -305,13 +308,15 @@
         var avail = win.end - effCur;
         if (avail < 5) break;
 
-        /* Q3 Scenario 2(B): Check if any SOFT_ANCHOR is due now OR collides with the Hard Anchor right after win.end (pull <=30m early if free!) */
+        /* Q3 Scenario 2(B): Check if any SOFT_ANCHOR is due now OR collides with the Hard Anchor right after win.end.
+           v23.8 Shuffle Rule: When user has an explicit card order (`hasExplicitOrder`), never jump `si > 0` ahead of `unplaced[0]`! */
         var softIdx = -1;
         for (var si = 0; si < unplaced.length; si++) {
+          if (bounds.hasExplicitOrder && si > 0) break;
           var sc = unplaced[si];
           if (sc.cardType !== 'SOFT_ANCHOR' || typeof sc.targetStartMin !== 'number') continue;
           var dueNow = (sc.targetStartMin <= effCur + 10 && sc.dur <= avail);
-          var collidesNext = (sc.targetStartMin < (win.blockerEnd || win.end) && (sc.targetStartMin + sc.dur) > win.end);
+          var collidesNext = (win.blockerKind === 'HARD_ANCHOR' && sc.targetStartMin < (win.blockerEnd || win.end) && (sc.targetStartMin + sc.dur) > win.end);
           if (dueNow) { softIdx = si; break; }
           if (collidesNext && sc.dur <= avail) {
             var pulledStart = win.end - sc.dur;
@@ -332,15 +337,19 @@
           continue;
         }
 
-        /* Q3 Scenario 1(A): SOFT_ANCHOR holds targetStartMin floor when earlier cards finish early; pack shorter floating cards before it! */
+        /* Q3 Scenario 1(A): SOFT_ANCHOR holds targetStartMin floor when earlier cards finish early.
+           v23.8 Fix: ONLY pre-fill with cards already ordered BEFORE `pIdx` (`fi < pIdx`), NEVER yanking afternoon Vocab (`fi > pIdx`) ahead of Breakfast! */
         var targetS = cand._pulledStart != null ? cand._pulledStart : cand.targetStartMin;
         if (cand.cardType === 'SOFT_ANCHOR' && typeof targetS === 'number' && targetS > effCur + 5) {
           var gapPreSoft = targetS - effCur, fillIdx = -1;
-          for (var fi = 0; fi < unplaced.length; fi++) {
-            var fc = unplaced[fi];
-            if (fi === pIdx || fc.cardType === 'SOFT_ANCHOR') continue;
-            var need = (fc.cardType === 'BUFFER_BREAK' ? 5 : fc.dur) + (fc.cardType === 'BUFFER_BREAK' ? 0 : gap);
-            if (need <= gapPreSoft && fitsMaxEnd(fc, effCur + fc.dur)) { fillIdx = fi; break; }
+          var canFillNow = !bounds.isToday || effCur >= (bounds.nowSnapMin || 0) - 5;
+          if (canFillNow) {
+            for (var fi = 0; fi < pIdx; fi++) {
+              var fc = unplaced[fi];
+              if (fc.cardType === 'SOFT_ANCHOR') continue;
+              var need = (fc.cardType === 'BUFFER_BREAK' ? 5 : fc.dur) + (fc.cardType === 'BUFFER_BREAK' ? 0 : gap);
+              if (need <= gapPreSoft && fitsMaxEnd(fc, effCur + fc.dur)) { fillIdx = fi; break; }
+            }
           }
           if (fillIdx !== -1) { pIdx = fillIdx; cand = unplaced[pIdx]; if (cand.cardType === 'BUFFER_BREAK') { effCur = cur; avail = win.end - effCur; } }
           else if (targetS + cand.dur <= win.end) { effCur = targetS; avail = win.end - effCur; }
@@ -368,13 +377,16 @@
           continue;
         }
 
-        /* Case 3 (Q4:A Step 1): Pack a shorter waiting FLOATING / BREAK / STUDY card that fits intact before splitting */
+        /* Case 3 (Q4:A Step 1): Pack a shorter waiting card ONLY before a genuine HARD_ANCHOR on an unshuffled day, NEVER into a past clock window! */
         var packIdx = -1;
-        for (var ki = 0; ki < unplaced.length; ki++) {
-          if (ki === pIdx) continue;
-          var alt = unplaced[ki], altStart = alt.cardType === 'BUFFER_BREAK' ? cur : effCur;
-          var altAvail = win.end - altStart, altNeed = alt.cardType === 'BUFFER_BREAK' ? 5 : alt.dur;
-          if (alt.cardType !== 'SOFT_ANCHOR' && altNeed <= altAvail && fitsMaxEnd(alt, altStart + Math.min(altAvail, alt.dur))) { packIdx = ki; break; }
+        var allowOutofOrderPack = !bounds.hasExplicitOrder && win.blockerKind === 'HARD_ANCHOR' && (!bounds.isToday || effCur >= (bounds.nowSnapMin || 0) - 5);
+        if (allowOutofOrderPack) {
+          for (var ki = 0; ki < unplaced.length; ki++) {
+            if (ki === pIdx) continue;
+            var alt = unplaced[ki], altStart = alt.cardType === 'BUFFER_BREAK' ? cur : effCur;
+            var altAvail = win.end - altStart, altNeed = alt.cardType === 'BUFFER_BREAK' ? 5 : alt.dur;
+            if (alt.cardType !== 'SOFT_ANCHOR' && altNeed <= altAvail && fitsMaxEnd(alt, altStart + Math.min(altAvail, alt.dur))) { packIdx = ki; break; }
+          }
         }
         if (packIdx !== -1) {
           var pk = unplaced.splice(packIdx, 1)[0], ps = pk.cardType === 'BUFFER_BREAK' ? cur : effCur;
@@ -752,6 +764,9 @@
       b.hasDurOverride = typeof ov.dur === 'number';
       if (b.hasDurOverride && !b.isDone && !b.skipped && !b.isProtectedSanctuary) b.dur = Math.max(5, Math.round(ov.dur));
 
+      if (!b.isDone && !b.skipped && b.cardType === 'SOFT_ANCHOR' && typeof b.targetStartMin === 'number' && typeof ov.softFloorOverrideMin === 'number') {
+        b.targetStartMin = Math.min(b.targetStartMin, ov.softFloorOverrideMin);
+      }
       if (!b.isDone && !b.skipped && ov.hardPin && typeof ov.pinStartMin === 'number') {
         b.cardType = 'HARD_ANCHOR'; b.targetStartMin = ov.pinStartMin; b.userPinned = true;
       }
@@ -803,9 +818,18 @@
       locked.sort(function (a, b) { return a.start - b.start; });
     });
 
+    var hasExplicitOrder = Boolean(Array.isArray(ord) && ord.length > 0);
+    var hasActiveManual = allRaw.some(function (b) { return b.status === 'ACTIVE' && b.manualAnchor; });
+    var allowCompress = !(st.dayCatchCompress && st.dayCatchCompress[d.id] === false);
+    var nowSnapMin = getSnapNowMin();
     var preQueue = allRaw.filter(function (b) { return b.status === 'ACTIVE' && !b.zone && b.cardType !== 'HARD_ANCHOR' && !b.manualAnchor; });
     var flowFloor = (flowCur && typeof flowCur.startMin === 'number') ? Math.max(wakeMin, flowCur.startMin) : wakeMin;
-    var bounds = { wakeMin:wakeMin, bedMin:bedMin, cutoffMin:cutoffMin, gapMin:baseGap, effGapMin:baseGap, flowFloorMin:flowFloor, doneMap:doneM };
+    if (isToday && hasActiveManual && flowFloor < nowSnapMin) flowFloor = nowSnapMin;
+    var bounds = {
+      wakeMin:wakeMin, bedMin:bedMin, cutoffMin:cutoffMin, gapMin:baseGap, effGapMin:baseGap,
+      flowFloorMin:flowFloor, doneMap:doneM, isToday:isToday, nowSnapMin:nowSnapMin,
+      hasExplicitOrder:hasExplicitOrder, allowCompress:allowCompress
+    };
 
     var preRes = handleHardAnchorCollisions(preQueue, locked, bounds);
     var rescued = syncOverrunAndCatchUp(preRes.placed, preRes.overrun);
@@ -1022,7 +1046,28 @@
     var sch = solve(d), dBlk = sch.allBlocks.filter(function (x) { return baseId(x.id) === cleanD; })[0];
     if (!dBlk || dBlk.isDone) return;
     if (dBlk.cardType === 'HARD_ANCHOR') { TELC.showToast('🔒 Hard Anchor Immovable', 'Work shifts, Trains, Appointments & Sanctuary hold fixed clock times.', false); return; }
-    var ov = getOv(d.id, cleanD, false); if (ov) { delete ov.manualAnchorMin; delete ov.manualStartMin; delete ov.customAnchorMin; }
+
+    /* Clear non-pinned manualAnchorMin locks across movable pre-evening cards so zero ghost walls snap cards back! */
+    var ovm = getOvMap(d.id, false), hadManual = false;
+    (sch.allBlocks || []).forEach(function (x) {
+      if (x.zone || x.isDone || x.cardType === 'HARD_ANCHOR') return;
+      var k = baseId(x.id), o = ovm[k];
+      if (o && (o.manualAnchorMin != null || o.manualStartMin != null || o.customAnchorMin != null)) {
+        hadManual = true;
+        delete o.manualAnchorMin; delete o.manualStartMin; delete o.customAnchorMin;
+      }
+      if (ovm[x.id] && ovm[x.id] !== o) {
+        delete ovm[x.id].manualAnchorMin; delete ovm[x.id].manualStartMin; delete ovm[x.id].customAnchorMin;
+      }
+    });
+    if (hadManual && sch.meta.isToday) {
+      var curF = (TELC.state.dayFlowCursor && TELC.state.dayFlowCursor[d.id] && TELC.state.dayFlowCursor[d.id].startMin) || 0;
+      if (curF < getSnapNowMin()) {
+        TELC.state.dayFlowCursor = TELC.state.dayFlowCursor || {};
+        TELC.state.dayFlowCursor[d.id] = { startMin: getSnapNowMin() };
+      }
+    }
+
     /* Build WYSIWYG chronological order from activeBlocks first so touch drag & ↑/↓ match screen 1:1 */
     var ids = [], seen = {};
     (sch.activeBlocks || []).concat(sch.allBlocks || []).forEach(function (x) {
@@ -1037,11 +1082,130 @@
   function catchBack(d) {
     var sch0 = solve(d); if (!sch0.activeBlocks.length) { TELC.showToast('All Blocks Complete', 'Nothing left to compress today.', false); return; }
     if (sch0.meta.isToday) { TELC.state.dayFlowCursor = TELC.state.dayFlowCursor || {}; TELC.state.dayFlowCursor[d.id] = { startMin:getSnapNowMin() }; }
+    TELC.state.dayCatchCompress = TELC.state.dayCatchCompress || {};
+    TELC.state.dayCatchCompress[d.id] = true;
     var ovm = getOvMap(d.id, false); Object.keys(ovm).forEach(function (k) { if (ovm[k]) delete ovm[k].manualOverrun; });
     var after = solve(d);
     TELC.state.dayTransitionMin = TELC.state.dayTransitionMin || {}; TELC.state.dayTransitionMin[d.id] = after.meta.effGapMin;
     TELC.saveState(true); TELC.renderMain();
     TELC.showToast('⚡ Caught Back Before ' + after.meta.studyCutoffHm, 'Breaks shrunk first • Gap ' + after.meta.effGapMin + 'm' + (after.deferredBlocks.length ? (' • ' + after.deferredBlocks.length + ' in Overrun.') : ' • Protected Sanctuary intact!'), false);
+  }
+
+  /* v23.8 Combined Card-Level "⏩ Start Now" Preview & Executor (Q1A + Q2A) */
+  function previewStartCard(d, rawBid) {
+    d = d || curDay();
+    var cleanT = baseId(rawBid || '');
+    var sch = solve(d);
+    var blk = (sch.allBlocks || []).filter(function (x) { return x.id === rawBid || baseId(x.id) === cleanT; })[0] || null;
+    var snap = sch.meta.isToday ? getSnapNowMin() : ((blk && blk.startMin) || sch.meta.wakeMin);
+    var earlier = [];
+    var seenTarget = false;
+    (sch.activeBlocks || []).forEach(function (x) {
+      if (x.zone || x.isDone) return;
+      var cid = baseId(x.id);
+      if (cid === cleanT) { seenTarget = true; return; }
+      if (!seenTarget && x.cardType !== 'HARD_ANCHOR') earlier.push(x);
+    });
+    return {
+      block: blk,
+      cleanId: cleanT,
+      snapMin: snap,
+      snapHm: m2hm(snap),
+      cutoffHm: sch.meta.studyCutoffHm || '18:15',
+      gapMin: sch.meta.gapMin,
+      earlierPending: earlier
+    };
+  }
+
+  function startCardFromHere(d, rawBid, mode) {
+    d = d || curDay();
+    var cleanT = baseId(rawBid || '');
+    var sch0 = solve(d);
+    var blk = (sch0.allBlocks || []).filter(function (x) { return x.id === rawBid || baseId(x.id) === cleanT; })[0];
+    if (!blk || blk.isDone) return null;
+    if (blk.cardType === 'HARD_ANCHOR') {
+      TELC.showToast('🔒 Hard Anchor Immovable', 'Fixed appointments, shifts & Sanctuary hold exact clock times.', false);
+      return null;
+    }
+
+    var isCatchBack = (mode === 'catchback');
+    var snap = sch0.meta.isToday ? getSnapNowMin() : (blk.startMin || sch0.meta.wakeMin);
+
+    /* 1. Promote `cleanT` to #1 pending movable card & rotate earlier unchecked movable cards right behind it (Q2A) */
+    var movBefore = [], movAfter = [], fixedSlots = [], allPreIds = [], seenPre = {};
+    (sch0.activeBlocks || []).concat(sch0.allBlocks || []).forEach(function (x) {
+      if (x.zone) return;
+      var id = baseId(x.id);
+      if (seenPre[id]) return;
+      seenPre[id] = 1;
+      allPreIds.push({ id: id, blk: x });
+    });
+
+    var hitTarget = false;
+    allPreIds.forEach(function (entry) {
+      var x = entry.blk, id = entry.id;
+      if (id === cleanT) { hitTarget = true; return; }
+      var isMovableActive = (!x.isDone && !x.skipped && x.cardType !== 'HARD_ANCHOR');
+      if (!isMovableActive) {
+        fixedSlots.push(id);
+      } else if (!hitTarget) {
+        movBefore.push(id);
+      } else {
+        movAfter.push(id);
+      }
+    });
+
+    var nextOrder = fixedSlots.concat([cleanT], movBefore, movAfter);
+    TELC.state.dayCardOrder[d.id] = TELC.state.dayBlockOrders[d.id] = nextOrder;
+
+    /* 2. Clear non-pinned manualAnchorMin locks across movable cards & release Soft-Anchor floor if starting early */
+    var ovm = getOvMap(d.id, true);
+    Object.keys(ovm).forEach(function (k) {
+      var o = ovm[k];
+      if (!o) return;
+      delete o.manualAnchorMin; delete o.manualStartMin; delete o.customAnchorMin;
+      if (isCatchBack) delete o.manualOverrun;
+    });
+    var tOv = getOv(d.id, cleanT, true);
+    tOv.skipped = false;
+    delete tOv.manualOverrun;
+    if (blk.cardType === 'SOFT_ANCHOR') {
+      tOv.softFloorOverrideMin = snap;
+    }
+
+    /* 3. Advance flow cursor to `snap` & set compression policy (`resume` vs `catchback`) */
+    TELC.state.dayFlowCursor = TELC.state.dayFlowCursor || {};
+    TELC.state.dayFlowCursor[d.id] = { startMin: snap };
+    TELC.state.dayCatchCompress = TELC.state.dayCatchCompress || {};
+    TELC.state.dayCatchCompress[d.id] = isCatchBack;
+
+    var after = solve(d);
+    if (isCatchBack) {
+      TELC.state.dayTransitionMin = TELC.state.dayTransitionMin || {};
+      TELC.state.dayTransitionMin[d.id] = after.meta.effGapMin;
+    }
+
+    TELC.saveState(true);
+    TELC.renderMain();
+
+    var placed = (after.activeBlocks || []).filter(function (x) { return baseId(x.id) === cleanT; })[0];
+    var rangeStr = placed ? (placed.startHm + '–' + placed.endLabel) : m2hm(snap);
+    var rotNote = movBefore.length ? (' • Queued ' + movBefore.length + ' earlier card' + (movBefore.length > 1 ? 's' : '') + ' right after') : '';
+
+    if (isCatchBack) {
+      TELC.showToast(
+        '⚡ Started at ' + rangeStr + ' & Caught Back',
+        'Gap ' + after.meta.effGapMin + 'm' + rotNote + (after.deferredBlocks.length ? (' • ' + after.deferredBlocks.length + ' in Overrun.') : (' • Fits before ' + after.meta.studyCutoffHm + '!')),
+        false
+      );
+    } else {
+      TELC.showToast(
+        '⏩ Started at ' + rangeStr,
+        'Kept ' + after.meta.gapMin + 'm gaps & full durations' + rotNote + (after.deferredBlocks.length ? (' • ' + after.deferredBlocks.length + ' parked in Overrun.') : '.'),
+        false
+      );
+    }
+    return after;
   }
 
   function syncQaDom() {
@@ -1163,7 +1327,8 @@
     findCustomPreset:findCustomPreset, addAiSizedTeacherTask:addAiSizedTeacherTask,
     addUserCard:addUserCard, addBonusBlock:addBonusBlock, removeBonusBlock:removeBonusBlock,
     shiftFlowFrom:shiftFlowFrom, setStartTime:setStartTime, setEndTime:setEndTime, nudgeDur:nudgeDur,
-    catchBack:catchBack, reorderCard:reorderCard, renderQuickAddDrawer:renderQuickAddDrawer
+    catchBack:catchBack, reorderCard:reorderCard, renderQuickAddDrawer:renderQuickAddDrawer,
+    previewStartCard:previewStartCard, startCardFromHere:startCardFromHere
   });
 
   TELC.v19AddScheduleBlock = function (opts) { var it = addBonusBlock(null, opts || {}); TELC.renderMain(); TELC.showToast('✓ Schedule Updated', it.title + ' (' + it.dur + 'm) cascaded cleanly.', false); return it; };
@@ -1264,6 +1429,15 @@
           if (TELC.state.dayFlowCursor && TELC.state.dayFlowCursor[id] && TELC.state.dayFlowCursor[id].startMin > snap) {
             TELC.state.dayFlowCursor[id].startMin = snap;
           }
+        } else if (!blk.zone && sch.meta.isToday && snap > blk.endMin + 2) {
+          /* Completed late on Today -> freeze actual elapsed run & advance flow cursor to NOW so zero past holes open! */
+          delete ov.completedAhead;
+          ov.frozenStartMin = blk.startMin;
+          ov.frozenDur = Math.max(blk.dur, Math.min(240, snap - blk.startMin));
+          TELC.state.dayFlowCursor = TELC.state.dayFlowCursor || {};
+          var prevCur = (TELC.state.dayFlowCursor[id] && typeof TELC.state.dayFlowCursor[id].startMin === 'number') ? TELC.state.dayFlowCursor[id].startMin : -1;
+          ov.prevFlowCursorMin = prevCur;
+          if (snap > prevCur) TELC.state.dayFlowCursor[id] = { startMin: snap };
         } else {
           delete ov.completedAhead;
           ov.frozenStartMin = blk.startMin;
@@ -1271,6 +1445,11 @@
         }
         if (blk.splitPart === '1/2' && blk.splitRemDur) ov.splitRemDur = blk.splitRemDur;
       } else {
+        if (typeof ov.prevFlowCursorMin === 'number' && TELC.state.dayFlowCursor) {
+          if (ov.prevFlowCursorMin < 0) delete TELC.state.dayFlowCursor[id];
+          else TELC.state.dayFlowCursor[id] = { startMin: ov.prevFlowCursorMin };
+        }
+        delete ov.prevFlowCursorMin;
         delete ov.frozenStartMin; delete ov.frozenDur; delete ov.completedAtMin; delete ov.completedAhead;
         if (!nextDone && ov.splitRemDur) { delete ov.splitRemDur; delete TELC.state.dayBlocksDone[id][rawBid + '__part2']; }
       }
@@ -1293,6 +1472,7 @@
       TELC.state.dayConfigs[d.id] = JSON.parse(JSON.stringify(p));
       if (p.id === 'holiday' && TELC.state.holidayStudyOverride) delete TELC.state.holidayStudyOverride[d.id];
       if (TELC.state.dayFlowCursor) delete TELC.state.dayFlowCursor[d.id];
+      if (TELC.state.dayCatchCompress) delete TELC.state.dayCatchCompress[d.id];
       if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id];
       var ovm = getOvMap(d.id, false), dn = TELC.state.dayBlocksDone[d.id] || {};
       Object.keys(ovm).forEach(function (k) { if (!dn[k]) delete ovm[k]; else ovm[k] = { frozenStartMin:ovm[k].frozenStartMin, frozenDur:ovm[k].frozenDur, splitRemDur:ovm[k].splitRemDur }; });
@@ -1366,7 +1546,28 @@
       if (blk) { var t = TELC.activeTimer; t.mode = 'run'; t.label = blk.title; t.totalSec = Math.round(blk.dur * 60); t.remainingSec = t.totalSec; t.running = true; }
       TELC.renderMain();
     },
-    'sched-resume-now': function () { var d = curDay(); TELC.state.dayFlowCursor = TELC.state.dayFlowCursor || {}; TELC.state.dayFlowCursor[d.id] = { startMin:getSnapNowMin() }; TELC.saveState(true); TELC.renderMain(); TELC.showToast('⏩ Resumed Flow at ' + m2hm(getSnapNowMin()), 'Downstream cards cascaded & Overrun checked.', false); },
+    'sched-resume-now': function () {
+      var d = curDay();
+      TELC.state.dayFlowCursor = TELC.state.dayFlowCursor || {};
+      TELC.state.dayFlowCursor[d.id] = { startMin: getSnapNowMin() };
+      TELC.state.dayCatchCompress = TELC.state.dayCatchCompress || {};
+      TELC.state.dayCatchCompress[d.id] = false;
+      TELC.saveState(true); TELC.renderMain();
+      TELC.showToast('⏩ Resumed Flow at ' + m2hm(getSnapNowMin()), 'Kept normal breathing room & full durations.', false);
+    },
+    'v238-start-here-exec': function (el) {
+      var bid = el.getAttribute('data-bid') || '';
+      var mode = el.getAttribute('data-mode') === 'catchback' ? 'catchback' : 'resume';
+      if (bid) startCardFromHere(curDay(), bid, mode);
+    },
+    'v238-set-gap': function (el) {
+      var d = curDay();
+      var g = Math.max(0, Math.min(30, Number(el.getAttribute('data-gap')) || 0));
+      TELC.state.dayTransitionMin = TELC.state.dayTransitionMin || {};
+      TELC.state.dayTransitionMin[d.id] = g;
+      TELC.saveState(true);
+      TELC.renderMain();
+    },
     'sched-catch-back': function () { catchBack(curDay()); },
     'v221-catch-from': function () { catchBack(curDay()); },
     'sched-skip': function (el) {
@@ -1392,6 +1593,7 @@
     'sched-reset-times': function () {
       var d = curDay(), ovm = getOvMap(d.id, false), dn = TELC.state.dayBlocksDone[d.id] || {};
       if (TELC.state.dayFlowCursor) delete TELC.state.dayFlowCursor[d.id];
+      if (TELC.state.dayCatchCompress) delete TELC.state.dayCatchCompress[d.id];
       if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id];
       Object.keys(ovm).forEach(function (k) { if (!dn[k]) delete ovm[k]; else ovm[k] = { frozenStartMin:ovm[k].frozenStartMin, frozenDur:ovm[k].frozenDur, splitRemDur:ovm[k].splitRemDur }; });
       TELC.saveState(true); TELC.renderMain(); TELC.showToast('↺ Times Reset', 'Restored Soft Anchors (07:15 / 12:30 / 15:30) • Appointments & Tasks kept.', false);
