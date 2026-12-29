@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v24.0.0-24000';
+const CACHE_NAME = 'telc-sprint-pwa-v24.1.0-24100';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -54,6 +54,9 @@ const APP_SHELL = [
   "./modules/34-family-enrollment-birthdays-v237.js",
   "./modules/35-themes-and-styles-studio-v237.js",
   "./modules/36-google-calendar-sync-v237.js",
+  "./modules/37-universal-voice-input-v241.js",
+  "./modules/38-hybrid-local-first-tts-v241.js",
+  "./modules/39-piper-onnx-worker-v241.js",
   "./modules/98-v17-security-and-quota.js",
   "./modules/99-boot-scheduler.js"
 ];
@@ -228,7 +231,7 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
 
   /* Never intercept live AI or GitHub Sync API requests */
-  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev')) {
+  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('huggingface.co') || url.hostname.endsWith('.hf.co') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev')) {
     return;
   }
 
