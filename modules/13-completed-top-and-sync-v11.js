@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V2392_CMD_RAIL_UI_KEYS__ */ commandDeskRailMode: 1, commandRailAutoHover: 1,
     /* __V2391_DESK_RAIL_UI_KEYS__ */ studyDeskRailMode: 1, hothDeskRailMode: 1, settingsDeskRailMode: 1, settingsRailAutoHover: 1,
     /* __V239_MP2_HOTH_RAIL_UI_KEYS__ */ hothRailCollapsed: 1, hothRailAutoHover: 1, phoneHothRailMode: 1,
     /* __V2381_MP2_RAIL_UI_KEYS__ */ studyRailCollapsed: 1, studyRailAutoHover: 1, phoneStudyRailMode: 1,
@@ -269,6 +270,8 @@
     if (local.dayPresetFilter) merged.dayPresetFilter = local.dayPresetFilter;
     if (local.deviceModeOverride) merged.deviceModeOverride = local.deviceModeOverride;
     if (local.phoneHabitDisplay) merged.phoneHabitDisplay = local.phoneHabitDisplay;
+    if (local.commandDeskRailMode) merged.commandDeskRailMode = local.commandDeskRailMode;
+    if (typeof local.commandRailAutoHover === 'boolean') merged.commandRailAutoHover = local.commandRailAutoHover;
     if (local.studyDeskRailMode) merged.studyDeskRailMode = local.studyDeskRailMode;
     if (local.hothDeskRailMode) merged.hothDeskRailMode = local.hothDeskRailMode;
     if (local.settingsDeskRailMode) merged.settingsDeskRailMode = local.settingsDeskRailMode;

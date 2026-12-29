@@ -257,18 +257,19 @@
     delAskId: ''
   };
 
+  /* __V2393_HOTH_SIDEBAR_ORDER__ */
   var SECTIONS = [
-    ['liturgies',  '🌙', 'Bedtime Liturgies',          '🌙 Bedtime Liturgies',          'Ground Juandré, Divan & Daniel nightly in God\'s unconditional love'],
-    ['mealtimes',  '🍽️', '18:15 Mealtimes',            '🍽️ Meaningful 18:15 Meals',     'Baby-realistic dinner table liturgies & instant conversation sparks'],
     ['discipline', '🧭', 'Discipline Coach',           '🧭 Discipline as Discipleship', '4-Step "Pause & Shepherd" framework turning correction into heart formation'],
     ['screentime', '📱', 'Screen Covenant',            '📱 Screentime Formation',       'Household tech rules shaped by spiritual formation & what we love'],
     ['rhythms',    '⚒️', 'Work, Play & Rest',          '⚒️⚽🌿 Work, Play & Rest',      'Biblical household rhythms of shared work, joyful play & Sabbath rest'],
+    ['liturgies',  '🌙', 'Bedtime Liturgies',          '🌙 Bedtime Liturgies',          'Ground Juandré, Divan & Daniel nightly in God\'s unconditional love'],
+    ['mealtimes',  '🍽️', '18:15 Mealtimes',            '🍽️ Meaningful 18:15 Meals',     'Baby-realistic dinner table liturgies & instant conversation sparks'],
     ['chart',      '📊', 'Years Under Our Roof',       '📊 Years Under Our Roof',       'Custom shared-years SVG timeline for Juandré, Divan & Daniel']
   ];
 
   var RAIL_GROUPS = [
-    ['🕯️ DAILY LITURGIES', ['liturgies', 'mealtimes']],
     ['🧭 HEART & HABITS',  ['discipline', 'screentime', 'rhythms']],
+    ['🕯️ DAILY LITURGIES', ['liturgies', 'mealtimes']],
     ['📊 PERSPECTIVE',     ['chart']]
   ];
 

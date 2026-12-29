@@ -1,3 +1,4 @@
+/* __V2392_GUARD_TEACHERMODE_BTN__ */
 /* __V233_MP4_AI_TEACHER_TOP_AND_SB__ */
 /* =====================================================================
    MODULE 21: TELC A1-B2 TEACHER MODE (Core UI, Adaptive Timelines,

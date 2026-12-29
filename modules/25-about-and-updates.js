@@ -22,8 +22,8 @@
   /* __V2381_MP2_RELEASE_V2381__ */
   /* __V239_MP2_RELEASE_V2390__ */
   /* __V2391_SETTINGS_FAR_LEFT_RAIL__ */
-  var APP_VERSION = 'v23.9.1';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.9.1 — Flush-Left Adaptive PC Sidebars across Study, Household & Settings, Snug Fit-Content Phone Drawers & Centered Minimised Rail Icons)';
+  var APP_VERSION = 'v23.9.3';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.9.3 — PC Collapsible Flow & AI Teacher Left Sidebar, Centered Duotone Teacher Vector Icon & Reordered Household Sidebar)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -358,6 +358,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>PC Collapsible &ldquo;Flow &amp; AI Teacher&rdquo; Left Sidebar &amp; Centered Vector Teacher Icon (v23.9.2):</strong> Converts the PC Daily Command Flow banner into a flush-left collapsible sidebar (<code>272px</code> &harr; <code>54px</code> icons with <code>⚡</code> Auto-Hover Glide, floating Quick-Add/Gap/Teacher popovers &amp; tucked Coach Advice), replaces the Study Hub AI Teacher emoji with a centered duotone vector crest, and stacks <code>[»]</code> / <code>[⚡]</code> dead-center when minimised.</li>' +
           '<li><strong>Dedicated &ldquo;🕯️ Habits of the Household&rdquo; Pillar &amp; Purpose-Built Layouts (v23.9):</strong> Promoted between <em>Family</em> and <em>Trips &amp; Travel</em> with its own Collapsible Icon-Only Sidebar, smart time-of-day landing, tucked AI/Custom drawers, Call-and-Response Bedtime Liturgy scripts, 18:15 Table Question Spinner, 4-Step <em>Pause &amp; Shepherd</em> Discipline stepper, 3-part Screen Covenant cards, and <em>Years Under Our Roof</em> SVG chart.</li>' +
           '<li><strong>Collapsible Icon-Only Study Sidebar &amp; Geistesblitz Mini-Bulb (v23.8.1):</strong> Semi-transparent 2D-draggable 💡 Geistesblitz lightbulb (with PC hover slide-out label &amp; Phone long-press drag), cleaner Daily Command top, zero-duplication Study Hub Pulse &amp; Auto-Start Re-Drill bar, Desktop 54px Icon Rail with <code>⚡</code> Auto-Hover Glide toggle, and Phone 3-State Icon/Drawer/Full-Width Sidebar.</li>' +
           '<li><strong>Unified Flow + Time-Aware AI Teacher Hub &amp; Scroll Auto-Expand (v23.8):</strong> Merges Zero-Pin Flow, <code>+Xm Free</code> capacity, a Floating <code>0m–20m</code> Gap Popover, and an independently collapsible AI Teacher &amp; Pace sub-drawer into one lean sticky hub that auto-minimises while scrolling on Phone and auto-expands in place when stopped.</li>' +
@@ -553,4 +554,110 @@
       }).catch(function () {});
     }
   } catch (e) {}
+})();
+
+/* __V2392_OUTERMOST_RAIL_OBSERVER_AND_VER__ */
+(function initV2392OutermostWrappersAndRailGuard() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+
+  var _healingSubbar = false;
+  var _observedSubbar = null;
+  var _subbarObserver = null;
+
+  function sanitizeStudySubbarStrict() {
+    if (_healingSubbar) return;
+    var bar = document.getElementById('study-subbar');
+    if (!bar || !bar.hasAttribute('data-v2381-rail')) return;
+    _healingSubbar = true;
+    try {
+      /* 1. Guarantee control row ([»] / [⚡]) stays at the very top of #study-subbar */
+      var ctrl = bar.querySelector('.v2381-rail-ctrl-row');
+      if (ctrl && bar.firstElementChild !== ctrl) {
+        bar.insertBefore(ctrl, bar.firstElementChild);
+      }
+
+      /* 2. Guarantee AI Teacher sits right below .v2381-rail-ctrl-row with centered Duotone Teacher SVG & hidden label span */
+      var tmBtn = bar.querySelector('button[data-act="study-sub"][data-sub="teachermode"]');
+      if (tmBtn) {
+        if (ctrl && ctrl.nextElementSibling !== tmBtn) {
+          bar.insertBefore(tmBtn, ctrl.nextElementSibling);
+        }
+        var isAct = Boolean(TELC.state && TELC.state.studySubTab === 'teachermode');
+        var wantCls = 'v2381-mod-btn' + (isAct ? ' is-active' : '');
+        if (tmBtn.className !== wantCls) tmBtn.className = wantCls;
+        tmBtn.removeAttribute('style');
+        tmBtn.setAttribute('data-tip', '🎓 AI Teacher');
+        tmBtn.setAttribute('aria-label', 'AI Teacher');
+        if (!tmBtn.querySelector('.v2392-teacher-svg') || !tmBtn.querySelector('.v2381-mod-lbl')) {
+          var svgHtml = TELC.v2392TeacherSvg || (TELC.icon ? TELC.icon('teacherCap') : '🎓');
+          tmBtn.innerHTML =
+            '<span class="v2381-mod-ico">' + svgHtml + '</span>' +
+            '<span class="v2381-mod-lbl truncate">AI Teacher</span>';
+        }
+      }
+
+      /* 3. Attach live MutationObserver to #study-subbar so late async/timer mutations are healed instantaneously */
+      if (_observedSubbar !== bar && typeof MutationObserver === 'function') {
+        if (_subbarObserver) { try { _subbarObserver.disconnect(); } catch (e) {} }
+        _observedSubbar = bar;
+        _subbarObserver = new MutationObserver(function () {
+          if (!_healingSubbar) sanitizeStudySubbarStrict();
+        });
+        _subbarObserver.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+      }
+    } finally {
+      _healingSubbar = false;
+    }
+  }
+
+  function installOutermostHooks() {
+    /* A. Outermost TELC.views.command wrapper (runs AFTER Modules 24, 34 & 36!) */
+    if (TELC.views && typeof TELC.views.command === 'function' && !TELC.views.command._v2392Outermost) {
+      var innerCmd = TELC.views.command;
+      var outerCmd = function () {
+        var rawHtml = innerCmd.apply(this, arguments);
+        if (typeof TELC.v2392TransformCommandPc === 'function') {
+          return TELC.v2392TransformCommandPc(rawHtml);
+        }
+        return rawHtml;
+      };
+      outerCmd._v2392Outermost = true;
+      TELC.views.command = outerCmd;
+    }
+
+    /* B. Outermost TELC.renderMain & TELC.renderStudyStage wrappers (run AFTER Module 21!) */
+    if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2392Outermost) {
+      var innerRM = TELC.renderMain;
+      var outerRM = function () {
+        var res = innerRM.apply(TELC, arguments);
+        sanitizeStudySubbarStrict();
+        return res;
+      };
+      outerRM._v2392Outermost = true;
+      TELC.renderMain = outerRM;
+    }
+
+    if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2392Outermost) {
+      var innerRS = TELC.renderStudyStage;
+      var outerRS = function () {
+        var res = innerRS.apply(TELC, arguments);
+        sanitizeStudySubbarStrict();
+        return res;
+      };
+      outerRS._v2392Outermost = true;
+      TELC.renderStudyStage = outerRS;
+    }
+
+    sanitizeStudySubbarStrict();
+  }
+
+  installOutermostHooks();
+  setTimeout(function () {
+    installOutermostHooks();
+    if (TELC.state && (TELC.state.activeTab === 'command' || TELC.state.activeTab === 'study')) {
+      TELC.renderMain();
+    }
+  }, 0);
 })();

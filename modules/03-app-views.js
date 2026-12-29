@@ -3334,9 +3334,14 @@
           var parsed = splitTabIconAndLabel(item[1]);
           var isOn = (id === st.studySubTab);
           var hasVaultDot = (id === 'corrections' && actCorrs > 0 && !isOn);
-          out += '<button type="button" data-act="study-sub" data-sub="' + esc(id) + '" data-tip="' + esc(parsed.full) + '" aria-label="' + esc(parsed.full) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
-            '<span class="v2381-mod-ico">' + esc(parsed.icon) + '</span>' +
-            '<span class="v2381-mod-lbl truncate">' + esc(parsed.text) + '</span>' +
+          var iconFace = (id === 'teachermode')
+            ? '<svg class="v2392-teacher-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true"><path d="M12 3L2.5 8l9.5 5 9.5-5L12 3z" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round"/><path d="M6.5 10.4v4.8c0 1.9 2.5 3.5 5.5 3.5s5.5-1.6 5.5-3.5v-4.8" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.5 8.5v5.5" stroke="currentColor" stroke-width="1.95" stroke-linecap="round"/><circle cx="20.5" cy="14.6" r="1.25" fill="currentColor"/></svg>'
+            : esc(parsed.icon);
+          var tipFace = (id === 'teachermode') ? '🎓 AI Teacher' : parsed.full;
+          var lblFace = (id === 'teachermode') ? 'AI Teacher' : parsed.text;
+          out += '<button type="button" data-act="study-sub" data-sub="' + esc(id) + '" data-tip="' + esc(tipFace) + '" aria-label="' + esc(lblFace) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico">' + iconFace + '</span>' +
+            '<span class="v2381-mod-lbl truncate">' + esc(lblFace) + '</span>' +
             (hasVaultDot ? '<span class="v2381-vault-dot" aria-hidden="true"></span>' : '') +
           '</button>';
         });
@@ -6775,24 +6780,27 @@
   });
 
   var PC_WIDE_BREAKPOINT = 960;
+  var PC_CMD_BREAKPOINT = 1100;
   var lastWasWide = (window.innerWidth || 1280) >= PC_WIDE_BREAKPOINT;
+  var lastWasCmdWide = (window.innerWidth || 1280) >= PC_CMD_BREAKPOINT;
 
   function isDesktopMode() {
     return document.documentElement.getAttribute('data-device') === 'desktop';
   }
 
-  function resolveDeskRailMode(prefKey) {
+  function resolveDeskRailMode(prefKey, optBp) {
     var st = TELC.state || {};
     var val = st[prefKey] || 'auto';
     if (val === 'expanded' || val === 'collapsed') return val;
+    var bp = Number(optBp) || (prefKey === 'commandDeskRailMode' ? PC_CMD_BREAKPOINT : PC_WIDE_BREAKPOINT);
     var w = window.innerWidth || document.documentElement.clientWidth || 1280;
-    return w >= PC_WIDE_BREAKPOINT ? 'expanded' : 'collapsed';
+    return w >= bp ? 'expanded' : 'collapsed';
   }
 
-  function toggleDeskRailMode(prefKey) {
+  function toggleDeskRailMode(prefKey, optBp) {
     var st = TELC.state;
     if (!st) return 'expanded';
-    var cur = resolveDeskRailMode(prefKey);
+    var cur = resolveDeskRailMode(prefKey, optBp);
     var next = (cur === 'expanded') ? 'collapsed' : 'expanded';
     st[prefKey] = next;
     TELC.saveState(false, true);
@@ -6846,17 +6854,23 @@
     rTimer = setTimeout(function () {
       rTimer = null;
       if (!isDesktopMode() || !TELC.state) return;
-      var nowWide = (window.innerWidth || 1280) >= PC_WIDE_BREAKPOINT;
+      var wNow = window.innerWidth || 1280;
+      var nowWide = wNow >= PC_WIDE_BREAKPOINT;
+      var nowCmdWide = wNow >= PC_CMD_BREAKPOINT;
       var crossed = (nowWide !== lastWasWide);
+      var crossedCmd = (nowCmdWide !== lastWasCmdWide);
       lastWasWide = nowWide;
+      lastWasCmdWide = nowCmdWide;
       if (crossed) {
-        /* Reset to 'auto' when crossing narrow split-screen <-> widescreen so layout adapts automatically */
         TELC.state.studyDeskRailMode = 'auto';
         TELC.state.hothDeskRailMode = 'auto';
         TELC.state.settingsDeskRailMode = 'auto';
       }
+      if (crossedCmd) {
+        TELC.state.commandDeskRailMode = 'auto';
+      }
       var tab = TELC.state.activeTab;
-      if (crossed && (tab === 'study' || tab === 'household' || tab === 'settings')) {
+      if ((crossed && (tab === 'study' || tab === 'household' || tab === 'settings')) || (crossedCmd && tab === 'command')) {
         TELC.renderMain();
       }
     }, 110);
@@ -6880,4 +6894,450 @@
 
   syncActiveTabAttr();
   setTimeout(syncActiveTabAttr, 50);
+})();
+
+/* __V2392_PC_FLOW_SIDEBAR_AND_SVG__ */
+(function initV2392PcFlowSidebar() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+  var esc = TELC.kit.esc;
+
+  TELC.registerDefaults({
+    commandDeskRailMode: 'auto',
+    commandRailAutoHover: false
+  });
+
+  var TEACHER_SVG = '<svg class="v2392-teacher-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">' +
+    '<path d="M12 3L2.5 8l9.5 5 9.5-5L12 3z" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round"/>' +
+    '<path d="M6.5 10.4v4.8c0 1.9 2.5 3.5 5.5 3.5s5.5-1.6 5.5-3.5v-4.8" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M20.5 8.5v5.5" stroke="currentColor" stroke-width="1.95" stroke-linecap="round"/>' +
+    '<circle cx="20.5" cy="14.6" r="1.25" fill="currentColor"/>' +
+  '</svg>';
+
+  TELC.v2392TeacherSvg = TEACHER_SVG;
+
+  /* Ephemeral PC Flow Sidebar UI state — zero passive Cloud Sync dirtying! */
+  var pcUi = TELC.v2392PcFlowUi = {
+    coachAdviceOpen: false,
+    teacherPopOpen: false
+  };
+
+  function isPhoneDevice() {
+    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+  }
+
+  function nowHm() {
+    var n = new Date();
+    return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+  }
+
+  function getIco(name, fb) {
+    return (TELC.icon ? TELC.icon(name) : fb);
+  }
+
+  /* Parse renderCommandPaceStrip() cleanly so every live badge, button & debrief panel works in 272px vertical layout */
+  function extractPaceStripParts(paceStripHtml) {
+    var out = { pills: [], buttons: [], adviceText: '', extraBlocks: '' };
+    if (!paceStripHtml) return out;
+    var tpl = document.createElement('template');
+    tpl.innerHTML = String(paceStripHtml);
+
+    var root = tpl.content.querySelector('.v228-pace-strip') || tpl.content;
+    Array.prototype.slice.call(root.querySelectorAll('.tg')).forEach(function (tg) {
+      var txt = (tg.textContent || '').trim();
+      if (!txt || /AI TEACHER & PACE/i.test(txt)) return;
+      out.pills.push(tg.outerHTML);
+    });
+
+    Array.prototype.slice.call(root.querySelectorAll('button[data-act]')).forEach(function (btn) {
+      var clone = btn.cloneNode(true);
+      var isPri = /\bbp\b|\bba\b/.test(clone.className || '');
+      clone.className = (isPri ? 'bp' : 'bg') + ' sf-slim-act !px-2.5 flex-1';
+      out.buttons.push(clone.outerHTML);
+    });
+
+    Array.prototype.slice.call(root.querySelectorAll('p')).forEach(function (p) {
+      var t = (p.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t) out.adviceText += (out.adviceText ? ' ' : '') + t;
+    });
+
+    /* Preserve any open Pace Debrief sub-panel if user toggled 📊 Pace Debrief */
+    Array.prototype.slice.call(root.children).forEach(function (ch) {
+      if (ch.tagName === 'DIV' && (ch.querySelector('.sc') || /Debrief/i.test(ch.textContent || '')) && !ch.querySelector('button[data-act="v228-assign-hw"]')) {
+        if (ch !== root.firstElementChild) out.extraBlocks += ch.outerHTML;
+      }
+    });
+
+    return out;
+  }
+
+  function buildCompactTeacherCardBody(tm, inPopover) {
+    if (!tm || (tm.coachQuiet && !tm.isLifeOnly)) return '';
+    if (tm.isLifeOnly) {
+      return '<div class="sc !p-2.5 space-y-2 text-xs">' +
+        '<div class="flex items-center justify-between gap-1.5">' +
+          '<span class="tg bg-emerald-600 text-white">🌿 365-Day Life Mode</span>' +
+          '<button type="button" data-act="v22-ai-adapt-plan" class="bp sf-slim-toggle !px-2">' + (tm.busyAdapt ? '⏳…' : '✨ Refresh') + '</button>' +
+        '</div>' +
+        '<p class="text-[11px] text-slate-600 leading-snug">' + esc(tm.lifeNote) + '</p>' +
+      '</div>';
+    }
+
+    var sug = tm.sug;
+    var sugCard = !sug ? '' :
+      '<div class="p-2 rounded-xl bg-amber-50/90 border border-amber-300 space-y-1.5 text-[11px]">' +
+        '<div class="flex items-start justify-between gap-1">' +
+          '<div class="font-extrabold text-amber-950 leading-tight">🎯 Weakness: ' + esc(sug.cat) + ' (' + sug.weight + '×)</div>' +
+          '<button type="button" data-act="v19-coach-decline" data-sid="' + esc(sug.sid) + '" class="text-slate-400 hover:text-slate-700 font-black px-1 leading-none" title="Dismiss">&times;</button>' +
+        '</div>' +
+        '<div class="text-[10.5px] text-slate-700 leading-snug">' +
+          (sug.fitsToday
+            ? ('~' + sug.todayFree + 'm open &lt;' + esc(sug.cutoffHm) + ' &bull; Slot ' + sug.dur + 'm ' + esc(sug.subName) + '?')
+            : ('Pre-' + esc(sug.cutoffHm) + ' tight (~' + sug.todayFree + 'm) &bull; Swap 0m in-place?')) +
+        '</div>' +
+        '<div class="flex flex-wrap gap-1">' +
+          (!sug.fitsToday ? '<button type="button" data-act="v221-coach-swap" data-sid="' + esc(sug.sid) + '" data-sub="' + esc(sug.sub) + '" data-uid="' + esc(sug.uid) + '" data-cat="' + esc(sug.cat) + '" class="ba sf-slim-toggle !px-2 flex-1">🔄 Swap 0m</button>' : '') +
+          (sug.fitsToday || sug.altDay ? '<button type="button" data-act="v21-coach-accept" data-sid="' + esc(sug.sid) + '" data-tday="' + esc(sug.targetDayId) + '" data-tlabel="' + esc(sug.targetDayLabel) + '" data-cat="' + esc(sug.cat) + '" data-dur="' + sug.dur + '" data-sub="' + esc(sug.sub) + '" data-subname="' + esc(sug.subName) + '" data-uid="' + esc(sug.uid) + '" class="bp sf-slim-toggle !px-2 flex-1">' + (sug.fitsToday ? ('✅ +' + sug.dur + 'm Today') : ('✅ ' + esc(sug.altDay.id))) + '</button>' : '') +
+        '</div>' +
+      '</div>';
+
+    var parts = extractPaceStripParts(tm.paceStripHtml);
+    var showAdvice = inPopover || Boolean(pcUi.coachAdviceOpen);
+
+    return '<div class="sc !p-2.5 space-y-2 text-xs">' +
+      sugCard +
+      '<div class="flex flex-wrap gap-1">' +
+        (tm.sprintBadge ? '<span class="tg bg-indigo-100 text-indigo-900">' + esc(tm.sprintBadge) + '</span>' : '') +
+        parts.pills.join('') +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1">' +
+        parts.buttons.join('') +
+        '<button type="button" data-act="v22-ai-adapt-plan" class="bg sf-slim-act !px-2" title="Adapt sprint focus to study/exam dates">' + (tm.busyAdapt ? '⏳…' : '✨ Adapt') + '</button>' +
+      '</div>' +
+      parts.extraBlocks +
+      (inPopover
+        ? ''
+        : '<button type="button" data-act="v2392-tog-coach-advice" class="w-full text-left text-[11px] font-extrabold text-indigo-700 hover:underline pt-0.5">' +
+            (showAdvice ? '▲ Hide Coach Advice' : '▾ Read Coach Advice') +
+          '</button>') +
+      (showAdvice
+        ? '<div class="p-2 rounded-lg bg-white/80 border border-slate-200/80 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">' +
+            (tm.sprintFocus ? '<div><strong class="text-indigo-950">Sprint Focus:</strong> ' + esc(tm.sprintFocus) + '</div>' : '') +
+            (parts.adviceText ? '<div>' + esc(parts.adviceText) + '</div>' : '') +
+          '</div>'
+        : '') +
+    '</div>';
+  }
+
+  function buildFloatingSidePopoverHtml(drawerHtml, gapMin, tm, collapsed) {
+    /* Priority 1: Quick-Add / Edit Break, Appointment, or Task Form (6A) */
+    if (drawerHtml) {
+      return '<div id="v2392-pc-flow-popover" class="v2392-pc-side-popover" role="dialog" aria-label="Quick Schedule Form">' +
+        drawerHtml +
+      '</div>';
+    }
+    /* Priority 2: 0m–20m Transition Gap Popover (6A) */
+    if (TELC.flowUi && TELC.flowUi.gapOpen) {
+      return '<div id="v2392-pc-flow-popover" class="v2392-pc-side-popover is-compact space-y-2 text-xs" role="dialog" aria-label="Transition Gap Options">' +
+        '<div class="flex items-center justify-between">' +
+          '<span class="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">↔ Transition Gap</span>' +
+          '<button type="button" data-act="v238-tog-gap-pop" class="bg !py-0.5 !px-2 font-black">&times;</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-5 gap-1">' +
+          [0, 5, 10, 15, 20].map(function (g) {
+            var on = (Number(gapMin) === g);
+            return '<button type="button" data-act="v238-pick-gap" data-gap="' + g + '" class="py-1.5 rounded-lg border text-[11px] font-mono font-extrabold transition ' +
+              (on ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-indigo-50') + '">' + g + 'm</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="text-[11px] text-slate-500 leading-snug">Breathing room inserted automatically between movable schedule cards.</div>' +
+      '</div>';
+    }
+    /* Priority 3: Floating AI Teacher & Pace Card when clicked from 54px Minimised Icon Rail */
+    if (collapsed && pcUi.teacherPopOpen && tm) {
+      return '<div id="v2392-pc-flow-popover" class="v2392-pc-side-popover space-y-2 text-xs" style="width:min(380px, calc(100vw - 120px));" role="dialog" aria-label="AI Teacher &amp; Pace">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<div class="flex items-center gap-1.5 font-extrabold text-slate-900">' + TEACHER_SVG + '<span>AI Teacher &amp; Pace</span></div>' +
+          '<button type="button" data-act="v2392-close-teacher-pop" class="bg !py-0.5 !px-2 font-black">&times;</button>' +
+        '</div>' +
+        buildCompactTeacherCardBody(tm, true) +
+      '</div>';
+    }
+    return '';
+  }
+
+  TELC.v2392TransformCommandPc = function (html) {
+    if (isPhoneDevice()) return html;
+    try {
+      var tpl = document.createElement('template');
+      tpl.innerHTML = html;
+
+      var oldFlow = tpl.content.querySelector('#v2353-flow-card') || tpl.content.querySelector('#v234-sticky-flow');
+      if (oldFlow && oldFlow.parentNode) {
+        oldFlow.parentNode.removeChild(oldFlow);
+      }
+
+      var d = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : null;
+      var sch = (TELC.DaySolver && d) ? (TELC.DaySolver.getLastSolved(d.id) || TELC.DaySolver.solve(d)) : null;
+      var meta = (sch && sch.meta) || {
+        isToday: true, gapMin: 10, studyCutoffHm: '18:15', bedHm: '22:15', endOfDayLabel: '22:15',
+        spillMin: 0, driftMin: 0, firstPending: null, hasAnyOverride: false,
+        preDinnerFreeMin: 0, freedTodayMin: 0, isPostExam: false, isCareerMode: false
+      };
+
+      /* 7A: Auto-detect 1100px PC widescreen threshold unless user manually toggled [«]/[»] */
+      var deskMode = TELC.RailLayout ? TELC.RailLayout.resolve('commandDeskRailMode', 1100) : 'expanded';
+      var collapsed = (deskMode === 'collapsed');
+      var autoHover = Boolean(TELC.state && TELC.state.commandRailAutoHover);
+
+      var drawerHtml = (TELC.DaySolver && typeof TELC.DaySolver.renderQuickAddDrawer === 'function')
+        ? (TELC.DaySolver.renderQuickAddDrawer() || '')
+        : '';
+      var tm = (typeof TELC.v238GetTeacherHubModel === 'function')
+        ? TELC.v238GetTeacherHubModel(d ? d.id : '')
+        : null;
+
+      var clockStr = nowHm();
+      var freeCapMin = Math.max(Number(meta.preDinnerFreeMin) || 0, Number(meta.freedTodayMin) || 0);
+      var showFree = Boolean((!d || !d.isLifeOnly || meta.isPostExam || meta.isCareerMode) && freeCapMin >= 15);
+
+      var statusTip = clockStr + ' • ' +
+        (!meta.firstPending ? 'All Complete' : (meta.isToday && meta.driftMin > 10 ? (meta.driftMin + 'm Behind (Next ' + meta.firstPending.startHm + ')') : ('On Track (Next ' + meta.firstPending.startHm + ')'))) +
+        (showFree ? (' • +' + freeCapMin + 'm Free') : '') +
+        ' • Wall ' + meta.studyCutoffHm;
+
+      var driftPill = !meta.firstPending
+        ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ All Done</span>'
+        : meta.isToday
+          ? (meta.driftMin > 10
+              ? '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏳ ' + meta.driftMin + 'm Behind</span>'
+              : meta.driftMin < -15
+                ? '<span class="tg bg-indigo-100 text-indigo-800 border border-indigo-200">⚡ ' + Math.abs(meta.driftMin) + 'm Ahead</span>'
+                : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track</span>')
+          : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Planned</span>';
+
+      var miniTone = !meta.firstPending
+        ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+        : (meta.spillMin > 0
+            ? 'bg-rose-100 text-rose-900 border-rose-300'
+            : (meta.isToday && meta.driftMin > 10
+                ? 'bg-amber-100 text-amber-950 border-amber-300'
+                : 'bg-emerald-100 text-emerald-900 border-emerald-300'));
+      var miniSym = !meta.firstPending ? '✓' : (meta.spillMin > 0 ? '⚠️' : (meta.isToday && meta.driftMin > 10 ? '⏳' : '🟢'));
+
+      /* Detect which Quick-Add mode is active so its button highlights */
+      var activeQaMode = '';
+      if (drawerHtml) {
+        if (/Buffer Break/i.test(drawerHtml)) activeQaMode = 'break';
+        else if (/Appointment|Hard Anchor/i.test(drawerHtml)) activeQaMode = 'appt';
+        else activeQaMode = 'task';
+      }
+      var gapIsOpen = Boolean(TELC.flowUi && TELC.flowUi.gapOpen);
+
+      var icoCoffee = getIco('coffee', '☕');
+      var icoAppt = getIco('plusCal', '📅');
+      var icoTask = getIco('plusChk', '✅');
+      var hasTeacherSug = Boolean(tm && tm.sug);
+
+      var railHtml =
+        '<aside id="v2392-pc-flow-rail" data-auto-hover="' + (autoHover ? '1' : '0') + '" aria-label="Flow &amp; AI Teacher Sidebar" class="cd !p-2 flex flex-col gap-1 ' + (meta.spillMin > 0 ? '!border-rose-300' : '') + '">' +
+          /* Top Controls Row ([»] on top, [⚡] below when 54px collapsed!) */
+          '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-0.5 border-b border-slate-200/80">' +
+            '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">⏱️ Flow &amp; Coach</span>' +
+            '<div class="flex items-center gap-1 shrink-0">' +
+              (collapsed
+                ? '<button type="button" data-act="v2392-cmd-autohover" class="' + (autoHover ? 'ba' : 'bg') + ' !py-1 !px-1.5 !text-[11px] !rounded-lg font-extrabold" title="Auto-Expand Flow Sidebar on Hover: ' + (autoHover ? 'ON (Glide)' : 'OFF (Tooltips)') + '">⚡</button>'
+                : '') +
+              '<button type="button" data-act="v2392-cmd-desk-rail" class="bg !py-1 !px-2 !text-[11px] !rounded-lg font-black" title="' + (collapsed ? 'Pin Flow Sidebar Open (272px)' : 'Minimise to 54px Icon Rail') + '">' + (collapsed ? '&raquo;' : '&laquo;') + '</button>' +
+            '</div>' +
+          '</div>' +
+
+          /* Live Clock & Flow Status (Mini 54px vs Expanded 272px) */
+          '<div class="v2392-rail-only-mini flex flex-col items-center gap-1 py-0.5" data-tip="' + esc(statusTip) + '">' +
+            '<span id="sched-live-clock-pc-mini" class="font-mono text-[10px] font-black text-slate-800 leading-none">' + esc(clockStr) + '</span>' +
+            '<span class="w-8 h-7 rounded-lg border flex items-center justify-center text-xs ' + miniTone + '">' + miniSym + '</span>' +
+          '</div>' +
+          '<div class="v2392-rail-only-exp sc !p-2.5 space-y-1.5 text-xs">' +
+            '<div class="flex items-center justify-between gap-1.5">' +
+              '<span id="sched-live-clock" class="font-mono text-sm font-black text-slate-900">' + esc(clockStr) + '</span>' +
+              driftPill +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1 text-[11px]">' +
+              (meta.firstPending ? '<span class="tg bg-white border border-slate-200 text-slate-700">Next ' + esc(meta.firstPending.startHm) + '</span>' : '') +
+              (showFree ? '<span class="tg bg-emerald-600 text-white">🟢 +' + freeCapMin + 'm Free</span>' : '') +
+              (meta.spillMin > 0
+                ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm &gt;' + esc(meta.bedHm) + '</span>'
+                : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ ' + esc(meta.studyCutoffHm) + ' &bull; 🌙 ' + esc(meta.endOfDayLabel) + '</span>') +
+            '</div>' +
+          '</div>' +
+
+          /* Quick Schedule Actions (Open Floating Popover Beside Sidebar — 6A) */
+          '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+          '<div class="v2381-grp-hdr">+ QUICK SCHEDULE</div>' +
+          '<button type="button" data-act="v227-qa-open" data-mode="break" data-tip="☕ + Add Buffer Break (10/15/25m)" aria-label="Add Break" class="v2381-mod-btn' + (activeQaMode === 'break' ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico text-sky-700">' + icoCoffee + '</span>' +
+            '<span class="v2381-mod-lbl truncate">+ Add Break</span>' +
+          '</button>' +
+          '<button type="button" data-act="v227-qa-open" data-mode="appt" data-tip="📅 + Add Fixed Appointment (Hard Anchor)" aria-label="Add Appointment" class="v2381-mod-btn' + (activeQaMode === 'appt' ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico text-rose-600">' + icoAppt + '</span>' +
+            '<span class="v2381-mod-lbl truncate">+ Add Appointment</span>' +
+          '</button>' +
+          '<button type="button" data-act="v227-qa-open" data-mode="task" data-tip="✅ + Add Floating Task" aria-label="Add Task" class="v2381-mod-btn' + (activeQaMode === 'task' ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico text-indigo-600">' + icoTask + '</span>' +
+            '<span class="v2381-mod-lbl truncate">+ Add Task</span>' +
+          '</button>' +
+          '<button type="button" data-act="v238-tog-gap-pop" data-tip="↔ Transition Gap (' + meta.gapMin + 'm)" aria-label="Transition Gap" class="v2381-mod-btn' + (gapIsOpen ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico font-mono font-black text-xs">↔</span>' +
+            '<span class="v2381-mod-lbl truncate font-mono">Gap: ' + meta.gapMin + 'm &blacktriangledown;</span>' +
+          '</button>' +
+          (meta.hasAnyOverride
+            ? '<button type="button" data-act="sched-reset-times" data-tip="↺ Reset Time &amp; Gap Overrides" aria-label="Reset Times" class="v2381-mod-btn !text-rose-700">' +
+                '<span class="v2381-mod-ico font-black">↺</span>' +
+                '<span class="v2381-mod-lbl truncate">Reset Times</span>' +
+              '</button>'
+            : '') +
+
+          /* AI Teacher & Pace (5A + 3B Duotone Teacher SVG Crest) */
+          (!tm || (tm.coachQuiet && !tm.isLifeOnly) ? '' :
+            '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+            '<div class="v2381-grp-hdr">🎓 AI TEACHER &amp; PACE</div>' +
+            '<button type="button" data-act="v2392-tog-teacher-pop" data-tip="🎓 AI Teacher: ' + esc(tm.oneLine || 'Pace & Weakness Coach') + '" aria-label="AI Teacher &amp; Pace" class="v2392-rail-only-mini v2381-mod-btn' + (pcUi.teacherPopOpen ? ' is-active' : '') + '">' +
+              '<span class="v2381-mod-ico">' + TEACHER_SVG + '</span>' +
+              (hasTeacherSug ? '<span class="v2381-vault-dot !bg-amber-500" aria-hidden="true"></span>' : '') +
+            '</button>' +
+            '<div class="v2392-rail-only-exp">' +
+              buildCompactTeacherCardBody(tm, false) +
+            '</div>') +
+        '</aside>';
+
+      var popoverHtml = buildFloatingSidePopoverHtml(drawerHtml, meta.gapMin, tm, collapsed);
+
+      return '<div id="cmd-pc-workspace" data-desk-rail="' + deskMode + '">' +
+        '<div id="cmd-pc-rail-slot">' +
+          railHtml +
+          '<div id="v2392-pc-flow-popover-host">' + popoverHtml + '</div>' +
+        '</div>' +
+        '<div id="cmd-pc-stage" class="space-y-3 min-w-0">' + tpl.innerHTML + '</div>' +
+      '</div>';
+    } catch (err) {
+      console.warn('[v2392-pc-flow-rail]', err);
+      return html;
+    }
+  };
+
+  function hideRailTip() {
+    var tip = document.getElementById('v2381-rail-tip');
+    if (tip) tip.classList.add('hidden');
+  }
+
+  /* Floating Tooltips on Minimised 54px PC Flow Sidebar when Auto-Hover is OFF */
+  document.addEventListener('pointerover', function (ev) {
+    if (isPhoneDevice() || !TELC.state || TELC.state.activeTab !== 'command') return;
+    var eff = TELC.RailLayout ? TELC.RailLayout.resolve('commandDeskRailMode', 1100) : 'expanded';
+    if (eff !== 'collapsed' || TELC.state.commandRailAutoHover) return;
+    var target = ev.target && ev.target.closest ? ev.target.closest('#v2392-pc-flow-rail [data-tip]') : null;
+    if (!target) return;
+    var tip = document.getElementById('v2381-rail-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'v2381-rail-tip';
+      tip.className = 'hidden no-print';
+      document.body.appendChild(tip);
+    }
+    var rect = target.getBoundingClientRect();
+    tip.textContent = target.getAttribute('data-tip') || '';
+    tip.style.left = Math.round(rect.right + 10) + 'px';
+    tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+    tip.classList.remove('hidden');
+  });
+
+  document.addEventListener('pointerout', function (ev) {
+    var target = ev.target && ev.target.closest ? ev.target.closest('#v2392-pc-flow-rail [data-tip]') : null;
+    if (target) hideRailTip();
+  });
+
+  /* Outside-click & Escape dismissal for PC Floating Side Popovers */
+  document.addEventListener('pointerdown', function (ev) {
+    if (isPhoneDevice() || !TELC.state || TELC.state.activeTab !== 'command') return;
+    var inSlot = ev.target && ev.target.closest ? ev.target.closest('#cmd-pc-rail-slot') : null;
+    if (inSlot) return;
+    if (pcUi.teacherPopOpen) {
+      pcUi.teacherPopOpen = false;
+      var popHost = document.getElementById('v2392-pc-flow-popover-host');
+      if (popHost) popHost.innerHTML = '';
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || isPhoneDevice() || !TELC.state || TELC.state.activeTab !== 'command') return;
+    if (pcUi.teacherPopOpen) {
+      pcUi.teacherPopOpen = false;
+      TELC.renderMain();
+    } else if (document.querySelector('#v2392-pc-flow-popover [data-act="v227-qa-close"]') && TELC.actions['v227-qa-close']) {
+      TELC.actions['v227-qa-close']();
+    }
+  });
+
+  /* Coordinate Quick-Add vs Gap vs Teacher Popovers so only 1 floating popover opens at a time */
+  document.addEventListener('click', function (ev) {
+    if (isPhoneDevice()) return;
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'v227-qa-open' || act === 'v227-edit-card') {
+      pcUi.teacherPopOpen = false;
+      if (TELC.flowUi) TELC.flowUi.gapOpen = false;
+      setTimeout(function () {
+        var inp = document.getElementById('v227-qa-title');
+        if (inp) inp.focus();
+      }, 20);
+    } else if (act === 'v238-tog-gap-pop') {
+      pcUi.teacherPopOpen = false;
+      if (document.querySelector('#v2392-pc-flow-popover [data-act="v227-qa-close"]') && TELC.actions['v227-qa-close']) {
+        TELC.actions['v227-qa-close']();
+      }
+    }
+  }, true);
+
+  /* Keep minimised 54px PC clock ticking smoothly */
+  setInterval(function () {
+    if (document.visibilityState === 'hidden') return;
+    var pcMini = document.getElementById('sched-live-clock-pc-mini');
+    if (pcMini) pcMini.textContent = nowHm();
+  }, 10000);
+
+  TELC.registerActions({
+    'v2392-cmd-desk-rail': function () {
+      hideRailTip();
+      pcUi.teacherPopOpen = false;
+      if (TELC.RailLayout) TELC.RailLayout.toggle('commandDeskRailMode', 1100);
+      TELC.renderMain();
+    },
+    'v2392-cmd-autohover': function () {
+      hideRailTip();
+      TELC.state.commandRailAutoHover = !TELC.state.commandRailAutoHover;
+      TELC.saveState(false, true);
+      TELC.renderMain();
+      TELC.showToast(
+        TELC.state.commandRailAutoHover ? '⚡ Flow Sidebar Auto-Hover: ON' : '💬 Flow Sidebar Auto-Hover: OFF',
+        TELC.state.commandRailAutoHover ? 'Hover the 54px Flow rail to glide open full controls.' : 'Stays 54px compact with floating icon tooltips & popovers.',
+        false
+      );
+    },
+    'v2392-tog-coach-advice': function () {
+      pcUi.coachAdviceOpen = !pcUi.coachAdviceOpen;
+      TELC.renderMain();
+    },
+    'v2392-tog-teacher-pop': function () {
+      hideRailTip();
+      if (TELC.flowUi) TELC.flowUi.gapOpen = false;
+      pcUi.teacherPopOpen = !pcUi.teacherPopOpen;
+      TELC.renderMain();
+    },
+    'v2392-close-teacher-pop': function () {
+      pcUi.teacherPopOpen = false;
+      TELC.renderMain();
+    }
+  });
 })();
