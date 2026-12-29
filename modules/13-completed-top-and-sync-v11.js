@@ -21,6 +21,7 @@
 
   /* Pure UI navigation / filter keys that must NEVER mark Cloud Sync dirty or bump timestamps */
   var UI_ONLY_KEYS = {
+    /* __V2412_SET_PH_RAIL_KEY__ */ phoneSettingsRailMode: 1,
     /* __V241_MP3_VOICE_UI_KEYS__ */ v241SttLangOverride: 1, v241TtsPanelUi: 1,
     /* __V240_MP3_SIDEBAR_UI_KEYS__ */ faithDeskRailMode: 1, faithRailAutoHover: 1, phoneFaithRailMode: 1, exDeskRailMode: 1, exRailAutoHover: 1, phoneExRailMode: 1, famDeskRailMode: 1, famRailAutoHover: 1, phoneFamRailMode: 1, tripsDeskRailMode: 1, tripsRailAutoHover: 1, phoneTripsRailMode: 1, phoneCmdRailMode: 1,
     /* __V2392_CMD_RAIL_UI_KEYS__ */ commandDeskRailMode: 1, commandRailAutoHover: 1,
@@ -272,6 +273,7 @@
     if (local.dayPresetFilter) merged.dayPresetFilter = local.dayPresetFilter;
     if (local.deviceModeOverride) merged.deviceModeOverride = local.deviceModeOverride;
     if (local.phoneHabitDisplay) merged.phoneHabitDisplay = local.phoneHabitDisplay;
+    if (local.phoneSettingsRailMode) merged.phoneSettingsRailMode = local.phoneSettingsRailMode;
     ['faithDeskRailMode','phoneFaithRailMode','exDeskRailMode','phoneExRailMode','famDeskRailMode','phoneFamRailMode','tripsDeskRailMode','phoneTripsRailMode','phoneCmdRailMode'].forEach(function (k) { if (local[k]) merged[k] = local[k]; });
     ['faithRailAutoHover','exRailAutoHover','famRailAutoHover','tripsRailAutoHover'].forEach(function (k) { if (typeof local[k] === 'boolean') merged[k] = local[k]; });
     if (local.commandDeskRailMode) merged.commandDeskRailMode = local.commandDeskRailMode;

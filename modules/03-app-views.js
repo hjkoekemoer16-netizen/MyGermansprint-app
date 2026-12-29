@@ -9630,7 +9630,7 @@
   function syncPhoneTopHdrHeight() {
     if (document.documentElement.getAttribute('data-device') !== 'phone') return;
     var bar = document.querySelector(
-      '#v240-cmd-ph-hdr, #v240-faith-hdr, #v2381-study-pulse-bar, #v240-ex-hdr, #v240-fam-hdr, #v239-hoth-hdr, #v240-trips-hdr'
+      /* __V2412_SET_PH_HDR_SYNC__ */ '#v240-cmd-ph-hdr, #v240-faith-hdr, #v2381-study-pulse-bar, #v240-ex-hdr, #v240-fam-hdr, #v239-hoth-hdr, #v240-trips-hdr, #v2412-set-ph-hdr'
     );
     if (bar && bar.offsetHeight > 0) {
       document.documentElement.style.setProperty('--sf-phone-tophdr-h', bar.offsetHeight + 'px');

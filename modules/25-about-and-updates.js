@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.1.1';
-  var APP_BUILD_LABEL = 'Modular PWA (v24.1.1 — Floating Sticky Phone Sidebar Top Bars Across All 7 Sections & Header-Themed PC Sidebars)';
+  var APP_VERSION = 'v24.1.2';
+  var APP_BUILD_LABEL = 'Modular PWA (v24.1.2 — Phone Settings 3-State Collapsible Sidebar & Floating Sticky Top Bar, Distinct Stepped PC Sidebar Color Studio & Universal Voice Suite)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -85,6 +85,28 @@
       if (id && typeof fn === 'function') this.panels[id] = fn;
     }
   };
+
+  /* __V2412_PHONE_SETTINGS_SIDEBAR__ */
+  TELC.registerDefaults({ phoneSettingsRailMode: 'icons' });
+  var setPhUi = { drawerOpen: false };
+
+  function buildPhoneSettingsSidebarBody(domains, activeSub, forDrawer) {
+    return domains.map(function (dom, dIdx) {
+      return (dIdx > 0 && !forDrawer ? '<div class="v2381-rail-sep" aria-hidden="true"></div>' : '') +
+        '<div class="v2381-grp-hdr">' + esc(dom.label) + '</div>' +
+        dom.items.map(function (it) {
+          var isOn = (it[0] === activeSub);
+          var rawLbl = String(it[1] || '').trim();
+          var sp = rawLbl.indexOf(' ');
+          var ico = (sp > 0 && sp <= 5) ? rawLbl.slice(0, sp).trim() : '⚙️';
+          var txt = (sp > 0 && sp <= 5) ? rawLbl.slice(sp + 1).trim() : rawLbl;
+          return '<button type="button" data-act="set-sub" data-sub="' + esc(it[0]) + '" aria-label="' + esc(rawLbl) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico">' + esc(ico) + '</span>' +
+            '<span class="v2381-mod-lbl truncate">' + esc(txt) + '</span>' +
+          '</button>';
+        }).join('');
+    }).join('');
+  }
 
   var SETTINGS_DOMAINS = [
     {
@@ -240,28 +262,72 @@
       '</div>';
 
     if (ph) {
-      var phoneSelectCard =
-        '<div class="cd !p-2.5 space-y-1">' +
-          '<div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-0.5">' +
-            '<span>Jump to Setting (5 Domains)</span>' +
-            '<span class="text-indigo-700">' + esc(activeMeta.domain.replace(/^[^\s]+\s+/, '')) + '</span>' +
+      var phMode = (TELC.state && TELC.state.phoneSettingsRailMode === 'hidden') ? 'hidden' : 'icons';
+      var rawActLbl = String(activeMeta.label || 'Settings').trim();
+      var spAct = rawActLbl.indexOf(' ');
+      var actIco = (spAct > 0 && spAct <= 5) ? rawActLbl.slice(0, spAct).trim() : '⚙️';
+      var actTxt = (spAct > 0 && spAct <= 5) ? rawActLbl.slice(spAct + 1).trim() : rawActLbl;
+
+      var phRailBody = buildPhoneSettingsSidebarBody(domains, activeSub, false);
+      var phRailInner =
+        '<button type="button" data-act="v2412-set-open-drawer" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0" title="Expand 5-Domain Settings Drawer">&raquo;</button>' +
+        phRailBody +
+        '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+        '<button type="button" data-act="v2412-set-phone-rail" data-mode="hidden" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0 !text-slate-500" title="Hide Sidebar for Full Width">&laquo;</button>';
+
+      var phDrawerBody = buildPhoneSettingsSidebarBody(domains, activeSub, true);
+      var phDrawerHtml = '';
+      if (setPhUi.drawerOpen) {
+        if (typeof TELC.v240BuildPhoneDrawerHtml === 'function') {
+          phDrawerHtml = TELC.v240BuildPhoneDrawerHtml({
+            title: '⚙️ Settings • ' + APP_VERSION,
+            phMode: phMode,
+            closeAct: 'v2412-set-close-drawer',
+            setRailAct: 'v2412-set-phone-rail',
+            bodyHtml: phDrawerBody
+          });
+        } else {
+          phDrawerHtml =
+            '<div class="v2381-ph-drawer-ov no-print" role="dialog" aria-modal="true" aria-label="Standfest Settings">' +
+              '<div class="v2381-ph-drawer-bg" data-act="v2412-set-close-drawer"></div>' +
+              '<aside class="v2381-ph-drawer-panel">' +
+                '<div class="p-3 bg-slate-900 text-white flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-extrabold truncate">⚙️ Settings • ' + esc(APP_VERSION) + '</span>' +
+                  '<button type="button" data-act="v2412-set-close-drawer" class="bg !bg-slate-800 !text-white !border-slate-700 !py-0.5 !px-2 !text-xs font-black">&times;</button>' +
+                '</div>' +
+                '<div class="flex-1 overflow-y-auto p-2.5 space-y-1">' + phDrawerBody + '</div>' +
+              '</aside>' +
+            '</div>';
+        }
+      }
+
+      var phLeftToggle = phMode === 'hidden'
+        ? '<button type="button" data-act="v2412-set-open-drawer" class="bd sf-slim-act !px-2" title="Open 5-Domain Settings Drawer">☰ ' + esc(actIco) + '</button>' +
+          '<button type="button" data-act="v2412-set-phone-rail" data-mode="icons" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Dock 46px Icon Sidebar">&raquo;</button>'
+        : '<button type="button" data-act="v2412-set-phone-rail" data-mode="hidden" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Hide Sidebar for Full Width">&laquo;</button>';
+
+      var phFloatingTopHdr =
+        '<div id="v2412-set-ph-hdr" class="v240-top-hdr cd !py-2 !px-2.5 flex items-center justify-between gap-1.5 text-xs">' +
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            phLeftToggle +
+            '<span class="font-extrabold text-slate-900 truncate">' + esc((phMode === 'hidden' ? '' : (actIco + ' ')) + actTxt) + '</span>' +
           '</div>' +
-          '<select data-v237-set-sel="1" aria-label="Select Standfest Setting" class="sl v235-mob-sel w-full">' +
-            domains.map(function (dom) {
-              return '<optgroup label="' + esc(dom.label) + '">' +
-                dom.items.map(function (it) {
-                  return '<option value="' + esc(it[0]) + '" ' + (it[0] === activeSub ? 'selected' : '') + '>' + esc(it[1]) + '</option>';
-                }).join('') +
-              '</optgroup>';
-            }).join('') +
-          '</select>' +
+          '<div class="flex items-center gap-1 shrink-0">' +
+            '<button type="button" data-act="v20-force-cache-update" class="ba sf-slim-act !px-2" title="Force Offline Service Worker Cache Update (' + esc(APP_VERSION) + ')">🔄</button>' +
+            '<button type="button" data-act="toggle-settings" class="bd sf-slim-act !px-2.5">&larr; Back</button>' +
+          '</div>' +
         '</div>';
 
-      return '<div class="space-y-2.5">' +
-        topHeader +
-        phoneSelectCard +
-        '<div id="v237-settings-stage" class="space-y-3">' + stageHtml + '</div>' +
-      '</div>';
+      return '<div id="v2412-set-ph-drawer-host">' + phDrawerHtml + '</div>' +
+        '<div id="v2412-set-ph-workspace" class="v240-ws" data-phone-rail="' + phMode + '">' +
+          phFloatingTopHdr +
+          '<div class="v240-rail-slot">' +
+            '<aside id="v2412-set-ph-subbar" aria-label="Settings Categories" class="v240-rail cd !p-2 flex flex-col gap-1">' +
+              phRailInner +
+            '</aside>' +
+          '</div>' +
+          '<div id="v237-settings-stage" class="v240-stage space-y-3 min-w-0">' + stageHtml + '</div>' +
+        '</div>';
     }
 
     var setDeskMode = (TELC.RailLayout ? TELC.RailLayout.resolve('settingsDeskRailMode') : 'expanded');
@@ -365,6 +431,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Phone Settings Collapsible Sidebar &amp; Floating Sticky Top Bar (v24.1.2):</strong> Replaces the Phone Settings dropdown with the unified 3-state collapsible sidebar (<code>46px</code> fit-content icon rail, snug 5-domain slide-over drawer &amp; <code>0px</code> full-width stage) and pins a single floating sticky top bar with <strong>🔄 Cache Update</strong> and <strong>&larr; Back</strong> while scrolling.</li>' +
           '<li><strong>Floating Sticky Phone Top Bars &amp; Header-Themed PC Sidebars (v24.1.1):</strong> Frosted floating sidebar top bars stay pinned at the top while scrolling across all 7 Phone pillars (with automatic <code>Dock Icons</code> clearance and slim 1-line Trips header), and all 8 PC sidebars adopt the active Day/Night theme&rsquo;s top header surface so navigation stands out cleanly from content cards.</li>' +
           '<li><strong>3-Tier Cross-Platform Hybrid Local-First TTS Engine (v24.1):</strong> &lt;5ms offline playback via 4:1 IMA-ADPCM compressed IndexedDB vault, 1-tap <strong>🔄 Pre-Warm Today&rsquo;s Audio</strong>, cross-device audio cache sync via GitHub <code>/audio-cache/</code> &amp; portable <code>.sftts.json</code> packs, and a dedicated off-main-thread <strong>Piper VITS ONNX Web Worker</strong> (German <em>Lukas</em>/<em>Julia</em> &amp; English devotional voices + Browser Neural fallback).</li>' +
           '<li><strong>Platform-Wide Hands-Free Speech-to-Text &amp; Dedicated Milestones Page (v24.1):</strong> Corner <strong>🎙️</strong> voice dictation on every eligible text box across all 7 pillars with zero mobile keyboard pop-up, pillar-smart <code>🇩🇪 DE</code> / <code>🇬🇧 EN</code> switching, spoken punctuation &amp; 1-tap <strong>✨ Punctuate</strong> polish, plus a clean dedicated <strong>🎉 Milestones &amp; Events</strong> sidebar page in Family.</li>' +
@@ -472,7 +539,29 @@
     }
   });
 
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act="set-sub"], [data-act="toggle-settings"]') : null;
+    if (btn && setPhUi.drawerOpen) {
+      setPhUi.drawerOpen = false;
+    }
+  }, true);
+
   TELC.registerActions({
+    'v2412-set-open-drawer': function () {
+      setPhUi.drawerOpen = true;
+      TELC.renderMain();
+    },
+    'v2412-set-close-drawer': function () {
+      setPhUi.drawerOpen = false;
+      TELC.renderMain();
+    },
+    'v2412-set-phone-rail': function (el) {
+      var mode = el.getAttribute('data-mode') === 'hidden' ? 'hidden' : 'icons';
+      setPhUi.drawerOpen = false;
+      TELC.state.phoneSettingsRailMode = mode;
+      TELC.saveState(false, true);
+      TELC.renderMain();
+    },
     'v2391-set-desk-rail': function () {
       var tip = document.getElementById('v2381-rail-tip');
       if (tip) tip.classList.add('hidden');
