@@ -173,7 +173,7 @@
       if (!main) return;
 
       /* A. Wrap #study-subbar + #study-stage in #study-workspace for 2-column Desktop Sidebar */
-      var subbar = document.getElementById('study-subbar');
+      var subbar = /* __V2391_GUARD_V2381_RAIL__ */ (document.querySelector('#study-subbar[data-v2381-rail]') ? null : document.getElementById('study-subbar'));
       var stage = document.getElementById('study-stage');
       if (subbar && stage && (!subbar.parentNode || subbar.parentNode.id !== 'study-workspace')) {
         var ws = document.createElement('div');

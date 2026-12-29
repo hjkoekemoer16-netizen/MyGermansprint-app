@@ -21,8 +21,9 @@
   /* __V238_MP4_RELEASE_V2380__ */
   /* __V2381_MP2_RELEASE_V2381__ */
   /* __V239_MP2_RELEASE_V2390__ */
-  var APP_VERSION = 'v23.9.0';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.9.0 — 7-Pillar Navigation with Dedicated Habits of the Household Module, Collapsible Icon Sidebar & Purpose-Built Formation Layouts)';
+  /* __V2391_SETTINGS_FAR_LEFT_RAIL__ */
+  var APP_VERSION = 'v23.9.1';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.9.1 — Flush-Left Adaptive PC Sidebars across Study, Household & Settings, Snug Fit-Content Phone Drawers & Centered Minimised Rail Icons)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -217,7 +218,7 @@
     }
 
     var topHeader =
-      '<div class="bg-slate-900 text-white rounded-2xl p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">' +
+      '<div id="v237-settings-top-hdr" class="bg-slate-900 text-white rounded-2xl p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">' +
         '<div class="min-w-0">' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
             '<h2 class="text-sm sm:text-base font-extrabold text-white">⚙️ Standfest Settings</h2>' +
@@ -256,30 +257,44 @@
       '</div>';
     }
 
+    var setDeskMode = (TELC.RailLayout ? TELC.RailLayout.resolve('settingsDeskRailMode') : 'expanded');
+    var setCollapsed = (setDeskMode === 'collapsed');
+    var setAutoHover = Boolean(TELC.state && TELC.state.settingsRailAutoHover);
+
     var desktopSidebar =
-      '<aside id="v237-settings-sidebar" class="cd !p-3" aria-label="Settings Categories">' +
-        domains.map(function (dom) {
-          return '<div class="v237-dom-group">' +
-            '<div class="v237-dom-hdr">' + esc(dom.label) + '</div>' +
-            '<div class="space-y-0.5">' +
+      '<div id="v237-settings-rail-slot">' +
+        '<aside id="v237-settings-sidebar" data-auto-hover="' + (setAutoHover ? '1' : '0') + '" class="cd !p-2 flex flex-col gap-1" aria-label="Settings Categories">' +
+          '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-1 border-b border-slate-200/80">' +
+            '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">⚙️ Settings</span>' +
+            '<div class="flex items-center gap-1 shrink-0">' +
+              (setCollapsed
+                ? '<button type="button" data-act="v2391-set-autohover" class="' + (setAutoHover ? 'ba' : 'bg') + ' !py-1 !px-1.5 !text-[11px] !rounded-lg font-extrabold" title="Auto-Expand Sidebar on Mouse Hover: ' + (setAutoHover ? 'ON (Glide)' : 'OFF (Tooltips)') + '">⚡</button>'
+                : '') +
+              '<button type="button" data-act="v2391-set-desk-rail" class="bg !py-1 !px-2 !text-[11px] !rounded-lg font-black" title="' + (setCollapsed ? 'Pin Full Settings Sidebar Open' : 'Collapse to 54px Icon-Only Rail') + '">' + (setCollapsed ? '&raquo;' : '&laquo;') + '</button>' +
+            '</div>' +
+          '</div>' +
+          domains.map(function (dom, dIdx) {
+            return (dIdx > 0 ? '<div class="v2381-rail-sep" aria-hidden="true"></div>' : '') +
+              '<div class="v2381-grp-hdr">' + esc(dom.label) + '</div>' +
               dom.items.map(function (it) {
                 var isOn = (it[0] === activeSub);
-                return '<button type="button" data-act="set-sub" data-sub="' + esc(it[0]) + '" class="v237-set-btn' + (isOn ? ' is-active' : '') + '">' +
-                  '<span class="truncate">' + esc(it[1]) + '</span>' +
-                  (isOn ? '<span class="text-[10px] opacity-90">&bull;</span>' : '') +
+                var rawLbl = String(it[1] || '').trim();
+                var sp = rawLbl.indexOf(' ');
+                var ico = (sp > 0 && sp <= 5) ? rawLbl.slice(0, sp).trim() : '⚙️';
+                var txt = (sp > 0 && sp <= 5) ? rawLbl.slice(sp + 1).trim() : rawLbl;
+                return '<button type="button" data-act="set-sub" data-sub="' + esc(it[0]) + '" data-tip="' + esc(rawLbl) + '" aria-label="' + esc(rawLbl) + '" class="v2381-mod-btn' + (isOn ? ' is-active' : '') + '">' +
+                  '<span class="v2381-mod-ico">' + esc(ico) + '</span>' +
+                  '<span class="v2381-mod-lbl truncate">' + esc(txt) + '</span>' +
                 '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>';
-        }).join('') +
-      '</aside>';
+              }).join('');
+          }).join('') +
+        '</aside>' +
+      '</div>';
 
-    return '<div class="space-y-3">' +
+    return '<div id="v237-settings-grid" data-desk-rail="' + setDeskMode + '">' +
       topHeader +
-      '<div id="v237-settings-grid">' +
-        desktopSidebar +
-        '<div id="v237-settings-stage" class="space-y-3 min-w-0">' + stageHtml + '</div>' +
-      '</div>' +
+      desktopSidebar +
+      '<div id="v237-settings-stage" class="space-y-3 min-w-0">' + stageHtml + '</div>' +
     '</div>';
   }
 
@@ -413,7 +428,54 @@
     }
   });
 
+  document.addEventListener('pointerover', function (ev) {
+    if (isPhone25()) return;
+    var st = TELC.state;
+    var effSetRail = TELC.RailLayout ? TELC.RailLayout.resolve('settingsDeskRailMode') : 'expanded';
+    if (!st || st.activeTab !== 'settings' || effSetRail !== 'collapsed' || st.settingsRailAutoHover) return;
+    var btn = ev.target && ev.target.closest ? ev.target.closest('#v237-settings-sidebar .v2381-mod-btn[data-tip]') : null;
+    if (!btn) return;
+    var tip = document.getElementById('v2381-rail-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'v2381-rail-tip';
+      tip.className = 'hidden no-print';
+      document.body.appendChild(tip);
+    }
+    var rect = btn.getBoundingClientRect();
+    tip.textContent = btn.getAttribute('data-tip') || '';
+    tip.style.left = Math.round(rect.right + 10) + 'px';
+    tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+    tip.classList.remove('hidden');
+  });
+
+  document.addEventListener('pointerout', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('#v237-settings-sidebar .v2381-mod-btn[data-tip]') : null;
+    if (btn) {
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
+    }
+  });
+
   TELC.registerActions({
+    'v2391-set-desk-rail': function () {
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
+      if (TELC.RailLayout) TELC.RailLayout.toggle('settingsDeskRailMode');
+      TELC.renderMain();
+    },
+    'v2391-set-autohover': function () {
+      var tip = document.getElementById('v2381-rail-tip');
+      if (tip) tip.classList.add('hidden');
+      TELC.state.settingsRailAutoHover = !TELC.state.settingsRailAutoHover;
+      TELC.saveState(false, true);
+      TELC.renderMain();
+      TELC.showToast(
+        TELC.state.settingsRailAutoHover ? '⚡ Settings Auto-Hover: ON' : '💬 Settings Auto-Hover: OFF',
+        TELC.state.settingsRailAutoHover ? 'Hover the 54px icon rail to glide open full categories.' : 'Stays 54px compact with floating icon tooltips.',
+        false
+      );
+    },
     'v20-open-about': function () {
       TELC.state.settingsSubTab = 'about';
       TELC.saveState();

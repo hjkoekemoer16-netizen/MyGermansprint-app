@@ -3353,7 +3353,7 @@
           '<button type="button" data-act="v2381-phone-set-rail" data-mode="hidden" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0 !text-slate-500" title="Hide Rail for 100% Full-Width Screen">&laquo;</button>';
       }
 
-      var collapsed = (st.studyRailCollapsed !== false);
+      var collapsed = (TELC.RailLayout ? TELC.RailLayout.resolve('studyDeskRailMode') : (st.studyRailCollapsed !== false ? 'collapsed' : 'expanded')) === 'collapsed';
       var autoHover = Boolean(st.studyRailAutoHover);
       return '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-1 border-b border-slate-200/80">' +
         '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">🎓 Modules</span>' +
@@ -3400,7 +3400,8 @@
     document.addEventListener('pointerover', function (ev) {
       if (isPhoneView()) return;
       var st = TELC.state;
-      if (!st || st.activeTab !== 'study' || st.studyRailCollapsed === false || st.studyRailAutoHover) {
+      var effStudyRail = TELC.RailLayout ? TELC.RailLayout.resolve('studyDeskRailMode') : 'expanded';
+      if (!st || st.activeTab !== 'study' || effStudyRail !== 'collapsed' || st.studyRailAutoHover) {
         hideStudyRailTooltip();
         return;
       }
@@ -3437,7 +3438,7 @@
       var tabs = getStudyTabList();
       var st = TELC.state;
 
-      ws.setAttribute('data-desk-rail', st.studyRailCollapsed !== false ? 'collapsed' : 'expanded');
+      ws.setAttribute('data-desk-rail', TELC.RailLayout ? TELC.RailLayout.resolve('studyDeskRailMode') : (st.studyRailCollapsed !== false ? 'collapsed' : 'expanded'));
       ws.setAttribute('data-phone-rail', st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons');
 
       if (bar) {
@@ -3459,13 +3460,13 @@
       var st = TELC.state;
       var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
-      var deskAttr = st.studyRailCollapsed !== false ? 'collapsed' : 'expanded';
+      var deskAttr = TELC.RailLayout ? TELC.RailLayout.resolve('studyDeskRailMode') : (st.studyRailCollapsed !== false ? 'collapsed' : 'expanded');
       var phAttr = st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons';
 
       return renderTimerBanner() +
-        '<div id="v2381-study-pulse-bar" class="cd !py-2 !px-3">' + buildMergedStudyPulseBarHtml(tabs) + '</div>' +
         '<div id="v2381-phone-drawer-host">' + buildPhoneSlideDrawerInnerHtml(tabs) + '</div>' +
         '<div id="study-workspace" data-desk-rail="' + deskAttr + '" data-phone-rail="' + phAttr + '">' +
+          '<div id="v2381-study-pulse-bar" class="cd !py-2 !px-3">' + buildMergedStudyPulseBarHtml(tabs) + '</div>' +
           '<div id="study-rail-slot">' +
             '<nav id="study-subbar" data-v2381-rail="1" data-auto-hover="' + (st.studyRailAutoHover ? '1' : '0') + '" aria-label="German Study Modules" class="cd !p-2 flex flex-col gap-1">' +
               buildStudyRailInnerHtml(tabs) +
@@ -4488,8 +4489,8 @@
       'study-sub': function (el) { TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderStudyStage(); },
       'v2381-tog-desk-rail': function () {
         hideStudyRailTooltip();
-        TELC.state.studyRailCollapsed = (TELC.state.studyRailCollapsed === false);
-        TELC.saveState(false, true);
+        if (TELC.RailLayout) TELC.RailLayout.toggle('studyDeskRailMode');
+        else { TELC.state.studyRailCollapsed = (TELC.state.studyRailCollapsed === false); TELC.saveState(false, true); }
         TELC.renderStudyStage();
       },
       'v2381-tog-rail-autohover': function () {
@@ -6758,4 +6759,125 @@
       }
     }
   });
+})();
+
+/* __V2391_RAIL_LAYOUT_ENGINE__ */
+(function initV2391ResponsiveRailEngine() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+
+  TELC.registerDefaults({
+    studyDeskRailMode: 'auto',
+    hothDeskRailMode: 'auto',
+    settingsDeskRailMode: 'auto',
+    settingsRailAutoHover: false
+  });
+
+  var PC_WIDE_BREAKPOINT = 960;
+  var lastWasWide = (window.innerWidth || 1280) >= PC_WIDE_BREAKPOINT;
+
+  function isDesktopMode() {
+    return document.documentElement.getAttribute('data-device') === 'desktop';
+  }
+
+  function resolveDeskRailMode(prefKey) {
+    var st = TELC.state || {};
+    var val = st[prefKey] || 'auto';
+    if (val === 'expanded' || val === 'collapsed') return val;
+    var w = window.innerWidth || document.documentElement.clientWidth || 1280;
+    return w >= PC_WIDE_BREAKPOINT ? 'expanded' : 'collapsed';
+  }
+
+  function toggleDeskRailMode(prefKey) {
+    var st = TELC.state;
+    if (!st) return 'expanded';
+    var cur = resolveDeskRailMode(prefKey);
+    var next = (cur === 'expanded') ? 'collapsed' : 'expanded';
+    st[prefKey] = next;
+    TELC.saveState(false, true);
+    requestAnimationFrame(function () {
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    });
+    return next;
+  }
+
+  /* Belt-and-suspenders guard: ensure #study-subbar buttons keep centered icon + hidden label spans */
+  function healStudySubbarDom() {
+    var bar = document.getElementById('study-subbar');
+    if (!bar || !bar.hasAttribute('data-v2381-rail')) return;
+    var ctrl = bar.querySelector('.v2381-rail-ctrl-row');
+    if (ctrl && bar.firstElementChild !== ctrl) {
+      bar.insertBefore(ctrl, bar.firstElementChild);
+    }
+    Array.prototype.forEach.call(bar.querySelectorAll('button[data-act="study-sub"]'), function (btn) {
+      if (!btn.classList.contains('v2381-mod-btn')) {
+        var isAct = btn.className.indexOf('is-active') !== -1 || (TELC.state && btn.getAttribute('data-sub') === TELC.state.studySubTab);
+        btn.className = 'v2381-mod-btn' + (isAct ? ' is-active' : '');
+      }
+      if (!btn.querySelector('.v2381-mod-lbl')) {
+        var raw = (btn.getAttribute('data-tip') || btn.textContent || '').trim();
+        var sp = raw.indexOf(' ');
+        var ico = (sp > 0 && sp <= 5) ? raw.slice(0, sp).trim() : '👩‍🏫';
+        var txt = (sp > 0 && sp <= 5) ? raw.slice(sp + 1).trim() : (raw || 'AI Teacher');
+        btn.setAttribute('data-tip', ico + ' ' + txt);
+        btn.innerHTML = '<span class="v2381-mod-ico">' + TELC.kit.esc(ico) + '</span><span class="v2381-mod-lbl truncate">' + TELC.kit.esc(txt) + '</span>';
+      }
+    });
+  }
+
+  function syncActiveTabAttr() {
+    var tab = (TELC.state && TELC.state.activeTab) || 'command';
+    document.documentElement.setAttribute('data-active-tab', tab);
+    healStudySubbarDom();
+  }
+
+  TELC.RailLayout = {
+    resolve: resolveDeskRailMode,
+    toggle: toggleDeskRailMode,
+    syncActiveTabAttr: syncActiveTabAttr,
+    healStudySubbarDom: healStudySubbarDom
+  };
+
+  /* Auto-detect screen size changes across the 960px PC split-screen threshold (3B) */
+  var rTimer = null;
+  window.addEventListener('resize', function () {
+    if (rTimer) clearTimeout(rTimer);
+    rTimer = setTimeout(function () {
+      rTimer = null;
+      if (!isDesktopMode() || !TELC.state) return;
+      var nowWide = (window.innerWidth || 1280) >= PC_WIDE_BREAKPOINT;
+      var crossed = (nowWide !== lastWasWide);
+      lastWasWide = nowWide;
+      if (crossed) {
+        /* Reset to 'auto' when crossing narrow split-screen <-> widescreen so layout adapts automatically */
+        TELC.state.studyDeskRailMode = 'auto';
+        TELC.state.hothDeskRailMode = 'auto';
+        TELC.state.settingsDeskRailMode = 'auto';
+      }
+      var tab = TELC.state.activeTab;
+      if (crossed && (tab === 'study' || tab === 'household' || tab === 'settings')) {
+        TELC.renderMain();
+      }
+    }, 110);
+  }, { passive: true });
+
+  /* Wrap renderMain & renderStudyStage so data-active-tab and rail healing always stay in sync */
+  var prevRM = TELC.renderMain;
+  TELC.renderMain = function () {
+    syncActiveTabAttr();
+    prevRM.apply(this, arguments);
+    syncActiveTabAttr();
+  };
+
+  if (typeof TELC.renderStudyStage === 'function') {
+    var prevRS = TELC.renderStudyStage;
+    TELC.renderStudyStage = function () {
+      prevRS.apply(this, arguments);
+      syncActiveTabAttr();
+    };
+  }
+
+  syncActiveTabAttr();
+  setTimeout(syncActiveTabAttr, 50);
 })();

@@ -1051,7 +1051,8 @@
         '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
         '<button type="button" data-act="v239-hoth-phone-rail" data-mode="hidden" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0 !text-slate-500" title="Hide Rail for Full-Width Screen">&laquo;</button>';
     }
-    var collapsed = (st.hothRailCollapsed !== false);
+    /* __V2391_HOTH_FAR_LEFT_GRID__ */
+    var collapsed = (TELC.RailLayout ? TELC.RailLayout.resolve('hothDeskRailMode') : 'expanded') === 'collapsed';
     var autoHover = Boolean(st.hothRailAutoHover);
     return '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-1 border-b border-slate-200/80">' +
       '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">🕯️ Habits</span>' +
@@ -1168,7 +1169,8 @@
   document.addEventListener('pointerover', function (ev) {
     if (isPhone()) return;
     var st = TELC.state;
-    if (!st || st.activeTab !== 'household' || st.hothRailCollapsed === false || st.hothRailAutoHover) {
+    var effHothRail = TELC.RailLayout ? TELC.RailLayout.resolve('hothDeskRailMode') : 'expanded';
+    if (!st || st.activeTab !== 'household' || effHothRail !== 'collapsed' || st.hothRailAutoHover) {
       return;
     }
     var btn = ev.target && ev.target.closest ? ev.target.closest('#hoth-subbar .v2381-mod-btn[data-tip]') : null;
@@ -1201,7 +1203,7 @@
       return;
     }
     var st = TELC.state;
-    ws.setAttribute('data-desk-rail', st.hothRailCollapsed !== false ? 'collapsed' : 'expanded');
+    ws.setAttribute('data-desk-rail', TELC.RailLayout ? TELC.RailLayout.resolve('hothDeskRailMode') : 'expanded');
     ws.setAttribute('data-phone-rail', st.phoneHothRailMode === 'hidden' ? 'hidden' : 'icons');
 
     var bar = document.getElementById('hoth-subbar');
@@ -1224,23 +1226,21 @@
       ui.activeSec = detectSmartInitialSection();
     }
     var st = TELC.state;
-    var deskAttr = st.hothRailCollapsed !== false ? 'collapsed' : 'expanded';
+    var deskAttr = TELC.RailLayout ? TELC.RailLayout.resolve('hothDeskRailMode') : 'expanded';
     var phAttr = st.phoneHothRailMode === 'hidden' ? 'hidden' : 'icons';
 
-    return '<div class="space-y-3">' +
-      '<div id="v239-hoth-hdr" class="cd !py-2.5 !px-3.5 !border-amber-300 bg-gradient-to-r from-amber-50/75 via-white to-teal-50/45">' +
-        buildTopHeaderBarHtml() +
-      '</div>' +
-      '<div id="v239-hoth-drawer-host">' + buildPhoneSlideDrawerHtml() + '</div>' +
+    return '<div id="v239-hoth-drawer-host">' + buildPhoneSlideDrawerHtml() + '</div>' +
       '<div id="hoth-workspace" data-desk-rail="' + deskAttr + '" data-phone-rail="' + phAttr + '">' +
+        '<div id="v239-hoth-hdr" class="cd !py-2.5 !px-3.5 !border-amber-300 bg-gradient-to-r from-amber-50/75 via-white to-teal-50/45">' +
+          buildTopHeaderBarHtml() +
+        '</div>' +
         '<div id="hoth-rail-slot">' +
           '<nav id="hoth-subbar" data-auto-hover="' + (st.hothRailAutoHover ? '1' : '0') + '" aria-label="Habits of the Household Sections" class="cd !p-2 flex flex-col gap-1">' +
             buildHothRailInnerHtml() +
           '</nav>' +
         '</div>' +
         '<div id="hoth-stage" class="min-w-0">' + renderSectionStageHtml() + '</div>' +
-      '</div>' +
-    '</div>';
+      '</div>';
   };
 
   /* Keep Faith Tab Bridge Strip pointing cleanly to the new top-level `household` module */
@@ -1314,8 +1314,8 @@
     },
     'v239-hoth-desk-rail': function () {
       hideHothTooltip();
-      TELC.state.hothRailCollapsed = (TELC.state.hothRailCollapsed === false);
-      TELC.saveState(false, true);
+      if (TELC.RailLayout) TELC.RailLayout.toggle('hothDeskRailMode');
+      else { TELC.state.hothRailCollapsed = (TELC.state.hothRailCollapsed === false); TELC.saveState(false, true); }
       renderHouseholdStageOnly();
     },
     'v239-hoth-autohover': function () {
