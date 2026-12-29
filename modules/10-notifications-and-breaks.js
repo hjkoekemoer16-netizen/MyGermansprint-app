@@ -545,7 +545,7 @@
     function saveVault(v) {
       try {
         if (window.localStorage) {
-          window.localStorage.setItem(PUSH_VAULT_KEY, JSON.stringify(v));
+          (TELC.SafeStorage ? TELC.SafeStorage.setItem(PUSH_VAULT_KEY, JSON.stringify(v)) : localStorage.setItem(PUSH_VAULT_KEY, JSON.stringify(v)));
         }
       } catch (e) {}
     }
@@ -1501,7 +1501,7 @@
       catch (e) { return {}; }
     }
     function saveTCoachLog(obj) {
-      try { window.localStorage.setItem(TCOACH_LS_KEY, JSON.stringify(obj)); } catch (e) {}
+      try { (TELC.SafeStorage ? TELC.SafeStorage.setItem(TCOACH_LS_KEY, JSON.stringify(obj)) : localStorage.setItem(TCOACH_LS_KEY, JSON.stringify(obj))); } catch (e) {}
     }
 
     var liveTCoach = {

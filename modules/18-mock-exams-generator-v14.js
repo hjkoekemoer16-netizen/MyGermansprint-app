@@ -136,10 +136,12 @@
         var ex = (TELC.state.mockExamCustomBank || []).filter(function (e) { return e.id === id; })[0];
         if (!ex) return;
         var b = new Blob([JSON.stringify(ex, null, 2)], { type: 'application/json' });
+        var objUrl = URL.createObjectURL(b);
         var a = document.createElement('a');
-        a.href = URL.createObjectURL(b);
+        a.href = objUrl;
         a.download = (ex.id || 'ai-exam') + '.json';
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1500);
         TELC.showToast('💾 KI-Prüfung exportiert', 'Als JSON-Datei auf Ihrem Gerät gespeichert.', false);
       },
       'me-del-custom-exam': function (el) {

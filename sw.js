@@ -2,15 +2,17 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v24.1.3-24109';
+const CACHE_NAME = 'telc-sprint-pwa-v24.2.0';
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon-180.png",
-  "./icon.svg", "./icon-192.png",
+  "./icon.svg",
+  "./icon-192.png",
   "./icon-512.png",
-  "./vendor/tailwindcss.js",
+  "./styles/standfest-tailwind.css",
+  "./styles/standfest-ui.css",
   "./packs/cefr-mock-exams.pack.js",
   "./packs/core.pack.js",
   "./packs/grammar-vocab.pack.js",
@@ -20,7 +22,8 @@ const APP_SHELL = [
   "./packs/visual-maps-120.pack.js",
   "./modules/01-kernel.js",
   "./modules/02-v17-plugin-bridge.js",
-  "./modules/03-app-views.js",
+  "./modules/03-command-and-shell.js",
+  "./modules/03b-faith-view.js",
   "./modules/04-pass2-plugins.js",
   "./modules/05-pass3-sentence-builder.js",
   "./modules/06-personal-gemini-api.js",
@@ -29,10 +32,7 @@ const APP_SHELL = [
   "./modules/09-cloud-sync.js",
   "./modules/10-notifications-and-breaks.js",
   "./modules/11-pass4-visual-maps.js",
-  "./modules/12-schedule-anchor-v10.js",
   "./modules/13-completed-top-and-sync-v11.js",
-  "./modules/14-refresh-perf-v12.js",
-  "./modules/15-theme-toggle-v13.js",
   "./modules/16-mock-exams-engine-v14.js",
   "./modules/17-mock-exams-ai-grader-v14.js",
   "./modules/18-mock-exams-generator-v14.js",
@@ -42,11 +42,10 @@ const APP_SHELL = [
   "./modules/22-teacher-diagnostics-ai.js",
   "./modules/23-schedule-breaks-v19.js",
   "./modules/24-adaptive-coach-v19.js",
-  "./modules/25-about-and-updates.js",
   "./modules/26-dynamic-calendar-v22.js",
   "./modules/27-faith-prayer-gratitude-wall-v22.js",
-  "./modules/28-speaking-studio-v23.js",
   "./modules/29-visual-anki-vocab-v23.js",
+  "./modules/28-speaking-studio-v23.js",
   "./modules/30-geistesblitz-ideas-v23.js",
   "./modules/31-bible-plans-soap-tts-v236.js",
   "./modules/32-habits-household-v236.js",
@@ -56,11 +55,13 @@ const APP_SHELL = [
   "./modules/36-google-calendar-sync-v237.js",
   "./modules/37-universal-voice-input-v241.js",
   "./modules/38-hybrid-local-first-tts-v241.js",
-  "./modules/39-piper-onnx-worker-v241.js",
+  "./modules/25-about-and-updates.js",
   "./modules/98-v17-security-and-quota.js",
-  "./modules/99-boot-scheduler.js"
+  "./modules/99-boot-scheduler.js",
+  "./modules/39-piper-onnx-worker-v241.js"
 ];
 const RUNTIME_CDN_HOSTS = [];
+let lastSwUpdateCheckMs = 0;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -263,10 +264,14 @@ self.addEventListener('fetch', (event) => {
         const reqVer = url.searchParams.get('v') || '';
         const swStamp = CACHE_NAME.replace(/^telc-sprint-pwa-/, '');
         const versionMismatch = Boolean(
-          reqVer && swStamp && reqVer !== swStamp && url.pathname.includes('/modules/')
+          reqVer && swStamp && reqVer !== swStamp &&
+          (url.pathname.includes('/modules/') || url.pathname.includes('/styles/') || url.pathname.includes('/packs/'))
         );
         if (versionMismatch) {
-          try { self.registration.update(); } catch (e) {}
+          if (Date.now() - lastSwUpdateCheckMs > 15000) {
+            lastSwUpdateCheckMs = Date.now();
+            try { self.registration.update(); } catch (e) {}
+          }
           return fetch(req, { cache: 'no-cache' });
         }
         const cached = await cache.match(req, { ignoreSearch: true });

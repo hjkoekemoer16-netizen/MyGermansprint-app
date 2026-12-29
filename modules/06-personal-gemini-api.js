@@ -604,3 +604,254 @@
       }
     });
   })();
+/* __V242_SILENT_FAST_AUTOROUTER__ */
+(function initV242SilentFastAutoRouter() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v242SilentAutoRouter) return;
+  TELC._v242SilentAutoRouter = true;
+
+  var HEALTH_LS_KEY = 'telc_ai_model_health_v242';
+  var FAILOVER_TOAST_RE = /(?:auto[- ]?rout|switch(?:ing|ed)\s+(?:to|model)|fail(?:ing)?\s*over|fallback\s+model|trying\s+(?:gemini|next|backup|model)|model\s+unavailable|rate[- ]?limit.*(?:try|switch|fallback)|quota.*(?:try|switch|fallback)|escalat(?:ing|ed)\s+to|retrying\s+with|modellwechsel)/i;
+
+  var LIGHT_TASK_CAPS = {
+    'stt-punct-ai': 900,
+    'stt-transcribe-ai': 750,
+    'soap-q-ai': 600,
+    'spk-acad-check': 500,
+    'voc-pron-ai': 600,
+    'tm-debrief-ai': 800,
+    'v22-wall-ai': 550,
+    'hoth-gen-ai': 850,
+    'gb-anki-ai': 750
+  };
+
+  function loadHealthMap() {
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem(HEALTH_LS_KEY) : null;
+      var obj = raw ? JSON.parse(raw) : null;
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  var healthMap = loadHealthMap();
+  var _saveHealthTimer = null;
+
+  function persistHealthMap() {
+    if (_saveHealthTimer) return;
+    _saveHealthTimer = setTimeout(function () {
+      _saveHealthTimer = null;
+      try {
+        var now = Date.now(), pruned = {};
+        Object.keys(healthMap).forEach(function (m) {
+          var rec = healthMap[m];
+          if (!rec) return;
+          if ((rec.cooldownUntil && rec.cooldownUntil > now) || (rec.okAt && now - rec.okAt < 7 * 86400000)) {
+            pruned[m] = rec;
+          }
+        });
+        healthMap = pruned;
+        var str = JSON.stringify(pruned);
+        if (TELC.SafeStorage) TELC.SafeStorage.setItem(HEALTH_LS_KEY, str);
+        else if (window.localStorage) window.localStorage.setItem(HEALTH_LS_KEY, str);
+      } catch (e) {}
+    }, 350);
+  }
+
+  function clearAllCooldowns() {
+    Object.keys(healthMap).forEach(function (m) {
+      if (healthMap[m]) {
+        healthMap[m].cooldownUntil = 0;
+        healthMap[m].reason = '';
+      }
+    });
+    persistHealthMap();
+  }
+
+  var _inFlightCount = 0;
+  var _activeTaskId = '';
+  var _activeReqMaxTokens = 0;
+  var _skipCountInTurn = 0;
+  var _isManualTestAction = false;
+
+  function isAutoRoutingActive() {
+    var cfg = TELC.aiCfg || {};
+    var mode = String(cfg.mode || cfg.routingMode || 'auto').toLowerCase();
+    return mode !== 'manual' && mode !== 'pinned' && !_isManualTestAction;
+  }
+
+  /* 1. Silence 100% of mid-flight model-switch / failover notifications & chimes */
+  if (typeof TELC.showToast === 'function' && !TELC.showToast._v242SilentRouter) {
+    var _prevToast06 = TELC.showToast;
+    var _silentRouterToast = function (title, body, thirdArg) {
+      var combined = String(title || '') + ' ' + String(body || '');
+      if (FAILOVER_TOAST_RE.test(combined) || (_inFlightCount > 0 && !_isManualTestAction && !/^(?:💾|🔑|🗑️)/.test(String(title || '').trim()))) {
+        if (TELC.AiStatus && _activeTaskId) {
+          TELC.AiStatus.step(_activeTaskId, '✨ Thinking…');
+        }
+        return;
+      }
+      return _prevToast06.apply(TELC, arguments);
+    };
+    _silentRouterToast._v242SilentRouter = true;
+    TELC.showToast = _silentRouterToast;
+  }
+
+  /* 2. Intercept Gemini generateContent fetch for <1ms dead-model skip, token right-sizing & latency learning */
+  if (typeof window.fetch === 'function' && !window.fetch._v242GeminiHealth) {
+    var _origFetch06 = window.fetch.bind(window);
+    var _geminiFetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var mModel = /generativelanguage\.googleapis\.com\/v1beta\/models\/([^:?/]+):generateContent/i.exec(url);
+      if (!mModel) {
+        return _origFetch06(input, init);
+      }
+
+      var modelId = mModel[1];
+      var isTtsCall = /tts/i.test(modelId);
+      var now = Date.now();
+
+      /* Fast-skip models known to be 404 / limit:0 / 45s rate-limited (capped at 3 skips/turn so we never brick all candidates) */
+      if (!isTtsCall && _inFlightCount > 0 && isAutoRoutingActive() && _skipCountInTurn < 3) {
+        var hRec = healthMap[modelId];
+        if (hRec && hRec.cooldownUntil && hRec.cooldownUntil > now) {
+          _skipCountInTurn++;
+          if (TELC.AiStatus && _activeTaskId) TELC.AiStatus.step(_activeTaskId, '✨ Thinking…');
+          var synthBody = JSON.stringify({
+            error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Cached model cooldown (' + (hRec.reason || 'rate_limit') + ')' }
+          });
+          return Promise.resolve(new Response(synthBody, {
+            status: 429,
+            headers: { 'Content-Type': 'application/json' }
+          }));
+        }
+      }
+
+      /* Right-size unnecessarily inflated maxOutputTokens while keeping generous thinking headroom */
+      var patchedInit = init;
+      if (!isTtsCall && _activeReqMaxTokens > 0 && _activeReqMaxTokens <= 3200 && init && typeof init.body === 'string') {
+        try {
+          var parsedBody = JSON.parse(init.body);
+          var gc = parsedBody && parsedBody.generationConfig;
+          if (gc && typeof gc.maxOutputTokens === 'number') {
+            var isThinkingModel = /gemini-(?:2\.5|3)/i.test(modelId) && !/flash-lite/i.test(modelId);
+            var safeCap = isThinkingModel
+              ? Math.max(3072, _activeReqMaxTokens * 2 + 1024)
+              : Math.max(1024, Math.round(_activeReqMaxTokens * 1.5));
+            if (gc.maxOutputTokens > safeCap) {
+              gc.maxOutputTokens = safeCap;
+              patchedInit = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
+            }
+          }
+        } catch (e) {}
+      }
+
+      var t0 = Date.now();
+      return _origFetch06(input, patchedInit).then(function (resp) {
+        if (isTtsCall) return resp;
+        var dt = Math.max(1, Date.now() - t0);
+        var rec = healthMap[modelId] = healthMap[modelId] || {};
+
+        if (resp.ok) {
+          rec.okAt = Date.now();
+          rec.avgMs = rec.avgMs ? Math.round(rec.avgMs * 0.65 + dt * 0.35) : dt;
+          rec.cooldownUntil = 0;
+          rec.reason = '';
+          persistHealthMap();
+          return resp;
+        }
+
+        if (TELC.AiStatus && _activeTaskId) {
+          TELC.AiStatus.step(_activeTaskId, '✨ Thinking…');
+        }
+
+        if (resp.status === 404) {
+          rec.cooldownUntil = Date.now() + 12 * 3600000;
+          rec.reason = '404_not_found';
+          persistHealthMap();
+        } else if (resp.status === 429 || resp.status === 503) {
+          /* Inspect cloned error body asynchronously to distinguish daily limit:0 from transient RPM burst */
+          try {
+            resp.clone().text().then(function (errTxt) {
+              var isZeroQuota = /limit:\s*0\b|free_tier.*0|billing/i.test(errTxt || '');
+              var isDailyExhausted = /per[_ -]?day|GenerateRequestsPerDay/i.test(errTxt || '');
+              rec.cooldownUntil = Date.now() + (isZeroQuota ? (4 * 3600000) : isDailyExhausted ? (45 * 60000) : 45000);
+              rec.reason = isZeroQuota ? 'limit_0' : (isDailyExhausted ? 'daily_quota' : ('http_' + resp.status));
+              persistHealthMap();
+            }).catch(function () {});
+          } catch (e) {
+            rec.cooldownUntil = Date.now() + 45000;
+            rec.reason = 'http_' + resp.status;
+            persistHealthMap();
+          }
+        }
+        return resp;
+      });
+    };
+    _geminiFetch._v242GeminiHealth = true;
+    window.fetch = _geminiFetch;
+  }
+
+  /* 3. Wrap TELC.callAI for lifecycle tracking, light-task token defaults & non-blocking Thinking pill */
+  if (typeof TELC.callAI === 'function' && !TELC.callAI._v242FastRouterWrapped) {
+    var _prevCallAI06 = TELC.callAI;
+    var _fastCallAI = function (opts, onDone) {
+      var o = Object.assign({}, opts || {});
+      var tid = String(o.taskId || ('ai_' + Date.now()));
+
+      if (LIGHT_TASK_CAPS[tid] && (!o.maxTokens || o.maxTokens > LIGHT_TASK_CAPS[tid])) {
+        o.maxTokens = LIGHT_TASK_CAPS[tid];
+      }
+      if (!o.maxTokens) {
+        o.maxTokens = o.expectJson ? 1800 : 1100;
+      }
+
+      _inFlightCount++;
+      _activeTaskId = tid;
+      _activeReqMaxTokens = Number(o.maxTokens) || 0;
+      _skipCountInTurn = 0;
+
+      if (TELC.AiStatus) TELC.AiStatus.start(tid, '✨ Thinking…');
+
+      var settled = false;
+      var finish = function (res, err) {
+        if (settled) return;
+        settled = true;
+        _inFlightCount = Math.max(0, _inFlightCount - 1);
+        if (_inFlightCount === 0) {
+          _activeTaskId = '';
+          _activeReqMaxTokens = 0;
+        }
+        if (TELC.AiStatus) TELC.AiStatus.done(tid);
+        if (typeof onDone === 'function') onDone(res, err);
+      };
+
+      try {
+        return _prevCallAI06.call(TELC, o, finish);
+      } catch (err) {
+        finish(null, (err && err.message) ? err.message : String(err));
+      }
+    };
+    _fastCallAI._v242FastRouterWrapped = true;
+    TELC.callAI = _fastCallAI;
+  }
+
+  /* Clear cached cooldowns whenever user manually tests, saves, or refreshes API key/models */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act') || '';
+    if (act === 'p-ai-test' || act === 'test-ai' || act === 'p-ai-save' || act === 'save-ai' || act === 'p-ai-refresh-models') {
+      clearAllCooldowns();
+      if (act === 'p-ai-test' || act === 'test-ai') {
+        _isManualTestAction = true;
+        setTimeout(function () { _isManualTestAction = false; }, 12000);
+      }
+    }
+  }, true);
+
+  TELC.AiRouterHealth = {
+    getMap: function () { return Object.assign({}, healthMap); },
+    clearCooldowns: clearAllCooldowns
+  };
+})();

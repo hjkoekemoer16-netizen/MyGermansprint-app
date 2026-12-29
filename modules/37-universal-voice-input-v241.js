@@ -40,7 +40,7 @@
     'bp31-gh-url': 1,
     'ts35-paste-url': 1
   };
-  var SENSITIVE_ID_RE = /(?:api[-_]?key|token|secret|vapid|client[-_]?id|passwd|password)/i;
+  var SENSITIVE_ID_RE = /(?:api[-_]?key|gemini[-_]?key|yvp[-_]?key|token|secret|vapid|client[-_]?id|passwd|password|pair[-_]?code|sync[-_]?owner|sync[-_]?repo|sync[-_]?path)/i;
 
   /* Layout-sizing utility classes to mirror onto .v241-stt-wrap so Flex & Grid layouts stay 100% intact */
   var LAYOUT_CLASS_RE = /^(?:flex-1|flex-auto|flex-initial|grow|shrink-0|w-full|!w-\S+|w-\d+\/\d+|w-\d+|min-w-\S+|max-w-\S+|(?:sm:|md:|lg:|xl:)?col-span-\S+)$/;
@@ -142,9 +142,20 @@
 
     bar.appendChild(micBtn);
 
+    var wasFocused = (document.activeElement === el);
+    var selS = null, selE = null;
+    if (wasFocused) {
+      try { selS = el.selectionStart; selE = el.selectionEnd; } catch (e) {}
+    }
     el.parentNode.insertBefore(wrap, el);
     wrap.appendChild(el);
     wrap.appendChild(bar);
+    if (wasFocused) {
+      try {
+        el.focus({ preventScroll: true });
+        if (typeof selS === 'number' && typeof selE === 'number') el.setSelectionRange(selS, selE);
+      } catch (e) {}
+    }
   }
 
   function scanRootForFields(root) {
@@ -466,10 +477,8 @@
             temp: 0.1,
             maxTokens: 700,
             system: 'Transcribe the speaker\'s audio accurately into clean punctuated ' + (lang === 'de-DE' ? 'German (Deutsch)' : 'English') + '. Return ONLY the transcribed words with no commentary.',
-            parts: [
-              { text: 'Transcribe cleanly:' },
-              { inlineData: { mimeType: blob.type || 'audio/webm', data: b64 } }
-            ]
+            mediaParts: [{ inlineData: { mimeType: blob.type || 'audio/webm', data: b64 } }],
+            prompt: 'Transcribe cleanly:'
           }, function (txt, err) {
             if (txt && !err && targetEl) {
               var cur = String(targetEl.value || '');

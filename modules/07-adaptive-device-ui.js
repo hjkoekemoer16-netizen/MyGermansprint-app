@@ -526,3 +526,321 @@
     enhanceAdaptiveDOM();
     _booted07 = true;
   })();
+/* __V242_SIDEBAR_AND_STANDALONE_SSOT__ */
+(function initV242SidebarAndStandaloneSSoT() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v242SidebarSSoT) return;
+  TELC._v242SidebarSSoT = true;
+
+  var htmlEl = document.documentElement;
+  var esc = (TELC.kit && TELC.kit.esc) || function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+
+  /* -------------------------------------------------------------------
+     A. Standalone PWA Attribute Sync (Replaces retired Module 15)
+     ------------------------------------------------------------------- */
+  function syncStandaloneAttr() {
+    var standalone = Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+    htmlEl.setAttribute('data-standalone', standalone ? 'true' : 'false');
+  }
+  syncStandaloneAttr();
+  if (window.matchMedia) {
+    var mqStandalone = window.matchMedia('(display-mode: standalone)');
+    if (mqStandalone && mqStandalone.addEventListener) {
+      mqStandalone.addEventListener('change', syncStandaloneAttr);
+    }
+  }
+
+  /* -------------------------------------------------------------------
+     B. Single Global Delegated Collapsed-Rail Tooltip Controller
+     ------------------------------------------------------------------- */
+  var RAIL_SELECTOR = '.sf-rail, .v240-rail, #study-subbar, #hoth-subbar, #v237-settings-sidebar, #v2392-cmd-flow-rail';
+
+  function hideRailTooltip() {
+    var tip = document.getElementById('v2381-rail-tip');
+    if (tip) tip.classList.add('hidden');
+  }
+
+  document.addEventListener('pointerover', function (ev) {
+    if (TELC.isPhone ? TELC.isPhone() : htmlEl.getAttribute('data-device') === 'phone') return;
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var item = t.closest('[data-tip]');
+    if (!item) return;
+    var rail = item.closest(RAIL_SELECTOR);
+    if (!rail || rail.getAttribute('data-auto-hover') === '1') return;
+    var ws = rail.closest('[data-desk-rail]');
+    if (!ws || ws.getAttribute('data-desk-rail') !== 'collapsed') return;
+
+    var tipText = item.getAttribute('data-tip') || '';
+    if (!tipText) return;
+    var tip = document.getElementById('v2381-rail-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'v2381-rail-tip';
+      tip.className = 'hidden no-print';
+      document.body.appendChild(tip);
+    }
+    var rect = item.getBoundingClientRect();
+    tip.textContent = tipText;
+    tip.style.left = Math.round(rect.right + 10) + 'px';
+    tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+    tip.classList.remove('hidden');
+  });
+
+  document.addEventListener('pointerout', function (ev) {
+    var t = ev.target;
+    if (t && t.closest && t.closest('[data-tip]')) {
+      hideRailTooltip();
+    }
+  });
+
+  document.addEventListener('click', hideRailTooltip, true);
+
+  /* -------------------------------------------------------------------
+     C. Declarative 8-Workspace TELC.Sidebar SSoT Engine
+     ------------------------------------------------------------------- */
+  var _openDrawers = {};
+
+  function buildPhoneDrawerHtml(opts) {
+    var o = opts || {};
+    var phMode = o.phMode === 'hidden' ? 'hidden' : 'icons';
+    var closeAct = o.closeAct || 'sf-rail-ph-close';
+    var setRailAct = o.setRailAct || 'sf-rail-ph-mode';
+    var wsAttr = o.wsKey ? (' data-ws="' + esc(o.wsKey) + '"') : '';
+    var keyAttr = o.phoneModeKey ? (' data-key="' + esc(o.phoneModeKey) + '"') : '';
+
+    return '<div class="v2381-ph-drawer-ov no-print" role="dialog" aria-modal="true" aria-label="' + esc(o.title || 'Navigation') + '">' +
+      '<div class="v2381-ph-drawer-bg" data-act="' + esc(closeAct) + '"' + wsAttr + '></div>' +
+      '<aside class="v2381-ph-drawer-panel">' +
+        '<div class="p-3 bg-slate-900 text-white flex items-center justify-between gap-2">' +
+          '<span class="text-xs font-extrabold truncate">' + esc(o.title || 'Navigation') + '</span>' +
+          '<button type="button" data-act="' + esc(closeAct) + '"' + wsAttr + ' class="bg !bg-slate-800 !text-white !border-slate-700 !py-0.5 !px-2 !text-xs font-black">&times;</button>' +
+        '</div>' +
+        '<div class="flex-1 overflow-y-auto p-2.5 space-y-0.5">' + (o.bodyHtml || '') + '</div>' +
+        '<div class="p-2.5 border-t border-slate-200/80 flex items-center justify-between gap-1.5 text-[11px]">' +
+          '<span class="font-bold text-slate-500">Sidebar:</span>' +
+          '<div class="flex gap-1">' +
+            '<button type="button" data-act="' + esc(setRailAct) + '"' + wsAttr + keyAttr + ' data-mode="icons" class="' + (phMode === 'icons' ? 'bp' : 'bg') + ' sf-slim-toggle !px-2.5">Dock Icons</button>' +
+            '<button type="button" data-act="' + esc(setRailAct) + '"' + wsAttr + keyAttr + ' data-mode="hidden" class="' + (phMode === 'hidden' ? 'bp' : 'bg') + ' sf-slim-toggle !px-2.5">Full-Width</button>' +
+          '</div>' +
+        '</div>' +
+      '</aside>' +
+    '</div>';
+  }
+
+  function renderGroupsHtml(groups, forDrawer) {
+    if (!Array.isArray(groups) || !groups.length) return '';
+    return groups.map(function (grp, gIdx) {
+      if (!grp) return '';
+      var items = Array.isArray(grp.items) ? grp.items : [];
+      if (!items.length && !grp.customHtml) return '';
+      var sep = (gIdx > 0 && !forDrawer && grp.sep !== false) ? '<div class="v2381-rail-sep" aria-hidden="true"></div>' : '';
+      var hdr = grp.label ? ('<div class="v2381-grp-hdr">' + esc(grp.label) + '</div>') : '';
+      var rows = items.map(function (it) {
+        if (!it) return '';
+        if (it.customHtml) return it.customHtml;
+        var act = it.act || 'nav';
+        var tip = it.tip || ((it.icon ? (it.icon + ' ') : '') + (it.label || ''));
+        var extraAttrs = '';
+        if (it.data && typeof it.data === 'object') {
+          Object.keys(it.data).forEach(function (dk) {
+            extraAttrs += ' data-' + dk + '="' + esc(it.data[dk]) + '"';
+          });
+        }
+        var dot = it.dotCls ? ('<span class="v2381-vault-dot ' + esc(it.dotCls) + '" aria-hidden="true"></span>') : '';
+        return '<button type="button" data-act="' + esc(act) + '"' + extraAttrs +
+          ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '"' +
+          ' class="v2381-mod-btn' + (it.active ? ' is-active' : '') + '">' +
+            '<span class="v2381-mod-ico">' + (it.iconHtml || esc(it.icon || '•')) + '</span>' +
+            '<span class="v2381-mod-lbl truncate">' + esc(it.label || '') + '</span>' +
+            dot +
+          '</button>';
+      }).join('');
+      return sep + hdr + rows + (grp.customHtml || '');
+    }).join('');
+  }
+
+  function renderWorkspace(cfg) {
+    var c = cfg || {};
+    var wsKey = c.id || 'ws';
+    var st = TELC.state || {};
+    var ph = TELC.isPhone ? TELC.isPhone() : (htmlEl.getAttribute('data-device') === 'phone');
+
+    var deskMode = c.deskMode || (c.deskModeKey && TELC.RailLayout ? TELC.RailLayout.resolve(c.deskModeKey) : 'expanded');
+    var collapsed = (deskMode === 'collapsed');
+    var autoHover = c.autoHover != null ? Boolean(c.autoHover) : Boolean(c.autoHoverKey && st[c.autoHoverKey]);
+    var phMode = c.phoneMode || ((c.phoneModeKey && st[c.phoneModeKey] === 'hidden') ? 'hidden' : 'icons');
+    var isDrawerOpen = c.drawerOpen != null ? Boolean(c.drawerOpen) : Boolean(_openDrawers[wsKey]);
+
+    var bodyRail = c.bodyHtml != null
+      ? c.bodyHtml
+      : ((c.leadHtml || '') + renderGroupsHtml(c.groups, false) + (c.tailHtml || ''));
+
+    var bodyDrawer = c.drawerBodyHtml != null
+      ? c.drawerBodyHtml
+      : ((c.leadDrawerHtml != null ? c.leadDrawerHtml : (c.leadHtml || '')) +
+         renderGroupsHtml(c.groups, true) +
+         (c.tailDrawerHtml != null ? c.tailDrawerHtml : (c.tailHtml || '')));
+
+    var openAct = c.openDrawerAct || 'sf-rail-ph-open';
+    var closeAct = c.closeDrawerAct || 'sf-rail-ph-close';
+    var phModeAct = c.phoneModeAct || 'sf-rail-ph-mode';
+    var deskAct = c.deskToggleAct || 'sf-rail-desk-tog';
+    var hoverAct = c.autoHoverAct || 'sf-rail-autohover-tog';
+
+    var wsAttr = ' data-ws="' + esc(wsKey) + '"';
+    var phKeyAttr = c.phoneModeKey ? (' data-key="' + esc(c.phoneModeKey) + '"') : '';
+    var deskKeyAttr = c.deskModeKey ? (' data-key="' + esc(c.deskModeKey) + '"') : '';
+    var hoverKeyAttr = c.autoHoverKey ? (' data-key="' + esc(c.autoHoverKey) + '" data-lbl="' + esc(c.title || wsKey) + '"') : '';
+
+    var railInner = ph
+      ? '<button type="button" data-act="' + esc(openAct) + '"' + wsAttr + ' class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0" title="Expand Sidebar Drawer">&raquo;</button>' +
+        bodyRail +
+        '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
+        '<button type="button" data-act="' + esc(phModeAct) + '"' + wsAttr + phKeyAttr + ' data-mode="hidden" class="bg !w-9 !h-7 !p-0 !rounded-lg !text-xs font-black shrink-0 !text-slate-500" title="Hide Sidebar for Full Width">&laquo;</button>'
+      : '<div class="v2381-rail-ctrl-row flex items-center justify-between gap-1 w-full pb-1.5 mb-1 border-b border-slate-200/80">' +
+          '<span class="v2381-rail-title text-[10px] font-black uppercase tracking-wider text-slate-500 truncate pl-1">' + esc(c.title || 'Navigation') + '</span>' +
+          '<div class="flex items-center gap-1 shrink-0">' +
+            (collapsed
+              ? '<button type="button" data-act="' + esc(hoverAct) + '"' + wsAttr + hoverKeyAttr + ' class="' + (autoHover ? 'ba' : 'bg') + ' !py-1 !px-1.5 !text-[11px] !rounded-lg font-extrabold" title="Auto-Expand Sidebar on Hover: ' + (autoHover ? 'ON (Glide)' : 'OFF (Tooltips)') + '">⚡</button>'
+              : '') +
+            '<button type="button" data-act="' + esc(deskAct) + '"' + wsAttr + deskKeyAttr + ' class="bg !py-1 !px-2 !text-[11px] !rounded-lg font-black" title="' + (collapsed ? 'Pin Full Sidebar Open' : 'Collapse to 54px Icon Rail') + '">' + (collapsed ? '&raquo;' : '&laquo;') + '</button>' +
+          '</div>' +
+        '</div>' +
+        bodyRail;
+
+    var drawerHtml = (ph && isDrawerOpen)
+      ? buildPhoneDrawerHtml({
+          wsKey: wsKey,
+          phoneModeKey: c.phoneModeKey || '',
+          title: c.drawerTitle || c.title || 'Navigation',
+          phMode: phMode,
+          closeAct: closeAct,
+          setRailAct: phModeAct,
+          bodyHtml: bodyDrawer
+        })
+      : '';
+
+    var phLeftToggle = !ph ? '' : (phMode === 'hidden'
+      ? '<button type="button" data-act="' + esc(openAct) + '"' + wsAttr + ' class="bd sf-slim-act !px-2" title="Open Sidebar Drawer">☰ ' + esc(c.activeIcon || '') + '</button>' +
+        '<button type="button" data-act="' + esc(phModeAct) + '"' + wsAttr + phKeyAttr + ' data-mode="icons" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Dock 46px Icon Sidebar">&raquo;</button>'
+      : '<button type="button" data-act="' + esc(phModeAct) + '"' + wsAttr + phKeyAttr + ' data-mode="hidden" class="bg sf-slim-icon !min-w-[28px] !px-1.5" title="Hide Sidebar for Full Width">&laquo;</button>');
+
+    var topHdrHtml = '';
+    if (typeof c.buildTopHdr === 'function') {
+      topHdrHtml = c.buildTopHdr({ isPhone: ph, phMode: phMode, phLeftToggle: phLeftToggle, deskMode: deskMode });
+    } else if (c.topHdrHtml != null) {
+      topHdrHtml = c.topHdrHtml;
+    } else {
+      var hdrIdAttr = c.hdrId ? (' id="' + esc(c.hdrId) + '"') : '';
+      topHdrHtml = '<div' + hdrIdAttr + ' class="v240-top-hdr sf-top-hdr cd !py-2 !px-2.5 flex items-center justify-between gap-1.5 text-xs">' +
+        '<div class="flex items-center gap-1.5 min-w-0">' +
+          phLeftToggle +
+          '<span class="font-extrabold text-slate-900 truncate">' + esc(((ph && phMode === 'hidden') ? '' : ((c.activeIcon ? c.activeIcon + ' ' : ''))) + (c.activeLabel || c.title || '')) + '</span>' +
+        '</div>' +
+        '<div class="flex items-center gap-1 shrink-0">' + (c.rightActionsHtml || '') + '</div>' +
+      '</div>';
+    }
+
+    var wsId = c.wsId || (wsKey + '-workspace');
+    var railId = c.railId || (wsKey + '-subbar');
+    var stageId = c.stageId || (wsKey + '-stage');
+    var drawerHostId = c.drawerHostId || ('sf-' + wsKey + '-drawer-host');
+    var railTag = c.railTag === 'nav' ? 'nav' : 'aside';
+    var railSlotIdAttr = c.railSlotId ? (' id="' + esc(c.railSlotId) + '"') : '';
+    var extraRailAttrs = c.extraRailAttrs ? (' ' + c.extraRailAttrs) : '';
+
+    return '<div id="' + esc(drawerHostId) + '">' + drawerHtml + '</div>' +
+      '<div id="' + esc(wsId) + '" class="v240-ws sf-ws ' + esc(c.wsCls || '') + '" data-desk-rail="' + esc(deskMode) + '" data-phone-rail="' + esc(phMode) + '">' +
+        topHdrHtml +
+        '<div' + railSlotIdAttr + ' class="v240-rail-slot sf-rail-slot">' +
+          '<' + railTag + ' id="' + esc(railId) + '" data-auto-hover="' + (autoHover ? '1' : '0') + '"' + extraRailAttrs +
+            ' aria-label="' + esc(c.ariaLabel || c.title || 'Sidebar') + '" class="v240-rail sf-rail cd !p-2 flex flex-col gap-1">' +
+            railInner +
+          '</' + railTag + '>' +
+        '</div>' +
+        '<div id="' + esc(stageId) + '" class="v240-stage sf-stage ' + esc(c.stageCls || 'space-y-3 min-w-0') + '">' + (c.stageHtml || '') + '</div>' +
+      '</div>';
+  }
+
+  TELC.Sidebar = {
+    render: renderWorkspace,
+    renderGroups: renderGroupsHtml,
+    buildPhoneDrawerHtml: buildPhoneDrawerHtml,
+    hideTooltip: hideRailTooltip,
+    isDrawerOpen: function (wsKey) { return Boolean(_openDrawers[wsKey]); },
+    setDrawerOpen: function (wsKey, open) { _openDrawers[wsKey] = Boolean(open); },
+    closeAllDrawers: function () { _openDrawers = {}; }
+  };
+
+  /* Keep backward-compatible alias used across Modules 03, 25 & 33 */
+  TELC.v240BuildPhoneDrawerHtml = function (opts) {
+    return buildPhoneDrawerHtml(opts);
+  };
+
+  /* Auto-close open phone drawers when navigating tabs or sub-items */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act') || '';
+    if (act === 'nav' || act === 'study-sub' || act === 'set-sub' || act === 'v2413-set-sub' || act === 'hoth-sec' || act === 'tr33-tab') {
+      _openDrawers = {};
+    }
+  }, true);
+
+  TELC.registerActions({
+    'sf-rail-desk-tog': function (el) {
+      hideRailTooltip();
+      var key = el && el.getAttribute('data-key');
+      if (key && TELC.RailLayout && typeof TELC.RailLayout.toggle === 'function') {
+        TELC.RailLayout.toggle(key);
+      }
+      TELC.renderMain();
+    },
+    'sf-rail-autohover-tog': function (el) {
+      hideRailTooltip();
+      var key = el && el.getAttribute('data-key');
+      var lbl = (el && el.getAttribute('data-lbl')) || 'Sidebar';
+      if (key && TELC.state) {
+        TELC.state[key] = !TELC.state[key];
+        TELC.saveState(false, true);
+        TELC.renderMain();
+        TELC.showToast(
+          TELC.state[key] ? ('⚡ ' + lbl + ' Auto-Hover: ON') : ('💬 ' + lbl + ' Auto-Hover: OFF'),
+          TELC.state[key] ? 'Hover the 54px icon rail to glide open full titles.' : 'Stays 54px compact with floating icon tooltips.',
+          false
+        );
+      }
+    },
+    'sf-rail-ph-open': function (el) {
+      var ws = (el && el.getAttribute('data-ws')) || 'ws';
+      _openDrawers[ws] = true;
+      TELC.renderMain();
+    },
+    'sf-rail-ph-close': function (el) {
+      var ws = (el && el.getAttribute('data-ws')) || '';
+      if (ws) _openDrawers[ws] = false;
+      else _openDrawers = {};
+      TELC.renderMain();
+    },
+    'sf-rail-ph-mode': function (el) {
+      var ws = (el && el.getAttribute('data-ws')) || '';
+      var key = el && el.getAttribute('data-key');
+      var mode = (el && el.getAttribute('data-mode') === 'hidden') ? 'hidden' : 'icons';
+      if (ws) _openDrawers[ws] = false;
+      if (key && TELC.state) {
+        TELC.state[key] = mode;
+        TELC.saveState(false, true);
+      }
+      TELC.renderMain();
+    }
+  });
+})();

@@ -54,12 +54,11 @@
   };
 
   function isPhone() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   function todayIso() {
-    var n = new Date();
-    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
   }
 
   /* =====================================================================
@@ -654,7 +653,9 @@
     var editVid = (ui.bpEditSlot === slot);
     var editPod = (ui.podEditPlanId && ui.podEditPlanId === res.planId);
 
-    var podUrl = cm.customUrl || cm.listenUrl || cm.spotifyUrl || cm.appleUrl || cm.youtubeUrl || '';
+    var rawPodUrl = cm.customUrl || cm.listenUrl || cm.spotifyUrl || cm.appleUrl || cm.youtubeUrl || '';
+    var podUrl = TELC.kit.safeHttpsUrl ? TELC.kit.safeHttpsUrl(rawPodUrl, false, '') : rawPodUrl;
+    var safeYtUrl = (cm.youtubeUrl && TELC.kit.safeHttpsUrl) ? TELC.kit.safeHttpsUrl(cm.youtubeUrl, false, '') : (cm.youtubeUrl || '');
     var podLabel = cm.episodeTitle || cm.podcastTitle || 'Companion Podcast';
 
     return '<div class="space-y-2 pt-1 border-t border-amber-200/60">' +
@@ -666,8 +667,8 @@
         (podUrl
           ? '<a href="' + esc(podUrl) + '" target="_blank" rel="noopener noreferrer" class="ba !py-1 !px-2.5 !text-[11px]" title="' + esc(podLabel) + '">🎧 ' + esc(isPhone() ? 'Podcast' : podLabel) + ' &nearr;</a>'
           : '') +
-        (cm.youtubeUrl && cm.youtubeUrl !== podUrl
-          ? '<a href="' + esc(cm.youtubeUrl) + '" target="_blank" rel="noopener noreferrer" class="bg !py-1 !px-2 !text-[11px]">▶️ Recap YT &nearr;</a>'
+        (safeYtUrl && safeYtUrl !== podUrl
+          ? '<a href="' + esc(safeYtUrl) + '" target="_blank" rel="noopener noreferrer" class="bg !py-1 !px-2 !text-[11px]">▶️ Recap YT &nearr;</a>'
           : '') +
         '<button type="button" data-act="bp31-edit-pod-tog" data-pid="' + esc(res.planId) + '" class="bg !py-1 !px-2 !text-[10px]" title="Attach or edit a companion podcast / study link for this plan">🔗' + (podUrl ? '' : ' +Pod') + '</button>' +
       '</div>' +
@@ -1294,7 +1295,7 @@
               return '<div class="sc flex items-center justify-between gap-2">' +
                 '<div class="min-w-0">' +
                   '<div class="flex flex-wrap items-center gap-1">' +
-                    '<a href="' + esc(r.htmlUrl) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-indigo-900 hover:underline truncate">' + esc(r.fullName) + ' &nearr;</a>' +
+                    '<a href="' + esc(TELC.kit.safeHttpsUrl ? TELC.kit.safeHttpsUrl(r.htmlUrl, false, '#') : r.htmlUrl) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-indigo-900 hover:underline truncate">' + esc(r.fullName) + ' &nearr;</a>' +
                     '<span class="tg ' + (r.licenseSafe ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900') + '">' + (r.licenseSafe ? '🟢 ' : '⚠️ ') + esc(r.license) + '</span>' +
                     '<span class="text-[10px] text-slate-400">★ ' + r.stars + '</span>' +
                   '</div>' +

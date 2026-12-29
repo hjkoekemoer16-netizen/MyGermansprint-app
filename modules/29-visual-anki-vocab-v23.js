@@ -14,7 +14,7 @@
   var esc = TELC.kit.esc;
   var v235VocUi = { orbitOpen: false };
   function isPhoneVoc() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   TELC.registerDefaults({
@@ -166,20 +166,45 @@
   }
 
   /* ==================== GENDER-COLORED SVG + WIKIMEDIA PICTURE ENGINE ==================== */
-  var imgMem = {}, imgMiss = {}, imgFetching = {};
+  var imgMem = {}, imgMiss = {}, imgFetching = {}, _imgMemOrder = [];
+  var _vocabMediaDbPromise = null;
+  function putImgMem(wid, url) {
+    if (!Object.prototype.hasOwnProperty.call(imgMem, wid)) {
+      _imgMemOrder.push(wid);
+      while (_imgMemOrder.length > 160) {
+        var oldId = _imgMemOrder.shift();
+        delete imgMem[oldId];
+      }
+    }
+    imgMem[wid] = url;
+  }
 
   function idbMedia(mode, fn) {
     if (!window.indexedDB) { fn(null); return; }
-    var rq = window.indexedDB.open('telc_vocab_media_v1', 1);
-    rq.onupgradeneeded = function (e) {
-      var db = e.target.result;
-      if (!db.objectStoreNames.contains('thumbs')) db.createObjectStore('thumbs');
-    };
-    rq.onsuccess = function (e) {
-      try { fn(e.target.result.transaction('thumbs', mode).objectStore('thumbs')); }
-      catch (err) { fn(null); }
-    };
-    rq.onerror = function () { fn(null); };
+    if (!_vocabMediaDbPromise) {
+      _vocabMediaDbPromise = new Promise(function (resolve) {
+        try {
+          var rq = window.indexedDB.open('telc_vocab_media_v1', 1);
+          rq.onupgradeneeded = function (e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains('thumbs')) db.createObjectStore('thumbs');
+          };
+          rq.onsuccess = function (e) {
+            var db = e.target.result;
+            db.addEventListener('versionchange', function () { try { db.close(); } catch (err) {} _vocabMediaDbPromise = null; });
+            db.addEventListener('close', function () { _vocabMediaDbPromise = null; });
+            resolve(db);
+          };
+          rq.onerror = function () { _vocabMediaDbPromise = null; resolve(null); };
+          rq.onblocked = function () { _vocabMediaDbPromise = null; resolve(null); };
+        } catch (err) { _vocabMediaDbPromise = null; resolve(null); }
+      });
+    }
+    _vocabMediaDbPromise.then(function (db) {
+      if (!db) { fn(null); return; }
+      try { fn(db.transaction('thumbs', mode).objectStore('thumbs')); }
+      catch (err) { _vocabMediaDbPromise = null; fn(null); }
+    });
   }
 
   /* Strict-CSP Safe Image Load Error Fallback (Capture-phase listener — ZERO inline onerror=!) */
@@ -208,7 +233,7 @@
             delete imgFetching[w.id];
             var src = d && d.thumbnail && d.thumbnail.source;
             if (src && /^https:\/\/upload\.wikimedia\.org\//i.test(src)) {
-              imgMem[w.id] = src;
+              putImgMem(w.id, src);
               idbMedia('readwrite', function (ws) { if (ws) ws.put({ url: src, ts: Date.now() }, w.id); });
               var domImg = document.querySelector('img[data-voc-thumb="' + w.id + '"]');
               var domSvg = domImg && domImg.parentNode && domImg.parentNode.querySelector('.voc-svg-fallback');
@@ -223,7 +248,7 @@
       g.onsuccess = function () {
         if (g.result && g.result.url) {
           delete imgFetching[w.id];
-          imgMem[w.id] = g.result.url;
+          putImgMem(w.id, g.result.url);
           var domImg = document.querySelector('img[data-voc-thumb="' + w.id + '"]');
           var domSvg = domImg && domImg.parentNode && domImg.parentNode.querySelector('.voc-svg-fallback');
           if (domImg) { domImg.src = g.result.url; domImg.style.display = 'block'; if (domSvg) domSvg.style.display = 'none'; }
@@ -674,6 +699,9 @@
 
   TELC.definePlugin('vocab', {
     label: '🎨 Visual Anki Vocab',
+    group: '⚡ Core Builders',
+    keywords: 'vocab anki 200 nouns gender plural c1 vde fachsprache',
+    sync: { boolMaps: ['vocabMastered'] },
     factory: function () {
       function getFilteredDeck(aiPlan) {
         var st = TELC.state, LB = TELC.LexiconBus;

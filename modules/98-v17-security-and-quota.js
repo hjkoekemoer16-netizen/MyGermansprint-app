@@ -1,7 +1,6 @@
 /* =====================================================================
-   MODULE 98: v17 STORAGE QUOTA GUARD, LEGACY SCRUBBER & PLUGIN SYNC MERGE
-   (Scrubs legacy raw HTML from history, monitors GitHub 1 MB & browser 5 MB
-    storage limits, prefetches active exam timer packs, and auto-merges plugins)
+   MODULE 98 (v24.2): STORAGE QUOTA GUARD, PERSISTENT ORIGIN SHIELD,
+   LIVE BROWSER QUOTA DASHBOARD, 1-TAP CLEANER & PLUGIN SYNC MERGE
    ===================================================================== */
 (function () {
   'use strict';
@@ -34,23 +33,77 @@
     }
   } catch (e) {}
 
-  /* 3. Measure Cloud Sync JSON size (vs 900 KB safe GitHub API ceiling) & Browser localStorage (vs 5 MB) */
+  /* 3. Persistent Storage Shield (`navigator.storage.persist()`) + Live `navigator.storage.estimate()` */
+  var quotaMeta = {
+    persisted: null,
+    originUsageMb: null,
+    originQuotaGb: null,
+    originPct: 0,
+    lastProbeMs: 0
+  };
+
+  function probeBrowserQuota(tryAutoPersist) {
+    if (!navigator.storage) return;
+    if (typeof navigator.storage.persisted === 'function') {
+      navigator.storage.persisted().then(function (isPersisted) {
+        quotaMeta.persisted = Boolean(isPersisted);
+        if (!isPersisted && tryAutoPersist && typeof navigator.storage.persist === 'function') {
+          return navigator.storage.persist().then(function (granted) {
+            quotaMeta.persisted = Boolean(granted);
+          });
+        }
+      }).catch(function () {});
+    }
+    if (typeof navigator.storage.estimate === 'function') {
+      navigator.storage.estimate().then(function (est) {
+        if (!est) return;
+        var u = Number(est.usage) || 0;
+        var q = Number(est.quota) || 0;
+        quotaMeta.originUsageMb = +(u / (1024 * 1024)).toFixed(1);
+        quotaMeta.originQuotaGb = q > 0 ? +(q / (1024 * 1024 * 1024)).toFixed(1) : null;
+        quotaMeta.originPct = q > 0 ? Math.min(100, Math.round((u / q) * 1000) / 10) : 0;
+        quotaMeta.lastProbeMs = Date.now();
+      }).catch(function () {});
+    }
+  }
+
+  /* Silently request persistent storage shield once at boot so Android OS never evicts offline caches/voices */
+  setTimeout(function () { probeBrowserQuota(true); }, 1400);
+
+  /* 4. Exact Compact Wire Size (vs 900 KB GitHub API cap), localStorage (vs 5 MB) & Top State Keys */
   TELC.getStorageHealth = function () {
-    var syncBytes = 0, lsBytes = 0;
+    if (Date.now() - quotaMeta.lastProbeMs > 15000) {
+      probeBrowserQuota(false);
+    }
+    var syncBytes = 0, lsBytes = 0, vaultLsBytes = 0;
+    var topKeys = [];
     try {
       var clean = JSON.parse(JSON.stringify(TELC.state || {}));
       clean.geminiKey = '';
-      syncBytes = new TextEncoder().encode(JSON.stringify(clean)).length;
+      var enc = new TextEncoder();
+      syncBytes = enc.encode(JSON.stringify(clean)).length;
+      Object.keys(clean).forEach(function (k) {
+        var kb = +(enc.encode(JSON.stringify(clean[k])).length / 1024).toFixed(1);
+        if (kb >= 1.5) topKeys.push({ key: k, kb: kb });
+      });
+      topKeys.sort(function (a, b) { return b.kb - a.kb; });
+      topKeys = topKeys.slice(0, 4);
     } catch (e) {}
+
     try {
       if (window.localStorage) {
         for (var i = 0; i < window.localStorage.length; i++) {
-          var k = window.localStorage.key(i) || '';
-          var v = window.localStorage.getItem(k) || '';
-          lsBytes += (k.length + v.length) * 2;
+          var lk = window.localStorage.key(i) || '';
+          var lv = window.localStorage.getItem(lk) || '';
+          var b = (lk.length + lv.length) * 2;
+          lsBytes += b;
+          if (TELC.SafeStorage && TELC.SafeStorage.isProtectedKey && TELC.SafeStorage.isProtectedKey(lk)) {
+            vaultLsBytes += b;
+          }
         }
       }
     } catch (e) {}
+
     var syncKb = +(syncBytes / 1024).toFixed(1);
     var lsKb = +(lsBytes / 1024).toFixed(1);
     return {
@@ -58,30 +111,121 @@
       syncMaxKb: 900,
       syncPct: Math.min(100, Math.round((syncKb / 900) * 100)),
       lsKb: lsKb,
-      lsMaxKb: 5000,
-      lsPct: Math.min(100, Math.round((lsKb / 5000) * 100))
+      lsMaxKb: 5120,
+      lsPct: Math.min(100, Math.round((lsKb / 5120) * 100)),
+      vaultLsKb: +(vaultLsBytes / 1024).toFixed(1),
+      topKeys: topKeys,
+      persisted: quotaMeta.persisted,
+      originUsageMb: quotaMeta.originUsageMb,
+      originQuotaGb: quotaMeta.originQuotaGb,
+      originPct: quotaMeta.originPct
     };
   };
+
+  function runOneTapStorageOptimizer() {
+    var before = TELC.getStorageHealth();
+    /* 1. Move any bulky non-vault localStorage caches into IndexedDB (TELC.IdbKV) */
+    if (TELC.SafeStorage && typeof TELC.SafeStorage.evictCachesToIdb === 'function') {
+      TELC.SafeStorage.evictCachesToIdb('');
+    }
+    /* 2. Prune deleted tombstones older than 30 days across synced collections */
+    var cutoff = Date.now() - 30 * 86400000;
+    var st = TELC.state || {};
+    [
+      'faithWallEntries', 'geistesblitzIdeas', 'spkCustomLessons',
+      'everydaySpeakSessions', 'hothItems', 'tripsSavedItems',
+      'tripsDiscoveredLocal', 'tripsDiscoveredGetaways', 'customDayPresets'
+    ].forEach(function (arrKey) {
+      if (Array.isArray(st[arrKey])) {
+        st[arrKey] = st[arrKey].filter(function (it) {
+          if (!it || typeof it !== 'object' || !it.deleted) return true;
+          return (Number(it.updatedAt) || 0) >= cutoff;
+        });
+      }
+    });
+    TELC.saveState(true, true);
+
+    /* 3. Delete retired duplicate uncompressed WAV IndexedDB & stale Service Worker caches */
+    try {
+      if (window.indexedDB && window.indexedDB.deleteDatabase) {
+        window.indexedDB.deleteDatabase('telc_studio_tts_v1');
+        window.indexedDB.deleteDatabase('telc_bible_tts_v1');
+      }
+    } catch (e) {}
+    try {
+      var kTag = document.querySelector('script[data-module="kernel"]');
+      var m = /\?v=([^"&]+)/.exec((kTag && kTag.getAttribute('src')) || '');
+      var activeCache = m ? ('telc-sprint-pwa-' + m[1]) : '';
+      if (activeCache && 'caches' in window && caches.keys) {
+        caches.keys().then(function (keys) {
+          if (keys.indexOf(activeCache) === -1) return;
+          keys.forEach(function (ck) {
+            if (ck.indexOf('telc-sprint-pwa-') === 0 && ck !== activeCache) {
+              caches.delete(ck).catch(function () {});
+            }
+          });
+        }).catch(function () {});
+      }
+    } catch (e) {}
+
+    probeBrowserQuota(true);
+    var after = TELC.getStorageHealth();
+    var savedLs = Math.max(0, +(before.lsKb - after.lsKb).toFixed(1));
+    var savedSync = Math.max(0, +(before.syncKb - after.syncKb).toFixed(1));
+    TELC.renderMain();
+    TELC.showToast(
+      '🧹 Storage & Quota Optimized',
+      'localStorage: ' + after.lsKb + ' KB (-' + savedLs + ' KB) • Sync JSON: ' + after.syncKb + ' KB (-' + savedSync + ' KB). All vaults & progress safe!',
+      false
+    );
+  }
 
   function renderStorageMeterCard() {
     var h = TELC.getStorageHealth();
     var warn = h.syncKb >= 750 || h.lsKb >= 4000;
-    return '<div class="cd !p-3 ' + (warn ? '!border-amber-400 bg-amber-50/40' : '!border-indigo-200 bg-indigo-50/30') + ' space-y-2 text-xs mt-3">' +
+    var persistBadge = h.persisted === true
+      ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">🛡️ OS Eviction Shield: Active</span>'
+      : '<button type="button" data-act="v242-req-persist" class="tg bg-amber-100 text-amber-950 border border-amber-300 cursor-pointer hover:bg-amber-200">🛡️ Protect Offline Storage</button>';
+
+    var originCard = h.originUsageMb == null ? '' :
+      '<div class="sc !p-2 space-y-1">' +
+        '<div class="flex justify-between font-bold text-[11px]"><span>🗄️ IndexedDB &amp; Offline Cache (Origin Quota)</span><span>' +
+          h.originUsageMb + ' MB' + (h.originQuotaGb ? (' / ' + h.originQuotaGb + ' GB (' + h.originPct + '%)') : '') +
+        '</span></div>' +
+        '<div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden"><div class="bg-teal-600 h-full" style="width:' + Math.max(1, Math.min(100, h.originPct)) + '%"></div></div>' +
+      '</div>';
+
+    var topKeysLine = !h.topKeys.length ? '' :
+      '<div class="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] text-slate-600">' +
+        '<span class="font-bold text-slate-700">Largest Sync Keys:</span>' +
+        h.topKeys.map(function (tk) {
+          return '<span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-mono text-[10px]">' + esc(tk.key) + ': <strong>' + tk.kb + ' KB</strong></span>';
+        }).join('') +
+      '</div>';
+
+    return '<div class="cd !p-3 ' + (warn ? '!border-amber-400 bg-amber-50/40' : '!border-indigo-200 bg-indigo-50/30') + ' space-y-2.5 text-xs mt-3">' +
       '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<span class="font-extrabold text-slate-900">📊 v17 Storage &amp; GitHub Cloud Sync Health</span>' +
-        '<span class="tg ' + (warn ? 'bg-amber-200 text-amber-950' : 'bg-emerald-100 text-emerald-900') + '">' +
-          (warn ? '⚠️ Approaching Quota — Export Old AI Exams' : '✓ Healthy &amp; Fast') + '</span>' +
+        '<div class="flex flex-wrap items-center gap-1.5">' +
+          '<span class="font-extrabold text-slate-900">📊 Storage, Browser Quota &amp; Cloud Sync Health</span>' +
+          '<span class="tg ' + (warn ? 'bg-amber-200 text-amber-950' : 'bg-emerald-100 text-emerald-900') + '">' +
+            (warn ? '⚠️ Approaching Quota — Run Optimizer' : '✓ Compact &amp; Healthy') +
+          '</span>' +
+          persistBadge +
+        '</div>' +
+        '<button type="button" data-act="v242-optimize-storage" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">🧹 Optimize &amp; Clean Legacy Caches</button>' +
       '</div>' +
-      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+      '<div class="grid grid-cols-1 sm:grid-cols-' + (originCard ? '3' : '2') + ' gap-2.5">' +
         '<div class="sc !p-2 space-y-1">' +
-          '<div class="flex justify-between font-bold text-[11px]"><span>☁️ Cloud Sync Payload (telc-state.json)</span><span>' + h.syncKb + ' / ' + h.syncMaxKb + ' KB (' + h.syncPct + '%)</span></div>' +
-          '<div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden"><div class="' + (h.syncPct > 80 ? 'bg-amber-500' : 'bg-indigo-600') + ' h-full" style="width:' + h.syncPct + '%"></div></div>' +
+          '<div class="flex justify-between font-bold text-[11px]"><span>☁️ Compact Sync Wire (telc-state.json)</span><span>' + h.syncKb + ' / ' + h.syncMaxKb + ' KB (' + h.syncPct + '%)</span></div>' +
+          '<div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden"><div class="' + (h.syncPct > 80 ? 'bg-amber-500' : 'bg-indigo-600') + ' h-full" style="width:' + Math.max(1, h.syncPct) + '%"></div></div>' +
         '</div>' +
         '<div class="sc !p-2 space-y-1">' +
-          '<div class="flex justify-between font-bold text-[11px]"><span>💾 Browser localStorage Total</span><span>' + h.lsKb + ' / ' + h.lsMaxKb + ' KB (' + h.lsPct + '%)</span></div>' +
-          '<div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden"><div class="' + (h.lsPct > 80 ? 'bg-amber-500' : 'bg-emerald-600') + ' h-full" style="width:' + h.lsPct + '%"></div></div>' +
+          '<div class="flex justify-between font-bold text-[11px]"><span>💾 Browser localStorage (5 MB Hard Cap)</span><span>' + h.lsKb + ' / ' + h.lsMaxKb + ' KB (' + h.lsPct + '%)</span></div>' +
+          '<div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden"><div class="' + (h.lsPct > 80 ? 'bg-amber-500' : 'bg-emerald-600') + ' h-full" style="width:' + Math.max(1, h.lsPct) + '%"></div></div>' +
         '</div>' +
+        originCard +
       '</div>' +
+      topKeysLine +
     '</div>';
   }
 
@@ -95,7 +239,28 @@
     return html;
   };
 
-  /* 4. Auto-Merge Future v17 Expansion Module Keys in Cloud Sync */
+  TELC.registerActions({
+    'v242-optimize-storage': function () {
+      runOneTapStorageOptimizer();
+    },
+    'v242-req-persist': function () {
+      if (!navigator.storage || typeof navigator.storage.persist !== 'function') {
+        TELC.showToast('Storage API Unavailable', 'Browser does not expose navigator.storage.persist().', false);
+        return;
+      }
+      navigator.storage.persist().then(function (granted) {
+        quotaMeta.persisted = Boolean(granted);
+        TELC.renderMain();
+        TELC.showToast(
+          granted ? '🛡️ Persistent Storage Granted!' : 'ℹ️ Managed by Browser Heuristics',
+          granted ? 'Offline caches, audio vault & voice models are protected from OS eviction.' : 'Install Standfest as a PWA / bookmark on Android Chrome to auto-grant persistence.',
+          false
+        );
+      });
+    }
+  });
+
+  /* 5. Auto-Merge Plugin Keys, 365-Day Life Pillar Maps & Faith Wall in Cloud Sync */
   if (TELC.sync && typeof TELC.sync.smartMergeStates === 'function') {
     var prevMerge = TELC.sync.smartMergeStates;
     TELC.sync.smartMergeStates = function (local, remote) {
@@ -135,7 +300,6 @@
         });
       });
 
-      /* 5. v22 Merge: 365-Day Life Pillar Maps (per YYYY-MM-DD key without dropping other device's days) */
       var lTs = (local && local._syncMeta && Number(local._syncMeta.updatedAt)) || 0;
       var rTs = (remote && remote._syncMeta && Number(remote._syncMeta.updatedAt)) || 0;
       var pri = rTs >= lTs ? (remote || {}) : (local || {});
@@ -160,7 +324,6 @@
         merged[k] = Object.assign({}, sec[k] || {}, pri[k] || {});
       });
 
-      /* 6. v22 Merge: Prayer & Gratitude Wall (by id + updatedAt, prune >60d tombstones) */
       var wallById = {}, cutoff = Date.now() - 60 * 86400000;
       [].concat((remote && remote.faithWallEntries) || [], (local && local.faithWallEntries) || []).forEach(function (e) {
         if (!e || !e.id) return;
@@ -173,7 +336,6 @@
         return !e.deleted || (Number(e.updatedAt) || 0) >= cutoff;
       }).sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
 
-      /* 7. v22 Merge: AI Date-Adaptation Snapshot (newest updatedAt wins) */
       var lAd = local && local.v22AiAdaptation, rAd = remote && remote.v22AiAdaptation;
       if (lAd || rAd) {
         merged.v22AiAdaptation = ((rAd && Number(rAd.updatedAt) || 0) > (lAd && Number(lAd.updatedAt) || 0)) ? rAd : (lAd || rAd);

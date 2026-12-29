@@ -6,7 +6,7 @@
     var esc = TELC.kit.esc, normAns = TELC.normAns;
     var v235MeScopes = {};
     function isPhoneMe() {
-      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+      return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
     }
 
     TELC.registerDefaults({

@@ -5,7 +5,7 @@
     var TELC = window.TELC, K = TELC.kit, esc = K.esc, normAns = TELC.normAns, DE = TELC.DrillEngine;
     var v235SbUi = { phoneRulesOpen: false };
     function isPhoneSb() {
-      return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+      return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
     }
 
     /* Preserve 100% of Pass 3 State Keys Non-Destructively */

@@ -10,15 +10,15 @@
   var WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   function isoToday() {
-    var n = new Date();
-    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
   }
   function parseIso(iso) {
+    if (TELC.kit && TELC.kit.time) return TELC.kit.time.parseIsoNoon(iso);
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
     return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0) : null;
   }
   function toIso(dt) {
-    return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.toIso(dt) : dt.toISOString().slice(0, 10);
   }
   function diffDays(aIso, bIso) {
     var a = parseIso(aIso), b = parseIso(bIso);
@@ -158,7 +158,7 @@
 
   /* __V235_MP2_LEAN_COMMAND_AND_CARDS__ */
   function isPhone26() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   /* __V240_MP1_SIDEBAR_LIFE_DATE__ */
@@ -254,18 +254,6 @@
             '<button type="button" data-act="v22-preview-day1" class="bp !py-1 !px-2.5">Preview Study Day 1 &rarr;</button></div>'
         : '';
     return lifeNotice;
-    if (st.v22HideDateTip) {
-      return '<div class="flex justify-end mb-1"><button type="button" data-act="v22-open-sched-cal" class="bg !py-1 !px-2.5 !text-[11px]">🗓️ Study: ' + esc(st.studyStartDate) + ' &rarr; Exam: ' + esc(st.examDate) + ' (' + span + 'd • ' + (left >= 0 ? left + 'd left' : 'Done') + ') ✎</button></div>' + lifeNotice;
-    }
-    return '<div class="cd !p-2.5 !border-indigo-300 bg-indigo-50/45 flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">' +
-      '<div class="flex flex-wrap items-center gap-1.5">' +
-        '<span class="tg bg-indigo-600 text-white">🗓️ STUDY &amp; EXAM DATES</span>' +
-        '<span class="text-slate-800 font-semibold">You can select your <strong>Study Start Date</strong> (' + esc(st.studyStartDate) + ') and <strong>Exam Date</strong> (' + esc(st.examDate) + ' • ' + span + ' sprint days) from a calendar in <strong>Settings &rarr; Schedule</strong>. Your entire schedule adapts automatically, while Faith, Exercise &amp; Family run daily.</span>' +
-      '</div>' +
-      '<div class="flex items-center gap-1.5 shrink-0">' +
-        '<button type="button" data-act="v22-open-sched-cal" class="bp !py-1 !px-2.5">🗓️ Choose Dates &rarr;</button>' +
-        '<button type="button" data-act="v22-tog-datetip" class="bg !py-1 !px-2" title="Collapse notice">&times;</button>' +
-      '</div></div>' + lifeNotice;
   }
 
   function renderCalendarPickerCard() {
@@ -353,15 +341,6 @@
     }
     st.studyStartDate = s;
     st.examDate = e;
-    var _prevHydrate = TELC.hydrateState;
-  if (typeof _prevHydrate === 'function') {
-    TELC.hydrateState = function (incoming) {
-      var res = _prevHydrate.call(TELC, incoming);
-      try { TELC.rebuildDynamicSprintDays(); } catch (e) {}
-      return res;
-    };
-  }
-
   TELC.rebuildDynamicSprintDays();
     var today = isoToday();
     var matchToday = CORE.days.filter(function (d) { return d.id === today; })[0];
@@ -546,8 +525,9 @@
 
   TELC.rebuildDynamicSprintDays();
   TELC.syncToTodayOnOpen(false);
-  try {
-    TELC.renderMain();
-    if (TELC.scheduleScrollToNowSlot) TELC.scheduleScrollToNowSlot(true);
-  } catch (e) {}
+  if (window.requestAnimationFrame) {
+    window.requestAnimationFrame(function () {
+      try { if (TELC.scheduleScrollToNowSlot) TELC.scheduleScrollToNowSlot(true); } catch (e) {}
+    });
+  }
 })();

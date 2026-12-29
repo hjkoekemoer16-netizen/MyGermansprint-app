@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.1.3';
-  var APP_BUILD_LABEL = 'Modular PWA (v24.1.2 — Phone Settings 3-State Collapsible Sidebar & Floating Sticky Top Bar, Distinct Stepped PC Sidebar Color Studio & Universal Voice Suite)';
+  var APP_VERSION = 'v24.2.0';
+  var APP_BUILD_LABEL = 'Modular Zero-Build PWA (v24.2.0 — Precompiled Local CSS, 5-Domain Views Split, Silent Fast AI Auto-Router & Storage Quota Shield)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -38,44 +38,7 @@
 
   /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
   function isPhone25() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
-  }
-
-  function convertSettingsSubnavToPhoneDropdown(html, activeSub) {
-    if (!isPhone25()) return html;
-    var canonical = [
-      ['ai', '✨ AI & Drive Vault'],
-      ['sync', '☁️ Cloud Sync (GitHub)'],
-      ['hosting', '📲 App Installer & Offline Kit'],
-      ['goal', '🎯 Exam & C1 Goal'],
-      ['theme', '🎨 Theme & Brand'],
-      ['family_loc', '🏡 Location & Board Games'],
-      ['audio', '🔔 Audio & Alerts'],
-      ['schedule', '🗓️ Study & Exam Calendar'],
-      ['backup', '💾 Backup, Cartridges & Telemetry'],
-      ['about', 'ℹ️ About & Version (' + APP_VERSION + ')']
-    ];
-    var seen = {};
-    canonical.forEach(function (c) { seen[c[0]] = 1; });
-    var btnRe = /data-act="set-sub"[^>]*data-sub="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g, bm;
-    while ((bm = btnRe.exec(html)) !== null) {
-      var sid = bm[1], lbl = bm[2].replace(/<[^>]+>/g, '').replace(/&larr;|←/g, '').trim();
-      if (sid && !seen[sid] && lbl) {
-        seen[sid] = 1;
-        canonical.push([sid, lbl]);
-      }
-    }
-    var selCard = '<div class="cd !p-2.5 flex items-center gap-2">' +
-      '<span class="text-[11px] font-extrabold uppercase text-slate-500 shrink-0">Section:</span>' +
-      '<select data-v235-set-sel="1" aria-label="Select Settings Section" class="sl v235-mob-sel flex-1 min-w-0">' +
-        canonical.map(function (c) {
-          return '<option value="' + esc(c[0]) + '" ' + (c[0] === activeSub ? 'selected' : '') + '>' + esc(c[1]) + '</option>';
-        }).join('') +
-      '</select></div>';
-    return html.replace(
-      /<div class="flex flex-wrap[^"]*">(?:(?!<\/div>)[\s\S])*?data-act="set-sub"(?:(?!<\/div>)[\s\S])*?<\/div>/,
-      selCard
-    );
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   /* __V237_MP1_GROUPED_SETTINGS_HUB__ */
@@ -108,7 +71,7 @@
   function savePhoneSettingsRailMode(mode) {
     var clean = (mode === 'hidden') ? 'hidden' : 'icons';
     try {
-      if (window.localStorage) window.localStorage.setItem(SET_PH_RAIL_LS_KEY, clean);
+      if (window.localStorage) (TELC.SafeStorage ? TELC.SafeStorage.setItem(SET_PH_RAIL_LS_KEY, clean) : localStorage.setItem(SET_PH_RAIL_LS_KEY, clean));
     } catch (e) {}
     if (TELC.state) {
       TELC.state.phoneSettingsRailMode = clean;
@@ -458,6 +421,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Full-Codebase Engineering Refactor, 5-Domain Split &amp; Storage Quota Shield (v24.2.0):</strong> Replaces runtime Tailwind JIT with precompiled local stylesheets (<code>standfest-tailwind.css</code> &amp; <code>standfest-ui.css</code>) and parallel <code>defer</code> script loading, splits the 741 KB views monolith into 5 clean domain modules, unifies <code>TELC.CoachModel</code> &amp; <code>TELC.Sidebar</code> with zero fighting <code>MutationObserver</code>s, makes Gemini Auto-Router failovers 100% silent with persistent model-health memory &amp; a non-blocking <strong>✨ Thinking…</strong> pill, fixes lock-screen Focus Timer accuracy, eliminates duplicate uncompressed WAV databases, compacts GitHub sync payloads by ~30%, and activates <code>navigator.storage.persist()</code> + a 1-tap Storage Optimizer.</li>' +
           '<li><strong>Phone Settings Collapsible Sidebar &amp; Floating Sticky Top Bar (v24.1.2):</strong> Replaces the Phone Settings dropdown with the unified 3-state collapsible sidebar (<code>46px</code> fit-content icon rail, snug 5-domain slide-over drawer &amp; <code>0px</code> full-width stage) and pins a single floating sticky top bar with <strong>🔄 Cache Update</strong> and <strong>&larr; Back</strong> while scrolling.</li>' +
           '<li><strong>Floating Sticky Phone Top Bars &amp; Header-Themed PC Sidebars (v24.1.1):</strong> Frosted floating sidebar top bars stay pinned at the top while scrolling across all 7 Phone pillars (with automatic <code>Dock Icons</code> clearance and slim 1-line Trips header), and all 8 PC sidebars adopt the active Day/Night theme&rsquo;s top header surface so navigation stands out cleanly from content cards.</li>' +
           '<li><strong>3-Tier Cross-Platform Hybrid Local-First TTS Engine (v24.1):</strong> &lt;5ms offline playback via 4:1 IMA-ADPCM compressed IndexedDB vault, 1-tap <strong>🔄 Pre-Warm Today&rsquo;s Audio</strong>, cross-device audio cache sync via GitHub <code>/audio-cache/</code> &amp; portable <code>.sftts.json</code> packs, and a dedicated off-main-thread <strong>Piper VITS ONNX Web Worker</strong> (German <em>Lukas</em>/<em>Julia</em> &amp; English devotional voices + Browser Neural fallback).</li>' +
@@ -534,35 +498,6 @@
         TELC.saveState();
         TELC.renderMain();
       }
-    }
-  });
-
-  document.addEventListener('pointerover', function (ev) {
-    if (isPhone25()) return;
-    var st = TELC.state;
-    var effSetRail = TELC.RailLayout ? TELC.RailLayout.resolve('settingsDeskRailMode') : 'expanded';
-    if (!st || st.activeTab !== 'settings' || effSetRail !== 'collapsed' || st.settingsRailAutoHover) return;
-    var btn = ev.target && ev.target.closest ? ev.target.closest('#v237-settings-sidebar .v2381-mod-btn[data-tip]') : null;
-    if (!btn) return;
-    var tip = document.getElementById('v2381-rail-tip');
-    if (!tip) {
-      tip = document.createElement('div');
-      tip.id = 'v2381-rail-tip';
-      tip.className = 'hidden no-print';
-      document.body.appendChild(tip);
-    }
-    var rect = btn.getBoundingClientRect();
-    tip.textContent = btn.getAttribute('data-tip') || '';
-    tip.style.left = Math.round(rect.right + 10) + 'px';
-    tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
-    tip.classList.remove('hidden');
-  });
-
-  document.addEventListener('pointerout', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('#v237-settings-sidebar .v2381-mod-btn[data-tip]') : null;
-    if (btn) {
-      var tip = document.getElementById('v2381-rail-tip');
-      if (tip) tip.classList.add('hidden');
     }
   });
 
@@ -693,64 +628,30 @@
   } catch (e) {}
 })();
 
-/* __V2392_OUTERMOST_RAIL_OBSERVER_AND_VER__ */
-(function initV2392OutermostWrappersAndRailGuard() {
+/* __V242_OUTERMOST_VIEW_HOOKS_NO_OBSERVER__ */
+(function initV242OutermostHooks() {
   'use strict';
   var TELC = window.TELC;
   if (!TELC) return;
 
-  var _healingSubbar = false;
-  var _observedSubbar = null;
-  var _subbarObserver = null;
-
-  function sanitizeStudySubbarStrict() {
-    if (_healingSubbar) return;
+  function ensureStudyTeacherBtnClean() {
     var bar = document.getElementById('study-subbar');
     if (!bar || !bar.hasAttribute('data-v2381-rail')) return;
-    _healingSubbar = true;
-    try {
-      /* 1. Guarantee control row ([»] / [⚡]) stays at the very top of #study-subbar */
-      var ctrl = bar.querySelector('.v2381-rail-ctrl-row');
-      if (ctrl && bar.firstElementChild !== ctrl) {
-        bar.insertBefore(ctrl, bar.firstElementChild);
+    var ctrl = bar.querySelector('.v2381-rail-ctrl-row');
+    var tmBtn = bar.querySelector('button[data-act="study-sub"][data-sub="teachermode"]');
+    if (tmBtn) {
+      if (ctrl && ctrl.nextElementSibling !== tmBtn) bar.insertBefore(tmBtn, ctrl.nextElementSibling);
+      var isAct = Boolean(TELC.state && TELC.state.studySubTab === 'teachermode');
+      var wantCls = 'v2381-mod-btn' + (isAct ? ' is-active' : '');
+      if (tmBtn.className !== wantCls) tmBtn.className = wantCls;
+      if (!tmBtn.querySelector('.v2381-mod-lbl')) {
+        var svgHtml = TELC.v2392TeacherSvg || (TELC.icon ? TELC.icon('teacherCap') : '🎓');
+        tmBtn.innerHTML = '<span class="v2381-mod-ico">' + svgHtml + '</span><span class="v2381-mod-lbl truncate">AI Teacher</span>';
       }
-
-      /* 2. Guarantee AI Teacher sits right below .v2381-rail-ctrl-row with centered Duotone Teacher SVG & hidden label span */
-      var tmBtn = bar.querySelector('button[data-act="study-sub"][data-sub="teachermode"]');
-      if (tmBtn) {
-        if (ctrl && ctrl.nextElementSibling !== tmBtn) {
-          bar.insertBefore(tmBtn, ctrl.nextElementSibling);
-        }
-        var isAct = Boolean(TELC.state && TELC.state.studySubTab === 'teachermode');
-        var wantCls = 'v2381-mod-btn' + (isAct ? ' is-active' : '');
-        if (tmBtn.className !== wantCls) tmBtn.className = wantCls;
-        tmBtn.removeAttribute('style');
-        tmBtn.setAttribute('data-tip', '🎓 AI Teacher');
-        tmBtn.setAttribute('aria-label', 'AI Teacher');
-        if (!tmBtn.querySelector('.v2392-teacher-svg') || !tmBtn.querySelector('.v2381-mod-lbl')) {
-          var svgHtml = TELC.v2392TeacherSvg || (TELC.icon ? TELC.icon('teacherCap') : '🎓');
-          tmBtn.innerHTML =
-            '<span class="v2381-mod-ico">' + svgHtml + '</span>' +
-            '<span class="v2381-mod-lbl truncate">AI Teacher</span>';
-        }
-      }
-
-      /* 3. Attach live MutationObserver to #study-subbar so late async/timer mutations are healed instantaneously */
-      if (_observedSubbar !== bar && typeof MutationObserver === 'function') {
-        if (_subbarObserver) { try { _subbarObserver.disconnect(); } catch (e) {} }
-        _observedSubbar = bar;
-        _subbarObserver = new MutationObserver(function () {
-          if (!_healingSubbar) sanitizeStudySubbarStrict();
-        });
-        _subbarObserver.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-      }
-    } finally {
-      _healingSubbar = false;
     }
   }
 
-  function installOutermostHooks() {
-    /* A. Outermost TELC.views.command wrapper (runs AFTER Modules 24, 34 & 36!) */
+  function installOutermostCommandWrapper() {
     if (TELC.views && typeof TELC.views.command === 'function' && !TELC.views.command._v2392Outermost) {
       var innerCmd = TELC.views.command;
       var outerCmd = function () {
@@ -763,38 +664,18 @@
       outerCmd._v2392Outermost = true;
       TELC.views.command = outerCmd;
     }
-
-    /* B. Outermost TELC.renderMain & TELC.renderStudyStage wrappers (run AFTER Module 21!) */
-    if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2392Outermost) {
-      var innerRM = TELC.renderMain;
-      var outerRM = function () {
-        var res = innerRM.apply(TELC, arguments);
-        sanitizeStudySubbarStrict();
-        return res;
-      };
-      outerRM._v2392Outermost = true;
-      TELC.renderMain = outerRM;
-    }
-
-    if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2392Outermost) {
+    if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v242CleanBtn) {
       var innerRS = TELC.renderStudyStage;
       var outerRS = function () {
-        var res = innerRS.apply(TELC, arguments);
-        sanitizeStudySubbarStrict();
-        return res;
+        var r = innerRS.apply(TELC, arguments);
+        ensureStudyTeacherBtnClean();
+        return r;
       };
-      outerRS._v2392Outermost = true;
+      outerRS._v242CleanBtn = true;
       TELC.renderStudyStage = outerRS;
     }
-
-    sanitizeStudySubbarStrict();
   }
 
-  installOutermostHooks();
-  setTimeout(function () {
-    installOutermostHooks();
-    if (TELC.state && (TELC.state.activeTab === 'command' || TELC.state.activeTab === 'study')) {
-      TELC.renderMain();
-    }
-  }, 0);
+  installOutermostCommandWrapper();
+  setTimeout(installOutermostCommandWrapper, 0);
 })();

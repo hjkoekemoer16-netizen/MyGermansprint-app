@@ -218,14 +218,14 @@
   function savePreMergeBackup(stateObj) {
     try {
       if (window.localStorage) {
-        window.localStorage.setItem(PRE_MERGE_KEY, JSON.stringify({ savedAt: Date.now(), state: stateObj }));
+        (window.TELC && TELC.IdbKV ? TELC.IdbKV.set(PRE_MERGE_KEY, JSON.stringify({ savedAt: Date.now(), state: stateObj })) : null);
       }
     } catch (e) {}
   }
 
   function loadPreMergeBackup() {
     try {
-      var r = window.localStorage ? window.localStorage.getItem(PRE_MERGE_KEY) : null;
+      var r = window.localStorage ? ((window.TELC && TELC.IdbKV && TELC.IdbKV.getSyncMirror(PRE_MERGE_KEY)) || (window.localStorage ? window.localStorage.getItem(PRE_MERGE_KEY) : null)) : null;
       return r ? JSON.parse(r) : null;
     } catch (e) { return null; }
   }
@@ -935,7 +935,7 @@
   }
 
   mountSyncUpgrades();
-  setTimeout(mountSyncUpgrades, 0);
+  (window.TELC && TELC.sync && typeof TELC.sync.smartMergeStates === 'function' ? mountSyncUpgrades() : setTimeout(mountSyncUpgrades, 0));
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mountSyncUpgrades);
   }

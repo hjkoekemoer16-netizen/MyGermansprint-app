@@ -274,7 +274,7 @@
   ];
 
   function isPhone() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   function ensureChartCfg() {
@@ -312,14 +312,12 @@
      1. SHARED-YEARS STATS & INLINE-SVG TIMELINE ("YEARS UNDER OUR ROOF")
      ===================================================================== */
   function parseIsoNoon(iso) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
-    if (!m) return new Date(2020, 0, 1, 12, 0, 0);
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+    var dt = (TELC.kit && TELC.kit.time) ? TELC.kit.time.parseIsoNoon(iso) : null;
+    return dt || new Date(2020, 0, 1, 12, 0, 0);
   }
 
   function fmtDeDate(iso) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
-    return m ? (m[3] + '.' + m[2] + '.' + m[1]) : String(iso || '');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.fmtDeDate(iso) : String(iso || '');
   }
 
   function addYearsIso(iso, yrs) {
@@ -1070,25 +1068,16 @@
   function buildPhoneSlideDrawerHtml() {
     if (!isPhone() || !ui.phoneDrawerOpen) return '';
     var phMode = TELC.state.phoneHothRailMode === 'hidden' ? 'hidden' : 'icons';
-    return '<div class="v2381-ph-drawer-ov no-print" role="dialog" aria-modal="true" aria-label="Habits of the Household Sections">' +
-      '<div class="v2381-ph-drawer-bg" data-act="v239-hoth-close-drawer"></div>' +
-      '<aside class="v2381-ph-drawer-panel">' +
-        '<div class="p-3 bg-slate-900 text-white flex items-center justify-between gap-2">' +
-          '<span class="text-xs font-extrabold">🕯️ Habits of the Household</span>' +
-          '<button type="button" data-act="v239-hoth-close-drawer" class="bg !bg-slate-800 !text-white !border-slate-700 !py-0.5 !px-2 !text-xs font-black">&times;</button>' +
-        '</div>' +
-        '<div class="flex-1 overflow-y-auto p-2.5 space-y-0.5">' +
-          buildRailItemsHtml(true) +
-        '</div>' +
-        '<div class="p-2.5 border-t border-slate-200/80 flex items-center justify-between gap-1.5 text-[11px]">' +
-          '<span class="font-bold text-slate-500">Sidebar:</span>' +
-          '<div class="flex gap-1">' +
-            '<button type="button" data-act="v239-hoth-phone-rail" data-mode="icons" class="' + (phMode === 'icons' ? 'bp' : 'bg') + ' sf-slim-toggle !px-2.5">Dock Icons</button>' +
-            '<button type="button" data-act="v239-hoth-phone-rail" data-mode="hidden" class="' + (phMode === 'hidden' ? 'bp' : 'bg') + ' sf-slim-toggle !px-2.5">Full-Width</button>' +
-          '</div>' +
-        '</div>' +
-      '</aside>' +
-    '</div>';
+    if (TELC.Sidebar && typeof TELC.Sidebar.buildPhoneDrawerHtml === 'function') {
+      return TELC.Sidebar.buildPhoneDrawerHtml({
+        title: '🕯️ Habits of the Household',
+        phMode: phMode,
+        closeAct: 'v239-hoth-close-drawer',
+        setRailAct: 'v239-hoth-phone-rail',
+        bodyHtml: buildRailItemsHtml(true)
+      });
+    }
+    return '';
   }
 
   function buildTopHeaderBarHtml() {
@@ -1163,37 +1152,8 @@
   }
 
   function hideHothTooltip() {
-    var tip = document.getElementById('v2381-rail-tip');
-    if (tip) tip.classList.add('hidden');
+    if (TELC.Sidebar && TELC.Sidebar.hideTooltip) TELC.Sidebar.hideTooltip();
   }
-
-  document.addEventListener('pointerover', function (ev) {
-    if (isPhone()) return;
-    var st = TELC.state;
-    var effHothRail = TELC.RailLayout ? TELC.RailLayout.resolve('hothDeskRailMode') : 'expanded';
-    if (!st || st.activeTab !== 'household' || effHothRail !== 'collapsed' || st.hothRailAutoHover) {
-      return;
-    }
-    var btn = ev.target && ev.target.closest ? ev.target.closest('#hoth-subbar .v2381-mod-btn[data-tip]') : null;
-    if (!btn) return;
-    var tip = document.getElementById('v2381-rail-tip');
-    if (!tip) {
-      tip = document.createElement('div');
-      tip.id = 'v2381-rail-tip';
-      tip.className = 'hidden no-print';
-      document.body.appendChild(tip);
-    }
-    var rect = btn.getBoundingClientRect();
-    tip.textContent = btn.getAttribute('data-tip') || '';
-    tip.style.left = Math.round(rect.right + 10) + 'px';
-    tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
-    tip.classList.remove('hidden');
-  });
-
-  document.addEventListener('pointerout', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('#hoth-subbar .v2381-mod-btn[data-tip]') : null;
-    if (btn) hideHothTooltip();
-  });
 
   function renderHouseholdStageOnly() {
     hideHothTooltip();
@@ -1437,7 +1397,7 @@
       var sec = el.getAttribute('data-sec') || ui.activeSec, id = el.getAttribute('data-id');
       var it = getItemsForSection(sec).filter(function (x) { return x.id === id; })[0];
       if (!it) return;
-      var d = (TELC.getLifeDayObj && TELC.getLifeDayObj()) || { id: new Date().toISOString().slice(0, 10) };
+      var d = (TELC.getLifeDayObj && TELC.getLifeDayObj()) || { id: ((TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10)) };
       var mk = (it.target === 'son12' || it.target === 'son8' || it.target === 'baby5m') ? it.target : 'wife';
       var targets = (it.target === 'all_boys' || it.target === 'older_boys' || it.target === 'brothers')
         ? ['son12', 'son8']
@@ -1462,7 +1422,7 @@
       var sec = el.getAttribute('data-sec') || 'rhythms', id = el.getAttribute('data-id');
       var it = getItemsForSection(sec).filter(function (x) { return x.id === id; })[0];
       if (!it || !TELC.DaySolver || typeof TELC.DaySolver.addUserCard !== 'function') return;
-      var d = (TELC.getCurrentDayObj && TELC.getCurrentDayObj()) || { id: new Date().toISOString().slice(0, 10) };
+      var d = (TELC.getCurrentDayObj && TELC.getCurrentDayObj()) || { id: ((TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10)) };
       TELC.DaySolver.addUserCard(d.id, {
         cardType: 'FLOATING', kind: 'task',
         title: '🕯️ ' + it.title,

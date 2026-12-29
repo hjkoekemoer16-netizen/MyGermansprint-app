@@ -51,8 +51,7 @@
   }
 
   function resolveTodaySprintId() {
-    var n = new Date();
-    var iso = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    var iso = (TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
     var sel = document.getElementById('day-select');
     if (sel && sel.options && sel.options.length) {
       for (var i = 0; i < sel.options.length; i++) {
@@ -68,7 +67,7 @@
     var ctrls = document.getElementById('hdr-controls');
     if (!calBar || !dayBox || !ctrls) return;
 
-    var isPhone = htmlEl.getAttribute('data-device') === 'phone';
+    var isPhone = TELC.isPhone ? TELC.isPhone() : (htmlEl.getAttribute('data-device') === 'phone');
     if (isPhone) {
       if (dayBox.parentNode !== calBar) {
         calBar.appendChild(dayBox);

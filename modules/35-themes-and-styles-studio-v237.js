@@ -314,7 +314,7 @@
   };
 
   function isPhone() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || htmlEl.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (htmlEl.getAttribute('data-device') === 'phone');
   }
 
   function getAllDayThemes() {
@@ -1209,7 +1209,7 @@
     'v15-toggle-theme': function () {
       var cur = htmlEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       var nxt = cur === 'dark' ? 'light' : 'dark';
-      try { if (window.localStorage) window.localStorage.setItem(THEME_KEY, nxt); } catch (e) {}
+      try { if (window.localStorage) (TELC.SafeStorage ? TELC.SafeStorage.setItem(THEME_KEY, nxt) : localStorage.setItem(THEME_KEY, nxt)); } catch (e) {}
       if (TELC.state) TELC.state.themeSwitchMode = 'manual';
       ui.draftSwitchMode = 'manual';
       ui.sandboxMode = '';
@@ -1300,7 +1300,7 @@
       st.pcRailNightPreset = ui.draftRailNightPreset || 'stepped_hdr';
       st.pcRailNightHex = normHex(ui.draftRailNightHex) || '#18243d';
       if (ui.sandboxMode && st.themeSwitchMode === 'manual') {
-        try { if (window.localStorage) window.localStorage.setItem(THEME_KEY, ui.sandboxMode); } catch (e) {}
+        try { if (window.localStorage) (TELC.SafeStorage ? TELC.SafeStorage.setItem(THEME_KEY, ui.sandboxMode) : localStorage.setItem(THEME_KEY, ui.sandboxMode)); } catch (e) {}
       }
       ui.livePreviewApp = false;
       ui.sandboxMode = '';
@@ -1496,13 +1496,18 @@
     });
   }
 
-  /* Re-check Bremen Sunrise/Sunset transition every 5 minutes when Sunset-Synced mode is active */
-  setInterval(function () {
+  /* Re-check Bremen Sunrise/Sunset via TELC.Clock (also runs immediately on phone wake!) */
+  function checkSunsetThemeSwitch() {
     if (document.visibilityState === 'hidden') return;
     if (TELC.state && TELC.state.themeSwitchMode === 'sunset' && !ui.livePreviewApp) {
       applyVisualTokensToDom();
     }
-  }, 300000);
+  }
+  if (TELC.Clock && typeof TELC.Clock.subscribe === 'function') {
+    TELC.Clock.subscribe('themes-sunset-check', 300000, checkSunsetThemeSwitch);
+  } else {
+    setInterval(checkSunsetThemeSwitch, 300000);
+  }
 
   /* Ensure visual tokens re-apply cleanly after Cloud Sync hydration */
   if (typeof TELC.hydrateState === 'function' && !TELC.hydrateState._v237Themes) {

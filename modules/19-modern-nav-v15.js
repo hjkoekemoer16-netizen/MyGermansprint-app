@@ -48,7 +48,7 @@
       { id: 's_cr',  cat: 'Study Module', label: '🔧 Master Corrections & Active Repair Vault', kw: 'corrections mistakes errors vault redrill', run: function () { navStudy('corrections'); } },
       { id: 's_rm',  cat: 'Study Module', label: '🗺️ 27-Day Roadmap, Mind Maps & Mock Log', kw: 'roadmap calendar phases mind maps mock scores', run: function () { navStudy('roadmap'); } },
       { id: 'a_pal', cat: 'Brand & Theme', label: '🎨 Standfest Color Themes (P1–P4)', kw: 'color theme palette standfest indigo emerald gold cobalt p1 p2 p3 p4', run: function () { navSettings('theme'); } },
-      { id: 'a_th',  cat: 'Quick Action', label: '🌗 Toggle Light / Dark Theme', kw: 'dark light mode theme appearance contrast', run: function () { toggleQuickTheme(); } },
+      { id: 'a_th',  cat: 'Quick Action', label: '🌗 Toggle Light / Dark Theme', kw: 'dark light mode theme appearance contrast', run: function () { if (TELC.actions && TELC.actions['v15-toggle-theme']) TELC.actions['v15-toggle-theme'](); else toggleQuickTheme(); } },
       { id: 'a_ai',  cat: 'Settings',     label: '✨ Personal Gemini AI Settings', kw: 'settings gemini api key model ai', run: function () { navSettings('ai'); } },
       { id: 'a_sy',  cat: 'Settings',     label: '☁️ Cross-Device Cloud Sync (GitHub)', kw: 'cloud sync github merge phone pc', run: function () { navSettings('sync'); } },
       { id: 'a_cal', cat: 'Settings',     label: '🗓️ Study Start & Exam Date Calendar', kw: 'calendar start date exam date schedule timeline', run: function () { navSettings('schedule'); } },
@@ -257,65 +257,9 @@
     /* __V235_MP3_STUDY_AND_BUILDERS_MOBILE__ */
     function decorateStudyNavigation() {
       ensureHeaderAndFloatingUi();
-      if (TELC.state.activeTab !== 'study') return;
-      var curSub = TELC.state.studySubTab || 'roadmap';
-      trackRecentSub(curSub);
-      /* __V2381_MP2_SKIP_LEGACY_CRUMB__ */
-      var staleCrumb = document.getElementById('v15-study-crumb');
-      if (staleCrumb && staleCrumb.parentNode) staleCrumb.parentNode.removeChild(staleCrumb);
-      if (document.getElementById('v2381-study-pulse-bar')) {
-        return;
+      if (TELC.state && TELC.state.activeTab === 'study') {
+        trackRecentSub(TELC.state.studySubTab || 'teachermode');
       }
-
-      var subbar = document.getElementById('study-subbar');
-      if (subbar) {
-        Array.prototype.slice.call(subbar.querySelectorAll('.v15-nav-grp-hdr')).forEach(function (n) {
-          if (n.parentNode) n.parentNode.removeChild(n);
-        });
-        var lastGrp = '';
-        Array.prototype.slice.call(subbar.querySelectorAll('button[data-act="study-sub"]')).forEach(function (btn) {
-          var sub = btn.getAttribute('data-sub') || '';
-          var grp = STUDY_GROUPS[sub] || (TELC.pluginCatalog && TELC.pluginCatalog[sub] && TELC.pluginCatalog[sub].group) || '🧩 Expansion Modules';
-          if (grp !== lastGrp) {
-            var hdr = document.createElement('div');
-            hdr.className = 'v15-nav-grp-hdr';
-            hdr.textContent = grp;
-            subbar.insertBefore(hdr, btn);
-            lastGrp = grp;
-          }
-        });
-      }
-
-      /* Inject 1-tap Recent Modules & Quick-Jump Breadcrumb Strip above #study-workspace */
-      var ws = document.getElementById('study-workspace') || subbar;
-      if (!ws || !ws.parentNode) return;
-      var oldCrumb = document.getElementById('v15-study-crumb');
-      if (oldCrumb && oldCrumb.parentNode) oldCrumb.parentNode.removeChild(oldCrumb);
-
-      var labelMap = {};
-      if (subbar) {
-        Array.prototype.slice.call(subbar.querySelectorAll('button[data-act="study-sub"]')).forEach(function (b) {
-          labelMap[b.getAttribute('data-sub')] = b.textContent.trim();
-        });
-      }
-      var curLabel = labelMap[curSub] || curSub;
-      var others = recentSubs.filter(function (s) { return s !== curSub && labelMap[s]; }).slice(0, 3);
-
-      var crumb = document.createElement('div');
-      crumb.id = 'v15-study-crumb';
-      crumb.className = 'cd !py-2 !px-3 flex flex-wrap items-center justify-between gap-2 text-xs';
-      crumb.innerHTML =
-        '<div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
-          '<span class="text-[11px] font-bold text-slate-500 inline-flex items-center gap-1">' + (TELC.icon ? TELC.icon('study') : '🎓') + '<span>Study Hub</span></span>' +
-          '<span class="text-slate-400">/</span>' +
-          '<span class="tg bg-indigo-600 text-white !text-xs">' + esc(curLabel) + '</span>' +
-          (others.length ? '<span class="text-[11px] font-bold text-slate-400 ml-1 hidden sm:inline">Recent:</span>' : '') +
-          others.map(function (s) {
-            return '<button type="button" data-act="study-sub" data-sub="' + esc(s) + '" class="bg !py-0.5 !px-2 !text-[11px]">' + esc(labelMap[s]) + '</button>';
-          }).join('') +
-        '</div>' +
-        '<button type="button" data-act="v15-open-palette" class="bg !py-1 !px-2.5 !text-[11px]">' + (TELC.icon ? TELC.icon('search') : '🔍') + '<span>All Modules (Ctrl+K)</span></button>';
-      ws.parentNode.insertBefore(crumb, ws);
     }
 
     TELC.registerActions({
@@ -378,59 +322,13 @@
     ensureHeaderAndFloatingUi();
   })();
 
-/* __V233_MP4_AI_TEACHER_TOP_AND_SB__ */
-(function pinAiTeacherTopOfSidebar() {
-  var TELC = window.TELC;
-  if (!TELC) return;
-
-  function hoistAiTeacherInDom() {
-    if (!TELC.state || TELC.state.activeTab !== 'study') return;
-    var bar = document.getElementById('study-subbar');
-    if (bar) {
-      var tmBtn = bar.querySelector('[data-act="study-sub"][data-sub="teachermode"]');
-      if (tmBtn) {
-        var on = (TELC.state.studySubTab === 'teachermode');
-        tmBtn.innerHTML = '<span>👩‍🏫 AI Teacher</span>';
-        if (on) {
-          tmBtn.style.background = 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)';
-          tmBtn.style.color = '#ffffff';
-          tmBtn.style.borderColor = '#fbbf24';
-        } else {
-          tmBtn.style.background = '';
-          tmBtn.style.color = '';
-          tmBtn.style.borderColor = '';
-        }
-        /* If inside a grouped sidebar container, move AI Teacher above the very first group! */
-        var groupWrap = tmBtn.parentNode;
-        if (groupWrap && groupWrap !== bar && bar.firstElementChild !== tmBtn) {
-          bar.insertBefore(tmBtn, bar.firstElementChild);
-          tmBtn.classList.add('w-full', 'mb-1.5', 'justify-between');
-        } else if (groupWrap === bar && bar.firstElementChild !== tmBtn) {
-          bar.insertBefore(tmBtn, bar.firstElementChild);
-        }
-      }
-    }
-  }
-
-  /* Also ensure clicking top/bottom nav "Study" always resets studySubTab to "teachermode" */
+/* __V242_STUDY_NAV_DEFAULT_TEACHER__ */
+(function initStudyNavResetToTeacher() {
+  'use strict';
   document.addEventListener('click', function (ev) {
     var navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-act="nav"][data-tab="study"]') : null;
-    if (navBtn && TELC.state) {
-      TELC.state.studySubTab = 'teachermode';
+    if (navBtn && window.TELC && window.TELC.state) {
+      window.TELC.state.studySubTab = 'teachermode';
     }
   }, true);
-
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v233PinTm) {
-    var origRM = TELC.renderMain;
-    var wrapRM = function () { origRM.apply(TELC, arguments); hoistAiTeacherInDom(); };
-    wrapRM._v233PinTm = true;
-    TELC.renderMain = wrapRM;
-  }
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v233PinTm) {
-    var origRS = TELC.renderStudyStage;
-    var wrapRS = function () { origRS.apply(TELC, arguments); hoistAiTeacherInDom(); };
-    wrapRS._v233PinTm = true;
-    TELC.renderStudyStage = wrapRS;
-  }
-  setTimeout(hoistAiTeacherInDom, 60);
 })();

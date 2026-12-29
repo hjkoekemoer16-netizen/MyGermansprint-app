@@ -220,7 +220,7 @@
   };
 
   function isPhone() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   function sortCheapestFirst(list) {
@@ -787,14 +787,12 @@
       TELC.renderMain();
     },
     'v240-trips-desk-rail': function () {
-      var tip = document.getElementById('v2381-rail-tip');
-      if (tip) tip.classList.add('hidden');
+      if (TELC.Sidebar && TELC.Sidebar.hideTooltip) TELC.Sidebar.hideTooltip();
       if (TELC.RailLayout) TELC.RailLayout.toggle('tripsDeskRailMode');
       TELC.renderMain();
     },
     'v240-trips-autohover': function () {
-      var tip = document.getElementById('v2381-rail-tip');
-      if (tip) tip.classList.add('hidden');
+      if (TELC.Sidebar && TELC.Sidebar.hideTooltip) TELC.Sidebar.hideTooltip();
       TELC.state.tripsRailAutoHover = !TELC.state.tripsRailAutoHover;
       TELC.saveState(false, true);
       TELC.renderMain();
@@ -962,7 +960,7 @@
     'tr33-push-sched': function (el) {
       var it = findItemAcrossPools(el.getAttribute('data-id'));
       if (!it || !TELC.DaySolver || typeof TELC.DaySolver.addUserCard !== 'function') return;
-      var d = (TELC.getCurrentDayObj && TELC.getCurrentDayObj()) || { id: new Date().toISOString().slice(0, 10) };
+      var d = (TELC.getCurrentDayObj && TELC.getCurrentDayObj()) || { id: ((TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10)) };
       var dur = Math.min(240, Math.max(30, Number(it.durMin) || (it.tripKind ? 180 : 90)));
       var costStr = (Number(it.familyCostEur) || 0) === 0 ? 'FREE (€0)' : ('~€' + it.familyCostEur);
       TELC.DaySolver.addUserCard(d.id, {
@@ -977,7 +975,7 @@
     'tr33-push-family': function (el) {
       var it = findItemAcrossPools(el.getAttribute('data-id'));
       if (!it) return;
-      var d = (TELC.getLifeDayObj && TELC.getLifeDayObj()) || { id: new Date().toISOString().slice(0, 10) };
+      var d = (TELC.getLifeDayObj && TELC.getLifeDayObj()) || { id: ((TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10)) };
       var costStr = (Number(it.familyCostEur) || 0) === 0 ? 'FREE (€0)' : ('~€' + it.familyCostEur);
       var fullTxt = '🗺️ ' + it.title + ' [' + costStr + ' • ' + (it.where || it.distLabel || 'Bremen') + ']: ' + (it.boysNote || '');
       var now = Date.now();

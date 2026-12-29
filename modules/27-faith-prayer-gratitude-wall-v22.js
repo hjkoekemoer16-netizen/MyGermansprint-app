@@ -55,12 +55,44 @@
     var tm = TR_META[trCode] || TR_META.ESV, ref = p.book.osis + '.' + p.ch + (!fullCh && p.hasVerses ? ('.' + p.vMin + (p.vMax > p.vMin ? '-' + p.vMax : '')) : '');
     return 'https://www.bible.com/bible/' + tm.yv + '/' + ref + '.' + tm.code;
   }
+  var _bibleDbPromise = null;
+  var _rdrMemOrder = [];
+  function putRdrMem(key, pack) {
+    if (!Object.prototype.hasOwnProperty.call(rdr.mem, key)) {
+      _rdrMemOrder.push(key);
+      while (_rdrMemOrder.length > 32) {
+        var oldK = _rdrMemOrder.shift();
+        delete rdr.mem[oldK];
+      }
+    }
+    rdr.mem[key] = pack;
+  }
   function idbBible(mode, fn) {
     if (!window.indexedDB) { fn(null); return; }
-    var rq = window.indexedDB.open('telc_bible_cache_v1', 1);
-    rq.onupgradeneeded = function (e) { var db = e.target.result; if (!db.objectStoreNames.contains('chapters')) db.createObjectStore('chapters'); };
-    rq.onsuccess = function (e) { try { fn(e.target.result.transaction('chapters', mode).objectStore('chapters')); } catch (err) { fn(null); } };
-    rq.onerror = function () { fn(null); };
+    if (!_bibleDbPromise) {
+      _bibleDbPromise = new Promise(function (resolve) {
+        try {
+          var rq = window.indexedDB.open('telc_bible_cache_v1', 1);
+          rq.onupgradeneeded = function (e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains('chapters')) db.createObjectStore('chapters');
+          };
+          rq.onsuccess = function (e) {
+            var db = e.target.result;
+            db.addEventListener('versionchange', function () { try { db.close(); } catch (err) {} _bibleDbPromise = null; });
+            db.addEventListener('close', function () { _bibleDbPromise = null; });
+            resolve(db);
+          };
+          rq.onerror = function () { _bibleDbPromise = null; resolve(null); };
+          rq.onblocked = function () { _bibleDbPromise = null; resolve(null); };
+        } catch (err) { _bibleDbPromise = null; resolve(null); }
+      });
+    }
+    _bibleDbPromise.then(function (db) {
+      if (!db) { fn(null); return; }
+      try { fn(db.transaction('chapters', mode).objectStore('chapters')); }
+      catch (err) { _bibleDbPromise = null; fn(null); }
+    });
   }
   function fetchHelloAo(osis, ch) {
     return fetch('https://bible.helloao.org/api/BSB/' + osis + '/' + ch + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
@@ -108,7 +140,7 @@
     rdr.loading[key] = true; delete rdr.err[key];
     var loadNet = function () {
       fetchChapterNet(trCode, bk, ch).then(function (pack) {
-        delete rdr.loading[key]; rdr.mem[key] = pack;
+        delete rdr.loading[key]; putRdrMem(key, pack);
         idbBible('readwrite', function (st) { if (st) st.put(pack, key); });
         refreshReaderDom();
       }).catch(function (e) { delete rdr.loading[key]; rdr.err[key] = (e && e.message) || 'Offline'; refreshReaderDom(); });
@@ -117,14 +149,14 @@
     idbBible('readonly', function (st) {
       if (!st) { loadNet(); return; }
       var g = st.get(key);
-      g.onsuccess = function () { if (g.result && Array.isArray(g.result.verses) && g.result.verses.length) { delete rdr.loading[key]; rdr.mem[key] = g.result; refreshReaderDom(); } else loadNet(); };
+      g.onsuccess = function () { if (g.result && Array.isArray(g.result.verses) && g.result.verses.length) { delete rdr.loading[key]; putRdrMem(key, g.result); refreshReaderDom(); } else loadNet(); };
       g.onerror = loadNet;
     });
     return null;
   }
   /* __V236_MP2_SOAP_TTS_MULTISLOT__ */
   function isPhone27() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   var slotStates = {
@@ -167,18 +199,19 @@
     window.speechSynthesis.addEventListener('voiceschanged', refreshEnVoices);
   }
 
-  function idbBibleTts(mode, fn) {
-    if (!window.indexedDB) { fn(null); return; }
-    var rq = window.indexedDB.open('telc_bible_tts_v1', 1);
-    rq.addEventListener('upgradeneeded', function (e) {
-      var db = e.target.result;
-      if (!db.objectStoreNames.contains('clips')) db.createObjectStore('clips');
-    });
-    rq.addEventListener('success', function (e) {
-      try { fn(e.target.result.transaction('clips', mode).objectStore('clips')); } catch (err) { fn(null); }
-    });
-    rq.addEventListener('error', function () { fn(null); });
-  }
+  /* Persistent audio compression is handled 100% by Module 38's 4:1 IMA-ADPCM vault via TELC.callGeminiTTS;
+     clean up retired uncompressed 'telc_bible_tts_v1' once at boot to reclaim disk space */
+  setTimeout(function () {
+    try {
+      if (window.indexedDB && window.indexedDB.deleteDatabase && window.localStorage && !window.localStorage.getItem('telc_retired_bible_wav_v242')) {
+        var dr = window.indexedDB.deleteDatabase('telc_bible_tts_v1');
+        dr.addEventListener('success', function () {
+          try { window.localStorage.setItem('telc_retired_bible_wav_v242', '1'); } catch (e) {}
+        });
+      }
+    } catch (e) {}
+  }, 1100);
+  function idbBibleTts(mode, fn) { fn(null); }
 
   function pcmToWav27(b64, mime) {
     var bin = atob(String(b64 || '').replace(/\s+/g, '')), len = bin.length, pcm = new Uint8Array(len);
@@ -306,10 +339,15 @@
 
     var playBuf = function (wavBuf) {
       if (myTok !== tts.genToken) return;
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) { tts.voiceChoice = 'auto_gb'; speakBrowserVerseAt(slot, 0); return; }
-      if (!tts.ctx) tts.ctx = new Ctx();
-      if (tts.ctx.state === 'suspended') tts.ctx.resume();
+      var sharedCtx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+      if (sharedCtx) {
+        tts.ctx = sharedCtx;
+      } else {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) { tts.voiceChoice = 'auto_gb'; speakBrowserVerseAt(slot, 0); return; }
+        if (!tts.ctx) tts.ctx = new Ctx();
+        if (tts.ctx.state === 'suspended') tts.ctx.resume();
+      }
       tts.ctx.decodeAudioData(wavBuf.slice(0), function (ab) {
         if (myTok !== tts.genToken) return;
         tts.busyHd = false;
@@ -330,6 +368,8 @@
       });
     };
 
+    var ramHit = (TELC.Audio && TELC.Audio.getRamClip) ? TELC.Audio.getRamClip(cKey) : null;
+    if (ramHit) { playBuf(ramHit); return; }
     idbBibleTts('readonly', function (store) {
       var pullNet = function () {
         var body = {
@@ -346,7 +386,7 @@
             return;
           }
           var wav = pcmToWav27(inl.data, inl.mimeType || '');
-          idbBibleTts('readwrite', function (ws) { if (ws) ws.put({ buf: wav, ts: Date.now() }, cKey); });
+          if (TELC.Audio && TELC.Audio.putRamClip) TELC.Audio.putRamClip(cKey, wav);
           playBuf(wav);
         });
       };
@@ -734,8 +774,7 @@
   function lifeIso() {
     var d = TELC.getLifeDayObj ? TELC.getLifeDayObj() : null;
     if (d && d.id) return d.id;
-    var n = new Date();
-    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
   }
 
   function activeEntries() {

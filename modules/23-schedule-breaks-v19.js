@@ -60,14 +60,15 @@
     return TELC.state.customDayPresets.filter(function (p) { return p && !p.deleted && p.id === pid; })[0] || null;
   }
 
-  function hm2m(hm) { var p = String(hm || '06:30').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
-  function m2hm(m) { var n = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }
-  function m2hmLabel(m) { return m2hm(m) + (Math.round(m) >= 1440 ? ' (+1d)' : ''); }
-  function getTodayId() { var n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
-  function getNowMin() { var n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
-  function getSnapNowMin() { return Math.round(getNowMin() / 5) * 5; }
+  var KT = (TELC.kit && TELC.kit.time) || null;
+  function hm2m(hm) { return KT ? KT.hm2m(hm) : ((parseInt(String(hm || '06:30').split(':')[0], 10) || 0) * 60 + (parseInt(String(hm || '06:30').split(':')[1], 10) || 0)); }
+  function m2hm(m) { return KT ? KT.m2hm(m) : '06:30'; }
+  function m2hmLabel(m) { return KT ? KT.m2hmLabel(m) : m2hm(m); }
+  function getTodayId() { return KT ? KT.todayIso() : new Date().toISOString().slice(0, 10); }
+  function getNowMin() { return KT ? KT.nowMin() : (new Date().getHours() * 60 + new Date().getMinutes()); }
+  function getSnapNowMin() { return KT ? KT.snapNowMin() : (Math.round(getNowMin() / 5) * 5); }
   function baseId(bid) { return String(bid || '').replace(/__part2$/, ''); }
-  function isoWeekday(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0).getDay() : 1; }
+  function isoWeekday(iso) { return KT ? KT.isoWeekday(iso) : 1; }
   function isSundayDate(iso, d) { return (d && typeof d.isSunday === 'boolean') ? d.isSunday : isoWeekday(iso) === 0; }
 
   function getOvMap(dayId, create) {
@@ -1855,7 +1856,7 @@
 
     /* Q1 (Both): 400ms Long-Press on normal phone .sched-card jumps straight into Shuffle Mode */
     if (shufState.lpTimer) { clearTimeout(shufState.lpTimer); shufState.lpTimer = null; }
-    if (shufState.active || document.documentElement.getAttribute('data-device') !== 'phone') return;
+    if (shufState.active || !(TELC.isPhone ? TELC.isPhone() : document.documentElement.getAttribute('data-device') === 'phone')) return;
     if (!TELC.DaySolver._mp2ShuffleMounted) return;
     if (ev.target && ev.target.closest && ev.target.closest('button, input, select, textarea, a, label, [data-no-drag]')) return;
     var card = ev.target && ev.target.closest ? ev.target.closest('.sched-card[data-bid]') : null;

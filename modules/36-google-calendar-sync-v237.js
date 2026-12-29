@@ -62,23 +62,47 @@
   }
 
   function loadEventCache() {
+    var mirror = (TELC.IdbKV && TELC.IdbKV.getSyncMirror) ? TELC.IdbKV.getSyncMirror(CACHE_KEY) : null;
+    if (mirror && typeof mirror === 'object' && mirror.timedByDate) return mirror;
     try {
       var raw = window.localStorage ? window.localStorage.getItem(CACHE_KEY) : null;
       var parsed = raw ? JSON.parse(raw) : null;
-      return (parsed && typeof parsed === 'object') ? parsed : { timedByDate: {}, allDayByDate: {} };
-    } catch (e) {
-      return { timedByDate: {}, allDayByDate: {} };
-    }
+      if (parsed && typeof parsed === 'object') {
+        if (TELC.IdbKV) {
+          TELC.IdbKV.set(CACHE_KEY, parsed).then(function (ok) {
+            if (ok && window.localStorage) { try { window.localStorage.removeItem(CACHE_KEY); } catch (e) {} }
+          });
+        }
+        return parsed;
+      }
+    } catch (e) {}
+    return { timedByDate: {}, allDayByDate: {} };
   }
 
   function saveEventCache(c) {
+    if (TELC.IdbKV) {
+      TELC.IdbKV.set(CACHE_KEY, c);
+      try { if (window.localStorage) window.localStorage.removeItem(CACHE_KEY); } catch (e) {}
+      return;
+    }
     try {
-      if (window.localStorage) window.localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+      if (TELC.SafeStorage) TELC.SafeStorage.setItem(CACHE_KEY, JSON.stringify(c));
+      else if (window.localStorage) window.localStorage.setItem(CACHE_KEY, JSON.stringify(c));
     } catch (e) {}
   }
 
   var vault = loadVault();
   var evCache = loadEventCache();
+  if (TELC.IdbKV && !evCache.updatedAt) {
+    TELC.IdbKV.get(CACHE_KEY).then(function (idbCached) {
+      if (idbCached && typeof idbCached === 'object' && idbCached.timedByDate && !evCache.updatedAt) {
+        evCache = idbCached;
+        if (TELC.state && TELC.state.activeTab === 'command' && typeof TELC.renderMain === 'function') {
+          TELC.renderMain();
+        }
+      }
+    });
+  }
   var ui = {
     guideOpen: !vault.clientId,
     busyAuth: false,
@@ -88,7 +112,7 @@
   };
 
   function isPhone() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   function isStandalonePwa() {
@@ -342,7 +366,7 @@
      2. DATE HELPERS & TWO-WAY SYNC ENGINE (PULL + DEDUPLICATED PUSH)
      ===================================================================== */
   function toIsoDate(dt) {
-    return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.toIso(dt) : dt.toISOString().slice(0, 10);
   }
 
   function addDaysIso(iso, deltaDays) {
@@ -932,14 +956,19 @@
     }
   });
 
-  /* Periodic background refresh while token is active */
-  setInterval(function () {
+  /* Periodic background refresh via centralized visibility-aware TELC.Clock */
+  function checkPeriodicGcalSync() {
     if (document.visibilityState === 'hidden') return;
     var mins = Number(vault.autoSyncMin) || 0;
     if (mins > 0 && hasValidToken() && Date.now() - (vault.lastSyncAt || 0) >= mins * 60000) {
       runTwoWaySync(false);
     }
-  }, 60000);
+  }
+  if (TELC.Clock && typeof TELC.Clock.subscribe === 'function') {
+    TELC.Clock.subscribe('gcal-autosync', 60000, checkPeriodicGcalSync);
+  } else {
+    setInterval(checkPeriodicGcalSync, 60000);
+  }
 
   /* Auto-sync appointments/birthdays shortly after user saves an appointment or enrollment change */
   if (typeof TELC.saveState === 'function' && !TELC.saveState._v237GcalHook) {

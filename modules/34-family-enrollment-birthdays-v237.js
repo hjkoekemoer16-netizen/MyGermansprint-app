@@ -144,8 +144,9 @@
     toastedSessionMap: {}
   };
 
+  var KT = (TELC.kit && TELC.kit.time) || null;
   function isPhone() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   function todayNoon() {
@@ -154,18 +155,15 @@
   }
 
   function toIso(dt) {
-    return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    return KT ? KT.toIso(dt) : dt.toISOString().slice(0, 10);
   }
 
   function parseIsoNoon(iso) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
-    if (!m) return null;
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+    return KT ? KT.parseIsoNoon(iso) : null;
   }
 
   function fmtDeDate(iso) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
-    return m ? (m[3] + '.' + m[2] + '.' + m[1]) : String(iso || '');
+    return KT ? KT.fmtDeDate(iso) : String(iso || '');
   }
 
   function fmtShortDayMonth(iso) {
@@ -1320,6 +1318,7 @@
 
   TELC.FamilyBirthdays = {
     getEnrolledMembers: getEnrolledMembers,
+    computeMemberTimeline: computeMemberTimeline,
     getAllTimelines: getAllTimelines,
     getMatchesOnDate: getMatchesOnDate,
     getSolverBlocksForDate: getSolverBlocksForDate,

@@ -12,7 +12,7 @@
   /* __V235_MP4_SPEAKING_ANKI_LIFE_MOBILE__ */
   var esc = TELC.kit.esc;
   function isPhoneSpk() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   TELC.registerDefaults({
@@ -1503,6 +1503,7 @@
     };
 
     function fmtMMSS(sec) {
+      if (TELC.kit && TELC.kit.time) return TELC.kit.time.fmtMMSS(sec);
       var s = Math.max(0, Math.floor(Number(sec) || 0));
       return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }

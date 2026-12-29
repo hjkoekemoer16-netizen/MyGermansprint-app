@@ -14,7 +14,7 @@
   TELC.teacherHooks = TELC.teacherHooks || {};
   var openVideoMap = {}, v235TmUi = { timelinesOpen: false };
   function isPhoneTm() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   var MODE_LABELS = {
@@ -27,8 +27,7 @@
   function getTodayIso() {
     var sel = TELC.state && TELC.state.selectedDayId;
     if (sel && /^\d{4}-\d{2}-\d{2}$/.test(sel)) return sel;
-    var n = new Date();
-    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
   }
 
   function daysBetween(isoA, isoB) {
@@ -251,11 +250,11 @@
           '</div>' +
 
           (function () {
-            var timelinesGrid = '<div class="flex items-center justify-between gap-1 flex-wrap"><span class="text-xs font-bold text-slate-500">Daily Budget:</span><div class="flex gap-1">' +
+            var budgetRowHtml = '<div class="flex items-center justify-between gap-1 flex-wrap"><span class="text-xs font-bold text-slate-500">Daily Budget:</span><div class="flex gap-1">' +
               [15, 30, 45, 60].map(function (m) {
                 return '<button type="button" data-act="tm-budget" data-min="' + m + '" class="' + (budget === m ? 'bp' : 'bg') + ' !py-1 !px-2.5">' + m + 'm</button>';
-              }).join('') + '</div></div>' +
-              '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
+              }).join('') + '</div></div>';
+            var cardsOnlyGrid = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
                 ['A1', 'A2', 'B1', 'B2'].map(function (lv) {
                   var lc = cfg[lv], lvUnits = UNITS.filter(function (u) { return u.level === lv; });
                   var lvDone = lvUnits.filter(function (u) { return done[u.id] || skipD[u.id]; }).length;
@@ -274,7 +273,7 @@
                   '<span class="text-xs font-extrabold text-slate-900">🗓️ Level Timelines &amp; Budget (' + budget + 'm/day)</span>' +
                   '<button type="button" data-act="v235-tm-tog-timelines" class="' + (v235TmUi.timelinesOpen ? 'bd' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (v235TmUi.timelinesOpen ? '▲ Hide' : '▾ Adjust') + '</button>' +
                 '</div>' +
-                (v235TmUi.timelinesOpen ? '<div class="pt-2 border-t border-slate-100 space-y-2.5">' + timelinesGrid + '</div>' : '') +
+                (v235TmUi.timelinesOpen ? '<div class="pt-2 border-t border-slate-100 space-y-2.5">' + budgetRowHtml + cardsOnlyGrid + '</div>' : '') +
               '</div>';
             }
             return '<div class="cd space-y-3">' +
@@ -286,7 +285,7 @@
                     return '<button type="button" data-act="tm-budget" data-min="' + m + '" class="' + (budget === m ? 'bp' : 'bg') + ' !py-1 !px-2.5">' + m + 'm</button>';
                   }).join('') +
                 '</div></div>' +
-              timelinesGrid.slice(timelinesGrid.indexOf('<div class="grid')) + '</div>';
+              cardsOnlyGrid + '</div>';
           })() +
 
           '<div class="cd !border-indigo-300 bg-indigo-50/40 space-y-2.5">' +
@@ -386,10 +385,10 @@
                 '<span class="tg bg-indigo-100 text-indigo-900">🎬 BRIEF VIDEO &amp; EXTERNAL DAF PORTAL (' + esc(u.video.dur) + ')</span>' +
                 '<button type="button" data-act="tm-tog-video" data-uid="' + esc(u.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">' + (vidOpen ? '✕ Hide Video' : '▶ Watch Inline') + '</button></div>' +
               '<div class="text-xs font-extrabold text-slate-900">' + esc(u.video.title) + ' <span class="text-slate-500 font-semibold">• ' + esc(u.video.channel) + '</span></div>' +
-              (vidOpen ? '<div class="aspect-video w-full overflow-hidden rounded-xl border border-slate-300 bg-slate-950"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(u.video.ytId) + '?rel=0" class="w-full h-full border-0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="' + esc(u.video.title) + '"></iframe></div>' : '') +
+              (vidOpen ? '<div class="aspect-video w-full overflow-hidden rounded-xl border border-slate-300 bg-slate-950"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(String(u.video.ytId || '').replace(/[^a-zA-Z0-9_-]/g, '')) + '?rel=0" class="w-full h-full border-0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="' + esc(u.video.title) + '"></iframe></div>' : '') +
               '<div class="flex flex-wrap gap-2 pt-1">' +
-                '<a href="' + esc(u.video.url) + '" target="_blank" rel="noopener noreferrer" class="bg !text-[11px]">📺 Open on YouTube ↗</a>' +
-                '<a href="' + esc(u.portal.url) + '" target="_blank" rel="noopener noreferrer" class="bg !text-[11px]">🌐 ' + esc(u.portal.title) + ' ↗</a>' +
+                '<a href="' + esc(TELC.kit.safeHttpsUrl ? TELC.kit.safeHttpsUrl(u.video.url, false, '#') : u.video.url) + '" target="_blank" rel="noopener noreferrer" class="bg !text-[11px]">📺 Open on YouTube ↗</a>' +
+                '<a href="' + esc(TELC.kit.safeHttpsUrl ? TELC.kit.safeHttpsUrl(u.portal.url, false, '#') : u.portal.url) + '" target="_blank" rel="noopener noreferrer" class="bg !text-[11px]">🌐 ' + esc(u.portal.title) + ' ↗</a>' +
               '</div></div></div>' +
 
           '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' +

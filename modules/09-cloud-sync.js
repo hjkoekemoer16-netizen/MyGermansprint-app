@@ -295,10 +295,10 @@
           if (sync.cfg.autoSmartMerge !== false) {
             try {
               if (window.localStorage) {
-                window.localStorage.setItem('telc_pre_merge_backup_v1', JSON.stringify({
+                (window.TELC && TELC.IdbKV ? TELC.IdbKV.set('telc_pre_merge_backup_v1', JSON.stringify({
                   savedAt: Date.now(),
                   state: JSON.parse(JSON.stringify(TELC.state || {}))
-                }));
+                })) : null);
               }
             } catch (e) {}
             var merged = sync.smartMergeStates(TELC.state, remoteState);
@@ -357,7 +357,7 @@
         deviceName: sync.cfg.deviceName,
         rev: (Number(payloadObj._syncMeta && payloadObj._syncMeta.rev) || 0) + 1
       };
-      var jsonStr = JSON.stringify(payloadObj, null, 2);
+      var jsonStr = JSON.stringify(payloadObj);
       var b64 = utf8ToBase64(jsonStr);
 
       var body = {

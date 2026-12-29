@@ -431,12 +431,7 @@
         return st.ctx;
       }
 
-      function idbTts(mode, fn) {
-        if (!window.indexedDB) { fn(null); return; }
-        var rq = window.indexedDB.open('telc_studio_tts_v1', 1);
-        rq.onupgradeneeded = function (e) { var db = e.target.result; if (!db.objectStoreNames.contains('clips')) db.createObjectStore('clips'); };
-        rq.onsuccess = function (e) { try { fn(e.target.result.transaction('clips', mode).objectStore('clips')); } catch (err) { fn(null); } };
-        rq.onerror = function () { fn(null); };
+      function idbTts(mode, fn) { fn(null); 
       }
 
       function cleanDe(raw) {
@@ -1539,3 +1534,684 @@
 
     TELC.metrics.bootMs = +(performance.now() - bootT0).toFixed(2);
   })();
+/* __V242_KERNEL_SSOT__ */
+(function initV242KernelSSoT() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v242KernelSSoT) return;
+  TELC._v242KernelSSoT = true;
+
+  var htmlEl = document.documentElement;
+  var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var WEEKDAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  /* -------------------------------------------------------------------
+     A. Canonical Device Check, Safe URL Sanitizer & Time SSoT Toolkit
+     ------------------------------------------------------------------- */
+  TELC.isPhone = function () {
+    return Boolean(
+      (TELC.device && TELC.device.mode === 'phone') ||
+      htmlEl.getAttribute('data-device') === 'phone'
+    );
+  };
+
+  TELC.kit = TELC.kit || {};
+
+  TELC.kit.safeHttpsUrl = function (rawUrl, allowRelative, fallback) {
+    var fb = typeof fallback === 'string' ? fallback : '';
+    var s = String(rawUrl == null ? '' : rawUrl).trim();
+    if (!s) return fb;
+    if (allowRelative && /^(\.\/|\.\.\/|\/(?!\/)|#)/.test(s)) return s;
+    try {
+      var parsed = new URL(s, window.location.origin);
+      if (parsed.protocol === 'https:') return parsed.href;
+      if (parsed.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/i.test(parsed.hostname)) {
+        return parsed.href;
+      }
+    } catch (e) {}
+    return fb;
+  };
+
+  function hm2m(hm) {
+    var p = String(hm || '06:30').split(':');
+    return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+  }
+  function m2hm(m) {
+    var n = ((Math.round(Number(m) || 0) % 1440) + 1440) % 1440;
+    return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  }
+  function m2hmLabel(m) {
+    return m2hm(m) + (Math.round(Number(m) || 0) >= 1440 ? ' (+1d)' : '');
+  }
+  function toIso(dt) {
+    var d = dt instanceof Date ? dt : new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function todayIso() {
+    return toIso(new Date());
+  }
+  function parseIsoNoon(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0) : null;
+  }
+  function isoWeekday(iso) {
+    var dt = parseIsoNoon(iso);
+    return dt ? dt.getDay() : 1;
+  }
+  function fmtDeDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? (m[3] + '.' + m[2] + '.' + m[1]) : String(iso || '');
+  }
+  function fmtShortDate(iso) {
+    var dt = parseIsoNoon(iso);
+    return dt ? (WEEKDAYS_SHORT[dt.getDay()] + ', ' + MONTHS_SHORT[dt.getMonth()] + ' ' + dt.getDate()) : String(iso || '');
+  }
+  function fmtMMSS(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function nowMin() {
+    var n = new Date();
+    return n.getHours() * 60 + n.getMinutes();
+  }
+  function snapNowMin() {
+    return Math.round(nowMin() / 5) * 5;
+  }
+
+  TELC.kit.time = {
+    hm2m: hm2m,
+    m2hm: m2hm,
+    m2hmLabel: m2hmLabel,
+    toIso: toIso,
+    todayIso: todayIso,
+    parseIsoNoon: parseIsoNoon,
+    isoWeekday: isoWeekday,
+    fmtDeDate: fmtDeDate,
+    fmtShortDate: fmtShortDate,
+    fmtMMSS: fmtMMSS,
+    nowMin: nowMin,
+    snapNowMin: snapNowMin,
+    MONTHS_SHORT: MONTHS_SHORT,
+    WEEKDAYS_SHORT: WEEKDAYS_SHORT
+  };
+
+  /* -------------------------------------------------------------------
+     B. Singleton IndexedDB Key-Value Vault (TELC.IdbKV) & Quota Healer
+     ------------------------------------------------------------------- */
+  var KV_DB_NAME = 'telc_app_kv_v1';
+  var KV_STORE = 'kv';
+  var _kvDbPromise = null;
+  var _kvMemMirror = {};
+
+  function openKvDb() {
+    if (_kvDbPromise) return _kvDbPromise;
+    _kvDbPromise = new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      try {
+        var req = window.indexedDB.open(KV_DB_NAME, 1);
+        req.addEventListener('upgradeneeded', function (e) {
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains(KV_STORE)) db.createObjectStore(KV_STORE);
+        });
+        req.addEventListener('success', function (e) {
+          var db = e.target.result;
+          db.addEventListener('versionchange', function () {
+            try { db.close(); } catch (err) {}
+            _kvDbPromise = null;
+          });
+          db.addEventListener('close', function () { _kvDbPromise = null; });
+          resolve(db);
+        });
+        req.addEventListener('error', function () { _kvDbPromise = null; resolve(null); });
+        req.addEventListener('blocked', function () { _kvDbPromise = null; resolve(null); });
+      } catch (e) {
+        _kvDbPromise = null;
+        resolve(null);
+      }
+    });
+    return _kvDbPromise;
+  }
+
+  TELC.IdbKV = {
+    getSyncMirror: function (key) {
+      return Object.prototype.hasOwnProperty.call(_kvMemMirror, key) ? _kvMemMirror[key] : null;
+    },
+    get: function (key) {
+      if (Object.prototype.hasOwnProperty.call(_kvMemMirror, key)) {
+        return Promise.resolve(_kvMemMirror[key]);
+      }
+      return openKvDb().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (resolve) {
+          try {
+            var r = db.transaction(KV_STORE, 'readonly').objectStore(KV_STORE).get(key);
+            r.addEventListener('success', function () {
+              if (r.result !== undefined) _kvMemMirror[key] = r.result;
+              resolve(r.result !== undefined ? r.result : null);
+            });
+            r.addEventListener('error', function () { resolve(null); });
+          } catch (e) { resolve(null); }
+        });
+      });
+    },
+    set: function (key, val) {
+      _kvMemMirror[key] = val;
+      return openKvDb().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction(KV_STORE, 'readwrite');
+            tx.objectStore(KV_STORE).put(val, key);
+            tx.addEventListener('complete', function () { resolve(true); });
+            tx.addEventListener('error', function () { resolve(false); });
+          } catch (e) { resolve(false); }
+        });
+      });
+    },
+    del: function (key) {
+      delete _kvMemMirror[key];
+      return openKvDb().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction(KV_STORE, 'readwrite');
+            tx.objectStore(KV_STORE).delete(key);
+            tx.addEventListener('complete', function () { resolve(true); });
+            tx.addEventListener('error', function () { resolve(false); });
+          } catch (e) { resolve(false); }
+        });
+      });
+    },
+    keys: function () {
+      return openKvDb().then(function (db) {
+        if (!db) return [];
+        return new Promise(function (resolve) {
+          try {
+            var r = db.transaction(KV_STORE, 'readonly').objectStore(KV_STORE).getAllKeys();
+            r.addEventListener('success', function () { resolve(r.result || []); });
+            r.addEventListener('error', function () { resolve([]); });
+          } catch (e) { resolve([]); }
+        });
+      });
+    }
+  };
+
+  /* Never evict isolated auth/credential vaults or theme preference */
+  var PROTECTED_LS_KEYS = {
+    'telc_personal_ai_v1': 1,
+    'telc_cloud_sync_v1': 1,
+    'telc_google_cal_vault_v1': 1,
+    'telc_push_vault_v1': 1,
+    'telc_theme_v1': 1,
+    'telc_hybrid_tts_prefs_v1': 1
+  };
+
+  var EVICTABLE_PREFIXES = [
+    'telc_pre_merge_backup',
+    'telc_gdrive_catalog',
+    'telc_google_cal_cache',
+    'telc_wx_cache',
+    'telc_state_backup'
+  ];
+
+  function isQuotaError(err) {
+    if (!err) return false;
+    var nm = String(err.name || ''), cd = Number(err.code) || 0;
+    return cd === 22 || cd === 1014 || nm === 'QuotaExceededError' || nm === 'NS_ERROR_DOM_QUOTA_REACHED';
+  }
+
+  function evictBulkyLocalStorageCaches(skipKey) {
+    var freed = 0;
+    try {
+      if (!window.localStorage) return 0;
+      var keysToMove = [];
+      for (var i = 0; i < window.localStorage.length; i++) {
+        var k = window.localStorage.key(i) || '';
+        if (!k || k === skipKey || PROTECTED_LS_KEYS[k]) continue;
+        if (EVICTABLE_PREFIXES.some(function (pfx) { return k.indexOf(pfx) === 0; })) {
+          keysToMove.push(k);
+        }
+      }
+      keysToMove.forEach(function (k) {
+        var raw = window.localStorage.getItem(k);
+        if (raw) {
+          freed += (k.length + raw.length) * 2;
+          TELC.IdbKV.set(k, raw);
+        }
+        window.localStorage.removeItem(k);
+      });
+    } catch (e) {}
+    return freed;
+  }
+
+  function pruneDeletedTombstonesInState() {
+    var st = TELC.state;
+    if (!st || typeof st !== 'object') return false;
+    var pruned = false;
+    var cutoff = Date.now() - 14 * 86400000;
+    Object.keys(st).forEach(function (k) {
+      var val = st[k];
+      if (Array.isArray(val) && val.length > 15) {
+        var before = val.length;
+        st[k] = val.filter(function (item) {
+          if (!item || typeof item !== 'object' || !item.deleted) return true;
+          return (Number(item.updatedAt) || 0) >= cutoff;
+        });
+        if (st[k].length < before) pruned = true;
+      }
+    });
+    return pruned;
+  }
+
+  var _lastQuotaWarnMs = 0;
+  TELC.SafeStorage = {
+    isProtectedKey: function (k) { return Boolean(PROTECTED_LS_KEYS[k]); },
+    evictCachesToIdb: evictBulkyLocalStorageCaches,
+    getItem: function (key) {
+      try {
+        return window.localStorage ? window.localStorage.getItem(key) : null;
+      } catch (e) { return null; }
+    },
+    removeItem: function (key) {
+      try {
+        if (window.localStorage) window.localStorage.removeItem(key);
+      } catch (e) {}
+    },
+    setItem: function (key, value) {
+      var str = String(value == null ? '' : value);
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(key, str);
+          return true;
+        }
+      } catch (err) {
+        if (isQuotaError(err)) {
+          evictBulkyLocalStorageCaches(key);
+          try {
+            window.localStorage.setItem(key, str);
+            return true;
+          } catch (err2) {
+            if (pruneDeletedTombstonesInState() && key.indexOf('state') !== -1) {
+              try {
+                var slim = JSON.stringify(TELC.state);
+                window.localStorage.setItem(key, slim);
+                return true;
+              } catch (err3) {}
+            }
+            if (Date.now() - _lastQuotaWarnMs > 15000 && typeof TELC.showToast === 'function') {
+              _lastQuotaWarnMs = Date.now();
+              TELC.showToast(
+                '⚠️ Browser localStorage Full (5 MB Limit)',
+                'Export old AI Mock Exams or run Storage Cleaner in Settings → Backup.',
+                false
+              );
+            }
+          }
+        }
+      }
+      return false;
+    }
+  };
+
+  /* Boot-time relocation of bulky pre-merge backup out of 5 MB localStorage into IdbKV */
+  setTimeout(function () {
+    try {
+      if (window.localStorage) {
+        var pm = window.localStorage.getItem('telc_pre_merge_backup_v1');
+        if (pm) {
+          TELC.IdbKV.set('telc_pre_merge_backup_v1', pm).then(function (ok) {
+            if (ok) {
+              try { window.localStorage.removeItem('telc_pre_merge_backup_v1'); } catch (e) {}
+            }
+          });
+        } else {
+          /* Pre-hydrate mirror if backup already lives in IdbKV */
+          TELC.IdbKV.get('telc_pre_merge_backup_v1');
+        }
+      }
+      /* Reclaim disk space from retired duplicate uncompressed WAV DB ('telc_studio_tts_v1') */
+      if (window.indexedDB && typeof window.indexedDB.deleteDatabase === 'function') {
+        var legDone = window.localStorage && window.localStorage.getItem('telc_retired_wav_db_v242');
+        if (!legDone) {
+          var delReq = window.indexedDB.deleteDatabase('telc_studio_tts_v1');
+          delReq.addEventListener('success', function () {
+            try { if (window.localStorage) window.localStorage.setItem('telc_retired_wav_db_v242', '1'); } catch (e) {}
+          });
+        }
+      }
+    } catch (e) {}
+  }, 600);
+
+  /* -------------------------------------------------------------------
+     C. Shared AudioContext & 24-Clip Bounded RAM Audio LRU (TELC.Audio)
+     ------------------------------------------------------------------- */
+  var _sharedAudioCtx = null;
+  var _ramAudioOrder = [];
+  var _ramAudioMap = {};
+  var MAX_RAM_CLIPS = 24;
+
+  TELC.Audio = {
+    getContext: function () {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!_sharedAudioCtx || _sharedAudioCtx.state === 'closed') {
+        _sharedAudioCtx = new Ctx();
+      }
+      if (_sharedAudioCtx.state === 'suspended') {
+        try { _sharedAudioCtx.resume(); } catch (e) {}
+      }
+      return _sharedAudioCtx;
+    },
+    getRamClip: function (key) {
+      if (!Object.prototype.hasOwnProperty.call(_ramAudioMap, key)) return null;
+      var idx = _ramAudioOrder.indexOf(key);
+      if (idx !== -1) {
+        _ramAudioOrder.splice(idx, 1);
+        _ramAudioOrder.push(key);
+      }
+      return _ramAudioMap[key];
+    },
+    putRamClip: function (key, buf) {
+      if (!key || !buf) return;
+      if (!Object.prototype.hasOwnProperty.call(_ramAudioMap, key)) {
+        _ramAudioOrder.push(key);
+        while (_ramAudioOrder.length > MAX_RAM_CLIPS) {
+          var oldest = _ramAudioOrder.shift();
+          delete _ramAudioMap[oldest];
+        }
+      }
+      _ramAudioMap[key] = buf;
+    },
+    clearRamClips: function () {
+      _ramAudioOrder.length = 0;
+      _ramAudioMap = {};
+    }
+  };
+
+  /* -------------------------------------------------------------------
+     D. Centralized Visibility-Aware Background Scheduler (TELC.Clock)
+     ------------------------------------------------------------------- */
+  var _clockJobs = {};
+  var _clockMasterId = null;
+
+  function ensureClockMaster() {
+    if (_clockMasterId) return;
+    _clockMasterId = setInterval(function () {
+      var hidden = (document.visibilityState === 'hidden');
+      var now = Date.now();
+      var keys = Object.keys(_clockJobs);
+      if (!keys.length) {
+        clearInterval(_clockMasterId);
+        _clockMasterId = null;
+        return;
+      }
+      keys.forEach(function (id) {
+        var job = _clockJobs[id];
+        if (!job) return;
+        if (hidden && !job.runHidden) return;
+        if (now - job.lastRunMs >= job.intervalMs) {
+          job.lastRunMs = now;
+          try { job.fn(now); } catch (err) { console.warn('[Clock:' + id + ']', err); }
+        }
+      });
+    }, 1000);
+  }
+
+  TELC.Clock = {
+    subscribe: function (id, intervalMs, fn, opts) {
+      if (!id || typeof fn !== 'function') return;
+      var o = opts || {};
+      _clockJobs[id] = {
+        id: id,
+        intervalMs: Math.max(1000, Number(intervalMs) || 60000),
+        fn: fn,
+        runHidden: Boolean(o.runHidden),
+        wakeImmediate: o.wakeImmediate !== false,
+        lastRunMs: Date.now()
+      };
+      ensureClockMaster();
+    },
+    unsubscribe: function (id) {
+      delete _clockJobs[id];
+    }
+  };
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    var now = Date.now();
+    Object.keys(_clockJobs).forEach(function (id) {
+      var job = _clockJobs[id];
+      if (job && job.wakeImmediate && now - job.lastRunMs >= Math.min(job.intervalMs, 5000)) {
+        job.lastRunMs = now;
+        try { job.fn(now); } catch (err) {}
+      }
+    });
+  });
+
+  /* -------------------------------------------------------------------
+     E. Wall-Clock Focus Timer Reconciler (Accurate Across Locked Screens)
+     ------------------------------------------------------------------- */
+  if (TELC.activeTimer && typeof TELC.activeTimer === 'object') {
+    (function installWallClockTimer(t) {
+      var _running = Boolean(t.running);
+      var _remSec = Math.max(0, Number(t.remainingSec) || 0);
+      var _endAtMs = _running && _remSec > 0 ? (Date.now() + _remSec * 1000) : 0;
+      var _lastSetMs = Date.now();
+
+      try {
+        Object.defineProperties(t, {
+          endAtMs: {
+            configurable: true,
+            enumerable: true,
+            get: function () { return _endAtMs; },
+            set: function (v) { _endAtMs = Number(v) || 0; }
+          },
+          running: {
+            configurable: true,
+            enumerable: true,
+            get: function () { return _running; },
+            set: function (v) {
+              var nxt = Boolean(v);
+              if (nxt && !_running) {
+                _endAtMs = Date.now() + Math.max(0, _remSec) * 1000;
+              } else if (!nxt) {
+                if (_running && _endAtMs > 0) {
+                  _remSec = Math.max(0, Math.ceil((_endAtMs - Date.now()) / 1000));
+                }
+                _endAtMs = 0;
+              }
+              _running = nxt;
+              _lastSetMs = Date.now();
+            }
+          },
+          remainingSec: {
+            configurable: true,
+            enumerable: true,
+            get: function () {
+              return _remSec;
+            },
+            set: function (v) {
+              var now = Date.now();
+              var num = Math.max(0, Math.round(Number(v) || 0));
+              var isNormalOneSecTick = (_running && num === _remSec - 1);
+              var wasThrottledByLockScreen = (now - _lastSetMs > 1750);
+
+              if (_running && _endAtMs > 0 && isNormalOneSecTick) {
+                /* Reconcile against true wall-clock endAtMs so screen-lock drift is 0.0s! */
+                var wallRem = Math.max(0, Math.ceil((_endAtMs - now) / 1000));
+                _remSec = wasThrottledByLockScreen ? wallRem : wallRem;
+              } else {
+                /* External jump: new block started, +5m added, or reset */
+                _remSec = num;
+                if (_running) {
+                  _endAtMs = num > 0 ? (now + num * 1000) : 0;
+                }
+              }
+              _lastSetMs = now;
+            }
+          }
+        });
+      } catch (e) {}
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && t.running && t.endAtMs > 0) {
+          var wallRem = Math.max(0, Math.ceil((t.endAtMs - Date.now()) / 1000));
+          /* If timer expired while locked, set to 1 so kernel's native completion tick fires chime/UI cleanly */
+          _remSec = wallRem <= 0 ? 1 : wallRem;
+          var disp = document.getElementById('timer-readout') || document.getElementById('timer-time');
+          if (disp) disp.textContent = fmtMMSS(wallRem);
+        }
+      });
+    })(TELC.activeTimer);
+  }
+
+  /* -------------------------------------------------------------------
+     F. OS Notification Discipline & Android-Safe ServiceWorker Dispatch
+     ------------------------------------------------------------------- */
+  TELC.notifySystem = function (title, body, opts) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      if (TELC.state && TELC.state.notifEnabled === false) return;
+      var o = opts || {};
+      var payload = {
+        body: String(body || ''),
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: o.tag || 'standfest-alert',
+        renotify: Boolean(o.renotify)
+      };
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && typeof reg.showNotification === 'function') {
+            reg.showNotification(String(title || 'Standfest'), payload).catch(function () {});
+          } else {
+            try { new Notification(String(title || 'Standfest'), payload); } catch (e2) {}
+          }
+        }).catch(function () {});
+      } else {
+        try { new Notification(String(title || 'Standfest'), payload); } catch (e3) {}
+      }
+    } catch (e) {}
+  };
+
+  if (typeof TELC.showToast === 'function' && !TELC.showToast._v242Disciplined) {
+    var _origShowToast = TELC.showToast;
+    var _disciplinedToast = function (title, body, thirdArg) {
+      /* Always pass false to kernel's inner toast so it never fires raw `new Notification` on trivial/error toasts */
+      var res = _origShowToast.call(TELC, title, body, false);
+      var wantOs = false;
+      var tag = 'standfest-reminder';
+      if (thirdArg && typeof thirdArg === 'object' && thirdArg.osNotify === true) {
+        wantOs = true;
+        if (thirdArg.tag) tag = thirdArg.tag;
+      } else if (thirdArg === true && /^(?:⏰|🔔|🎂|💍|🎓)/.test(String(title || '').trim())) {
+        wantOs = true;
+      }
+      if (wantOs) {
+        TELC.notifySystem(title, body, { tag: tag });
+      }
+      return res;
+    };
+    _disciplinedToast._v242Disciplined = true;
+    TELC.showToast = _disciplinedToast;
+  }
+
+  /* -------------------------------------------------------------------
+     G. Silent Non-Blocking AI Thinking Pill (TELC.AiStatus — Zero Blur!)
+     ------------------------------------------------------------------- */
+  var _aiTasks = {};
+  var _aiOrder = [];
+  var _aiTickId = null;
+
+  var SPINNER_SVG =
+    '<svg class="animate-spin shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.28" stroke-width="3"></circle>' +
+      '<path d="M21 12a9 9 0 0 0-9-9" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"></path>' +
+    '</svg>';
+
+  function ensureAiPillEl() {
+    var el = document.getElementById('sf-ai-thinking-pill');
+    if (el) return el;
+    if (!document.body) return null;
+    el = document.createElement('div');
+    el.id = 'sf-ai-thinking-pill';
+    el.className = 'hidden no-print';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = SPINNER_SVG + '<span id="sf-ai-thinking-txt">✨ Thinking…</span>';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function updateAiPillDom() {
+    var pill = ensureAiPillEl();
+    if (!pill) return;
+    if (!_aiOrder.length) {
+      pill.classList.add('hidden');
+      if (_aiTickId) { clearInterval(_aiTickId); _aiTickId = null; }
+      return;
+    }
+    var latestId = _aiOrder[_aiOrder.length - 1];
+    var rec = _aiTasks[latestId];
+    if (!rec) return;
+    var elapsedSec = Math.max(0, Math.floor((Date.now() - rec.startedAt) / 1000));
+    var txtEl = document.getElementById('sf-ai-thinking-txt');
+    var baseLbl = rec.stage || rec.label || '✨ Thinking…';
+    var countSuffix = _aiOrder.length > 1 ? (' +' + (_aiOrder.length - 1)) : '';
+    var timeSuffix = elapsedSec >= 2 ? (' (' + elapsedSec + 's)') : '';
+    if (txtEl) {
+      txtEl.textContent = baseLbl + countSuffix + timeSuffix;
+    }
+    pill.classList.remove('hidden');
+  }
+
+  TELC.AiStatus = {
+    start: function (taskId, optLabel) {
+      var id = String(taskId || 'ai_default');
+      if (!_aiTasks[id]) _aiOrder.push(id);
+      _aiTasks[id] = {
+        id: id,
+        label: optLabel || '✨ Thinking…',
+        stage: '',
+        startedAt: Date.now()
+      };
+      updateAiPillDom();
+      if (!_aiTickId) {
+        _aiTickId = setInterval(updateAiPillDom, 1000);
+      }
+    },
+    step: function (taskId, silentStageLabel) {
+      var id = String(taskId || 'ai_default');
+      if (_aiTasks[id]) {
+        _aiTasks[id].stage = String(silentStageLabel || '✨ Thinking…');
+        updateAiPillDom();
+      }
+    },
+    done: function (taskId) {
+      var id = String(taskId || 'ai_default');
+      delete _aiTasks[id];
+      var idx = _aiOrder.indexOf(id);
+      if (idx !== -1) _aiOrder.splice(idx, 1);
+      updateAiPillDom();
+    },
+    clearAll: function () {
+      _aiTasks = {};
+      _aiOrder.length = 0;
+      updateAiPillDom();
+    }
+  };
+
+  if (typeof TELC.callAI === 'function' && !TELC.callAI._v242AiStatus) {
+    var _baseCallAI = TELC.callAI;
+    var _wrappedBaseCallAI = function (opts, onDone) {
+      var tid = (opts && opts.taskId) || ('ai_' + Date.now());
+      TELC.AiStatus.start(tid, '✨ Thinking…');
+      return _baseCallAI.call(TELC, opts, function (res, err) {
+        TELC.AiStatus.done(tid);
+        if (typeof onDone === 'function') onDone(res, err);
+      });
+    };
+    _wrappedBaseCallAI._v242AiStatus = true;
+    TELC.callAI = _wrappedBaseCallAI;
+  }
+})();

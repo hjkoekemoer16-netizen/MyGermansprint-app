@@ -211,8 +211,14 @@
         if (!db.objectStoreNames.contains('clips')) db.createObjectStore('clips', { keyPath: 'key' });
         if (!db.objectStoreNames.contains('models')) db.createObjectStore('models', { keyPath: 'id' });
       });
-      req.addEventListener('success', function (e) { resolve(e.target.result); });
-      req.addEventListener('error', function () { resolve(null); });
+      req.addEventListener('success', function (e) {
+        var db = e.target.result;
+        db.addEventListener('versionchange', function () { try { db.close(); } catch (err) {} _dbPromise = null; });
+        db.addEventListener('close', function () { _dbPromise = null; });
+        resolve(db);
+      });
+      req.addEventListener('error', function () { _dbPromise = null; resolve(null); });
+      req.addEventListener('blocked', function () { _dbPromise = null; resolve(null); });
     });
     return _dbPromise;
   }
@@ -269,6 +275,37 @@
         } catch (e) { resolve(false); }
       });
     });
+  }
+
+  var MAX_VAULT_CLIPS = 600;
+  var _lruPruneTimer = null;
+  var _touchedThisSession = {};
+  function touchClipHitAsync(hit) {
+    if (!hit || !hit.key || _touchedThisSession[hit.key]) return;
+    _touchedThisSession[hit.key] = 1;
+    setTimeout(function () {
+      hit.ts = Date.now();
+      idbPut('clips', hit);
+    }, 120);
+  }
+  function scheduleClipsLruPrune() {
+    if (_lruPruneTimer) return;
+    _lruPruneTimer = setTimeout(function () {
+      _lruPruneTimer = null;
+      openVaultDb().then(function (db) {
+        if (!db) return;
+        idbGetAll('clips').then(function (all) {
+          if (!all || all.length <= MAX_VAULT_CLIPS) return;
+          all.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+          var stale = all.slice(MAX_VAULT_CLIPS);
+          try {
+            var tx = db.transaction('clips', 'readwrite');
+            var st = tx.objectStore('clips');
+            stale.forEach(function (c) { if (c && c.key) st.delete(c.key); });
+          } catch (e) {}
+        });
+      });
+    }, 2000);
   }
 
   function extractPromptAndVoiceFromBody(body) {
@@ -475,6 +512,7 @@
       /* TIER 1: Instant Compressed IndexedDB Vault Lookup (<5ms, 100% Offline!) */
       idbGet('clips', meta.key).then(function (hit) {
         if (hit && (hit.adpcm || hit.rawBuf)) {
+          touchClipHitAsync(hit);
           prefs.vaultHits = (Number(prefs.vaultHits) || 0) + 1;
           savePrefs();
           if (hit.adpcm) {
@@ -539,6 +577,7 @@
                 ui.clipCount++;
                 ui.totalCompressedBytes += adpcm.byteLength;
                 ui.rawSavedBytes += Math.max(0, rawBytes.byteLength - adpcm.byteLength);
+                scheduleClipsLruPrune();
               });
             } else {
               idbPut('clips', {
@@ -761,7 +800,7 @@
         if (!remoteMeta) return 0;
         remoteSha = remoteMeta.sha || '';
         if (remoteMeta.content) {
-          var rawJson = decodeURIComponent(escape(window.atob(String(remoteMeta.content).replace(/\s+/g, ''))));
+          var rawJson = new TextDecoder().decode(base64ToBytes(remoteMeta.content));
           return mergePackJsonIntoVault(JSON.parse(rawJson));
         }
         if (remoteMeta.download_url) {
@@ -966,9 +1005,12 @@
           '</div>' +
         '</div>' +
 
-        /* Pre-Warm Today's Queue Bar */
+        /* Pre-Warm Today's Queue Bar + Boot Auto-Prewarm Toggle */
         '<div class="pt-2 border-t border-indigo-200/70 flex flex-wrap items-center justify-between gap-2">' +
-          '<div class="text-[11px] text-slate-700"><strong>🔄 Pre-Warm Today&rsquo;s Study Queue:</strong> Synthesize &amp; compress uncached Words in Orbit, Grammar &amp; Speaking sentences ahead of commutes.</div>' +
+          '<div class="space-y-1">' +
+            '<div class="text-[11px] text-slate-700"><strong>🔄 Pre-Warm Today&rsquo;s Study Queue:</strong> Synthesize &amp; compress uncached Words in Orbit, Grammar &amp; Speaking sentences ahead of commutes.</div>' +
+            '<label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-900 cursor-pointer"><input type="checkbox" data-ht38-autoprewarm="1" ' + (prefs.autoPrewarm ? 'checked' : '') + ' /> Auto-prewarm active sentences in background on startup</label>' +
+          '</div>' +
           '<button type="button" data-act="ht38-prewarm-now" class="ba !py-1.5 !px-3 shrink-0">' +
             (ui.prewarmRunning ? ('⏳ Pre-Warming ' + ui.prewarmDone + '/' + ui.prewarmTotal + '…') : '🔄 Pre-Warm Today\'s Audio') +
           '</button>' +
@@ -1100,9 +1142,8 @@
         var inl = payload && payload.candidates && payload.candidates[0] && payload.candidates[0].content.parts[0].inlineData;
         if (inl && inl.data && inl.data.length > 600) {
           var wavBytes = base64ToBytes(inl.data);
-          var Ctx = window.AudioContext || window.webkitAudioContext;
-          if (Ctx) {
-            var ctx = new Ctx();
+          var ctx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+          if (ctx) {
             ctx.decodeAudioData(wavBytes.buffer.slice(0), function (ab) {
               var src = ctx.createBufferSource();
               src.buffer = ab;
@@ -1117,6 +1158,11 @@
 
   document.addEventListener('change', function (ev) {
     var t = ev.target;
+    if (t && t.hasAttribute('data-ht38-autoprewarm')) {
+      prefs.autoPrewarm = Boolean(t.checked);
+      savePrefs();
+      return;
+    }
     if (!t || t.id !== 'ht38-import-in' || !t.files || !t.files[0]) return;
     var file = t.files[0];
     var reader = new FileReader();

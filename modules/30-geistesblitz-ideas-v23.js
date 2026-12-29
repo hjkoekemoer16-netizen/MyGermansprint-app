@@ -47,8 +47,7 @@
   };
 
   function getTodayIso() {
-    var n = new Date();
-    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    return (TELC.kit && TELC.kit.time) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
   }
 
   function fmtShortDate(ts, fallbackIso) {
@@ -1055,7 +1054,7 @@
   });
 
   function isPhoneMode() {
-    return Boolean((TELC.device && TELC.device.mode === 'phone') || document.documentElement.getAttribute('data-device') === 'phone');
+    return TELC.isPhone ? TELC.isPhone() : (document.documentElement.getAttribute('data-device') === 'phone');
   }
 
   function pulseHaptic(ms) {
@@ -1088,7 +1087,7 @@
   function saveTopPct(pct) {
     var clean = clampTopPct(pct);
     try {
-      if (window.localStorage) window.localStorage.setItem(GB_TOP_LS_KEY, String(clean));
+      if (window.localStorage) (TELC.SafeStorage ? TELC.SafeStorage.setItem(GB_TOP_LS_KEY, String(clean)) : localStorage.setItem(GB_TOP_LS_KEY, String(clean)));
     } catch (e) {}
     if (TELC.state) {
       TELC.state.geistesblitzTopPct = clean;
@@ -1113,7 +1112,7 @@
   function saveSide(side) {
     var clean = (side === 'left') ? 'left' : 'right';
     try {
-      if (window.localStorage) window.localStorage.setItem(GB_SIDE_LS_KEY, clean);
+      if (window.localStorage) (TELC.SafeStorage ? TELC.SafeStorage.setItem(GB_SIDE_LS_KEY, clean) : localStorage.setItem(GB_SIDE_LS_KEY, clean));
     } catch (e) {}
     if (TELC.state) {
       TELC.state.geistesblitzSide = clean;
