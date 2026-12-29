@@ -22,8 +22,8 @@
   /* __V2381_MP2_RELEASE_V2381__ */
   /* __V239_MP2_RELEASE_V2390__ */
   /* __V2391_SETTINGS_FAR_LEFT_RAIL__ */
-  var APP_VERSION = 'v23.9.3';
-  var APP_BUILD_LABEL = 'Modular PWA (v23.9.3 — PC Collapsible Flow & AI Teacher Left Sidebar, Centered Duotone Teacher Vector Icon & Reordered Household Sidebar)';
+  var APP_VERSION = 'v23.9.4';
+  var APP_BUILD_LABEL = 'Modular PWA (v23.9.4 — PC Collapsible Flow & AI Teacher Left Sidebar, Centered Duotone Teacher Vector Icon & Reordered Household Sidebar)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

@@ -6897,6 +6897,7 @@
 })();
 
 /* __V2392_PC_FLOW_SIDEBAR_AND_SVG__ */
+/* __V2394_FLOW_STATUS_AUTO_DEBRIEF__ */
 (function initV2392PcFlowSidebar() {
   'use strict';
   var TELC = window.TELC;
@@ -6917,10 +6918,12 @@
 
   TELC.v2392TeacherSvg = TEACHER_SVG;
 
-  /* Ephemeral PC Flow Sidebar UI state — zero passive Cloud Sync dirtying! */
+  /* Ephemeral PC Flow Sidebar UI & Auto-Check state — zero passive Cloud Sync dirtying! */
   var pcUi = TELC.v2392PcFlowUi = {
     coachAdviceOpen: false,
-    teacherPopOpen: false
+    teacherPopOpen: false,
+    lastAdaptSig: '',
+    debriefCheckedDay: ''
   };
 
   function isPhoneDevice() {
@@ -6936,53 +6939,160 @@
     return (TELC.icon ? TELC.icon(name) : fb);
   }
 
-  /* Parse renderCommandPaceStrip() cleanly so every live badge, button & debrief panel works in 272px vertical layout */
+  /* Parse renderCommandPaceStrip() cleanly: extract badges, homework button, advice prose & any Pace Debrief block */
   function extractPaceStripParts(paceStripHtml) {
-    var out = { pills: [], buttons: [], adviceText: '', extraBlocks: '' };
+    var out = { pills: [], buttons: [], adviceText: '', debriefHtml: '', debriefAct: '', debriefIsOpen: false };
     if (!paceStripHtml) return out;
     var tpl = document.createElement('template');
     tpl.innerHTML = String(paceStripHtml);
 
     var root = tpl.content.querySelector('.v228-pace-strip') || tpl.content;
-    Array.prototype.slice.call(root.querySelectorAll('.tg')).forEach(function (tg) {
+    var topBar = root.firstElementChild || root;
+
+    Array.prototype.slice.call(topBar.querySelectorAll('.tg')).forEach(function (tg) {
       var txt = (tg.textContent || '').trim();
       if (!txt || /AI TEACHER & PACE/i.test(txt)) return;
       out.pills.push(tg.outerHTML);
     });
 
-    Array.prototype.slice.call(root.querySelectorAll('button[data-act]')).forEach(function (btn) {
+    Array.prototype.slice.call(topBar.querySelectorAll('button[data-act]')).forEach(function (btn) {
+      var act = btn.getAttribute('data-act') || '';
+      var lbl = (btn.textContent || '').trim();
+      if (/debrief/i.test(act) || /Pace Debrief|Hide Debrief/i.test(lbl)) {
+        out.debriefAct = act;
+        out.debriefIsOpen = /Hide/i.test(lbl);
+        return; /* Tucked automatically inside Read Coach Advice! */
+      }
+      if (act === 'v22-ai-adapt-plan') return; /* Auto-triggered on landing when needed */
       var clone = btn.cloneNode(true);
       var isPri = /\bbp\b|\bba\b/.test(clone.className || '');
       clone.className = (isPri ? 'bp' : 'bg') + ' sf-slim-act !px-2.5 flex-1';
       out.buttons.push(clone.outerHTML);
     });
 
-    Array.prototype.slice.call(root.querySelectorAll('p')).forEach(function (p) {
-      var t = (p.textContent || '').replace(/\s+/g, ' ').trim();
-      if (t) out.adviceText += (out.adviceText ? ' ' : '') + t;
-    });
-
-    /* Preserve any open Pace Debrief sub-panel if user toggled 📊 Pace Debrief */
     Array.prototype.slice.call(root.children).forEach(function (ch) {
-      if (ch.tagName === 'DIV' && (ch.querySelector('.sc') || /Debrief/i.test(ch.textContent || '')) && !ch.querySelector('button[data-act="v228-assign-hw"]')) {
-        if (ch !== root.firstElementChild) out.extraBlocks += ch.outerHTML;
+      if (ch.tagName === 'P') {
+        var t = (ch.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t) out.adviceText += (out.adviceText ? ' ' : '') + t;
+      } else if (ch !== topBar && ch.tagName === 'DIV') {
+        /* Capture Pace Debrief sub-panel so it renders tucked below Coach Advice */
+        out.debriefHtml += ch.outerHTML;
       }
     });
+
+    if (!out.adviceText) {
+      Array.prototype.slice.call(root.querySelectorAll('p')).forEach(function (p) {
+        if (p.closest('.sc') && out.debriefHtml) return;
+        var t2 = (p.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t2) out.adviceText += (out.adviceText ? ' ' : '') + t2;
+      });
+    }
 
     return out;
   }
 
-  function buildCompactTeacherCardBody(tm, inPopover) {
-    if (!tm || (tm.coachQuiet && !tm.isLifeOnly)) return '';
-    if (tm.isLifeOnly) {
-      return '<div class="sc !p-2.5 space-y-2 text-xs">' +
-        '<div class="flex items-center justify-between gap-1.5">' +
-          '<span class="tg bg-emerald-600 text-white">🌿 365-Day Life Mode</span>' +
-          '<button type="button" data-act="v22-ai-adapt-plan" class="bp sf-slim-toggle !px-2">' + (tm.busyAdapt ? '⏳…' : '✨ Refresh') + '</button>' +
-        '</div>' +
-        '<p class="text-[11px] text-slate-600 leading-snug">' + esc(tm.lifeNote) + '</p>' +
-      '</div>';
+  /* Synthesize a concise live Pace Debrief summary whenever Module 24's sub-panel is closed or offline */
+  function buildLivePaceDebriefFallback(d, sch, meta, tm) {
+    var dayId = (d && d.id) || '';
+    var met = (TELC.StudyTelemetry && typeof TELC.StudyTelemetry.getMetrics === 'function')
+      ? TELC.StudyTelemetry.getMetrics(dayId)
+      : null;
+    var targetTot = Math.max(0, Number(sch && sch.split && sch.split.total) || 240);
+    var loggedOut = met ? (Number(met.outMin) || 0) : 0;
+    var loggedRep = met ? (Number(met.repMin) || 0) : 0;
+    var loggedInp = met ? (Number(met.inpMin) || 0) : 0;
+    var loggedTot = loggedOut + loggedRep + loggedInp;
+    var vaultCnt = Number(tm && tm.vaultCnt) || 0;
+    var daysLeft = (tm && typeof tm.daysLeft === 'number') ? tm.daysLeft : 18;
+
+    var statusLine = '';
+    if (meta && meta.isToday && meta.driftMin >= 45) {
+      statusLine = 'Schedule is ' + meta.driftMin + 'm behind clock — use ⏩ Start Now (Fit before ' + esc(meta.studyCutoffHm || '18:15') + ') on your next block to compress gaps/breaks without touching Sanctuary.';
+    } else if (targetTot > 0 && loggedTot < Math.round(targetTot * 0.35) && (new Date().getHours() >= 12) && meta && meta.isToday) {
+      statusLine = 'Logged ' + loggedTot + '/' + targetTot + 'm so far today (' + Math.round((loggedTot / Math.max(1, targetTot)) * 100) + '%). Prioritize 1 timed Output block (60% weight) + top Vault repair.';
+    } else {
+      statusLine = 'Pacing is stable (' + loggedTot + '/' + targetTot + 'm logged • ' + (daysLeft >= 0 ? (daysLeft + 'd to exam') : 'C1 Runway') + '). Maintain your 60/25/15 Output/Repair/Input balance.';
     }
+
+    return '<div class="space-y-1 text-[11px] text-slate-700 leading-relaxed">' +
+      '<div class="flex flex-wrap items-center justify-between gap-1">' +
+        '<strong class="text-slate-900">📊 Pace Debrief:</strong>' +
+        '<span class="font-mono text-[10px] text-slate-500">Out ' + loggedOut + 'm • Rep ' + loggedRep + 'm • Inp ' + loggedInp + 'm' + (vaultCnt ? (' • Vault ' + vaultCnt) : '') + '</span>' +
+      '</div>' +
+      '<div>' + statusLine + '</div>' +
+    '</div>';
+  }
+
+  /* Auto-trigger Adapt & Pace Debrief on landing ONLY when adjustment/opening is actually needed */
+  function maybeAutoTriggerAdaptAndDebrief(d, meta, tm, parts) {
+    if (!TELC.state || TELC.state.activeTab !== 'command' || !d || !tm || tm.isLifeOnly) return;
+    var st = TELC.state;
+
+    /* 1. Auto-Adapt Dates ONLY if studyStartDate / examDate changed or has never been adapted */
+    var ad = st.v22AiAdaptation;
+    var datesNeedAdapt = Boolean(!ad || ad.start !== st.studyStartDate || ad.exam !== st.examDate);
+    var adaptSig = String(st.studyStartDate || '') + '|' + String(st.examDate || '');
+    if (datesNeedAdapt && pcUi.lastAdaptSig !== adaptSig && TELC.hasPersonalKey && TELC.hasPersonalKey() && !(TELC.isBusy && TELC.isBusy('v22-adapt'))) {
+      pcUi.lastAdaptSig = adaptSig;
+      setTimeout(function () {
+        if (typeof TELC.v22RunAiAdaptation === 'function' && !(TELC.isBusy && TELC.isBusy('v22-adapt'))) {
+          TELC.v22RunAiAdaptation();
+        }
+      }, 140);
+    }
+
+    /* 2. Auto-open/compute Module 24's Pace Debrief once per day if closed so its text is ready inside Read Coach Advice */
+    if (parts && parts.debriefAct && !parts.debriefIsOpen && !parts.debriefHtml && pcUi.debriefCheckedDay !== d.id) {
+      pcUi.debriefCheckedDay = d.id;
+      var actFn = TELC.actions && TELC.actions[parts.debriefAct];
+      if (typeof actFn === 'function') {
+        setTimeout(function () {
+          try { actFn(document.createElement('button')); } catch (e) {}
+        }, 80);
+      }
+    }
+  }
+
+  /* Detect whether Coach Advice & Pace Debrief are currently Critical or Important */
+  function evaluateCoachUrgency(sch, meta, tm, parts) {
+    if (!tm || tm.isLifeOnly) return '';
+    var combined = ((tm.sprintFocus || '') + ' ' + ((parts && parts.adviceText) || '') + ' ' + ((parts && parts.debriefHtml) || '')).replace(/<[^>]+>/g, ' ');
+    if (meta && meta.spillMin > 0) return 'critical';
+    if (meta && meta.isToday && meta.driftMin >= 60) return 'critical';
+    if (/behind pace|critical|urgent|immediately|overrun|deficit/i.test(combined) && ((meta && meta.isToday && meta.driftMin >= 25) || Number(tm.vaultCnt) >= 25)) {
+      return 'critical';
+    }
+    var targetTot = Math.max(0, Number(sch && sch.split && sch.split.total) || 0);
+    if (meta && meta.isToday && targetTot >= 90 && (new Date().getHours() >= 13)) {
+      var met = (TELC.StudyTelemetry && TELC.getCurrentDayObj && TELC.StudyTelemetry.getMetrics)
+        ? TELC.StudyTelemetry.getMetrics(TELC.getCurrentDayObj().id)
+        : null;
+      var logged = met ? ((Number(met.outMin) || 0) + (Number(met.repMin) || 0) + (Number(met.inpMin) || 0)) : 0;
+      if (logged < Math.round(targetTot * 0.25)) return 'critical';
+    }
+    if ((meta && meta.isToday && meta.driftMin >= 25) || (tm.sug && tm.sug.weight >= 10) || Number(tm.vaultCnt) >= 25 || /behind|shift your focus|weakness/i.test(combined)) {
+      return 'important';
+    }
+    return '';
+  }
+
+  function buildCompactTeacherCardBody(d, sch, meta, tm, inPopover) {
+    if (!tm || (tm.coachQuiet && !tm.isLifeOnly)) return { html: '', urgency: '' };
+    if (tm.isLifeOnly) {
+      return {
+        urgency: '',
+        html: '<div class="sc !p-2.5 space-y-2 text-xs">' +
+          '<div class="flex items-center justify-between gap-1.5">' +
+            '<span class="tg bg-emerald-600 text-white">🌿 365-Day Life Mode</span>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-600 leading-snug">' + esc(tm.lifeNote) + '</p>' +
+        '</div>'
+      };
+    }
+
+    var parts = extractPaceStripParts(tm.paceStripHtml);
+    maybeAutoTriggerAdaptAndDebrief(d, meta, tm, parts);
+    var urgency = evaluateCoachUrgency(sch, meta, tm, parts);
 
     var sug = tm.sug;
     var sugCard = !sug ? '' :
@@ -7002,35 +7112,46 @@
         '</div>' +
       '</div>';
 
-    var parts = extractPaceStripParts(tm.paceStripHtml);
     var showAdvice = inPopover || Boolean(pcUi.coachAdviceOpen);
+    var exclBadge = urgency === 'critical'
+      ? '<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-sm shrink-0" title="Critical Pace / Drift Alert">!</span>'
+      : (urgency === 'important'
+          ? '<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black leading-none shadow-sm shrink-0" title="Important Coach &amp; Pace Note">!</span>'
+          : '');
 
-    return '<div class="sc !p-2.5 space-y-2 text-xs">' +
+    var debriefSectionHtml = parts.debriefHtml
+      ? '<div class="pt-1.5 border-t border-slate-200/80">' + parts.debriefHtml + '</div>'
+      : '<div class="pt-1.5 border-t border-slate-200/80">' + buildLivePaceDebriefFallback(d, sch, meta, tm) + '</div>';
+
+    var html = '<div class="sc !p-2.5 space-y-2 text-xs">' +
       sugCard +
       '<div class="flex flex-wrap gap-1">' +
         (tm.sprintBadge ? '<span class="tg bg-indigo-100 text-indigo-900">' + esc(tm.sprintBadge) + '</span>' : '') +
         parts.pills.join('') +
       '</div>' +
-      '<div class="flex flex-wrap gap-1">' +
-        parts.buttons.join('') +
-        '<button type="button" data-act="v22-ai-adapt-plan" class="bg sf-slim-act !px-2" title="Adapt sprint focus to study/exam dates">' + (tm.busyAdapt ? '⏳…' : '✨ Adapt') + '</button>' +
-      '</div>' +
-      parts.extraBlocks +
+      (parts.buttons.length ? '<div class="flex flex-wrap gap-1">' + parts.buttons.join('') + '</div>' : '') +
       (inPopover
         ? ''
-        : '<button type="button" data-act="v2392-tog-coach-advice" class="w-full text-left text-[11px] font-extrabold text-indigo-700 hover:underline pt-0.5">' +
-            (showAdvice ? '▲ Hide Coach Advice' : '▾ Read Coach Advice') +
+        : '<button type="button" data-act="v2392-tog-coach-advice" class="w-full inline-flex items-center gap-1.5 text-left text-[11px] font-extrabold ' + (urgency === 'critical' ? 'text-rose-700' : 'text-indigo-700') + ' hover:underline pt-0.5">' +
+            '<span>' + (showAdvice ? '▲ Hide Coach Advice' : '▾ Read Coach Advice') + '</span>' +
+            exclBadge +
           '</button>') +
       (showAdvice
-        ? '<div class="p-2 rounded-lg bg-white/80 border border-slate-200/80 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">' +
+        ? '<div class="p-2 rounded-lg bg-white/85 border ' + (urgency === 'critical' ? 'border-rose-300' : 'border-slate-200/80') + ' space-y-2 text-[11px] text-slate-700 leading-relaxed">' +
             (tm.sprintFocus ? '<div><strong class="text-indigo-950">Sprint Focus:</strong> ' + esc(tm.sprintFocus) + '</div>' : '') +
-            (parts.adviceText ? '<div>' + esc(parts.adviceText) + '</div>' : '') +
+            (parts.adviceText ? '<div><strong class="text-slate-900">Coach Advice:</strong> ' + esc(parts.adviceText) + '</div>' : '') +
+            debriefSectionHtml +
+            '<div class="flex justify-end pt-1 border-t border-slate-100">' +
+              '<button type="button" data-act="v22-ai-adapt-plan" class="text-[10px] font-extrabold text-indigo-700 hover:underline">' + (tm.busyAdapt ? '⏳ Adapting…' : '🔄 Re-check Dates &amp; Pace') + '</button>' +
+            '</div>' +
           '</div>'
         : '') +
     '</div>';
+
+    return { html: html, urgency: urgency };
   }
 
-  function buildFloatingSidePopoverHtml(drawerHtml, gapMin, tm, collapsed) {
+  function buildFloatingSidePopoverHtml(d, sch, meta, drawerHtml, gapMin, tm, collapsed) {
     /* Priority 1: Quick-Add / Edit Break, Appointment, or Task Form (6A) */
     if (drawerHtml) {
       return '<div id="v2392-pc-flow-popover" class="v2392-pc-side-popover" role="dialog" aria-label="Quick Schedule Form">' +
@@ -7061,7 +7182,7 @@
           '<div class="flex items-center gap-1.5 font-extrabold text-slate-900">' + TEACHER_SVG + '<span>AI Teacher &amp; Pace</span></div>' +
           '<button type="button" data-act="v2392-close-teacher-pop" class="bg !py-0.5 !px-2 font-black">&times;</button>' +
         '</div>' +
-        buildCompactTeacherCardBody(tm, true) +
+        buildCompactTeacherCardBody(d, sch, meta, tm, true).html +
       '</div>';
     }
     return '';
@@ -7117,6 +7238,10 @@
                 : '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ On Track</span>')
           : '<span class="tg bg-slate-100 text-slate-700 border border-slate-200">🗓️ Planned</span>';
 
+      var wallOrSpillPill = meta.spillMin > 0
+        ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm &gt;' + esc(meta.bedHm) + '</span>'
+        : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ ' + esc(meta.studyCutoffHm) + ' &bull; 🌙 ' + esc(meta.endOfDayLabel) + '</span>';
+
       var miniTone = !meta.firstPending
         ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
         : (meta.spillMin > 0
@@ -7138,7 +7263,10 @@
       var icoCoffee = getIco('coffee', '☕');
       var icoAppt = getIco('plusCal', '📅');
       var icoTask = getIco('plusChk', '✅');
-      var hasTeacherSug = Boolean(tm && tm.sug);
+      var teacherRender = (!tm || (tm.coachQuiet && !tm.isLifeOnly))
+        ? { html: '', urgency: '' }
+        : buildCompactTeacherCardBody(d, sch, meta, tm, false);
+      var hasTeacherDot = Boolean((tm && tm.sug) || teacherRender.urgency);
 
       var railHtml =
         '<aside id="v2392-pc-flow-rail" data-auto-hover="' + (autoHover ? '1' : '0') + '" aria-label="Flow &amp; AI Teacher Sidebar" class="cd !p-2 flex flex-col gap-1 ' + (meta.spillMin > 0 ? '!border-rose-300' : '') + '">' +
@@ -7153,23 +7281,25 @@
             '</div>' +
           '</div>' +
 
-          /* Live Clock & Flow Status (Mini 54px vs Expanded 272px) */
+          /* Live Clock & Flow Status: 18:15 green bar stacked right below Behind pill; Next & +Free below that */
           '<div class="v2392-rail-only-mini flex flex-col items-center gap-1 py-0.5" data-tip="' + esc(statusTip) + '">' +
             '<span id="sched-live-clock-pc-mini" class="font-mono text-[10px] font-black text-slate-800 leading-none">' + esc(clockStr) + '</span>' +
             '<span class="w-8 h-7 rounded-lg border flex items-center justify-center text-xs ' + miniTone + '">' + miniSym + '</span>' +
           '</div>' +
-          '<div class="v2392-rail-only-exp sc !p-2.5 space-y-1.5 text-xs">' +
-            '<div class="flex items-center justify-between gap-1.5">' +
-              '<span id="sched-live-clock" class="font-mono text-sm font-black text-slate-900">' + esc(clockStr) + '</span>' +
-              driftPill +
+          '<div class="v2392-rail-only-exp sc !p-2.5 space-y-2 text-xs">' +
+            '<div class="flex items-start justify-between gap-1.5">' +
+              '<span id="sched-live-clock" class="font-mono text-sm font-black text-slate-900 leading-6">(' + esc(clockStr) + ')</span>' +
+              '<div class="flex flex-col items-end gap-1 shrink-0">' +
+                driftPill +
+                wallOrSpillPill +
+              '</div>' +
             '</div>' +
-            '<div class="flex flex-wrap items-center gap-1 text-[11px]">' +
-              (meta.firstPending ? '<span class="tg bg-white border border-slate-200 text-slate-700">Next ' + esc(meta.firstPending.startHm) + '</span>' : '') +
-              (showFree ? '<span class="tg bg-emerald-600 text-white">🟢 +' + freeCapMin + 'm Free</span>' : '') +
-              (meta.spillMin > 0
-                ? '<span class="tg bg-rose-100 text-rose-900 border border-rose-300">⚠️ +' + meta.spillMin + 'm &gt;' + esc(meta.bedHm) + '</span>'
-                : '<span class="tg bg-emerald-50 text-emerald-800 border border-emerald-200">🍽️ ' + esc(meta.studyCutoffHm) + ' &bull; 🌙 ' + esc(meta.endOfDayLabel) + '</span>') +
-            '</div>' +
+            ((meta.firstPending || showFree)
+              ? '<div class="flex flex-wrap items-center gap-1 pt-1.5 border-t border-slate-200/70 text-[11px]">' +
+                  (meta.firstPending ? '<span class="tg bg-white border border-slate-200 text-slate-700">Next ' + esc(meta.firstPending.startHm) + '</span>' : '') +
+                  (showFree ? '<span class="tg bg-emerald-600 text-white">🟢 +' + freeCapMin + 'm Free</span>' : '') +
+                '</div>'
+              : '') +
           '</div>' +
 
           /* Quick Schedule Actions (Open Floating Popover Beside Sidebar — 6A) */
@@ -7198,20 +7328,20 @@
               '</button>'
             : '') +
 
-          /* AI Teacher & Pace (5A + 3B Duotone Teacher SVG Crest) */
-          (!tm || (tm.coachQuiet && !tm.isLifeOnly) ? '' :
+          /* AI Teacher & Pace (Tucked Coach Advice + Auto Pace Debrief + Critical ! Indicator) */
+          (!teacherRender.html ? '' :
             '<div class="v2381-rail-sep" aria-hidden="true"></div>' +
             '<div class="v2381-grp-hdr">🎓 AI TEACHER &amp; PACE</div>' +
-            '<button type="button" data-act="v2392-tog-teacher-pop" data-tip="🎓 AI Teacher: ' + esc(tm.oneLine || 'Pace & Weakness Coach') + '" aria-label="AI Teacher &amp; Pace" class="v2392-rail-only-mini v2381-mod-btn' + (pcUi.teacherPopOpen ? ' is-active' : '') + '">' +
+            '<button type="button" data-act="v2392-tog-teacher-pop" data-tip="🎓 AI Teacher' + (teacherRender.urgency ? ' (!)' : '') + ': ' + esc(tm.oneLine || 'Pace & Weakness Coach') + '" aria-label="AI Teacher &amp; Pace" class="v2392-rail-only-mini v2381-mod-btn' + (pcUi.teacherPopOpen ? ' is-active' : '') + '">' +
               '<span class="v2381-mod-ico">' + TEACHER_SVG + '</span>' +
-              (hasTeacherSug ? '<span class="v2381-vault-dot !bg-amber-500" aria-hidden="true"></span>' : '') +
+              (hasTeacherDot ? '<span class="v2381-vault-dot ' + (teacherRender.urgency === 'critical' ? '!bg-rose-600' : '!bg-amber-500') + '" aria-hidden="true"></span>' : '') +
             '</button>' +
             '<div class="v2392-rail-only-exp">' +
-              buildCompactTeacherCardBody(tm, false) +
+              teacherRender.html +
             '</div>') +
         '</aside>';
 
-      var popoverHtml = buildFloatingSidePopoverHtml(drawerHtml, meta.gapMin, tm, collapsed);
+      var popoverHtml = buildFloatingSidePopoverHtml(d, sch, meta, drawerHtml, meta.gapMin, tm, collapsed);
 
       return '<div id="cmd-pc-workspace" data-desk-rail="' + deskMode + '">' +
         '<div id="cmd-pc-rail-slot">' +
