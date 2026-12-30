@@ -4516,3 +4516,14 @@ html[data-theme="dark"] .sf-trans-pop .text-slate-500 {
 .v2434-gb-btn-row > button:last-child {
   margin-left: 0 !important;
 }
+
+/* 14. Standfest v24.3.6 — Near-End 2m Schedule Timer Pulse & Directives Polish */
+.sf-timer-nearend {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 8px 20px -6px rgba(245, 158, 11, 0.35) !important;
+  animation: sf-nearend-pulse 1.8s ease-in-out infinite;
+}
+@keyframes sf-nearend-pulse {
+  0%, 100% { border-color: rgba(245, 158, 11, 0.95); }
+  50% { border-color: rgba(253, 224, 71, 0.55); }
+}
