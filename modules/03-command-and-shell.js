@@ -1165,12 +1165,18 @@
 
       var deferredTray = !defList.length ? '' :
         '<div id="v221-deferred-tray" class="cd !p-3 !border-amber-400 bg-amber-50/75 space-y-2">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="tg bg-amber-300 text-amber-950 mr-1.5">📦 OVERRUN (' + defList.length + ')</span><strong>Auto-rescues back into your schedule</strong> whenever an earlier card finishes early, shortens, or is deleted before ' + esc(meta.studyCutoffHm) + '.</div></div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="tg bg-amber-400 text-slate-950 font-black mr-1.5">🔄 ROLLOVER &amp; OVERRUN (' + defList.length + ')</span><strong>Catch back anytime</strong> — tap <strong>⚡ Do Now (Ignore Anchors)</strong> to run immediately in any free pocket, or auto-rescue when time opens before ' + esc(meta.studyCutoffHm) + '.</div></div>' +
           '<div class="space-y-1.5">' + defList.map(function (b) {
-            return '<div class="sc !bg-white flex flex-wrap items-center justify-between gap-2 text-xs"><div><strong>' + esc(b.title) + '</strong> <span class="text-slate-500">(' + b.dur + 'm • Priority ' + (b.priority||4) + ')</span>' + (b.overrunReason ? '<div class="text-[11px] text-amber-900">' + esc(b.overrunReason) + '</div>' : '') + '</div>' +
-              '<div class="flex flex-wrap gap-1.5"><button type="button" data-act="v221-defer-restore" data-bid="' + esc(b.id) + '" class="ba !py-1 !px-2.5 !text-[11px]">⚡ Compress &amp; Fit</button>' +
-              '<button type="button" data-act="v221-defer-tomorrow" data-bid="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">📅 Roll to Next Day</button>' +
-              (b.isUserCard ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">' + (TELC.icon ? TELC.icon('trash') : '🗑️') + '</button>' : '<button type="button" data-act="sched-skip" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">Skip</button>') + '</div></div>';
+            var reasonTxt = b.rolloverSource || b.overrunReason || '';
+            return '<div class="sc !bg-white flex flex-wrap items-center justify-between gap-2 text-xs" data-bid="' + esc(b.id) + '">' +
+              '<div class="min-w-0"><strong>' + esc(b.title) + '</strong> <span class="text-slate-500">(' + b.dur + 'm • Priority ' + (b.priority||4) + ')</span>' + (reasonTxt ? '<div class="text-[11px] text-amber-900 font-semibold">' + esc(reasonTxt) + '</div>' : '') + '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" data-act="v2434-rollover-donow" data-bid="' + esc(b.id) + '" class="ba !py-1 !px-2.5 !text-[11px] font-extrabold" title="Move to NOW and ignore all soft anchors &amp; cutoffs (asks confirmation only if a Hard Anchor is active)">⚡ Do Now (Ignore Anchors)</button>' +
+                '<button type="button" data-act="v221-defer-restore" data-bid="' + esc(b.id) + '" class="bg !border-amber-300 !text-amber-950 !py-1 !px-2.5 !text-[11px]">⚡ Compress &amp; Fit</button>' +
+                '<button type="button" data-act="v221-defer-tomorrow" data-bid="' + esc(b.id) + '" class="bp !py-1 !px-2.5 !text-[11px]">📅 Roll to Next Day</button>' +
+                '<button type="button" data-act="v2434-rollover-skiptoday" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700">⏭️ Skip Today</button>' +
+                (b.isUserCard ? '<button type="button" data-act="v221-bonus-del" data-bid="' + esc(b.id) + '" class="bg !py-1 !px-2 !text-[11px] !text-rose-700" title="Delete custom card">' + (TELC.icon ? TELC.icon('trash') : '🗑️') + '</button>' : '') +
+              '</div></div>';
           }).join('') + '</div></div>';
 
       var activeHtml = '', eveHeaderShown = false;

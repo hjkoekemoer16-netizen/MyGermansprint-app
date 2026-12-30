@@ -100,15 +100,23 @@
   var _pendingAnchorOverride = null; /* { bid, dayId, block, conflicts, nowMin, dur } */
   var _pendingAutoPartial = null;    /* { label, blockId, studyMod, pillarTab, dayId, remMin } */
 
+  function normalizeCardTitleSig(title) {
+    return String(title || '')
+      .replace(/\s*\(Part\s*\d+\/\d+\)/gi, '')
+      .replace(/\s*\(Remaining Partial\)/gi, '')
+      .replace(/\s*\(\d+\s*m\)/gi, '')
+      .replace(/[^a-zA-Z0-9äöüßÄÖÜ]+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
   function isHardAnchorBlock(b) {
-    if (!b) return false;
+    if (!b || b.isAnchorOverride) return false;
     var bid = baseBlockId(b.id);
-    if (/^(?:study_|bonus_|rollover_)/i.test(bid)) return false;
-    if (b.isAnchorOverride) return false;
-    if (b.isHardAnchor || b.hard || b.fixed || b.locked) return true;
-    if (b.kind === 'anchor' || b.kind === 'work' || b.kind === 'commute' || b.kind === 'meal' || b.kind === 'family' || b.kind === 'faith') return true;
-    if (b.pillar === 'work' || b.pillar === 'family' || b.pillar === 'faith') return true;
-    return /^(?:work|train|commute|lunch|dinner|fam_|faith_|church|pickup|kita|school|sleep|bed|appt|gcal)/i.test(bid);
+    if (/^(?:study_|rollover_)/i.test(bid) && !b.userPinned && !b.hardPin) return false;
+    if (b.cardType === 'HARD_ANCHOR' || b.isProtectedSanctuary || b.isFinalCard || b.hardPin || b.userPinned) return true;
+    if (b.cardType && b.cardType !== 'HARD_ANCHOR') return false;
+    return /^(?:work_|train_|trip_|church|fam_eve_sanctuary|faith_eve_devo)/i.test(bid);
   }
 
   /* Canonical deduplication signature for deferred / overrun / rollover items */
@@ -116,26 +124,23 @@
     if (!b) return '';
     var bid = baseBlockId(b.id);
     var mod = extractBlockStudyMod(b);
-    if (mod && (bid.indexOf('rollover_study_') === 0 || b.isRolloverPartial || bid === 'study_vocab' || bid === 'study_out1' || bid === 'study_out2')) {
-      return 'mod::' + mod;
-    }
+    var tSig = normalizeCardTitleSig(b.title);
+    if (mod && (bid.indexOf('rollover_study_') === 0 || b.isRolloverPartial)) return 'mod::' + mod;
+    if (tSig) return 'title::' + tSig;
     return 'blk::' + bid;
   }
 
-  /* Post-process DaySolver output:
-     1) Enforce `ov.forceDoNow` blocks into activeBlocks even past 18:15 cutoff / inside anchors!
-     2) Strictly deduplicate `deferredBlocks` by canonical signature (`baseBlockId` / `studyMod`). */
   function postProcessSolvedSchedule(dayObj, solved) {
     if (!solved || typeof solved !== 'object' || !TELC.state) return solved;
     var dayId = (dayObj && dayObj.id) || getSelectedDayId();
     var ovMap = (TELC.state.dayBlockOverrides && TELC.state.dayBlockOverrides[dayId]) || {};
     var doneMap = (TELC.state.dayBlocksDone && TELC.state.dayBlocksDone[dayId]) || {};
 
-    var rawDef = Array.isArray(solved.deferredBlocks) ? solved.deferredBlocks : [];
+    var rawDef = Array.isArray(solved.deferredBlocks) ? solved.deferredBlocks.slice() : [];
     var actList = Array.isArray(solved.activeBlocks) ? solved.activeBlocks.slice() : [];
     var allList = Array.isArray(solved.blocks) ? solved.blocks.slice() : [];
 
-    /* Step A: Rescue any `ov.forceDoNow === true` blocks out of deferred/skipped into active schedule at `forceStartHm` */
+    /* Step A: Enforce `ov.forceDoNow === true` at exact `forceStartHm` (works 24/7 — overrides Daytime Work/Lunch AND 18:15+ Sanctuary!) */
     var forcedIds = {};
     Object.keys(ovMap).forEach(function (rawBid) {
       var bid = baseBlockId(rawBid);
@@ -145,123 +150,75 @@
     });
 
     if (Object.keys(forcedIds).length) {
+      /* 1. If DaySolver placed the forced block in activeBlocks (or pushed it past a Hard Anchor), snap it to exact forceStartHm! */
+      actList.forEach(function (ab) {
+        var bid = baseBlockId(ab && ab.id);
+        var fov = forcedIds[bid];
+        if (!fov) return;
+        var sMin = hm2m(fov.forceStartHm || m2hm(snapNowMin()));
+        var dur = Math.max(5, Number(fov.dur || ab.dur) || 25);
+        ab.startMin = sMin; ab.endMin = sMin + dur;
+        ab.startHm = m2hm(sMin); ab.endHm = m2hm(sMin + dur); ab.endLabel = ab.endHm;
+        ab.dur = dur; ab.isNow = true; ab.deferred = false; ab.isAnchorOverride = true;
+      });
+
+      /* 2. Rescue forced blocks out of deferredBlocks into activeBlocks */
       var keptDef = [];
       rawDef.forEach(function (db) {
         var bid = baseBlockId(db && db.id);
         if (forcedIds[bid]) {
-          /* Promote straight into activeBlocks if not already active */
           if (!actList.some(function (ab) { return baseBlockId(ab.id) === bid; })) {
             var fov = forcedIds[bid];
             var sMin = hm2m(fov.forceStartHm || m2hm(snapNowMin()));
             var dur = Math.max(5, Number(fov.dur || db.dur) || 25);
-            var eMin = sMin + dur;
             var promoted = Object.assign({}, db, {
-              id: bid,
-              startMin: sMin,
-              endMin: eMin,
-              startHm: m2hm(sMin),
-              endHm: m2hm(eMin),
-              dur: dur,
-              isNow: true,
-              isDeferred: false,
-              deferred: false,
-              isAnchorOverride: true
+              id: bid, status: 'ACTIVE', startMin: sMin, endMin: sMin + dur,
+              startHm: m2hm(sMin), endHm: m2hm(sMin + dur), endLabel: m2hm(sMin + dur),
+              dur: dur, isNow: true, isDeferred: false, deferred: false, isAnchorOverride: true
             });
             actList.push(promoted);
-            if (!allList.some(function (xb) { return baseBlockId(xb.id) === bid; })) {
-              allList.push(promoted);
-            }
+            if (!allList.some(function (xb) { return baseBlockId(xb.id) === bid; })) allList.push(promoted);
           }
         } else {
           keptDef.push(db);
         }
       });
       rawDef = keptDef;
-
-      /* Also check bonus blocks with forceDoNow in case DaySolver dropped them past 18:15 */
-      var bonusArr = (TELC.state.dayBonusBlocks && TELC.state.dayBonusBlocks[dayId]) || [];
-      bonusArr.forEach(function (bb) {
-        if (!bb || !bb.id) return;
-        var bid = baseBlockId(bb.id);
-        var fov = forcedIds[bid];
-        if (!fov || actList.some(function (ab) { return baseBlockId(ab.id) === bid; })) return;
-        var sMin = hm2m(fov.forceStartHm || m2hm(snapNowMin()));
-        var dur = Math.max(5, Number(fov.dur || bb.dur) || 20);
-        var promotedB = {
-          id: bid,
-          kind: bb.kind || 'drill',
-          pillar: 'study',
-          title: bb.title || '⚡ Catch-Back Focus',
-          sub: (bb.sub || '⚡ Anchor Override Active'),
-          dur: dur,
-          startMin: sMin,
-          endMin: sMin + dur,
-          startHm: m2hm(sMin),
-          endHm: m2hm(sMin + dur),
-          targetTab: bb.targetTab || '',
-          targetUnitId: bb.targetUnitId || '',
-          links: bb.targetTab ? [{ tab: 'study', sub: bb.targetTab, uid: bb.targetUnitId || '', lbl: '▶ Open Study →' }] : [],
-          isNow: true,
-          isAnchorOverride: true
-        };
-        actList.push(promotedB);
-        allList.push(promotedB);
-      });
-
-      actList.sort(function (a, b) { return (Number(a.startMin) || 0) - (Number(b.startMin) || 0); });
-      allList.sort(function (a, b) { return (Number(a.startMin) || 0) - (Number(b.startMin) || 0); });
+      actList.sort(function (a, b) { return (a.isFinalCard ? 1 : 0) - (b.isFinalCard ? 1 : 0) || ((Number(a.startMin) || 0) - (Number(b.startMin) || 0)); });
       solved.activeBlocks = actList;
       solved.blocks = allList;
     }
 
-    /* Step B: Also ensure any `rollover_study_<mod>` bonus block with `manualOverrun` is present in rawDef */
-    var bonusList = (TELC.state.dayBonusBlocks && TELC.state.dayBonusBlocks[dayId]) || [];
-    bonusList.forEach(function (bb) {
-      if (!bb || !bb.id) return;
-      var bid = baseBlockId(bb.id);
-      var ov = ovMap[bid];
-      if (!ov || !ov.manualOverrun || ov.skipped || ov.forceDoNow || doneMap[bid]) return;
-      var existsInDef = rawDef.some(function (d) { return baseBlockId(d.id) === bid; });
-      if (!existsInDef) {
-        rawDef.push({
-          id: bid,
-          kind: bb.kind || 'drill',
-          pillar: 'study',
-          title: bb.title || 'Study Partial Catch-Back',
-          sub: ov.rolloverSource || bb.sub || 'Partial Close in Study Hub',
-          dur: Math.max(5, Number(ov.dur || bb.dur) || 15),
-          targetTab: bb.targetTab || '',
-          targetUnitId: bb.targetUnitId || '',
-          rolloverMod: bb.rolloverMod || bb.targetTab || '',
-          isRolloverPartial: true,
-          links: bb.targetTab ? [{ tab: 'study', sub: bb.targetTab, uid: bb.targetUnitId || '', lbl: '▶ Resume →' }] : []
-        });
-      }
-    });
-
-    /* Step C: Strict Canonical Zero-Duplicate Deduplication on `deferredBlocks` */
-    var activeCanonSet = {};
+    /* Step B: Strict Zero-Duplicate Deduplication (removes Overrun duplicates of cards already in Active OR duplicated in Overrun!) */
+    var activeIds = {}, activeTitleSigs = {}, activePartialMods = {};
     actList.forEach(function (ab) {
-      activeCanonSet['blk::' + baseBlockId(ab.id)] = true;
+      if (!ab) return;
+      var bid = baseBlockId(ab.id);
+      activeIds[bid] = true;
+      var ts = normalizeCardTitleSig(ab.title);
+      if (ts && !ab.splitPart) activeTitleSigs[ts] = true;
+      var m = extractBlockStudyMod(ab);
+      if (m && ab.isAnchorOverride) activePartialMods[m] = true;
     });
 
-    var deduped = [];
-    var bySig = {};
-    var byBaseId = {};
-
+    var deduped = [], byBaseId = {}, bySig = {};
     rawDef.forEach(function (item) {
       if (!item || !item.id) return;
       var cleanId = baseBlockId(item.id);
       var ov = ovMap[cleanId] || {};
       if (doneMap[cleanId] || ov.skipped || ov.forceDoNow) return;
-      /* Never list a `__part2` fragment in Rollover if its base block is already active & overridden, or coalesce parts! */
-      if (activeCanonSet['blk::' + cleanId] && item.id === cleanId) return;
+      var isSplitPart2 = (item.id !== cleanId && /__part\d+$/.test(item.id));
+      if (activeIds[cleanId] && !isSplitPart2) return;
+      var tSig = normalizeCardTitleSig(item.title);
+      if (tSig && activeTitleSigs[tSig] && !isSplitPart2 && !ov.manualOverrun) return;
+      var mod = extractBlockStudyMod(item);
+      if (mod && activePartialMods[mod] && cleanId.indexOf('rollover_study_') === 0) return;
 
       var sig = canonicalRolloverSig(item);
       var clone = Object.assign({}, item, {
         id: cleanId,
         dur: Math.max(5, Number(ov.dur || item.dur) || 15),
-        rolloverSource: ov.rolloverSource || item.rolloverSource || (ov.manualOverrun ? 'Staged in Rollover' : 'Schedule Overrun')
+        rolloverSource: ov.rolloverSource || item.rolloverSource || item.overrunReason || (ov.manualOverrun ? 'Staged in Rollover' : 'Schedule Overrun')
       });
 
       var prev = byBaseId[cleanId] || (sig ? bySig[sig] : null);
@@ -270,21 +227,15 @@
         if (sig) bySig[sig] = clone;
         deduped.push(clone);
       } else {
-        /* Merge in-place: prefer real schedule block ID over synthetic `rollover_study_*`, keep updated duration & source */
-        if (prev.id.indexOf('rollover_study_') === 0 && cleanId.indexOf('rollover_study_') !== 0) {
-          prev.id = cleanId;
-        }
-        if (item.id !== cleanId && /__part\d+$/.test(item.id)) {
-          /* Sum split part2 remainder into canonical card */
-          prev.dur = Math.min(120, (Number(prev.dur) || 0) + (Number(item.dur) || 0));
-        } else if (ov.dur) {
-          prev.dur = Math.max(5, Number(ov.dur));
-        }
+        if (prev.id.indexOf('rollover_study_') === 0 && cleanId.indexOf('rollover_study_') !== 0) prev.id = cleanId;
+        if (isSplitPart2) prev.dur = Math.min(120, (Number(prev.dur) || 0) + (Number(item.dur) || 0));
+        else if (ov.dur) prev.dur = Math.max(5, Number(ov.dur));
         if (ov.rolloverSource) prev.rolloverSource = ov.rolloverSource;
       }
     });
 
     solved.deferredBlocks = deduped;
+    if (solved.meta) solved.meta.deferredCount = deduped.length;
     return solved;
   }
 
@@ -354,8 +305,8 @@
     } else {
       /* 2. Upsert canonical `rollover_study_<mod>` bonus block (never creates a second copy!) */
       var canonBid = 'rollover_study_' + mod;
-      TELC.state.dayBonusBlocks = TELC.state.dayBonusBlocks || {};
-      var arr = TELC.state.dayBonusBlocks[dayId] = Array.isArray(TELC.state.dayBonusBlocks[dayId]) ? TELC.state.dayBonusBlocks[dayId] : [];
+      TELC.state.dayUserCards = TELC.state.dayUserCards || {};
+      var arr = TELC.state.dayUserCards[dayId] = Array.isArray(TELC.state.dayUserCards[dayId]) ? TELC.state.dayUserCards[dayId] : [];
       var existing = arr.filter(function (x) { return x && baseBlockId(x.id) === canonBid; })[0];
       if (existing) {
         existing.dur = remMin;
@@ -366,7 +317,9 @@
       } else {
         arr.push({
           id: canonBid,
-          kind: 'drill',
+          cardType: 'STUDY_MODULE',
+          kind: mod === 'vocab' ? 'vocab' : 'drill',
+          priority: 5,
           title: meta.title + ' (Remaining Partial)',
           sub: sourceLbl,
           dur: remMin,
@@ -404,8 +357,8 @@
       delete ovDay[canonBid].manualOverrun;
       delete ovDay[canonBid].forceDoNow;
     }
-    if (TELC.state.dayBonusBlocks && Array.isArray(TELC.state.dayBonusBlocks[dayId])) {
-      TELC.state.dayBonusBlocks[dayId] = TELC.state.dayBonusBlocks[dayId].filter(function (x) {
+    if (TELC.state.dayUserCards && Array.isArray(TELC.state.dayUserCards[dayId])) {
+      TELC.state.dayUserCards[dayId] = TELC.state.dayUserCards[dayId].filter(function (x) {
         return !x || baseBlockId(x.id) !== canonBid;
       });
     }
@@ -505,8 +458,8 @@
         }
       }
     }
-    if (!found && TELC.state && TELC.state.dayBonusBlocks && Array.isArray(TELC.state.dayBonusBlocks[dayId])) {
-      found = TELC.state.dayBonusBlocks[dayId].filter(function (x) { return x && baseBlockId(x.id) === cleanId; })[0] || null;
+    if (!found && TELC.state && TELC.state.dayUserCards && Array.isArray(TELC.state.dayUserCards[dayId])) {
+      found = TELC.state.dayUserCards[dayId].filter(function (x) { return x && baseBlockId(x.id) === cleanId; })[0] || null;
     }
     return { block: found, solved: solved, dayObj: dObj };
   }
@@ -569,6 +522,9 @@
     /* Clear overrun/skip flags and pin block immediately to Now (bypassing cutoffs & anchors!) */
     delete ov.manualOverrun;
     delete ov.skipped;
+    delete ov.manualAnchorMin;
+    delete ov.manualStartMin;
+    delete ov.customAnchorMin;
     ov.forceDoNow = true;
     ov.forceStartHm = m2hm(ctx.nowMin);
     ov.startHm = ov.forceStartHm;
@@ -578,7 +534,7 @@
     var b = ctx.block || {};
     var mod = extractBlockStudyMod(b);
     var lk = (Array.isArray(b.links) && b.links[0]) || null;
-    var destTab = (lk && lk.tab) || (mod ? 'study' : (b.pillar && TELC.views && TELC.views[b.pillar] ? b.pillar : 'command'));
+    var destTab = (lk && lk.tab) || (mod ? 'study' : (b.jTab && TELC.views && TELC.views[b.jTab] ? b.jTab : (b.pillar && TELC.views && TELC.views[b.pillar] ? b.pillar : 'command')));
     var destSub = (lk && lk.sub) || mod || '';
     var destUid = (lk && lk.uid) || b.targetUnitId || '';
 

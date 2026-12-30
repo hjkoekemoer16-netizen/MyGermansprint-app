@@ -792,7 +792,7 @@
       } else if (b.skipped) {
         b.status = 'SKIPPED'; b.dur = 0; b.startMin = wakeMin; b.endMin = wakeMin;
       } else if (ov.manualOverrun) {
-        b.status = 'OVERRUN'; b.deferred = true; b.overrunReason = 'Manually parked in Overrun';
+        b.status = 'OVERRUN'; b.deferred = true; b.overrunReason = ov.rolloverSource || 'Staged in Rollover Queue';
       } else {
         b.status = 'ACTIVE';
         if (b.cardType === 'HARD_ANCHOR') {
@@ -959,7 +959,19 @@
     } else {
       st.dayUserCards = st.dayUserCards || {};
       st.dayUserCards[dayId] = st.dayUserCards[dayId] || [];
-      st.dayUserCards[dayId].push(rec);
+      var normT23 = String(rec.title || '').replace(/\s*\(\d+m\)\s*$/i, '').replace(/\s*\(Remaining Partial\)\s*$/i, '').trim().toLowerCase();
+      var doneD23 = (st.dayBlocksDone && st.dayBlocksDone[dayId]) || {};
+      var dupUc = rec.cardType !== 'BUFFER_BREAK' ? st.dayUserCards[dayId].filter(function (x) {
+        if (!x || x.deleted || doneD23[x.id]) return false;
+        var xt = String(x.title || '').replace(/\s*\(\d+m\)\s*$/i, '').replace(/\s*\(Remaining Partial\)\s*$/i, '').trim().toLowerCase();
+        return xt && xt === normT23;
+      })[0] : null;
+      if (dupUc) {
+        dupUc.dur = rec.dur; dupUc.detail = rec.detail || dupUc.detail; dupUc.priority = Math.max(dupUc.priority || 4, rec.priority || 4); dupUc.updatedAt = now;
+        rec = dupUc;
+      } else {
+        st.dayUserCards[dayId].push(rec);
+      }
     }
     if (rec.cardType === 'BUFFER_BREAK' && rec.pos !== 'end' && dayId === curDay().id) {
       var sch = solve(curDay()), preIds = sch.allBlocks.filter(function (x) { return !x.zone && !x.isSplitChild && x.id !== rec.id; }).map(function (x) { return x.id; });
