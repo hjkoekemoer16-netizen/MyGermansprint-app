@@ -156,7 +156,10 @@
       if (TELC.state.chimeEnabled && typeof TELC.playGentleChime === 'function') {
         TELC.playGentleChime();
       }
-      dispatchSystemNotification(title, sub, 'telc-' + String(title || 'alert').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24));
+      /* Only dispatch OS / Windows / Android system notifications on real reminders (allowSnooze === true)! */
+      if (allowSnooze === true) {
+        dispatchSystemNotification(title, sub, 'telc-' + String(title || 'alert').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24));
+      }
       if (!c) return;
       var d = document.createElement('div');
       d.className = 'pointer-events-auto bg-slate-900 text-white border border-indigo-400/40 rounded-2xl shadow-2xl p-3.5 flex flex-col gap-2';

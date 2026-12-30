@@ -703,6 +703,243 @@
 
   /* Q2A: Route automatic Tier-3 failover directly to GC-Pinned OS Neural Voices so unphonemized
      regex-VITS Worker 39 NEVER emits a 0.08s 'tss' static burst during study or Scripture reading! */
+  /* =====================================================================
+     3B. STAGE 2A: DEDICATED GOOGLE CLOUD TEXT-TO-SPEECH API (`1M–4M` FREE
+         CHARS/MO, `<220ms`, 100% VERBATIM, ISOLATED CREDENTIAL VAULT)
+     ===================================================================== */
+  var CLOUD_TTS_VAULT_KEY = 'telc_cloud_tts_vault_v1';
+  var CLOUD_TTS_SESSION_KEY = 'telc_cloud_tts_session_key_v1';
+
+  function loadCloudTtsVault() {
+    var defs = {
+      enabled: true,
+      reuseGeminiKey: true,
+      dedicatedKey: '',
+      voiceTier: 'neural2',     /* 'neural2' (1M free/mo) | 'chirp3' | 'wavenet' (4M free/mo) */
+      cooldownUntil: 0,
+      lastStatus: 'Ready (Enable Cloud Text-to-Speech API on your Google key)',
+      charsThisMonth: 0,
+      monthStamp: new Date().toISOString().slice(0, 7)
+    };
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem(CLOUD_TTS_VAULT_KEY) : null;
+      var obj = raw ? (JSON.parse(raw) || {}) : {};
+      var merged = Object.assign(defs, obj);
+      if (merged.monthStamp !== defs.monthStamp) {
+        merged.monthStamp = defs.monthStamp;
+        merged.charsThisMonth = 0;
+      }
+      if (!merged.dedicatedKey && window.sessionStorage) {
+        merged.dedicatedKey = window.sessionStorage.getItem(CLOUD_TTS_SESSION_KEY) || '';
+      }
+      return merged;
+    } catch (e) {
+      return defs;
+    }
+  }
+
+  var cloudVault = loadCloudTtsVault();
+  var _showCloudTtsKey = false;
+
+  function saveCloudTtsVault() {
+    try {
+      var storageMode = (TELC.aiCfg && TELC.aiCfg.storageMode) || 'local';
+      var toDisk = Object.assign({}, cloudVault, {
+        dedicatedKey: storageMode === 'local' ? (cloudVault.dedicatedKey || '') : ''
+      });
+      if (window.localStorage) window.localStorage.setItem(CLOUD_TTS_VAULT_KEY, JSON.stringify(toDisk));
+      if (window.sessionStorage) {
+        if (storageMode === 'session' && cloudVault.dedicatedKey) {
+          window.sessionStorage.setItem(CLOUD_TTS_SESSION_KEY, cloudVault.dedicatedKey);
+        } else {
+          window.sessionStorage.removeItem(CLOUD_TTS_SESSION_KEY);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function resolveCloudTtsApiKey() {
+    if (!cloudVault.enabled) return '';
+    var ded = String(cloudVault.dedicatedKey || '').trim();
+    if (ded) return ded;
+    if (cloudVault.reuseGeminiKey !== false && TELC.aiCfg) {
+      var gk = String(TELC.aiCfg.key || '').trim();
+      if (gk) return gk;
+    }
+    return '';
+  }
+
+  function pickGoogleCloudVoiceSpec(meta, tierOverride) {
+    var tier = tierOverride || cloudVault.voiceTier || 'neural2';
+    var isEn = /^en/i.test(meta.lang || '');
+    var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(meta.voice || '');
+
+    if (isEn) {
+      if (tier === 'chirp3') {
+        return { languageCode: 'en-US', name: wantMale ? 'en-US-Chirp3-HD-Charon' : 'en-US-Chirp3-HD-Aoede' };
+      }
+      if (tier === 'wavenet') {
+        return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Wavenet-B' : 'en-GB-Wavenet-A' };
+      }
+      return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Neural2-B' : 'en-GB-Neural2-A' };
+    }
+
+    if (tier === 'chirp3') {
+      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Chirp3-HD-Charon' : 'de-DE-Chirp3-HD-Kore' };
+    }
+    if (tier === 'wavenet') {
+      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Wavenet-B' : 'de-DE-Wavenet-F' };
+    }
+    return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Neural2-B' : 'de-DE-Neural2-F' };
+  }
+
+  /* Strips 44-byte RIFF WAV header from Cloud TTS LINEAR16 response so Stage-1 4:1 IMA-ADPCM compressor stores pure PCM16! */
+  function extractRawPcm16FromLinear16B64(b64) {
+    var u8 = base64ToBytes(b64);
+    if (u8.byteLength > 48 && u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) {
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      var sr = dv.getUint32(24, true) || 24000;
+      var off = 12;
+      while (off + 8 <= u8.byteLength) {
+        var cid = dv.getUint32(off, false), clen = dv.getUint32(off + 4, true);
+        if (cid === 0x64617461) {
+          var sub = u8.subarray(off + 8, Math.min(u8.byteLength, off + 8 + clen));
+          return { pcmBytes: sub, sampleRate: sr };
+        }
+        off += 8 + clen + (clen % 2);
+      }
+      return { pcmBytes: u8.subarray(44), sampleRate: sr };
+    }
+    return { pcmBytes: u8, sampleRate: 24000 };
+  }
+
+  function callDedicatedGoogleCloudTTS(meta, forceTest, onDone) {
+    var apiKey = resolveCloudTtsApiKey();
+    if (!apiKey) { onDone(null, 'NO_CLOUD_TTS_KEY'); return; }
+    if (!forceTest && cloudVault.cooldownUntil && cloudVault.cooldownUntil > Date.now()) {
+      onDone(null, 'CLOUD_TTS_COOLDOWN');
+      return;
+    }
+    var text = String(meta.coreText || '').trim();
+    if (!text) { onDone(null, 'EMPTY_TEXT'); return; }
+
+    var attemptTier = function (tierName, retriedFallback) {
+      var vSpec = pickGoogleCloudVoiceSpec(meta, tierName);
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+
+      window.fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey
+        },
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          input: { text: text },
+          voice: vSpec,
+          audioConfig: {
+            audioEncoding: 'LINEAR16',
+            sampleRateHertz: 24000,
+            speakingRate: /^en/i.test(meta.lang || '') ? 0.96 : 0.98
+          }
+        })
+      }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          return { ok: r.ok, status: r.status, data: d };
+        });
+      }).then(function (res) {
+        if (res.ok && res.data && res.data.audioContent) {
+          var parsed = extractRawPcm16FromLinear16B64(res.data.audioContent);
+          if (TELC.Audio && TELC.Audio.isValidSpeechPcm && !TELC.Audio.isValidSpeechPcm(parsed.pcmBytes, parsed.sampleRate, text)) {
+            onDone(null, 'CLOUD_TTS_SHORT_AUDIO');
+            return;
+          }
+          cloudVault.cooldownUntil = 0;
+          cloudVault.charsThisMonth = (Number(cloudVault.charsThisMonth) || 0) + text.length;
+          cloudVault.lastStatus = '🟢 Active (' + vSpec.name + ' • ' + cloudVault.charsThisMonth.toLocaleString() + ' chars used this month)';
+          saveCloudTtsVault();
+          onDone({
+            pcmBytes: parsed.pcmBytes,
+            sampleRate: parsed.sampleRate,
+            b64Pcm: bytesToBase64(parsed.pcmBytes),
+            voiceUsed: vSpec.name
+          }, null);
+          return;
+        }
+
+        var errMsg = (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status);
+        /* If Chirp3 voice name isn't available in region/tier yet, auto-fallback once to Neural2 */
+        if (!retriedFallback && tierName === 'chirp3' && (res.status === 400 || res.status === 404)) {
+          attemptTier('neural2', true);
+          return;
+        }
+        /* If Cloud Text-to-Speech API is not enabled on this project yet (403), cache quiet 6h cooldown so clicks never lag! */
+        if (res.status === 403 || /has not been used|SERVICE_DISABLED|API key not valid|blocked/i.test(errMsg)) {
+          cloudVault.cooldownUntil = Date.now() + 6 * 3600000;
+          cloudVault.lastStatus = '⚪ Enable "Cloud Text-to-Speech API" in Google Cloud Console (or paste a dedicated TTS key)';
+          saveCloudTtsVault();
+        } else if (res.status === 429) {
+          cloudVault.cooldownUntil = Date.now() + 15 * 60000;
+          cloudVault.lastStatus = '⏸ Cloud TTS rate-limited (15m cooldown)';
+          saveCloudTtsVault();
+        }
+        onDone(null, errMsg);
+      }).catch(function (err) {
+        if (timer) clearTimeout(timer);
+        cloudVault.cooldownUntil = Date.now() + 120000;
+        onDone(null, (err && err.name === 'AbortError') ? 'CLOUD_TTS_TIMEOUT' : ((err && err.message) || 'Network error'));
+      });
+    };
+
+    attemptTier(cloudVault.voiceTier || 'neural2', false);
+  }
+
+  /* Purges any previously cached <0.45s / low-RMS "tss" static clips from IndexedDB */
+  function purgeCorruptedShortVaultClips(manualToast) {
+    return openVaultDb().then(function (db) {
+      if (!db) return 0;
+      return idbGetAll('clips').then(function (all) {
+        var badKeys = [];
+        (all || []).forEach(function (c) {
+          if (!c || !c.key) return;
+          if (c.adpcm) {
+            var pcmBuf = decodeAdpcmToPcm16(c.adpcm);
+            var ok = (TELC.Audio && TELC.Audio.isValidSpeechPcm)
+              ? TELC.Audio.isValidSpeechPcm(pcmBuf, c.sampleRate || 24000, c.preview || 'wort')
+              : (pcmBuf.byteLength >= 9600);
+            if (!ok) badKeys.push(c.key);
+          } else if (c.rawBuf) {
+            var okW = (TELC.Audio && TELC.Audio.isValidSpeechWav)
+              ? TELC.Audio.isValidSpeechWav(c.rawBuf, c.preview || 'wort')
+              : (c.rawBuf.byteLength >= 9600);
+            if (!okW) badKeys.push(c.key);
+          }
+        });
+        if (!badKeys.length) {
+          if (manualToast) TELC.showToast('✓ Audio Vault Healthy', '0 corrupted or short clips found across ' + (all || []).length + ' cached clips.', false);
+          return 0;
+        }
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction('clips', 'readwrite');
+            var st = tx.objectStore('clips');
+            badKeys.forEach(function (k) { st.delete(k); });
+            tx.oncomplete = function () {
+              refreshVaultTelemetry();
+              if (manualToast) TELC.showToast('🧹 Purged ' + badKeys.length + ' Corrupted Clip(s)', 'Removed short/static clips while keeping all valid HD audio.', false);
+              resolve(badKeys.length);
+            };
+            tx.onerror = function () { resolve(0); };
+          } catch (e) { resolve(0); }
+        });
+      });
+    });
+  }
+
+  /* Q2A: Route automatic Tier-3 failover directly to GC-Pinned OS Neural Voices so unphonemized
+     regex-VITS Worker 39 NEVER emits a 0.08s 'tss' static burst during study or Scripture reading! */
   function runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, origErr) {
     if (skipBrowserSpeech) {
       cb(null, origErr || 'Cloud HD TTS in cooldown');
