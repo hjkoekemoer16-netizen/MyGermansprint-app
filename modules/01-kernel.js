@@ -1809,6 +1809,7 @@
     'telc_push_vault_v1': 1,
     'telc_theme_v1': 1,
     'telc_hybrid_tts_prefs_v1': 1,
+    'telc_study_translator_v1': 1,
     'telc_cloud_tts_vault_v1': 1,
     'telc_faith_tts_voice_v1': 1,
     'telc_gdrive_digests_v242': 1,
@@ -3073,6 +3074,9 @@
       TELC.activeTimer.studyMod = '';
     }
 
+    if (TELC.RolloverEngine && typeof TELC.RolloverEngine.clearResolvedModule === 'function') {
+      TELC.RolloverEngine.clearResolvedModule(mod);
+    }
     TELC.TeacherPlanSync.notifyResourceOrGradeShift('graded ' + (STUDY_MOD_LABELS[mod] || mod));
     TELC.saveState(true);
     if (checkedBlockTitle && !(optMeta && optMeta.silentToast)) {
@@ -3524,7 +3528,11 @@
       applyTimerCompletionDecision(true);
     },
     'v2431-tu-partial': function () {
+      var snap = Object.assign({}, _timeUpContext || {});
       applyTimerCompletionDecision(false);
+      if (TELC.RolloverEngine && typeof TELC.RolloverEngine.promptAutoPartialRollover === 'function') {
+        TELC.RolloverEngine.promptAutoPartialRollover(snap);
+      }
     },
     'v2431-tu-dismiss': function () {
       closeTimeUpModal();

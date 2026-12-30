@@ -679,7 +679,8 @@
     'tm-debrief-ai': 800,
     'v22-wall-ai': 550,
     'hoth-gen-ai': 850,
-    'gb-anki-ai': 750
+    'gb-anki-ai': 750,
+    'study-trans-ai': 700
   };
 
   function loadHealthMap() {

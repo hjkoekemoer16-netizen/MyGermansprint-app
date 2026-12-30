@@ -785,7 +785,7 @@
             }).join('') +
           '</div>' +
           '<div class="flex items-center gap-1.5">' +
-            '<input id="gb-composer-in" type="text" value="' + esc(ui.draftText) + '" placeholder="Capture an idea, upgrade, phrase, or reminder (Enter to save)..." autocomplete="off" class="in flex-1 !py-2" />' +
+            '<textarea rows="2" id="gb-composer-in" placeholder="Capture an idea, upgrade, phrase, or reminder (Enter to save)..." autocomplete="off" class="in flex-1 !py-2 v2434-gb-ta w-full block resize-y" data-no-stt="1">' + esc(ui.draftText) + '</textarea>' +
             '<button type="button" data-act="gb-mic-lang" class="bg !py-2 !px-2 !text-[11px] shrink-0" title="Switch voice dictation language (English / German)">' + (micDe ? '🇩🇪 DE' : '🇬🇧 EN') + '</button>' +
             '<button type="button" data-act="gb-mic-tog" class="' + (ui.micOn ? 'br animate-pulse' : 'bd') + ' !py-2 !px-2.5 shrink-0" title="Dictate idea by voice">' + (ui.micOn ? '⏹' : '🎙️') + '</button>' +
             '<button type="button" data-act="gb-pin-draft" class="' + (ui.draftPinned ? 'ba' : 'bg') + ' !py-2 !px-2 shrink-0" title="Pin to top on save">⭐</button>' +
@@ -1312,4 +1312,20 @@
 
   applyBulbDockedPosition();
   setTimeout(applyBulbDockedPosition, 60);
+})();
+
+/* __V2434_GB_ENTER_AND_HEADER_GUARD__ */
+(function initV2434GbComposerKeyboardGuard() {
+  'use strict';
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target;
+    if (!t || t.id !== 'gb-composer-in') return;
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      var TELC = window.TELC;
+      var saveBtn = document.querySelector('#v234-gb-modal button[data-act*="save"], [id*="gb"] button[data-act="gb-save"]');
+      if (saveBtn) { saveBtn.click(); }
+      else if (TELC && TELC.actions && typeof TELC.actions['gb-save'] === 'function') { TELC.actions['gb-save'](); }
+    }
+  }, true);
 })();
