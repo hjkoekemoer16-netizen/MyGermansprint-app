@@ -481,7 +481,7 @@
       var letArr = Object.keys(letByKey).map(function (k) { return letByKey[k]; })
         .filter(function (l) { return !l.deleted || (Number(l.updatedAt) || 0) > letTomb; });
       letArr.sort(function (a, b) { return (Number(b.updatedAt || b.ts) || 0) - (Number(a.updatedAt || a.ts) || 0); });
-      merged.savedLetters = letArr.slice(0, 40);
+      merged.savedLetters = letArr.slice(0, 80);
     }
 
     /* Zero-Lag 50-Item Structured Study Grade History Merge */
@@ -492,7 +492,7 @@
       });
       var ghArr = Object.keys(ghById).map(function (id) { return ghById[id]; });
       ghArr.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
-      merged.studyGradeHistory = ghArr.slice(0, 50);
+      merged.studyGradeHistory = ghArr.slice(0, 100);
     }
 
     /* Hybrid Study Session Telemetry Per-Day Merge */

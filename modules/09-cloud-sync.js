@@ -740,15 +740,85 @@
   })();
 
 /* __V2426_VAULT_AND_HISTORY_RECOVERY__ */
-(function initV2427VaultAndHistoryRecovery() {
+/* __V2430_APP_WIDE_DEEP_RECOVERY_ENGINE__ */
+(function initV2430AppWideDeepRecovery() {
   'use strict';
   var TELC = window.TELC;
-  if (!TELC || TELC._v2427VaultRecovery) return;
-  TELC._v2427VaultRecovery = true;
+  if (!TELC || TELC._v2430DeepRecovery) return;
+  TELC._v2430DeepRecovery = true;
 
+  var esc = TELC.kit.esc;
   var SYNC_CFG_KEY = 'telc_cloud_sync_v1';
   var SYNC_SESSION_TOKEN_KEY = 'telc_cloud_sync_token_session_v1';
-  var RECOVERY_FLAG_KEY = 'telc_vault_recovered_v2427';
+  var AUTO_BOOT_FLAG_KEY = 'telc_deep_recovery_autoran_v2430';
+  var UNDO_IDB_KEY = 'telc_pre_recovery_undo_v2430';
+  var META_LS_KEY = 'telc_recovery_meta_v2430';
+
+  var recUi = {
+    commitLimit: 250,          /* 250 (Default, 3 pages) | 500 (Ultra-Deep, 5 pages) */
+    busy: false,
+    mode: '',                  /* 'recover' | 'preview' | 'json' */
+    progressText: '',
+    undoConfirmOpen: false,
+    hasUndoSnapshot: false,
+    undoSavedAt: 0,
+    lastReport: null           /* { ts, dryRun, sourceLabel, totalCommits, checkedCommits, localSnaps, oldestIso, newestIso, ghErr, counts, totalAdded } */
+  };
+
+  /* Hydrate persisted last-scan summary & check if an Undo snapshot exists in IndexedDB */
+  try {
+    var savedMeta = window.localStorage ? window.localStorage.getItem(META_LS_KEY) : null;
+    if (savedMeta && savedMeta !== '[object Object]') {
+      var pm = JSON.parse(savedMeta);
+      if (pm && typeof pm === 'object') {
+        if (pm.commitLimit === 500) recUi.commitLimit = 500;
+        if (pm.lastReport) recUi.lastReport = pm.lastReport;
+      }
+    }
+  } catch (e) {}
+
+  function persistRecMeta() {
+    try {
+      var payload = JSON.stringify({
+        commitLimit: recUi.commitLimit,
+        lastReport: recUi.lastReport
+      });
+      if (TELC.SafeStorage && TELC.SafeStorage.setItem) TELC.SafeStorage.setItem(META_LS_KEY, payload);
+      else if (window.localStorage) window.localStorage.setItem(META_LS_KEY, payload);
+    } catch (e) {}
+  }
+
+  function checkUndoAvailability() {
+    if (!TELC.IdbKV || typeof TELC.IdbKV.get !== 'function') return;
+    TELC.IdbKV.get(UNDO_IDB_KEY).then(function (snap) {
+      var obj = typeof snap === 'string' ? (function () { try { return JSON.parse(snap); } catch (e) { return null; } })() : snap;
+      if (obj && obj.state && typeof obj.state === 'object') {
+        recUi.hasUndoSnapshot = true;
+        recUi.undoSavedAt = Number(obj.savedAt) || 0;
+      } else {
+        recUi.hasUndoSnapshot = false;
+        recUi.undoSavedAt = 0;
+      }
+    }).catch(function () {});
+  }
+  setTimeout(checkUndoAvailability, 700);
+
+  function savePreRecoveryUndoSnapshot() {
+    if (!TELC.IdbKV || typeof TELC.IdbKV.set !== 'function' || !TELC.state) {
+      return Promise.resolve(false);
+    }
+    var snap = {
+      savedAt: Date.now(),
+      state: JSON.parse(JSON.stringify(TELC.state))
+    };
+    return TELC.IdbKV.set(UNDO_IDB_KEY, snap).then(function (ok) {
+      if (ok) {
+        recUi.hasUndoSnapshot = true;
+        recUi.undoSavedAt = snap.savedAt;
+      }
+      return ok;
+    }).catch(function () { return false; });
+  }
 
   function normKey(s) {
     return TELC.normAns ? TELC.normAns(s) : String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -757,6 +827,16 @@
   function stripTagsPlain(s) {
     if (TELC.stripColorTags) return TELC.stripColorTags(s);
     return String(s || '').replace(/\{[a-z]+:([^}]+)\}/gi, '$1').trim();
+  }
+
+  /* Exact Saved-Letter Content Signature (Matches 03-command-and-shell.js dedupeSavedLetters 1:1!) */
+  function letterContentSig(l) {
+    if (!l) return '';
+    var bodyNorm = normKey(String(l.text || ''));
+    if (!bodyNorm) return '';
+    if (bodyNorm.length > 30) return bodyNorm;
+    var head = l.promptId ? String(l.promptId) : normKey(String(l.title || ''));
+    return head + '::' + bodyNorm;
   }
 
   function b64ToUtf8(b64) {
@@ -768,11 +848,10 @@
     return new TextDecoder().decode(bytes);
   }
 
-  /* Unwraps GitHub sync envelopes (`{ app, schema, state: {...} }` or `{ savedAt, state: {...} }`) */
   function unwrapStateEnvelope(raw) {
     var obj = raw;
     if (typeof obj === 'string') {
-      if (obj === '[object Object]') return null;
+      if (!obj || obj === '[object Object]') return null;
       try { obj = JSON.parse(obj); } catch (e) { return null; }
     }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
@@ -809,227 +888,652 @@
     return null;
   }
 
-  /* Non-destructive additive union of historical state collections into active TELC.state */
-  function unionHistoricalCollectionsIntoCurrent(rawSnapshots) {
-    if (!TELC.state || !Array.isArray(rawSnapshots) || !rawSnapshots.length) {
-      return { corrsAdded: 0, digestsAdded: 0, vocabAdded: 0, gradesAdded: 0, otherAdded: 0 };
-    }
-    var st = TELC.state;
-    var stats = { corrsAdded: 0, digestsAdded: 0, vocabAdded: 0, gradesAdded: 0, otherAdded: 0 };
+  function emptyCategoryCounts() {
+    return {
+      letters: 0,
+      drafts: 0,
+      corrections: 0,
+      driveDigests: 0,
+      vocab: 0,
+      gradesAndMaps: 0,
+      speakingAndIdeas: 0,
+      faithAndSoap: 0,
+      familyAndLife: 0
+    };
+  }
 
+  function sumCategoryCounts(c) {
+    if (!c) return 0;
+    return (c.letters || 0) + (c.drafts || 0) + (c.corrections || 0) +
+      (c.driveDigests || 0) + (c.vocab || 0) + (c.gradesAndMaps || 0) +
+      (c.speakingAndIdeas || 0) + (c.faithAndSoap || 0) + (c.familyAndLife || 0);
+  }
+
+  /* =====================================================================
+     IDEMPOTENT APP-WIDE HISTORICAL UNION ENGINE (SUPPORTS LIVE & DRY-RUN)
+     - Current active state ALWAYS wins for active settings, today's schedule,
+       and non-empty drafts/fields.
+     - Items explicitly marked `deleted: true` in current state stay deleted (Q5A).
+     - Content-signature + ID deduplication guarantees 0 duplicates across runs!
+     ===================================================================== */
+  function mergeHistoricalSnapshotsIntoTarget(targetState, rawSnapshots) {
+    var st = targetState;
+    var counts = emptyCategoryCounts();
+    if (!st || !Array.isArray(rawSnapshots) || !rawSnapshots.length) {
+      return counts;
+    }
+
+    var todayId = (TELC.kit && TELC.kit.time && TELC.kit.time.todayIso)
+      ? TELC.kit.time.todayIso()
+      : new Date().toISOString().slice(0, 10);
+    var activeDayId = st.selectedDayId || todayId;
+
+    /* --- A. Saved Letters Index (Content Signature + ID + Deleted Tombstone Set) --- */
+    st.savedLetters = Array.isArray(st.savedLetters) ? st.savedLetters : [];
+    var letBySig = {};
+    var letDeletedIds = {};
+    var letDeletedSigs = {};
+    st.savedLetters.forEach(function (l) {
+      if (!l) return;
+      var sig = letterContentSig(l);
+      if (l.deleted) {
+        if (l.id) letDeletedIds[l.id] = 1;
+        if (sig) letDeletedSigs[sig] = 1;
+        return;
+      }
+      if (sig) letBySig[sig] = l;
+      if (l.id) letBySig['id::' + l.id] = l;
+    });
+
+    /* --- B. Corrections Vault Index (`norm(orig)::norm(plain)`) --- */
     st.correctionsLog = Array.isArray(st.correctionsLog) ? st.correctionsLog : [];
     var corrBySig = {};
+    var corrDeletedSigs = {};
     st.correctionsLog.forEach(function (c) {
       if (!c) return;
-      var plain = c.correctedPlain || stripTagsPlain(c.correctedTagged);
+      var plain = (c.correctedPlain || stripTagsPlain(c.correctedTagged)).trim();
       var sig = normKey(c.original || '') + '::' + normKey(plain);
+      if (c.deleted) {
+        if (sig !== '::') corrDeletedSigs[sig] = 1;
+        return;
+      }
       if (sig !== '::') corrBySig[sig] = c;
     });
 
+    function tryAddOrEnrichCorrection(rawC, fallbackMeta) {
+      if (!rawC || rawC.deleted) return;
+      var plain = String(rawC.correctedPlain || stripTagsPlain(rawC.correctedTagged || '')).trim();
+      if (!plain) return;
+      var orig = String(rawC.original || '(blank)').trim();
+      var sig = normKey(orig) + '::' + normKey(plain);
+      if (sig === '::' || corrDeletedSigs[sig]) return;
+      if (!corrBySig[sig]) {
+        var copy = JSON.parse(JSON.stringify(rawC));
+        if (!copy.id) copy.id = 'rec_c_' + Date.now() + '_' + Math.floor(Math.random() * 99999);
+        copy.original = orig;
+        copy.correctedPlain = plain;
+        if (!copy.correctedTagged) copy.correctedTagged = plain;
+        if (!copy.category) copy.category = (fallbackMeta && fallbackMeta.category) || 'Grammar';
+        if (!copy.source) copy.source = (fallbackMeta && fallbackMeta.source) || 'Recovered History';
+        if (!copy.dayId) copy.dayId = (fallbackMeta && fallbackMeta.dayId) || '2026-12-28';
+        if (!copy.dateLabel) copy.dateLabel = (fallbackMeta && fallbackMeta.dateLabel) || 'Recovered';
+        if (!copy.quizPrompt) copy.quizPrompt = 'Korrigiere: ' + orig + ' → ___';
+        if (!copy.quizAnswer) copy.quizAnswer = plain;
+        if (!copy.explanation) copy.explanation = 'Recovered from graded history.';
+        copy.repeatCount = Math.max(1, Number(copy.repeatCount) || 1);
+        copy.mastered = Boolean(copy.mastered);
+        corrBySig[sig] = copy;
+        st.correctionsLog.push(copy);
+        counts.corrections++;
+      } else {
+        var cur = corrBySig[sig];
+        cur.repeatCount = Math.max(Number(cur.repeatCount) || 1, Number(rawC.repeatCount) || 1);
+        if (rawC.mastered) cur.mastered = true;
+        if (!cur.correctedTagged && rawC.correctedTagged) cur.correctedTagged = rawC.correctedTagged;
+        if (!cur.quizPrompt && rawC.quizPrompt) cur.quizPrompt = rawC.quizPrompt;
+        if (!cur.quizAnswer && rawC.quizAnswer) cur.quizAnswer = rawC.quizAnswer;
+        if (!cur.explanation && rawC.explanation) cur.explanation = rawC.explanation;
+      }
+    }
+
+    /* --- C. Study Grade History Index --- */
+    st.studyGradeHistory = Array.isArray(st.studyGradeHistory) ? st.studyGradeHistory : [];
+    var gradeSeen = {};
+    var gradeDeleted = {};
+    st.studyGradeHistory.forEach(function (g) {
+      if (!g) return;
+      var gk = (g.id || '') + '|' + (g.mod || '') + '|' + (g.ts || 0);
+      if (g.deleted) { gradeDeleted[gk] = 1; if (g.id) gradeDeleted[g.id] = 1; return; }
+      gradeSeen[gk] = 1;
+      if (g.id) gradeSeen[g.id] = 1;
+    });
+
+    /* --- D. Vocab & Drive Vault Indexes --- */
     st.driveDigestMap = (st.driveDigestMap && typeof st.driveDigestMap === 'object') ? st.driveDigestMap : {};
+    st.drivePagePins = (st.drivePagePins && typeof st.drivePagePins === 'object') ? st.drivePagePins : {};
     st.vocabMastered = st.vocabMastered || {};
     st.vocabSrsMap = st.vocabSrsMap || {};
     st.vocabCustomDeck = Array.isArray(st.vocabCustomDeck) ? st.vocabCustomDeck : [];
-    var customBySg = {};
+    var vocBySg = {}, vocDelSg = {};
     st.vocabCustomDeck.forEach(function (w) {
-      if (w && w.sg) customBySg[String(w.sg).trim().toLowerCase()] = w;
+      if (!w || !w.sg) return;
+      var sk = normKey(w.sg);
+      if (w.deleted) { vocDelSg[sk] = 1; if (w.id) vocDelSg[w.id] = 1; return; }
+      vocBySg[sk] = w;
+      if (w.id) vocBySg['id::' + w.id] = w;
     });
 
-    st.vgmMapMastered = st.vgmMapMastered || {};
-    st.vgmMapRevisit = st.vgmMapRevisit || {};
-    st.vgmWorkbookScores = st.vgmWorkbookScores || {};
-    st.mapDone = st.mapDone || {};
-    st.mapFlag = st.mapFlag || {};
-    st.sbLessonDone = st.sbLessonDone || {};
-    st.drillDone = st.drillDone || {};
+    /* --- E. Generic ID + Content-Signature Dedup Helper for All Pillar Arrays --- */
+    function buildArrayIndex(arr, sigFn) {
+      var seen = {}, deleted = {};
+      (arr || []).forEach(function (it) {
+        if (!it) return;
+        var idKey = it.id ? ('id::' + it.id) : '';
+        var cSig = sigFn ? sigFn(it) : '';
+        var sKey = cSig ? ('sig::' + cSig) : '';
+        if (it.deleted) {
+          if (idKey) deleted[idKey] = 1;
+          if (sKey) deleted[sKey] = 1;
+          return;
+        }
+        if (idKey) seen[idKey] = it;
+        if (sKey) seen[sKey] = it;
+      });
+      return { seen: seen, deleted: deleted };
+    }
 
-    st.studyGradeHistory = Array.isArray(st.studyGradeHistory) ? st.studyGradeHistory : [];
-    var gradeSeen = {};
-    st.studyGradeHistory.forEach(function (g) {
-      if (g) gradeSeen[(g.id || '') + '|' + (g.ts || 0)] = 1;
-    });
+    function mergeArrayItem(arrKey, item, idxObj, sigFn, countBucket) {
+      if (!item || item.deleted) return;
+      var idKey = item.id ? ('id::' + item.id) : '';
+      var cSig = sigFn ? sigFn(item) : '';
+      var sKey = cSig ? ('sig::' + cSig) : '';
+      if (!idKey && !sKey) return;
+      if ((idKey && idxObj.deleted[idKey]) || (sKey && idxObj.deleted[sKey])) return;
+      if ((idKey && idxObj.seen[idKey]) || (sKey && idxObj.seen[sKey])) return;
+      var clone = JSON.parse(JSON.stringify(item));
+      if (!clone.id) clone.id = arrKey.slice(0, 4) + '_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+      st[arrKey].push(clone);
+      if (clone.id) idxObj.seen['id::' + clone.id] = clone;
+      if (sKey) idxObj.seen[sKey] = clone;
+      counts[countBucket]++;
+    }
 
-    var idArrayKeys = [
-      'savedLetters', 'everydaySpeakSessions', 'spkCustomLessons',
-      'geistesblitzIdeas', 'faithWallEntries', 'hothItems',
-      'tripsSavedItems', 'mockExamHistory', 'customCartridges'
+    var arraySpecs = [
+      ['everydaySpeakSessions', function (x) { return normKey(x.title || '') + '::' + (x.ts || '') + '::' + normKey(x.rawTranscript || '').slice(0, 60); }, 'speakingAndIdeas'],
+      ['spkCustomLessons',      function (x) { return normKey(x.title || '') + '::' + normKey(x.situation || '').slice(0, 50); }, 'speakingAndIdeas'],
+      ['geistesblitzIdeas',     function (x) { return (x.tag || '') + '::' + normKey(x.text || ''); }, 'speakingAndIdeas'],
+      ['sbCustomCards',         function (x) { return (x.cat || '') + '::' + normKey(x.t || ''); }, 'gradesAndMaps'],
+      ['mockExamHistory',       function (x) { return (x.examId || '') + '::' + (x.finishedAt || x.ts || '') + '::' + (x.totalPts || ''); }, 'gradesAndMaps'],
+      ['mockExamCustomBank',    function (x) { return (x.level || '') + '::' + normKey(x.title || ''); }, 'gradesAndMaps'],
+      ['customCartridges',      function (x) { return normKey(x.title || x.name || ''); }, 'gradesAndMaps'],
+      ['faithWallEntries',      function (x) { return (x.kind || '') + '::' + normKey(x.title || '') + '::' + normKey(x.body || ''); }, 'faithAndSoap'],
+      ['faithBiblePlans',       function (x) { return normKey(x.title || ''); }, 'faithAndSoap'],
+      ['hothItems',             function (x) { return (x.sec || x.section || '') + '::' + normKey(x.title || ''); }, 'familyAndLife'],
+      ['tripsSavedItems',       function (x) { return normKey(x.title || x.name || ''); }, 'familyAndLife'],
+      ['tripsDiscoveredLocal',  function (x) { return normKey(x.title || x.name || ''); }, 'familyAndLife'],
+      ['tripsDiscoveredGetaways', function (x) { return normKey(x.title || x.name || ''); }, 'familyAndLife'],
+      ['familyBoardGames',      function (x) { return normKey(x.name || x.title || ''); }, 'familyAndLife'],
+      ['familyComboFavorites',  function (x) { return normKey(x.title || ''); }, 'familyAndLife'],
+      ['familyEnrolledMembers', function (x) { return normKey(x.name || '') + '::' + (x.dob || ''); }, 'familyAndLife'],
+      ['customDayPresets',      function (x) { return normKey(x.name || ''); }, 'familyAndLife'],
+      ['recurringUserCards',    function (x) { return (x.kind || '') + '::' + normKey(x.title || '') + '::' + (x.startHm || ''); }, 'familyAndLife'],
+      ['customScrapedThemes',   function (x) { return (x.mode || '') + '::' + normKey(x.name || ''); }, 'familyAndLife'],
+      ['customStylePacks',      function (x) { return normKey(x.name || ''); }, 'familyAndLife']
     ];
-    var idSeenByKey = {};
-    idArrayKeys.forEach(function (ak) {
-      st[ak] = Array.isArray(st[ak]) ? st[ak] : [];
-      idSeenByKey[ak] = {};
-      st[ak].forEach(function (it) { if (it && it.id) idSeenByKey[ak][it.id] = 1; });
+
+    var arrayIndexes = {};
+    arraySpecs.forEach(function (sp) {
+      var k = sp[0];
+      st[k] = Array.isArray(st[k]) ? st[k] : [];
+      arrayIndexes[k] = buildArrayIndex(st[k], sp[1]);
     });
 
+    /* Iterate through every historical snapshot (newest -> oldest so richest recent grades win first) */
     rawSnapshots.forEach(function (rawSnap) {
       var hs = unwrapStateEnvelope(rawSnap);
       if (!hs || typeof hs !== 'object') return;
 
-      /* 1. Restore Corrections Vault (`correctionsLog`) */
-      (hs.correctionsLog || []).forEach(function (c) {
-        if (!c || c.deleted || (!c.correctedPlain && !c.correctedTagged)) return;
-        var plain = (c.correctedPlain || stripTagsPlain(c.correctedTagged)).trim();
-        var sig = normKey(c.original || '') + '::' + normKey(plain);
-        if (sig === '::' || !plain) return;
-        if (!corrBySig[sig]) {
-          var copy = JSON.parse(JSON.stringify(c));
-          if (!copy.correctedPlain) copy.correctedPlain = plain;
-          corrBySig[sig] = copy;
-          st.correctionsLog.push(copy);
-          stats.corrsAdded++;
-        } else {
-          var cur = corrBySig[sig];
-          cur.repeatCount = Math.max(Number(cur.repeatCount) || 1, Number(c.repeatCount) || 1);
-          if (c.mastered) cur.mastered = true;
-          if (!cur.correctedTagged && c.correctedTagged) cur.correctedTagged = c.correctedTagged;
-          if (!cur.quizPrompt && c.quizPrompt) cur.quizPrompt = c.quizPrompt;
-          if (!cur.quizAnswer && c.quizAnswer) cur.quizAnswer = c.quizAnswer;
-          if (!cur.explanation && c.explanation) cur.explanation = c.explanation;
-        }
-      });
+      /* 1. SAVED LETTERS & GRADING HISTORY (`savedLetters`) */
+      (hs.savedLetters || []).forEach(function (l, idx) {
+        if (!l || l.deleted) return;
+        var tv = String(l.text || '').trim();
+        if (!tv) return;
+        var sig = letterContentSig(l);
+        if (!sig) return;
+        if ((l.id && letDeletedIds[l.id]) || letDeletedSigs[sig]) return;
 
-      /* 2. Restore Study Grade History + reconstruct any missed Vault corrections from `h.errs` tuples */
-      (hs.studyGradeHistory || []).forEach(function (g) {
-        if (!g || g.deleted) return;
-        var gk = (g.id || '') + '|' + (g.ts || 0);
-        if (!gradeSeen[gk]) {
-          gradeSeen[gk] = 1;
-          st.studyGradeHistory.push(JSON.parse(JSON.stringify(g)));
-          stats.gradesAdded++;
+        var existing = letBySig[sig] || (l.id ? letBySig['id::' + l.id] : null);
+        if (!existing) {
+          var lc = JSON.parse(JSON.stringify(l));
+          if (!lc.id) lc.id = 'brf_' + (lc.ts || (Date.now() - idx * 1000));
+          if (!lc.words) lc.words = tv.split(/\s+/).length;
+          st.savedLetters.push(lc);
+          letBySig[sig] = lc;
+          letBySig['id::' + lc.id] = lc;
+          counts.letters++;
+        } else {
+          /* Enrich existing letter if historical snapshot carried AI grading and current copy was ungraded */
+          if (!existing.grade && l.grade) {
+            existing.grade = JSON.parse(JSON.stringify(l.grade));
+            counts.letters++;
+          }
+          if (!existing.lvl && l.lvl) existing.lvl = l.lvl;
+          if (!existing.date && l.date) existing.date = l.date;
         }
-        if (Array.isArray(g.errs)) {
-          g.errs.forEach(function (e, eIdx) {
-            if (!Array.isArray(e) || e.length < 3) return;
-            var orig = String(e[1] || '').trim();
-            var tagged = String(e[2] || '').trim();
-            var plain = stripTagsPlain(tagged);
-            if (!plain) return;
-            var sig = normKey(orig || '(blank)') + '::' + normKey(plain);
-            if (sig === '::' || corrBySig[sig]) return;
-            var rec = {
-              id: 'rec_' + (g.ts || Date.now()) + '_' + eIdx,
-              dayId: g.dayId || '2026-12-28',
-              dateLabel: g.dateLbl || 'Recovered',
-              source: g.title || g.mod || 'Study Drill',
-              category: e[0] || 'Grammar',
-              original: orig || '(blank)',
-              correctedTagged: tagged || plain,
-              correctedPlain: plain,
-              quizPrompt: e[3] || ('Korrigiere: ' + orig + ' → ___'),
-              quizAnswer: e[4] || plain,
-              explanation: e[5] || 'Recovered from graded drill history.',
-              repeatCount: 1,
-              mastered: false
-            };
-            corrBySig[sig] = rec;
-            st.correctionsLog.push(rec);
-            stats.corrsAdded++;
+
+        /* Also harvest any embedded letter `grade.errs` `[cat, orig, tagged, why]` into Corrections Vault! */
+        if (l.grade && Array.isArray(l.grade.errs)) {
+          l.grade.errs.forEach(function (ge) {
+            if (!Array.isArray(ge) || ge.length < 3) return;
+            tryAddOrEnrichCorrection({
+              category: ge[0] || 'Grammar',
+              original: ge[1] || '(blank)',
+              correctedTagged: ge[2] || '',
+              correctedPlain: stripTagsPlain(ge[2] || ''),
+              explanation: ge[3] || 'Recovered from Saved Letter grading feedback.'
+            }, {
+              source: 'Briefe: ' + (l.title || 'Saved Letter'),
+              dateLabel: l.date || 'Recovered'
+            });
           });
         }
       });
 
-      /* 3. Restore AI-Indexed Drive Digests & Pinned Pages */
-      var hDig = hs.driveDigestMap || {};
-      Object.keys(hDig).forEach(function (fid) {
-        var d = hDig[fid];
-        if (d && d.topic && !st.driveDigestMap[fid]) {
-          st.driveDigestMap[fid] = JSON.parse(JSON.stringify(d));
-          stats.digestsAdded++;
+      /* 2. WRITING, ORAL & DRILL DRAFTS (Fill ONLY missing/empty keys — never overwrite current typing!) */
+      ['writeDrafts', 'oralNotes', 'oralPrepNotes', 'oralCustomRm', 'drillTexts', 'cartridgeAnswers', 'vocabCustomSentence', 'vocabAiSentences', 'verbAiSets'].forEach(function (dk) {
+        if (!hs[dk] || typeof hs[dk] !== 'object') return;
+        st[dk] = (st[dk] && typeof st[dk] === 'object') ? st[dk] : {};
+        Object.keys(hs[dk]).forEach(function (subK) {
+          var hVal = hs[dk][subK];
+          var cVal = st[dk][subK];
+          var hNonEmpty = (typeof hVal === 'string') ? Boolean(hVal.trim()) : Boolean(hVal && Object.keys(hVal).length);
+          var cEmpty = (cVal == null) || (typeof cVal === 'string' && !cVal.trim()) || (typeof cVal === 'object' && !Object.keys(cVal).length);
+          if (hNonEmpty && cEmpty) {
+            st[dk][subK] = JSON.parse(JSON.stringify(hVal));
+            counts.drafts++;
+          }
+        });
+      });
+      ['verbPerfektJournal', 'gramFreeText', 'vocabDrillFree', 'tmTutorDraft'].forEach(function (sk) {
+        if (typeof hs[sk] === 'string' && hs[sk].trim() && (!st[sk] || !String(st[sk]).trim())) {
+          st[sk] = hs[sk];
+          counts.drafts++;
         }
       });
-      if (hs.drivePagePins && typeof hs.drivePagePins === 'object') {
-        st.drivePagePins = Object.assign({}, hs.drivePagePins, st.drivePagePins || {});
+      ['writeLeitpunkte', 'oralRubric'].forEach(function (bk) {
+        if (!hs[bk] || typeof hs[bk] !== 'object') return;
+        st[bk] = st[bk] || {};
+        Object.keys(hs[bk]).forEach(function (k) {
+          if (hs[bk][k] && !st[bk][k]) st[bk][k] = hs[bk][k];
+        });
+      });
+      ['writeAiPrompt', 'oralAiPrompt', 'clozeAiData', 'drillsAiCards', 'gramAiItems', 'sbAiLesson', 'sbAiChallenges', 'vgmAiReDrillItems', 'tmVaultClinic'].forEach(function (pk) {
+        if (hs[pk] && !st[pk]) {
+          st[pk] = JSON.parse(JSON.stringify(hs[pk]));
+          counts.drafts++;
+        }
+      });
+
+      /* 3. CORRECTIONS VAULT & STUDY GRADE HISTORY */
+      (hs.correctionsLog || []).forEach(function (c) {
+        tryAddOrEnrichCorrection(c, null);
+      });
+
+      (hs.studyGradeHistory || []).forEach(function (g) {
+        if (!g || g.deleted) return;
+        var gk = (g.id || '') + '|' + (g.mod || '') + '|' + (g.ts || 0);
+        if (gradeDeleted[gk] || (g.id && gradeDeleted[g.id])) return;
+        if (!gradeSeen[gk] && !(g.id && gradeSeen[g.id])) {
+          gradeSeen[gk] = 1;
+          if (g.id) gradeSeen[g.id] = 1;
+          st.studyGradeHistory.push(JSON.parse(JSON.stringify(g)));
+          counts.gradesAndMaps++;
+        }
+        if (Array.isArray(g.errs)) {
+          g.errs.forEach(function (e) {
+            if (!Array.isArray(e) || e.length < 3) return;
+            tryAddOrEnrichCorrection({
+              category: e[0] || 'Grammar',
+              original: e[1] || '(blank)',
+              correctedTagged: e[2] || '',
+              correctedPlain: stripTagsPlain(e[2] || ''),
+              quizPrompt: e[3] || '',
+              quizAnswer: e[4] || '',
+              explanation: e[5] || 'Recovered from graded drill history.'
+            }, {
+              dayId: g.dayId || '2026-12-28',
+              dateLabel: g.dateLbl || 'Recovered',
+              source: g.title || g.mod || 'Study Drill'
+            });
+          });
+        }
+      });
+
+      /* Study Session Telemetry Per-Day Additive Union */
+      if (hs.studySessionLog && typeof hs.studySessionLog === 'object') {
+        st.studySessionLog = st.studySessionLog || {};
+        Object.keys(hs.studySessionLog).forEach(function (dId) {
+          var hDay = hs.studySessionLog[dId];
+          if (!hDay || typeof hDay !== 'object') return;
+          if (!st.studySessionLog[dId]) {
+            st.studySessionLog[dId] = JSON.parse(JSON.stringify(hDay));
+            counts.gradesAndMaps++;
+          } else {
+            var cDay = st.studySessionLog[dId];
+            cDay.minByMod = cDay.minByMod || {};
+            Object.keys(hDay.minByMod || {}).forEach(function (m) {
+              var hm = Number(hDay.minByMod[m]) || 0;
+              if (hm > (Number(cDay.minByMod[m]) || 0)) {
+                cDay.minByMod[m] = hm;
+              }
+            });
+            cDay.manualDone = Object.assign({}, hDay.manualDone || {}, cDay.manualDone || {});
+            cDay.partial = Object.assign({}, hDay.partial || {}, cDay.partial || {});
+            cDay.drills = Math.max(Number(cDay.drills) || 0, Number(hDay.drills) || 0);
+            cDay.gradedCnt = Math.max(Number(cDay.gradedCnt) || 0, Number(hDay.gradedCnt) || 0);
+            cDay.sumPct = Math.max(Number(cDay.sumPct) || 0, Number(hDay.sumPct) || 0);
+          }
+        });
       }
 
-      /* 4. Restore Vocab Mastery, SM-2 SRS & Custom Anki Deck */
+      /* 4. GOOGLE DRIVE AI DIGESTS & PINNED PAGES */
+      Object.keys(hs.driveDigestMap || {}).forEach(function (fid) {
+        var d = hs.driveDigestMap[fid];
+        if (d && d.topic && !st.driveDigestMap[fid]) {
+          st.driveDigestMap[fid] = JSON.parse(JSON.stringify(d));
+          counts.driveDigests++;
+        }
+      });
+      Object.keys(hs.drivePagePins || {}).forEach(function (pk) {
+        if (st.drivePagePins[pk] == null && hs.drivePagePins[pk] != null) {
+          st.drivePagePins[pk] = hs.drivePagePins[pk];
+          counts.driveDigests++;
+        }
+      });
+
+      /* 5. VOCABULARY MASTERY, ANKI SM-2 SRS & CUSTOM DECK */
       Object.keys(hs.vocabMastered || {}).forEach(function (wk) {
         if (hs.vocabMastered[wk] && !st.vocabMastered[wk]) {
           st.vocabMastered[wk] = true;
-          stats.vocabAdded++;
+          counts.vocab++;
         }
       });
       Object.keys(hs.vocabSrsMap || {}).forEach(function (wk) {
-        if (hs.vocabSrsMap[wk] && !st.vocabSrsMap[wk]) {
-          st.vocabSrsMap[wk] = JSON.parse(JSON.stringify(hs.vocabSrsMap[wk]));
-          stats.vocabAdded++;
+        var hSrs = hs.vocabSrsMap[wk];
+        if (!hSrs || typeof hSrs !== 'object') return;
+        var cSrs = st.vocabSrsMap[wk];
+        if (!cSrs) {
+          st.vocabSrsMap[wk] = JSON.parse(JSON.stringify(hSrs));
+          counts.vocab++;
+        } else if ((Number(hSrs.reps) || 0) > (Number(cSrs.reps) || 0) && (Number(hSrs.lastRev || hSrs.due) || 0) > (Number(cSrs.lastRev || 0))) {
+          st.vocabSrsMap[wk] = JSON.parse(JSON.stringify(hSrs));
+          counts.vocab++;
         }
       });
       (hs.vocabCustomDeck || []).forEach(function (w) {
         if (!w || w.deleted || !w.sg) return;
-        var sk = String(w.sg).trim().toLowerCase();
-        if (!customBySg[sk]) {
+        var sk = normKey(w.sg);
+        if (vocDelSg[sk] || (w.id && vocDelSg[w.id])) return;
+        if (!vocBySg[sk] && !(w.id && vocBySg['id::' + w.id])) {
           var wc = JSON.parse(JSON.stringify(w));
-          customBySg[sk] = wc;
           st.vocabCustomDeck.push(wc);
-          stats.vocabAdded++;
+          vocBySg[sk] = wc;
+          if (wc.id) vocBySg['id::' + wc.id] = wc;
+          counts.vocab++;
         }
       });
       if ((!st.vocabOrbitIds || !st.vocabOrbitIds.length) && Array.isArray(hs.vocabOrbitIds) && hs.vocabOrbitIds.length) {
         st.vocabOrbitIds = hs.vocabOrbitIds.slice(0, 8);
       }
 
-      /* 5. Restore Map Mastery, Lesson Checks & Book Counters */
-      ['vgmMapMastered', 'vgmMapRevisit', 'mapDone', 'mapFlag', 'sbLessonDone', 'drillDone'].forEach(function (mk) {
-        Object.keys(hs[mk] || {}).forEach(function (k) {
+      /* 6. BOOLEAN MASTERY MAPS, TEACHER UNITS, COUNTERS & DRILL ANSWERS */
+      [
+        'verbMastered69', 'vgmMapMastered', 'vgmMapRevisit', 'mapDone', 'mapFlag',
+        'sbLessonDone', 'sbChalDone', 'drillDone', 'spkAcademyDone', 'phaseChecks',
+        'tmUnitDone', 'tmSkipDiag', 'tmDoneUnits', 'tmSkippedUnits'
+      ].forEach(function (mk) {
+        if (!hs[mk] || typeof hs[mk] !== 'object') return;
+        st[mk] = st[mk] || {};
+        Object.keys(hs[mk]).forEach(function (k) {
           if (hs[mk][k] && !st[mk][k]) {
             st[mk][k] = true;
-            stats.otherAdded++;
+            counts.gradesAndMaps++;
           }
         });
       });
+
+      st.vgmWorkbookScores = st.vgmWorkbookScores || {};
       Object.keys(hs.vgmWorkbookScores || {}).forEach(function (wk) {
-        st.vgmWorkbookScores[wk] = Math.max(Number(st.vgmWorkbookScores[wk]) || 0, Number(hs.vgmWorkbookScores[wk]) || 0);
-      });
-      ['sb70Count', 'sb40Count', 'storiesCount', 'smallTalkCount'].forEach(function (ck) {
-        var prevVal = Number(st[ck]) || 0;
-        var histVal = Number(hs[ck]) || 0;
-        if (histVal > prevVal) {
-          st[ck] = histVal;
-          stats.otherAdded++;
+        var hv = Number(hs.vgmWorkbookScores[wk]) || 0;
+        if (hv > (Number(st.vgmWorkbookScores[wk]) || 0)) {
+          st.vgmWorkbookScores[wk] = hv;
+          counts.gradesAndMaps++;
         }
       });
 
-      /* 6. Restore Saved Letters, Speaking Sessions, Geistesblitz, Faith Wall & Trips */
-      idArrayKeys.forEach(function (ak) {
-        (hs[ak] || []).forEach(function (it) {
-          if (!it || it.deleted || !it.id) return;
-          if (!idSeenByKey[ak][it.id]) {
-            idSeenByKey[ak][it.id] = 1;
-            st[ak].push(JSON.parse(JSON.stringify(it)));
-            stats.otherAdded++;
+      ['sb70Count', 'sb40Count', 'storiesCount', 'smallTalkCount'].forEach(function (ck) {
+        var hv = Number(hs[ck]) || 0;
+        if (hv > (Number(st[ck]) || 0)) {
+          st[ck] = hv;
+          counts.gradesAndMaps++;
+        }
+      });
+
+      if (hs.mockScores && typeof hs.mockScores === 'object') {
+        st.mockScores = st.mockScores || {};
+        ['t1', 't2', 't3'].forEach(function (slot) {
+          if (!hs.mockScores[slot]) return;
+          st.mockScores[slot] = st.mockScores[slot] || {};
+          Object.keys(hs.mockScores[slot]).forEach(function (fk) {
+            if (!st.mockScores[slot][fk] && hs.mockScores[slot][fk]) {
+              st.mockScores[slot][fk] = hs.mockScores[slot][fk];
+              counts.gradesAndMaps++;
+            }
+          });
+        });
+      }
+
+      if (hs.tmDiagState && typeof hs.tmDiagState === 'object') {
+        if (!st.tmDiagState || (!st.tmDiagState.result && hs.tmDiagState.result)) {
+          st.tmDiagState = JSON.parse(JSON.stringify(hs.tmDiagState));
+          counts.gradesAndMaps++;
+        }
+      }
+
+      [
+        'vgmWorkbookAnswers', 'vgmQuizPicked', 'gramAnswers', 'verbGridAnswers',
+        'verbDrillAnswers', 'verbRoutineChecks', 'sbQuizAnswers', 'sbClozeAnswers',
+        'sbSwapAnswers', 'sbConnAnswers', 'sbChalAnswers', 'sbArchAnswers',
+        'spkSlotAnswers', 'spkRoleplayMap', 'spkCapClozeAnswers', 'mockAudioUrls',
+        'tmCustomDrills', 'tmCustomDrillAns'
+      ].forEach(function (ak) {
+        if (!hs[ak] || typeof hs[ak] !== 'object') return;
+        st[ak] = st[ak] || {};
+        Object.keys(hs[ak]).forEach(function (k) {
+          if (st[ak][k] == null || st[ak][k] === '') {
+            st[ak][k] = JSON.parse(JSON.stringify(hs[ak][k]));
           }
         });
       });
 
-      /* 7. Non-destructively fill historical day logs (dayBlocksDone, dayHabits, faithJournal, exerciseLogs) */
-      ['dayBlocksDone', 'dayHabits'].forEach(function (dk) {
-        st[dk] = st[dk] || {};
-        Object.keys(hs[dk] || {}).forEach(function (dayId) {
-          st[dk][dayId] = st[dk][dayId] || {};
-          Object.keys(hs[dk][dayId] || {}).forEach(function (bk) {
-            if (hs[dk][dayId][bk]) st[dk][dayId][bk] = true;
-          });
+      /* 7. ALL PILLAR ID/CONTENT ARRAYS (Speaking, Geistesblitz, Faith Wall, Plans, Habits, Trips, Family, Presets) */
+      arraySpecs.forEach(function (sp) {
+        var k = sp[0], sigFn = sp[1], bucket = sp[2];
+        (hs[k] || []).forEach(function (item) {
+          mergeArrayItem(k, item, arrayIndexes[k], sigFn, bucket);
         });
       });
-      ['faithJournal', 'dayNotes', 'exerciseLogs'].forEach(function (jk) {
-        st[jk] = st[jk] || {};
-        Object.keys(hs[jk] || {}).forEach(function (dayId) {
-          if (!st[jk][dayId]) {
-            st[jk][dayId] = JSON.parse(JSON.stringify(hs[jk][dayId]));
-          } else if (typeof hs[jk][dayId] === 'object' && typeof st[jk][dayId] === 'object') {
-            Object.keys(hs[jk][dayId]).forEach(function (fk) {
-              if ((st[jk][dayId][fk] === '' || st[jk][dayId][fk] == null) && hs[jk][dayId][fk]) {
-                st[jk][dayId][fk] = hs[jk][dayId][fk];
+
+      /* 8. FAITH S.O.A.P. ENTRIES, JOURNALS, STUDY Q&A & PLAN DONE DAYS */
+      if (hs.faithPlanDoneDays && typeof hs.faithPlanDoneDays === 'object') {
+        st.faithPlanDoneDays = st.faithPlanDoneDays || {};
+        Object.keys(hs.faithPlanDoneDays).forEach(function (pid) {
+          st.faithPlanDoneDays[pid] = st.faithPlanDoneDays[pid] || {};
+          Object.keys(hs.faithPlanDoneDays[pid] || {}).forEach(function (dKey) {
+            if (hs.faithPlanDoneDays[pid][dKey] && !st.faithPlanDoneDays[pid][dKey]) {
+              st.faithPlanDoneDays[pid][dKey] = true;
+              counts.faithAndSoap++;
+            }
+          });
+        });
+      }
+
+      ['faithSoapEntries', 'faithJournal', 'faithFamilyDevo', 'faithEveningDevo', 'faithBpVideoOverrides', 'faithPlanPodcastOverrides'].forEach(function (fk) {
+        if (!hs[fk] || typeof hs[fk] !== 'object') return;
+        st[fk] = st[fk] || {};
+        Object.keys(hs[fk]).forEach(function (outerK) {
+          var hObj = hs[fk][outerK];
+          if (!hObj) return;
+          if (!st[fk][outerK]) {
+            st[fk][outerK] = JSON.parse(JSON.stringify(hObj));
+            counts.faithAndSoap++;
+          } else if (typeof hObj === 'object' && typeof st[fk][outerK] === 'object') {
+            Object.keys(hObj).forEach(function (subK) {
+              var hv = hObj[subK], cv = st[fk][outerK][subK];
+              if (hv && (cv == null || cv === '')) {
+                st[fk][outerK][subK] = JSON.parse(JSON.stringify(hv));
+                counts.faithAndSoap++;
+              } else if (hv && typeof hv === 'object' && cv && typeof cv === 'object') {
+                Object.keys(hv).forEach(function (leafK) {
+                  if (hv[leafK] && (cv[leafK] == null || cv[leafK] === '')) {
+                    cv[leafK] = JSON.parse(JSON.stringify(hv[leafK]));
+                    counts.faithAndSoap++;
+                  }
+                });
               }
             });
           }
         });
       });
+
+      if (hs.faithQA && typeof hs.faithQA === 'object') {
+        st.faithQA = st.faithQA || {};
+        Object.keys(hs.faithQA).forEach(function (dId) {
+          var hArr = hs.faithQA[dId];
+          if (!Array.isArray(hArr) || !hArr.length) return;
+          st.faithQA[dId] = Array.isArray(st.faithQA[dId]) ? st.faithQA[dId] : [];
+          var qSeen = {};
+          st.faithQA[dId].forEach(function (q) { if (q && q.q) qSeen[normKey(q.q)] = 1; });
+          hArr.forEach(function (q) {
+            if (q && q.q && !qSeen[normKey(q.q)]) {
+              qSeen[normKey(q.q)] = 1;
+              st.faithQA[dId].push(JSON.parse(JSON.stringify(q)));
+              counts.faithAndSoap++;
+            }
+          });
+        });
+      }
+
+      /* 9. FAMILY PINNED/EXTRA TASKS, BIRTHDAY PREP, EXERCISE & HISTORICAL DAY LOGS */
+      if (hs.familyPinnedTasks && typeof hs.familyPinnedTasks === 'object') {
+        st.familyPinnedTasks = st.familyPinnedTasks || {};
+        ['wife', 'son12', 'son8', 'baby5m'].forEach(function (mk) {
+          var hList = hs.familyPinnedTasks[mk];
+          if (!Array.isArray(hList) || !hList.length) return;
+          st.familyPinnedTasks[mk] = Array.isArray(st.familyPinnedTasks[mk]) ? st.familyPinnedTasks[mk] : [];
+          var pSeen = {};
+          st.familyPinnedTasks[mk].forEach(function (it) {
+            if (it) {
+              if (it.id) pSeen['id::' + it.id] = 1;
+              if (it.text || it.title) pSeen['tx::' + normKey(it.text || it.title)] = 1;
+            }
+          });
+          hList.forEach(function (it) {
+            if (!it || it.deleted) return;
+            var tk = 'tx::' + normKey(it.text || it.title || '');
+            if ((it.id && pSeen['id::' + it.id]) || (tk !== 'tx::' && pSeen[tk])) return;
+            st.familyPinnedTasks[mk].push(JSON.parse(JSON.stringify(it)));
+            if (it.id) pSeen['id::' + it.id] = 1;
+            if (tk !== 'tx::') pSeen[tk] = 1;
+            counts.familyAndLife++;
+          });
+        });
+      }
+
+      if (hs.familyBirthdayPrep && typeof hs.familyBirthdayPrep === 'object') {
+        st.familyBirthdayPrep = st.familyBirthdayPrep || {};
+        Object.keys(hs.familyBirthdayPrep).forEach(function (pk) {
+          var hp = hs.familyBirthdayPrep[pk];
+          if (!hp || typeof hp !== 'object') return;
+          if (!st.familyBirthdayPrep[pk]) {
+            st.familyBirthdayPrep[pk] = JSON.parse(JSON.stringify(hp));
+            counts.familyAndLife++;
+          } else {
+            var cp = st.familyBirthdayPrep[pk];
+            if (hp.giftDone) cp.giftDone = true;
+            if (hp.planDone) cp.planDone = true;
+            if (!cp.giftNote && hp.giftNote) { cp.giftNote = hp.giftNote; counts.familyAndLife++; }
+            if (!cp.planNote && hp.planNote) { cp.planNote = hp.planNote; counts.familyAndLife++; }
+          }
+        });
+      }
+
+      ['dayBlocksDone', 'dayHabits', 'familyChecks'].forEach(function (dk) {
+        if (!hs[dk] || typeof hs[dk] !== 'object') return;
+        st[dk] = st[dk] || {};
+        Object.keys(hs[dk]).forEach(function (dayId) {
+          /* Never overwrite today's active schedule checkboxes from old snapshots; union past days! */
+          if (dayId === todayId || dayId === activeDayId) return;
+          st[dk][dayId] = st[dk][dayId] || {};
+          Object.keys(hs[dk][dayId] || {}).forEach(function (bk) {
+            if (hs[dk][dayId][bk] && !st[dk][dayId][bk]) {
+              st[dk][dayId][bk] = true;
+              counts.familyAndLife++;
+            }
+          });
+        });
+      });
+
+      ['dayNotes', 'exerciseLogs', 'exerciseAdvice', 'familyPersonNotes', 'familyIdea', 'familyDailyPlans', 'familyComboHistory'].forEach(function (jk) {
+        if (!hs[jk] || typeof hs[jk] !== 'object') return;
+        st[jk] = st[jk] || {};
+        Object.keys(hs[jk]).forEach(function (dayId) {
+          var hVal = hs[jk][dayId];
+          if (!hVal) return;
+          if (!st[jk][dayId]) {
+            st[jk][dayId] = JSON.parse(JSON.stringify(hVal));
+            counts.familyAndLife++;
+          } else if (typeof hVal === 'object' && !Array.isArray(hVal) && typeof st[jk][dayId] === 'object') {
+            Object.keys(hVal).forEach(function (fk) {
+              if ((st[jk][dayId][fk] === '' || st[jk][dayId][fk] == null) && hVal[fk]) {
+                st[jk][dayId][fk] = JSON.parse(JSON.stringify(hVal[fk]));
+                counts.familyAndLife++;
+              }
+            });
+          }
+        });
+      });
+
+      /* Custom per-day appointments/tasks on past or future days (skip active today so today's schedule stays untouched) */
+      ['dayUserCards', 'dayBonusBlocks', 'dayCustomBreaks'].forEach(function (uk) {
+        if (!hs[uk] || typeof hs[uk] !== 'object') return;
+        st[uk] = st[uk] || {};
+        Object.keys(hs[uk]).forEach(function (dayId) {
+          if (dayId === todayId || dayId === activeDayId) return;
+          var hCards = hs[uk][dayId];
+          if (!Array.isArray(hCards) || !hCards.length) return;
+          if (!Array.isArray(st[uk][dayId]) || !st[uk][dayId].length) {
+            st[uk][dayId] = JSON.parse(JSON.stringify(hCards));
+            counts.familyAndLife++;
+          }
+        });
+      });
     });
 
-    return stats;
+    /* Keep collections sorted newest-first after union */
+    st.savedLetters.sort(function (a, b) {
+      return (Number((b && (b.updatedAt || b.ts)) || 0)) - (Number((a && (a.updatedAt || a.ts)) || 0));
+    });
+    st.studyGradeHistory.sort(function (a, b) {
+      return (Number((b && b.ts) || 0)) - (Number((a && a.ts) || 0));
+    });
+
+    return counts;
   }
 
+  /* =====================================================================
+     GITHUB MULTI-PAGE 250 / 500 COMMIT SCANNER & SMART CHECKPOINT PICKER
+     ===================================================================== */
   function fetchCommitStateJson(auth, commitSha) {
     var headers = {
       'Accept': 'application/vnd.github+json',
@@ -1059,55 +1563,10 @@
       .catch(function () { return null; });
   }
 
-  /* Select up to 24 time-bucketed checkpoints across up to 200 commits so rapid tonight auto-saves never hide pre-wipe commits! */
-  function selectTimeBucketedCommits(commits) {
-    if (!Array.isArray(commits) || !commits.length) return [];
-    var nowMs = Date.now();
-    var wipeBoundaryMs = new Date('2026-12-29T20:15:00Z').getTime();
-    var picked = [];
-    var seenSha = {};
-    var seenBucket = {};
-
-    function addCommit(c) {
-      if (c && c.sha && !seenSha[c.sha]) {
-        seenSha[c.sha] = 1;
-        picked.push(c);
-      }
-    }
-
-    /* Always include the newest commit & the first commit strictly before tonight's v24.2 refactor window */
-    addCommit(commits[0]);
-    for (var i = 0; i < commits.length; i++) {
-      var dStr = commits[i] && commits[i].commit && commits[i].commit.committer && commits[i].commit.committer.date;
-      var tMs = dStr ? new Date(dStr).getTime() : 0;
-      if (tMs > 0 && tMs <= wipeBoundaryMs) {
-        addCommit(commits[i]);
-        if (i + 1 < commits.length) addCommit(commits[i + 1]);
-        break;
-      }
-    }
-
-    /* Time-bucket remaining commits: 20m buckets (<8h), 3h buckets (<72h), 24h buckets (>72h) */
-    for (var j = 0; j < commits.length && picked.length < 22; j++) {
-      var cj = commits[j];
-      var dj = cj && cj.commit && cj.commit.committer && cj.commit.committer.date;
-      var ms = dj ? new Date(dj).getTime() : (nowMs - j * 1800000);
-      var ageH = Math.max(0, (nowMs - ms) / 3600000);
-      var bKey = ageH <= 8
-        ? ('20m_' + Math.floor(ms / (20 * 60000)))
-        : (ageH <= 72 ? ('3h_' + Math.floor(ms / (3 * 3600000))) : ('1d_' + Math.floor(ms / 86400000)));
-      if (!seenBucket[bKey]) {
-        seenBucket[bKey] = 1;
-        addCommit(cj);
-      }
-    }
-
-    /* Always include the oldest commit in the fetched window */
-    addCommit(commits[commits.length - 1]);
-    return picked.slice(0, 24);
-  }
-
-  function fetchCommitsListWithFallback(auth) {
+  /* Unconditionally pages up to maxCommits (250 = 3 pages, 500 = 5 pages) regardless of commit age! */
+  function fetchMultiPageCommits(auth, maxCommits, onPageProgress) {
+    var limit = Math.max(100, Math.min(500, Number(maxCommits) || 250));
+    var maxPages = Math.ceil(limit / 100);
     var headers = {
       'Accept': 'application/vnd.github+json',
       'Authorization': 'Bearer ' + auth.token
@@ -1115,38 +1574,112 @@
     var baseUrl = 'https://api.github.com/repos/' + encodeURIComponent(auth.owner) + '/' +
       encodeURIComponent(auth.repo) + '/commits?path=' + encodeURIComponent(auth.path) + '&per_page=100';
 
-    var withBranch = baseUrl + (auth.branch ? ('&sha=' + encodeURIComponent(auth.branch)) : '');
-    return fetch(withBranch, { method: 'GET', headers: headers, cache: 'no-store' })
-      .then(function (r) {
-        if (!r.ok && auth.branch) {
-          /* Retry without &sha= in case repo uses master or another default branch */
-          return fetch(baseUrl, { method: 'GET', headers: headers, cache: 'no-store' });
-        }
-        return r;
-      })
-      .then(function (r) {
-        if (!r.ok) return { commits: [], err: 'GitHub HTTP ' + r.status };
-        return r.json().then(function (arr) {
-          if (!Array.isArray(arr)) return { commits: [], err: 'Unexpected GitHub response' };
-          if (arr.length < 100) return { commits: arr, err: '' };
-          /* Check if all 100 commits on page 1 are from the last 8 hours — if so, also grab page 2! */
-          var lastDate = arr[arr.length - 1] && arr[arr.length - 1].commit && arr[arr.length - 1].commit.committer && arr[arr.length - 1].commit.committer.date;
-          var lastMs = lastDate ? new Date(lastDate).getTime() : 0;
-          if (lastMs > 0 && (Date.now() - lastMs) < 10 * 3600000) {
-            var p2Url = baseUrl + (auth.branch ? ('&sha=' + encodeURIComponent(auth.branch)) : '') + '&page=2';
-            return fetch(p2Url, { method: 'GET', headers: headers, cache: 'no-store' })
-              .then(function (r2) { return r2.ok ? r2.json() : []; })
-              .catch(function () { return []; })
-              .then(function (arr2) {
-                return { commits: arr.concat(Array.isArray(arr2) ? arr2 : []), err: '' };
-              });
+    var allCommits = [];
+    var useBranch = auth.branch || '';
+
+    function fetchPage(pageNum) {
+      if (pageNum > maxPages || allCommits.length >= limit) {
+        return Promise.resolve({ commits: allCommits.slice(0, limit), err: '' });
+      }
+      if (onPageProgress) onPageProgress(pageNum, maxPages, allCommits.length);
+      var url = baseUrl + (useBranch ? ('&sha=' + encodeURIComponent(useBranch)) : '') + '&page=' + pageNum;
+      return fetch(url, { method: 'GET', headers: headers, cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok && pageNum === 1 && useBranch) {
+            useBranch = '';
+            return fetch(baseUrl + '&page=1', { method: 'GET', headers: headers, cache: 'no-store' });
           }
-          return { commits: arr, err: '' };
+          return r;
+        })
+        .then(function (r) {
+          if (!r.ok) {
+            return { commits: allCommits.slice(0, limit), err: allCommits.length ? '' : ('GitHub HTTP ' + r.status) };
+          }
+          return r.json().then(function (arr) {
+            if (!Array.isArray(arr) || !arr.length) {
+              return { commits: allCommits.slice(0, limit), err: '' };
+            }
+            allCommits = allCommits.concat(arr);
+            if (arr.length < 100 || allCommits.length >= limit) {
+              return { commits: allCommits.slice(0, limit), err: '' };
+            }
+            return fetchPage(pageNum + 1);
+          });
+        })
+        .catch(function (e) {
+          return { commits: allCommits.slice(0, limit), err: allCommits.length ? '' : ((e && e.message) || 'Network error') };
         });
-      })
-      .catch(function (e) {
-        return { commits: [], err: (e && e.message) || 'Network error' };
-      });
+    }
+
+    return fetchPage(1);
+  }
+
+  /* Smart Checkpoint Selector: guarantees pre-reset Dec 29 commits + EVERY historical calendar day are sampled! */
+  function selectSmartCheckpoints(commits, maxCheckpoints) {
+    if (!Array.isArray(commits) || !commits.length) return [];
+    var cap = Math.max(20, Number(maxCheckpoints) || 36);
+    var picked = [];
+    var seenSha = {};
+
+    function add(c) {
+      if (c && c.sha && !seenSha[c.sha] && picked.length < cap) {
+        seenSha[c.sha] = 1;
+        picked.push(c);
+      }
+    }
+
+    function commitMs(c) {
+      var dStr = c && c.commit && c.commit.committer && c.commit.committer.date;
+      return dStr ? new Date(dStr).getTime() : 0;
+    }
+
+    /* 1. Latest commit */
+    add(commits[0]);
+
+    /* 2. Critical Pre-Reset Window: grab 4 commits strictly before Dec 29 20:20 UTC AND before Dec 29 18:00 UTC */
+    var boundary1 = new Date('2026-12-29T20:20:00Z').getTime();
+    var boundary2 = new Date('2026-12-29T17:30:00Z').getTime();
+    var pre1Cnt = 0, pre2Cnt = 0;
+    for (var i = 0; i < commits.length; i++) {
+      var t = commitMs(commits[i]);
+      if (t > 0 && t <= boundary1 && pre1Cnt < 3) {
+        add(commits[i]);
+        pre1Cnt++;
+      }
+      if (t > 0 && t <= boundary2 && pre2Cnt < 3) {
+        add(commits[i]);
+        pre2Cnt++;
+      }
+    }
+
+    /* 3. Guarantee at least 1 peak/latest commit from EVERY distinct calendar day in the 250/500-commit history! */
+    var seenDay = {};
+    for (var d = 0; d < commits.length; d++) {
+      var dtStr = commits[d] && commits[d].commit && commits[d].commit.committer && commits[d].commit.committer.date;
+      var dayKey = dtStr ? dtStr.slice(0, 10) : '';
+      if (dayKey && !seenDay[dayKey]) {
+        seenDay[dayKey] = 1;
+        add(commits[d]);
+      }
+    }
+
+    /* 4. Fill remaining slots with 1h / 4h time-bucketed checkpoints + uniform stride + oldest commit */
+    var nowMs = Date.now();
+    var seenBucket = {};
+    for (var j = 0; j < commits.length && picked.length < cap - 1; j++) {
+      var ms = commitMs(commits[j]) || (nowMs - j * 1800000);
+      var ageH = Math.max(0, (nowMs - ms) / 3600000);
+      var bKey = ageH <= 18
+        ? ('45m_' + Math.floor(ms / (45 * 60000)))
+        : (ageH <= 96 ? ('4h_' + Math.floor(ms / (4 * 3600000))) : ('12h_' + Math.floor(ms / (12 * 3600000))));
+      if (!seenBucket[bKey]) {
+        seenBucket[bKey] = 1;
+        add(commits[j]);
+      }
+    }
+
+    add(commits[commits.length - 1]);
+    return picked;
   }
 
   function collectLocalAndIdbSnapshotsPromise() {
@@ -1155,6 +1688,8 @@
       if (window.localStorage) {
         for (var i = 0; i < window.localStorage.length; i++) {
           var k = window.localStorage.key(i) || '';
+          /* Exclude pre_recovery_undo so Undo snapshots aren't circularly scanned */
+          if (/pre_recovery_undo/i.test(k)) continue;
           if (/pre_merge|state_backup|gdrive_digests/i.test(k)) {
             var raw = window.localStorage.getItem(k);
             if (!raw || raw === '[object Object]') continue;
@@ -1175,7 +1710,8 @@
     if (TELC.IdbKV && typeof TELC.IdbKV.keys === 'function') {
       return TELC.IdbKV.keys().then(function (allKeys) {
         var relevant = (allKeys || []).filter(function (k) {
-          return /pre_merge|state_backup|gdrive_digests/i.test(String(k || ''));
+          var ks = String(k || '');
+          return !/pre_recovery_undo/i.test(ks) && /pre_merge|state_backup|gdrive_digests/i.test(ks);
         });
         return Promise.all(relevant.map(function (rk) {
           return TELC.IdbKV.get(rk).then(function (val) {
@@ -1194,122 +1730,530 @@
     return Promise.resolve(candidates);
   }
 
-  var _busyRecovery = false;
-  function runHistoricalVaultRecovery(manual) {
-    if (_busyRecovery) return;
-    _busyRecovery = true;
+  function updateProgressUi(msg) {
+    recUi.progressText = msg;
+    if (TELC.AiStatus) TELC.AiStatus.step('vault-recovery', msg);
+    var progEl = document.getElementById('rec30-live-status');
+    if (progEl) progEl.textContent = msg;
+  }
+
+  /* Main Orchestrator: Runs Deep 250/500-Commit Scan (either Dry-Run Preview or Live Additive Merge) */
+  function runDeepHistoryRecovery(opts) {
+    opts = opts || {};
+    var manual = Boolean(opts.manual);
+    var dryRun = Boolean(opts.dryRun);
+    var maxCommits = Number(opts.commitLimit) || recUi.commitLimit || 250;
+
+    if (recUi.busy) return;
+    recUi.busy = true;
+    recUi.mode = dryRun ? 'preview' : 'recover';
+    recUi.undoConfirmOpen = false;
     TELC.aiTasks['vault-recovery'] = true;
-    if (TELC.AiStatus) TELC.AiStatus.start('vault-recovery', '🛟 Deep-Scanning GitHub History & Local Snapshots…');
+
+    var startMsg = (dryRun ? '🔍 Previewing ' : '🛟 Deep-Scanning ') + 'up to ' + maxCommits + ' GitHub Commits & Local Vaults…';
+    recUi.progressText = startMsg;
+    if (TELC.AiStatus) TELC.AiStatus.start('vault-recovery', startMsg);
     if (manual && TELC.renderCurrentScope) TELC.renderCurrentScope();
 
-    var diag = { totalCommits: 0, checkedCommits: 0, oldestIso: '', newestIso: '', ghErr: '' };
+    var diag = {
+      totalCommits: 0,
+      checkedCommits: 0,
+      localSnaps: 0,
+      oldestIso: '',
+      newestIso: '',
+      ghErr: ''
+    };
 
-    collectLocalAndIdbSnapshotsPromise().then(function (snapshots) {
+    collectLocalAndIdbSnapshotsPromise().then(function (localSnapshots) {
+      diag.localSnaps = localSnapshots.length;
       var auth = readSyncAuth();
       if (!auth) {
-        diag.ghErr = 'No GitHub token configured';
-        return snapshots;
+        diag.ghErr = 'GitHub Cloud Sync token not configured on this browser';
+        return localSnapshots;
       }
 
-      return fetchCommitsListWithFallback(auth).then(function (res) {
+      return fetchMultiPageCommits(auth, maxCommits, function (page, totalPages, soFar) {
+        updateProgressUi('🛟 Fetching GitHub Commit History Page ' + page + '/' + totalPages + ' (' + soFar + ' commits)…');
+      }).then(function (res) {
         diag.ghErr = res.err || '';
         var commits = res.commits || [];
         diag.totalCommits = commits.length;
-        if (!commits.length) return snapshots;
+        if (!commits.length) return localSnapshots;
 
         var newestD = commits[0] && commits[0].commit && commits[0].commit.committer && commits[0].commit.committer.date;
         var oldestD = commits[commits.length - 1] && commits[commits.length - 1].commit && commits[commits.length - 1].commit.committer && commits[commits.length - 1].commit.committer.date;
         diag.newestIso = newestD ? newestD.slice(0, 16).replace('T', ' ') : '';
         diag.oldestIso = oldestD ? oldestD.slice(0, 16).replace('T', ' ') : '';
 
-        var picked = selectTimeBucketedCommits(commits);
+        var checkCap = maxCommits >= 500 ? 48 : 36;
+        var picked = selectSmartCheckpoints(commits, checkCap);
         diag.checkedCommits = picked.length;
 
-        /* Download selected checkpoints in fast parallel chunks of 4 */
+        var cloudSnapshots = [];
         var cursor = 0;
-        function nextChunk() {
-          if (cursor >= picked.length) return Promise.resolve(snapshots);
-          var slice = picked.slice(cursor, cursor + 4);
-          cursor += 4;
-          if (TELC.AiStatus) {
-            TELC.AiStatus.step('vault-recovery', '🛟 Checking Cloud Checkpoint ' + Math.min(cursor, picked.length) + '/' + picked.length + '…');
+        function nextBatch() {
+          if (cursor >= picked.length) {
+            return Promise.resolve(cloudSnapshots.concat(localSnapshots));
           }
+          var slice = picked.slice(cursor, cursor + 5);
+          cursor += 5;
+          updateProgressUi((dryRun ? '🔍 Inspecting ' : '🛟 Restoring from ') + 'Checkpoint ' + Math.min(cursor, picked.length) + '/' + picked.length + ' (' + diag.totalCommits + ' commits)…');
           return Promise.all(slice.map(function (c) {
             return fetchCommitStateJson(auth, c.sha);
           })).then(function (states) {
             states.forEach(function (stObj) {
-              if (stObj && typeof stObj === 'object') snapshots.push(stObj);
+              if (stObj && typeof stObj === 'object') cloudSnapshots.push(stObj);
             });
-            return nextChunk();
+            return nextBatch();
           });
         }
 
-        return nextChunk();
+        return nextBatch();
       });
     }).then(function (allSnapshots) {
-      _busyRecovery = false;
+      /* Run union against a clone first if dryRun; otherwise save Undo point before mutating live TELC.state! */
+      var workTarget = dryRun ? JSON.parse(JSON.stringify(TELC.state || {})) : null;
+      if (dryRun) {
+        var dryCounts = mergeHistoricalSnapshotsIntoTarget(workTarget, allSnapshots);
+        return { counts: dryCounts, dryRun: true };
+      }
+      /* Probe on clone first so we only overwrite Undo snapshot if >= 1 item will actually be added! */
+      var probeTarget = JSON.parse(JSON.stringify(TELC.state || {}));
+      var probeCounts = mergeHistoricalSnapshotsIntoTarget(probeTarget, allSnapshots);
+      if (sumCategoryCounts(probeCounts) === 0) {
+        return { counts: probeCounts, dryRun: false };
+      }
+      return savePreRecoveryUndoSnapshot().then(function () {
+        var liveCounts = mergeHistoricalSnapshotsIntoTarget(TELC.state, allSnapshots);
+        return { counts: liveCounts, dryRun: false };
+      });
+    }).then(function (outcome) {
+      recUi.busy = false;
+      recUi.mode = '';
+      recUi.progressText = '';
       delete TELC.aiTasks['vault-recovery'];
       if (TELC.AiStatus) TELC.AiStatus.done('vault-recovery');
 
-      var stats = unionHistoricalCollectionsIntoCurrent(allSnapshots);
-      var totalRecovered = stats.corrsAdded + stats.digestsAdded + stats.vocabAdded + stats.gradesAdded + stats.otherAdded;
+      var c = outcome.counts;
+      var totalAdded = sumCategoryCounts(c);
 
-      if (totalRecovered > 0) {
-        try { if (window.localStorage) window.localStorage.setItem(RECOVERY_FLAG_KEY, '1'); } catch (e) {}
+      recUi.lastReport = {
+        ts: Date.now(),
+        dryRun: outcome.dryRun,
+        sourceLabel: 'GitHub (' + diag.totalCommits + ' commits / ' + diag.checkedCommits + ' checkpoints) + ' + diag.localSnaps + ' Local Vault(s)',
+        totalCommits: diag.totalCommits,
+        checkedCommits: diag.checkedCommits,
+        localSnaps: diag.localSnaps,
+        oldestIso: diag.oldestIso,
+        newestIso: diag.newestIso,
+        ghErr: diag.ghErr,
+        counts: c,
+        totalAdded: totalAdded
+      };
+      persistRecMeta();
+
+      if (!outcome.dryRun) {
+        try { if (window.localStorage) window.localStorage.setItem(AUTO_BOOT_FLAG_KEY, '1'); } catch (e) {}
+      }
+
+      if (!outcome.dryRun && totalAdded > 0) {
         if (TELC.DriveSync && TELC.DriveSync.persistDigestVault && TELC.state.driveDigestMap) {
           TELC.DriveSync.persistDigestVault(TELC.state.driveDigestMap);
         }
         TELC.saveState(true);
         if (TELC.SafeStorage && TELC.SafeStorage.flushAll) TELC.SafeStorage.flushAll();
         TELC.renderMain();
-        var parts = [];
-        if (stats.corrsAdded) parts.push(stats.corrsAdded + ' Corrections');
-        if (stats.digestsAdded) parts.push(stats.digestsAdded + ' AI Drive Digests');
-        if (stats.vocabAdded) parts.push(stats.vocabAdded + ' Vocab items');
-        if (stats.gradesAdded) parts.push(stats.gradesAdded + ' Grade logs');
-        if (stats.otherAdded && !parts.length) parts.push(stats.otherAdded + ' Progress items');
+
+        var summaryParts = formatCountsSummaryList(c);
         TELC.showToast(
-          '🛟 Historical Vault Restored!',
-          'Recovered ' + parts.join(' • ') + ' across ' + diag.checkedCommits + ' checkpoints (' + diag.totalCommits + ' GitHub commits scanned).',
+          '🛟 Historical Data Restored!',
+          'Merged ' + summaryParts.join(' • ') + ' (0 duplicates, current progress preserved).',
           false
         );
       } else if (manual) {
         TELC.renderMain();
-        var curCnt = (TELC.state && Array.isArray(TELC.state.correctionsLog)) ? TELC.state.correctionsLog.length : 0;
-        var spanInfo = diag.totalCommits
-          ? ('Scanned ' + diag.checkedCommits + ' checkpoints across ' + diag.totalCommits + ' GitHub commits (' + diag.oldestIso + ' → ' + diag.newestIso + ' UTC).')
-          : ('GitHub scan info: ' + (diag.ghErr || '0 commits returned') + '.');
-        TELC.showToast(
-          curCnt ? ('✓ Vault Up to Date (' + curCnt + ' items)') : 'ℹ️ Deep History Scan Complete',
-          spanInfo,
-          false
-        );
+        if (outcome.dryRun) {
+          TELC.showToast(
+            totalAdded > 0 ? ('🔍 Preview Found ' + totalAdded + ' Recoverable Item(s)!') : '✓ Preview Complete — Nothing Missing',
+            totalAdded > 0
+              ? ('Found: ' + formatCountsSummaryList(c).join(' • ') + '. Tap "🛟 Scan & Recover All" to merge.')
+              : ('Scanned ' + diag.totalCommits + ' GitHub commits (' + (diag.oldestIso || 'start') + ' → ' + (diag.newestIso || 'now') + ') — all history is already in your app!'),
+            false
+          );
+        } else {
+          var letCnt = (TELC.state && Array.isArray(TELC.state.savedLetters)) ? TELC.state.savedLetters.filter(function (x) { return x && !x.deleted; }).length : 0;
+          var vltCnt = (TELC.state && Array.isArray(TELC.state.correctionsLog)) ? TELC.state.correctionsLog.filter(function (x) { return x && !x.deleted; }).length : 0;
+          TELC.showToast(
+            '✓ All Found History Already Merged',
+            'Scanned ' + diag.totalCommits + ' GitHub commits (' + (diag.oldestIso || 'local') + ' → ' + (diag.newestIso || 'now') + '). Active: ' + letCnt + ' Saved Letter(s), ' + vltCnt + ' Vault item(s).',
+            false
+          );
+        }
       }
     }).catch(function () {
-      _busyRecovery = false;
+      recUi.busy = false;
+      recUi.mode = '';
+      recUi.progressText = '';
       delete TELC.aiTasks['vault-recovery'];
       if (TELC.AiStatus) TELC.AiStatus.done('vault-recovery');
+      if (manual) TELC.renderMain();
     });
   }
 
+  function formatCountsSummaryList(c) {
+    var parts = [];
+    if (c.letters) parts.push(c.letters + ' Saved Letter' + (c.letters === 1 ? '' : 's'));
+    if (c.drafts) parts.push(c.drafts + ' Draft' + (c.drafts === 1 ? '' : 's'));
+    if (c.corrections) parts.push(c.corrections + ' Correction' + (c.corrections === 1 ? '' : 's'));
+    if (c.driveDigests) parts.push(c.driveDigests + ' Drive Digest' + (c.driveDigests === 1 ? '' : 's'));
+    if (c.vocab) parts.push(c.vocab + ' Vocab/SRS');
+    if (c.gradesAndMaps) parts.push(c.gradesAndMaps + ' Study/Map log' + (c.gradesAndMaps === 1 ? '' : 's'));
+    if (c.speakingAndIdeas) parts.push(c.speakingAndIdeas + ' Speaking/Idea' + (c.speakingAndIdeas === 1 ? '' : 's'));
+    if (c.faithAndSoap) parts.push(c.faithAndSoap + ' Faith/S.O.A.P.');
+    if (c.familyAndLife) parts.push(c.familyAndLife + ' Family/Life item' + (c.familyAndLife === 1 ? '' : 's'));
+    return parts.length ? parts : ['0 new items'];
+  }
+
+  /* Non-Destructive Backup `.json` File Merger (Q4A) */
+  function mergeUploadedBackupJsonFile(fileObj) {
+    if (!fileObj) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var rawTxt = String((ev && ev.target && ev.target.result) || '');
+      var parsed = unwrapStateEnvelope(rawTxt);
+      if (!parsed || typeof parsed !== 'object') {
+        TELC.showToast('Invalid JSON File', 'Could not parse a Standfest backup state from "' + fileObj.name + '".', false);
+        return;
+      }
+      var probe = JSON.parse(JSON.stringify(TELC.state || {}));
+      var probeCounts = mergeHistoricalSnapshotsIntoTarget(probe, [parsed]);
+      var probeTot = sumCategoryCounts(probeCounts);
+
+      var finishMerge = function (counts) {
+        var tot = sumCategoryCounts(counts);
+        recUi.lastReport = {
+          ts: Date.now(),
+          dryRun: false,
+          sourceLabel: 'Merged Backup File: ' + fileObj.name,
+          totalCommits: 1,
+          checkedCommits: 1,
+          localSnaps: 0,
+          oldestIso: '',
+          newestIso: '',
+          ghErr: '',
+          counts: counts,
+          totalAdded: tot
+        };
+        persistRecMeta();
+        if (tot > 0) {
+          if (TELC.DriveSync && TELC.DriveSync.persistDigestVault && TELC.state.driveDigestMap) {
+            TELC.DriveSync.persistDigestVault(TELC.state.driveDigestMap);
+          }
+          TELC.saveState(true);
+          if (TELC.SafeStorage && TELC.SafeStorage.flushAll) TELC.SafeStorage.flushAll();
+        }
+        TELC.renderMain();
+        TELC.showToast(
+          tot > 0 ? ('📥 Merged +' + tot + ' Items from Backup!') : '✓ All File Items Already Present',
+          tot > 0
+            ? ('Recovered ' + formatCountsSummaryList(counts).join(' • ') + ' from "' + fileObj.name + '" without overwriting today\'s data.')
+            : ('Every item in "' + fileObj.name + '" is already present in your active app.'),
+          false
+        );
+      };
+
+      if (probeTot === 0) {
+        finishMerge(probeCounts);
+        return;
+      }
+      savePreRecoveryUndoSnapshot().then(function () {
+        var liveCounts = mergeHistoricalSnapshotsIntoTarget(TELC.state, [parsed]);
+        finishMerge(liveCounts);
+      });
+    };
+    reader.readAsText(fileObj);
+  }
+
+  function undoLastRecoveryMerge() {
+    if (!TELC.IdbKV || typeof TELC.IdbKV.get !== 'function') return;
+    TELC.IdbKV.get(UNDO_IDB_KEY).then(function (snap) {
+      var obj = typeof snap === 'string' ? (function () { try { return JSON.parse(snap); } catch (e) { return null; } })() : snap;
+      if (!obj || !obj.state || typeof obj.state !== 'object') {
+        TELC.showToast('No Undo Snapshot Found', 'No pre-recovery snapshot is stored in IndexedDB.', false);
+        return;
+      }
+      TELC.hydrateState(obj.state);
+      TELC.saveState(true);
+      if (TELC.SafeStorage && TELC.SafeStorage.flushAll) TELC.SafeStorage.flushAll();
+      TELC.IdbKV.del(UNDO_IDB_KEY).then(function () {
+        recUi.hasUndoSnapshot = false;
+        recUi.undoSavedAt = 0;
+        recUi.undoConfirmOpen = false;
+        TELC.renderMain();
+        TELC.showToast('↩ Reverted Last Recovery Merge', 'Restored your exact state prior to the last recovery merge.', false);
+      });
+    });
+  }
+
+  /* =====================================================================
+     DEDICATED `🛟 DATA RECOVERY` PANEL IN SETTINGS HUB (DESKTOP & PHONE)
+     ===================================================================== */
+  function renderDataRecoverySettingsPanel() {
+    var st = TELC.state || {};
+    var auth = readSyncAuth();
+    var actLetters = (st.savedLetters || []).filter(function (x) { return x && !x.deleted; }).length;
+    var actCorrs = (st.correctionsLog || []).filter(function (x) { return x && !x.deleted; }).length;
+    var actDigests = Object.keys(st.driveDigestMap || {}).filter(function (k) { return st.driveDigestMap[k] && st.driveDigestMap[k].topic; }).length;
+    var actVocab = Object.keys(st.vocabMastered || {}).filter(function (k) { return st.vocabMastered[k]; }).length +
+                   (st.vocabCustomDeck || []).filter(function (w) { return w && !w.deleted; }).length;
+    var actGrades = (st.studyGradeHistory || []).filter(function (g) { return g && !g.deleted; }).length;
+    var actIdeas = (st.geistesblitzIdeas || []).filter(function (i) { return i && !i.deleted; }).length;
+    var actFaithWall = (st.faithWallEntries || []).filter(function (f) { return f && !f.deleted; }).length;
+
+    var rpt = recUi.lastReport;
+    var rptHtml = '';
+    if (rpt) {
+      var c = rpt.counts || emptyCategoryCounts();
+      var timeStr = rpt.ts ? new Date(rpt.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+      var catRows = [
+        ['📜 Saved Letters & Grades', c.letters],
+        ['✍️ Writing / Oral Drafts', c.drafts],
+        ['🔧 Corrections Vault', c.corrections],
+        ['📂 Drive AI Digests & Pins', c.driveDigests],
+        ['🎨 Vocab Mastery & SRS', c.vocab],
+        ['📊 Study Logs, Maps & Mocks', c.gradesAndMaps],
+        ['🎙️ Speaking & Geistesblitz', c.speakingAndIdeas],
+        ['✝️ Faith, S.O.A.P. & Wall', c.faithAndSoap],
+        ['👨‍👩‍👦‍👦 Family, Habits & Trips', c.familyAndLife]
+      ];
+      rptHtml =
+        '<div class="cd !p-3.5 ' + (rpt.dryRun ? '!border-amber-300 bg-amber-50/45' : '!border-emerald-300 bg-emerald-50/40') + ' space-y-2.5 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="tg ' + (rpt.dryRun ? 'bg-amber-300 text-amber-950' : 'bg-emerald-600 text-white') + '">' +
+                (rpt.dryRun ? '🔍 DRY-RUN PREVIEW' : '✓ LAST RECOVERY REPORT') +
+              '</span>' +
+              '<strong class="text-slate-900">' + (rpt.totalAdded > 0 ? ('+' + rpt.totalAdded + ' Item(s) ' + (rpt.dryRun ? 'Found' : 'Recovered')) : '0 Missing Items (All History Present)') + '</strong>' +
+              (timeStr ? '<span class="text-[11px] text-slate-500">&bull; ' + esc(timeStr) + '</span>' : '') +
+            '</div>' +
+            (rpt.dryRun && rpt.totalAdded > 0
+              ? '<button type="button" data-act="v2426-recover-vault" class="bp !py-1 !px-3">🛟 Merge These ' + rpt.totalAdded + ' Items Now</button>'
+              : '') +
+          '</div>' +
+          '<div class="text-[11px] text-slate-600">' +
+            '<strong>Source:</strong> ' + esc(rpt.sourceLabel || '') +
+            (rpt.oldestIso && rpt.newestIso ? (' &bull; <strong>Commit Span:</strong> <code>' + esc(rpt.oldestIso) + '</code> &rarr; <code>' + esc(rpt.newestIso) + ' UTC</code>') : '') +
+            (rpt.ghErr ? (' &bull; <span class="text-rose-700 font-semibold">' + esc(rpt.ghErr) + '</span>') : '') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">' +
+            catRows.map(function (row) {
+              var n = Number(row[1]) || 0;
+              return '<div class="p-2 rounded-xl border flex items-center justify-between gap-2 ' +
+                (n > 0 ? 'bg-white border-emerald-300 text-slate-900' : 'bg-white/70 border-slate-200/80 text-slate-500') + '">' +
+                '<span class="font-semibold truncate">' + row[0] + '</span>' +
+                '<span class="tg ' + (n > 0 ? 'bg-emerald-100 text-emerald-900 font-black' : 'bg-slate-100 text-slate-500') + '">' + (n > 0 ? ('+' + n) : '0') + '</span>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+    }
+
+    var undoBarHtml = !recUi.hasUndoSnapshot ? '' :
+      '<div class="p-3 rounded-xl bg-slate-100 border border-slate-300 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+        '<div>' +
+          '<strong class="text-slate-900">🛡️ Pre-Recovery Undo Point Available</strong>' +
+          '<span class="text-slate-600 ml-1.5">' +
+            (recUi.undoSavedAt ? ('(Saved at ' + esc(new Date(recUi.undoSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + ')') : '') +
+            ' — Automatically captured right before your last recovery merge.' +
+          '</span>' +
+        '</div>' +
+        (recUi.undoConfirmOpen
+          ? '<div class="flex items-center gap-1.5">' +
+              '<span class="text-[11px] font-bold text-rose-800">Revert last merge?</span>' +
+              '<button type="button" data-act="rec30-undo-yes" class="br !py-1 !px-2.5 !text-[11px]">Yes, Undo</button>' +
+              '<button type="button" data-act="rec30-undo-no" class="bg !py-1 !px-2 !text-[11px]">Cancel</button>' +
+            '</div>'
+          : '<button type="button" data-act="rec30-undo-ask" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">↩ Undo Last Recovery Merge</button>') +
+      '</div>';
+
+    return '<div class="space-y-3.5">' +
+      /* 1. Main Cloud & Local Deep History Recovery Card */
+      '<div class="cd !border-indigo-300 space-y-3 text-xs">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="tg bg-indigo-600 text-white">🛟 APP-WIDE DEEP HISTORY RECOVERY</span>' +
+              '<span class="tg ' + (auth ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-amber-100 text-amber-950 border border-amber-300') + '">' +
+                (auth ? ('✓ GitHub Repo Linked: ' + esc(auth.owner + '/' + auth.repo)) : '⚠️ Local Vaults Only (Connect GitHub Sync for Commit History)') +
+              '</span>' +
+            '</div>' +
+            '<h3 class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Non-Destructive 250 / 500-Commit &amp; Local Snapshot Merger</h3>' +
+            '<p class="text-slate-600 mt-0.5 leading-relaxed">Scans your local <code>IndexedDB</code> pre-merge backups and multi-page GitHub commit history to recover lost <strong>Saved Letters</strong>, <strong>Corrections Vault</strong>, <strong>Drive AI Digests</strong>, <strong>Vocab/SRS</strong>, <strong>S.O.A.P. Journals</strong>, and <strong>Family/Life logs</strong>. <strong>100% duplicate-proof</strong> and <strong>never overwrites</strong> what you currently have.</p>' +
+          '</div>' +
+        '</div>' +
+
+        /* Current Active Counts Snapshot */
+        '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">' +
+          [
+            ['📜 Letters', actLetters],
+            ['🔧 Vault', actCorrs],
+            ['📂 AI Digests', actDigests],
+            ['🎨 Vocab', actVocab],
+            ['📊 Grades', actGrades],
+            ['💡 Ideas', actIdeas],
+            ['🙏 Faith Wall', actFaithWall]
+          ].map(function (stItem) {
+            return '<div class="sc !p-2 text-center">' +
+              '<div class="text-[10px] font-bold text-slate-500 truncate">' + stItem[0] + '</div>' +
+              '<div class="text-sm font-black text-slate-900 mt-0.5">' + stItem[1] + '</div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+
+        /* Controls Row: Depth Selector + Scan & Recover + Dry-Run Preview */
+        '<div class="p-3 rounded-xl bg-indigo-50/55 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-2.5">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<span class="font-extrabold text-indigo-950">Commit Scan Depth:</span>' +
+            '<button type="button" data-act="rec30-set-depth" data-depth="250" class="' + (recUi.commitLimit !== 500 ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">250 Commits (Default)</button>' +
+            '<button type="button" data-act="rec30-set-depth" data-depth="500" class="' + (recUi.commitLimit === 500 ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">500 Commits (Ultra-Deep)</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<button type="button" data-act="rec30-preview-scan" class="bg !py-1.5 !px-3 font-extrabold" ' + (recUi.busy ? 'disabled style="opacity:.5"' : '') + '>' +
+              (recUi.busy && recUi.mode === 'preview' ? '⏳ Previewing…' : '🔍 Preview Scan First') +
+            '</button>' +
+            '<button type="button" data-act="v2426-recover-vault" class="ba !py-1.5 !px-3.5 font-extrabold" ' + (recUi.busy ? 'disabled style="opacity:.5"' : '') + '>' +
+              (recUi.busy && recUi.mode !== 'preview' ? '⏳ Scanning &amp; Merging…' : ('🛟 Scan &amp; Recover All (' + recUi.commitLimit + ' Commits)')) +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        (recUi.busy
+          ? '<div class="p-2.5 rounded-xl bg-slate-900 text-amber-300 font-mono text-[11px] font-bold flex items-center gap-2">' +
+              '<span class="animate-spin">⏳</span><span id="rec30-live-status">' + esc(recUi.progressText || 'Scanning historical checkpoints…') + '</span>' +
+            '</div>'
+          : '') +
+
+        (!auth
+          ? '<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex flex-wrap items-center justify-between gap-2">' +
+              '<span>💡 Connect your private GitHub repository in <strong>Cloud Sync</strong> to scan up to 500 historical cloud commits in addition to local browser snapshots.</span>' +
+              '<button type="button" data-act="v2413-set-sub" data-sub="sync" class="bg !py-1 !px-2.5 !text-[11px] font-extrabold">☁️ Open Cloud Sync &rarr;</button>' +
+            '</div>'
+          : '') +
+      '</div>' +
+
+      rptHtml +
+      undoBarHtml +
+
+      /* 2. Non-Destructive Backup `.json` File Merger Card */
+      '<div class="cd space-y-2.5 text-xs">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div>' +
+            '<div class="text-sm font-extrabold text-slate-900">📥 Merge an Older Exported Backup <code>.json</code> File (Without Overwriting Today)</div>' +
+            '<p class="text-slate-500 mt-0.5">Have an older <code>telc-command-backup-*.json</code> file on your PC or Phone? Unlike standard Restore (which replaces your entire state), this extracts only missing Saved Letters, Corrections, Digests, Journals &amp; Progress and merges them safely into your current app.</p>' +
+          '</div>' +
+          '<label class="bp !py-2 !px-3.5 cursor-pointer inline-flex items-center gap-1.5 shrink-0">' +
+            '<span>📂 Select Backup .json to Merge</span>' +
+            '<input id="rec30-merge-file-in" type="file" accept=".json,application/json" class="hidden" data-no-stt="1" />' +
+          '</label>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* Register inside Grouped Settings Hub (works on both Desktop & Phone!) */
+  TELC.SettingsHub = TELC.SettingsHub || {
+    panels: {},
+    registerPanel: function (id, fn) { if (id && typeof fn === 'function') this.panels[id] = fn; }
+  };
+  TELC.SettingsHub.registerPanel('recovery', renderDataRecoverySettingsPanel);
+
+  /* Add quick shortcut banner inside Settings -> Cloud Sync (`sync`) pointing to Deep Data Recovery */
+  var _prevSettings09 = TELC.views.settings;
+  TELC.views.settings = function () {
+    var html = _prevSettings09.apply(this, arguments);
+    if (TELC.state && TELC.state.settingsSubTab === 'recovery') {
+      return renderDataRecoverySettingsPanel();
+    }
+    if (TELC.state && TELC.state.settingsSubTab === 'sync') {
+      var quickCard =
+        '<div class="cd !p-3 !border-indigo-300 bg-indigo-50/40 flex flex-wrap items-center justify-between gap-2 text-xs mt-3">' +
+          '<div><strong class="text-indigo-950">🛟 Missing Saved Letters, Corrections, or Older Progress?</strong>' +
+          '<div class="text-[11px] text-slate-600">Run a non-destructive 250/500-commit deep history merge without overwriting today\'s schedule.</div></div>' +
+          '<div class="flex items-center gap-1.5">' +
+            '<button type="button" data-act="v2426-recover-vault" class="ba !py-1.5 !px-3 font-extrabold">' + (recUi.busy ? '⏳ Scanning…' : '🛟 Quick Recover (250 Commits)') + '</button>' +
+            '<button type="button" data-act="v2413-set-sub" data-sub="recovery" class="bg !py-1.5 !px-2.5 font-bold">Open Recovery Studio &rarr;</button>' +
+          '</div>' +
+        '</div>';
+      return html + quickCard;
+    }
+    return html;
+  };
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t && t.id === 'rec30-merge-file-in' && t.files && t.files[0]) {
+      var f = t.files[0];
+      mergeUploadedBackupJsonFile(f);
+      t.value = '';
+    }
+  });
+
   TELC.VaultRecovery = {
-    recoverNow: function () { runHistoricalVaultRecovery(true); },
-    unwrapStateEnvelope: unwrapStateEnvelope
+    recoverNow: function (optCommitLimit) {
+      runDeepHistoryRecovery({ manual: true, dryRun: false, commitLimit: optCommitLimit || recUi.commitLimit });
+    },
+    previewNow: function (optCommitLimit) {
+      runDeepHistoryRecovery({ manual: true, dryRun: true, commitLimit: optCommitLimit || recUi.commitLimit });
+    },
+    mergeSnapshots: mergeHistoricalSnapshotsIntoTarget,
+    unwrapStateEnvelope: unwrapStateEnvelope,
+    letterContentSig: letterContentSig
   };
 
   TELC.registerActions({
     'v2426-recover-vault': function () {
-      runHistoricalVaultRecovery(true);
+      runDeepHistoryRecovery({ manual: true, dryRun: false, commitLimit: recUi.commitLimit });
+    },
+    'rec30-preview-scan': function () {
+      runDeepHistoryRecovery({ manual: true, dryRun: true, commitLimit: recUi.commitLimit });
+    },
+    'rec30-set-depth': function (el) {
+      var d = Number(el && el.getAttribute('data-depth')) === 500 ? 500 : 250;
+      recUi.commitLimit = d;
+      persistRecMeta();
+      TELC.renderMain();
+    },
+    'rec30-open-tab': function () {
+      if (TELC.state.activeTab !== 'settings') TELC.state.lastPrimaryTab = TELC.state.activeTab;
+      TELC.state.activeTab = 'settings';
+      TELC.state.settingsSubTab = 'recovery';
+      TELC.saveState(false, true);
+      TELC.renderMain();
+    },
+    'rec30-undo-ask': function () {
+      recUi.undoConfirmOpen = true;
+      TELC.renderMain();
+    },
+    'rec30-undo-no': function () {
+      recUi.undoConfirmOpen = false;
+      TELC.renderMain();
+    },
+    'rec30-undo-yes': function () {
+      undoLastRecoveryMerge();
     }
   });
 
-  /* Auto-trigger non-destructive recovery at boot whenever Corrections Vault is empty */
+  /* One-time silent auto-recovery on boot if Saved Letters <= 1 or Corrections Vault is empty */
   setTimeout(function () {
-    var corrsLen = (TELC.state && Array.isArray(TELC.state.correctionsLog)) ? TELC.state.correctionsLog.length : 0;
     var alreadyRan = false;
-    try { alreadyRan = Boolean(window.localStorage && window.localStorage.getItem(RECOVERY_FLAG_KEY)); } catch (e) {}
-    if (corrsLen === 0 && !alreadyRan) {
-      runHistoricalVaultRecovery(false);
+    try { alreadyRan = Boolean(window.localStorage && window.localStorage.getItem(AUTO_BOOT_FLAG_KEY)); } catch (e) {}
+    if (alreadyRan) return;
+    var corrsLen = (TELC.state && Array.isArray(TELC.state.correctionsLog))
+      ? TELC.state.correctionsLog.filter(function (x) { return x && !x.deleted; }).length : 0;
+    var letsLen = (TELC.state && Array.isArray(TELC.state.savedLetters))
+      ? TELC.state.savedLetters.filter(function (x) { return x && !x.deleted; }).length : 0;
+    if (corrsLen === 0 || letsLen <= 1) {
+      runDeepHistoryRecovery({ manual: false, dryRun: false, commitLimit: 250 });
     }
-  }, 1500);
+  }, 1600);
 })();

@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.2.9';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.2.9 — Official Crossway ESV.org Embedded Audio Player & Faith Reader Polish)';
+  var APP_VERSION = 'v24.3.0';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.3.0 — App-Wide 250/500-Commit Deep Data Recovery Studio, Saved Letters Shield & Official ESV Audio)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
@@ -139,6 +139,7 @@
       id: 'dom_system',
       label: '☁️ Sync, Backup & System',
       items: [
+        ['recovery',      '🛟 Data Recovery & Deep History'],
         ['sync',          '☁️ GitHub Cross-Device Cloud Sync'],
         ['hosting',       '📲 App Installer & Offline Cache'],
         ['backup',        '💾 JSON Backup, Cartridges & Telemetry'],
@@ -421,6 +422,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>App-Wide 250/500-Commit Deep History Recovery &amp; Saved Letters Studio (v24.3.0):</strong> Adds a dedicated <strong>🛟 Data Recovery &amp; Deep History</strong> tab in Settings (and 1-tap recovery triggers in <em>25m Briefe</em> &amp; <em>Corrections Vault</em>) powered by a single duplicate-proof content-signature merger. Unconditionally scans up to 250–500 GitHub commits across pre-reset &amp; daily checkpoints plus local <code>IndexedDB</code> snapshots, supports Dry-Run Previews, non-destructive Backup <code>.json</code> file merging, and an automatic <code>IndexedDB</code> Undo point—plus embeds Crossway&rsquo;s official 109px <strong>ESV.org Audio Player</strong> in Faith.</li>' +
           '<li><strong>Full-Codebase Engineering Refactor, 5-Domain Split &amp; Storage Quota Shield (v24.2.2):</strong> Replaces runtime Tailwind JIT with precompiled local stylesheets (<code>standfest-tailwind.css</code> &amp; <code>standfest-ui.css</code>) and parallel <code>defer</code> script loading, splits the 741 KB views monolith into 5 clean domain modules, unifies <code>TELC.CoachModel</code> &amp; <code>TELC.Sidebar</code> with zero fighting <code>MutationObserver</code>s, makes Gemini Auto-Router failovers 100% silent with persistent model-health memory &amp; a non-blocking <strong>✨ Thinking…</strong> pill, fixes lock-screen Focus Timer accuracy, eliminates duplicate uncompressed WAV databases, compacts GitHub sync payloads by ~30%, and activates <code>navigator.storage.persist()</code> + a 1-tap Storage Optimizer.</li>' +
           '<li><strong>Phone Settings Collapsible Sidebar &amp; Floating Sticky Top Bar (v24.1.2):</strong> Replaces the Phone Settings dropdown with the unified 3-state collapsible sidebar (<code>46px</code> fit-content icon rail, snug 5-domain slide-over drawer &amp; <code>0px</code> full-width stage) and pins a single floating sticky top bar with <strong>🔄 Cache Update</strong> and <strong>&larr; Back</strong> while scrolling.</li>' +
           '<li><strong>Floating Sticky Phone Top Bars &amp; Header-Themed PC Sidebars (v24.1.1):</strong> Frosted floating sidebar top bars stay pinned at the top while scrolling across all 7 Phone pillars (with automatic <code>Dock Icons</code> clearance and slim 1-line Trips header), and all 8 PC sidebars adopt the active Day/Night theme&rsquo;s top header surface so navigation stands out cleanly from content cards.</li>' +

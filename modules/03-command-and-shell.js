@@ -2073,9 +2073,16 @@
         clearAct: 'write-rst-ai'
       }) : '';
 
-      var savedHtml = !saved.length ? '' :
+      var savedHtml =
         '<div class="pt-3 border-t border-slate-200 space-y-2">' +
-          '<div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase text-slate-600">📜 Saved Letters &amp; Grading History (' + saved.length + ' Unique)</h4><span class="text-[11px] text-slate-400">Auto-deduplicated • Syncs PC &amp; Phone</span></div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<h4 class="text-xs font-extrabold uppercase text-slate-600">📜 Saved Letters &amp; Grading History (' + saved.length + ' Unique)</h4>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<button type="button" data-act="v2426-recover-vault" class="bg !py-0.5 !px-2.5 !text-[11px] font-extrabold !border-amber-300 !text-amber-950" title="Scan up to 250 GitHub commits &amp; local backups to restore missing Saved Letters &amp; Study History (0 duplicates)">' + (TELC.isBusy('vault-recovery') ? '⏳ Scanning History…' : '🛟 Recover Lost Letters') + '</button>' +
+              '<span class="text-[11px] text-slate-400">Auto-deduplicated • Syncs PC &amp; Phone</span>' +
+            '</div>' +
+          '</div>' +
+          (!saved.length ? '<div class="text-xs text-slate-500 py-2">No saved letters in active view yet — write &amp; grade above, or tap <strong>🛟 Recover Lost Letters</strong> to restore previous letters from Cloud Sync history.</div>' : '') +
           saved.map(function (l) {
             var g = l.grade, openG = Boolean(briefUi.openGrade[l.id]), askDel = (briefUi.delAsk === l.id);
             return '<div class="sc !bg-white space-y-2 text-xs">' +
@@ -3194,7 +3201,7 @@
       return '<div class="space-y-3"><div class="cd space-y-2.5"><div class="flex flex-wrap justify-between items-center gap-2"><div><h3 class="text-sm font-extrabold">🔧 Master Corrections &amp; Active Repair Vault</h3><p class="text-xs text-slate-500">Active: <strong class="text-rose-700">' + actList.length + '</strong> • Mastered: <strong class="text-emerald-700">' + (log.length - actList.length) + '</strong></p></div>' +
         '<div class="flex flex-wrap gap-1.5">' +
           '<button type="button" data-act="rd-start" class="bp" ' + (!actList.length ? 'disabled style="opacity:.5"' : '') + '>🔄 Re-Drill (' + Math.min(10, actList.length) + ')</button>' +
-          '<button type="button" data-act="v2426-recover-vault" class="' + (!log.length ? 'ba' : 'bg') + '" title="Restore historical Corrections &amp; Digests from GitHub Cloud Sync commits &amp; local IndexedDB snapshots">' + (TELC.isBusy('vault-recovery') ? '⏳ Scanning History…' : '🛟 Recover Vault') + '</button>' +
+          '<button type="button" data-act="v2426-recover-vault" class="' + (!log.length ? 'ba' : 'bg') + '" title="Deep-scan up to 250 GitHub commits &amp; local snapshots to restore Corrections, Saved Letters, Digests &amp; History (0 duplicates)">' + (TELC.isBusy('vault-recovery') ? '⏳ Scanning History…' : '🛟 Recover Vault') + '</button>' +
           (!log.length ? '<button type="button" data-act="seed-corrs" class="bg">➕ Sample 3</button>' : '') +
         '</div></div>' + TELC.renderLegend() +
         '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +

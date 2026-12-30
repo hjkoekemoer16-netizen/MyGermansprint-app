@@ -336,6 +336,46 @@
         return !e.deleted || (Number(e.updatedAt) || 0) >= cutoff;
       }).sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
 
+      /* Outermost content-deduplicated union shield for Saved Letters (`savedLetters`) */
+      var normL98 = TELC.normAns || function (s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+      var lSigMap = {}, lDelSigs = {}, lDelIds = {}, lTomb98 = Date.now() - 45 * 86400000;
+      var sigOfL = function (x) {
+        var bn = normL98((x && x.text) || '');
+        if (!bn) return '';
+        return bn.length > 30 ? bn : (((x && x.promptId) ? String(x.promptId) : normL98((x && x.title) || '')) + '::' + bn);
+      };
+      [].concat((local && local.savedLetters) || [], (remote && remote.savedLetters) || [], (merged && merged.savedLetters) || []).forEach(function (it) {
+        if (it && it.deleted) {
+          if (it.id) lDelIds[it.id] = it;
+          var dSig = sigOfL(it);
+          if (dSig) lDelSigs[dSig] = it;
+        }
+      });
+      [].concat((merged && merged.savedLetters) || [], (local && local.savedLetters) || [], (remote && remote.savedLetters) || []).forEach(function (it, idx) {
+        if (!it || it.deleted) return;
+        var s = sigOfL(it);
+        if (!s) return;
+        if ((it.id && lDelIds[it.id]) || lDelSigs[s]) return;
+        var prev = lSigMap[s];
+        if (!prev) {
+          var cp = JSON.parse(JSON.stringify(it));
+          if (!cp.id) cp.id = 'brf_' + (cp.ts || (Date.now() - idx * 1000));
+          lSigMap[s] = cp;
+        } else {
+          if (!prev.grade && it.grade) prev.grade = JSON.parse(JSON.stringify(it.grade));
+          if ((Number(it.updatedAt || it.ts) || 0) > (Number(prev.updatedAt || prev.ts) || 0) && it.grade) {
+            prev.grade = JSON.parse(JSON.stringify(it.grade));
+          }
+        }
+      });
+      var lFinal = Object.keys(lSigMap).map(function (k) { return lSigMap[k]; });
+      Object.keys(lDelIds).forEach(function (did) {
+        var dItem = lDelIds[did];
+        if (dItem && (Number(dItem.updatedAt) || 0) > lTomb98) lFinal.push(JSON.parse(JSON.stringify(dItem)));
+      });
+      lFinal.sort(function (a, b) { return (Number(b.updatedAt || b.ts) || 0) - (Number(a.updatedAt || a.ts) || 0); });
+      merged.savedLetters = lFinal.slice(0, 80);
+
       /* Outermost additive union merge for Corrections Vault (`correctionsLog`) & Grade History */
       var normC = TELC.normAns || function (s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); };
       var cSeen = {}, cOut = [];
