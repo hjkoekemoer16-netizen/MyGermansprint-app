@@ -6325,7 +6325,7 @@
     }
   }
 
-  function computePhoneTeacherUrgency(dayId, sch, meta, tm, parts) {
+  function computePhoneTeacherUrgency(dayId, sch, meta, tm, parts) { /* __V2436_PURE_STUDY_URGENCY__ */ if (TELC.state && TELC.state.activeTab === 'command') { var _wk = (TELC.v19AnalyzeWeaknesses ? TELC.v19AnalyzeWeaknesses() : { totalActive: 0 }); return { urgent: false, critical: false, driftMin: 0, spillMin: 0, vaultCnt: _wk.totalActive || 0, label: '👩‍🏫 AI Teacher' }; }
     if (!tm || tm.isLifeOnly || tm.coachQuiet) return '';
     var combined = ((tm.sprintFocus || '') + ' ' + ((parts && parts.adviceText) || '') + ' ' + ((parts && parts.debriefHtml) || '')).replace(/<[^>]+>/g, ' ');
     if (meta && meta.spillMin > 0) return 'critical';
@@ -6448,7 +6448,7 @@
         : '<div class="pt-1.5 border-t border-slate-200/80">' + buildPhonePaceDebriefFallback(dayId, sch, meta, tm) + '</div>';
 
       var urgHeaderBadge = urgency === 'critical'
-        ? '<span class="tg bg-rose-600 text-white">🔴 Critical Pace Alert !</span>'
+        ? '<span class="tg bg-rose-600 text-white">👩‍🏫 AI Teacher Focus</span>'
         : (urgency === 'important' ? '<span class="tg bg-amber-400 text-slate-950">🟠 Important Focus !</span>' : '');
 
       expandedBody =
@@ -7372,7 +7372,7 @@
     }
   }
 
-  function evaluateCoachUrgency(sch, meta, tm, parts) {
+  function evaluateCoachUrgency(sch, meta, tm, parts) { /* __V2436_COACH_NO_CMD_DRIFT__ */ if (TELC.state && TELC.state.activeTab === 'command') { return { level: 'calm', urgent: false, critical: false, badge: '👩‍🏫 AI Teacher', reason: '' }; }
     if (!tm || tm.isLifeOnly) return '';
     var combined = ((tm.sprintFocus || '') + ' ' + ((parts && parts.adviceText) || '') + ' ' + ((parts && parts.debriefHtml) || '')).replace(/<[^>]+>/g, ' ');
     if (meta && meta.spillMin > 0) return 'critical';
@@ -9227,7 +9227,7 @@
     return host;
   }
 
-  function renderPaceIndicatorBoxHtml(snap) {
+  function renderPaceIndicatorBoxHtml(snap) { if (TELC.state && TELC.state.activeTab === 'command') return '';
     if (snap.isLifeOnly) {
       return '<div class="v240-pace-box" data-prio="happy">' +
         '<div class="flex items-center justify-between gap-1 font-extrabold"><span>🌿 365-DAY LIFE MODE</span><span>Study Paused</span></div>' +

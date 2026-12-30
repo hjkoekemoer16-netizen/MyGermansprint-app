@@ -421,6 +421,19 @@
       merged.drivePagePins = Object.assign({}, (remote && remote.drivePagePins) || {}, (local && local.drivePagePins) || {});
       merged.bookReadingPins = Object.assign({}, (remote && remote.bookReadingPins) || {}, (local && local.bookReadingPins) || {}, merged.bookReadingPins || {});
 
+      /* Additive timestamp-aware union merge for AI Teacher Directives (`teacherDirectives`) */
+      var dirById = {}, dirCutoff = Date.now() - 45 * 86400000;
+      [].concat((remote && remote.teacherDirectives) || [], (local && local.teacherDirectives) || []).forEach(function (d) {
+        if (!d || !d.id) return;
+        var prev = dirById[d.id];
+        if (!prev || (Number(d.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+          dirById[d.id] = Object.assign({}, prev || {}, d);
+        }
+      });
+      merged.teacherDirectives = Object.keys(dirById).map(function (id) { return dirById[id]; }).filter(function (d) {
+        return !d.deleted || (Number(d.updatedAt) || 0) >= dirCutoff;
+      });
+
       var lAd = local && local.v22AiAdaptation, rAd = remote && remote.v22AiAdaptation;
       if (lAd || rAd) {
         merged.v22AiAdaptation = ((rAd && Number(rAd.updatedAt) || 0) > (lAd && Number(lAd.updatedAt) || 0)) ? rAd : (lAd || rAd);

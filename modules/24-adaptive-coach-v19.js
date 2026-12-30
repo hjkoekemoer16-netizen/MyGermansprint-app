@@ -312,7 +312,7 @@
     var matchedAd = ad && ad.start === st.studyStartDate && ad.exam === st.examDate;
     var sprintBadge = prof.mode.label + ' • ' + prof.span + 'd';
     var sprintFocus = matchedAd ? (ad.studyFocus + ' • ' + ad.lifeRhythmNote) : prof.mode.focus;
-    var paceStripHtml = (typeof TELC.renderCommandPaceStrip === 'function') ? TELC.renderCommandPaceStrip() : '';
+    var paceStripHtml = (st.activeTab === 'study' && typeof TELC.renderStudyOnlyPaceStrip === 'function') ? TELC.renderStudyOnlyPaceStrip() : '';
     var vaultCnt = Number(analysis.totalActive) || 0;
     var daysLeftStr = prof.daysLeft >= 0 ? (prof.daysLeft + 'd to Exam') : 'C1 Runway';
     var oneLine = sug

@@ -1813,6 +1813,8 @@
     'telc_push_vault_v1': 1,
     'telc_theme_v1': 1,
     'telc_hybrid_tts_prefs_v1': 1,
+    'telc_ai_cost_telemetry_v2436': 1,
+    'telc_teacher_ai_lane_v1': 1,
     'telc_voice_casting_v1': 1,
     'telc_study_translator_v1': 1,
     'telc_cloud_tts_vault_v1': 1,
