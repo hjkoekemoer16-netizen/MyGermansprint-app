@@ -4314,3 +4314,158 @@ html[data-theme="dark"] .sf-epub-page h4 {
   outline: 2px solid #fbbf24;
   outline-offset: 1px;
 }
+
+/* =====================================================================
+   12. Standfest v24.3.4 — Geistesblitz Top-Right Close & 2-Line Composer,
+       Pinned Sticky 5-Color Study Legend & Floating DE<->EN Translator
+   ===================================================================== */
+
+/* A. Geistesblitz Header: Pin Close `×` Permanently Top-Right (Never Wraps Left!) */
+#v234-gb-head {
+  position: relative !important;
+  padding-right: 2.85rem !important;
+  align-items: flex-start !important;
+}
+#v234-gb-head button[data-act="gb-close"],
+#v234-gb-head button[title*="Close" i] {
+  position: absolute !important;
+  top: 0.65rem !important;
+  right: 0.65rem !important;
+  margin: 0 !important;
+  z-index: 3 !important;
+}
+#gb-composer-in.v2434-gb-ta {
+  width: 100% !important;
+  min-height: 3.35rem !important;
+  max-height: 9.5rem !important;
+  line-height: 1.45 !important;
+  padding: 0.5rem 0.7rem !important;
+  resize: vertical;
+}
+.v2434-gb-btn-row > button:last-child {
+  margin-left: auto;
+}
+
+/* B. Pinned 5-Color Code Legend Inside Sticky Study Hub Top Bar */
+#v2381-study-pulse-bar {
+  flex-wrap: wrap !important;
+}
+.sf-pinned-legend-row {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--sf-bdr, rgba(203, 213, 225, 0.75));
+}
+html[data-theme="dark"] .sf-pinned-legend-row {
+  border-top-color: rgba(71, 85, 105, 0.65) !important;
+}
+.sf-hdr-trans-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.58rem;
+  border-radius: 0.65rem;
+  background: #0f172a;
+  color: #fde68a;
+  border: 1px solid #334155;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.sf-hdr-trans-btn:hover {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #6366f1;
+}
+
+/* C. Floating German <-> English Quick Translator Launcher, Popover & Selection Chip */
+.sf-trans-fab {
+  position: fixed;
+  left: 0.95rem;
+  bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 44;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.44rem 0.85rem;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.48);
+  font-size: 11.5px;
+  font-weight: 800;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.sf-trans-fab:hover,
+.sf-trans-fab.is-open {
+  background: #4f46e5;
+  border-color: #c7d2fe;
+}
+html[data-device="phone"] .sf-trans-fab {
+  left: 0.65rem;
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.38rem 0.72rem;
+  font-size: 11px;
+}
+html[data-kb="open"] .sf-trans-fab {
+  display: none !important;
+}
+
+.sf-trans-pop {
+  position: fixed;
+  left: 0.95rem;
+  bottom: calc(3.85rem + env(safe-area-inset-bottom, 0px));
+  width: 375px;
+  max-width: calc(100vw - 1.3rem);
+  z-index: 56;
+  background: var(--sf-cd, #ffffff);
+  color: var(--sf-txt, #0f172a);
+  border: 2px solid var(--sf-ring, #6366f1);
+  border-radius: 1.05rem;
+  overflow: hidden;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.45);
+}
+html[data-device="phone"] .sf-trans-pop {
+  left: 0.65rem;
+  right: 0.65rem;
+  width: auto;
+  bottom: calc(7.1rem + env(safe-area-inset-bottom, 0px));
+}
+html[data-theme="dark"] .sf-trans-pop {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #818cf8 !important;
+}
+html[data-theme="dark"] .sf-trans-pop .bg-slate-50,
+html[data-theme="dark"] .sf-trans-pop .bg-white {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .sf-trans-pop .text-indigo-950 {
+  color: #fde68a !important;
+}
+html[data-theme="dark"] .sf-trans-pop .text-slate-600,
+html[data-theme="dark"] .sf-trans-pop .text-slate-500 {
+  color: #cbd5e1 !important;
+}
+
+.sf-sel-trans-chip {
+  position: fixed;
+  z-index: 57;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #fde68a;
+  border: 1.5px solid #fbbf24;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.38);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}

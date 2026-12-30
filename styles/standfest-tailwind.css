@@ -1174,3 +1174,6 @@ img, video { max-width: 100%; height: auto; }
 .max-h-\[66vh\] { max-height: 66vh; }
 .max-h-\[64vh\] { max-height: 64vh; }
 .max-w-\[235px\] { max-width: 235px; }
+.max-w-\[130px\] { max-width: 130px; }
+.resize-y { resize: vertical; }
+.hover\:\!bg-rose-700:hover { background-color: #be123c !important; }
