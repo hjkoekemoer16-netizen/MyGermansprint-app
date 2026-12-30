@@ -28,9 +28,16 @@
     /* __V2271_FAST_DRILLS_ROUTER__ */
     function scoreModelForTier(m, tier) {
       var low = m.id.toLowerCase();
-      if (tier === 'TTS') return (/flash/.test(low) ? 400 : 200) + (/2\.5|3\.|4\./.test(low) ? 50 : 0);
-      var isHelium = /helium/.test(low), isHydrogen = /hydrogen/.test(low), isNeon = /\bneon\b|-neon/.test(low), isCarbon = /\bcarbon\b|-carbon/.test(low);
       var isUnverifiedVer = /gemini-3\.[2-9]|gemini-[4-9]/.test(low);
+      if (tier === 'TTS') {
+        if (isUnverifiedVer) return 120;
+        if (low === 'gemini-2.5-flash-preview-tts') return 990;
+        if (/2\.5-flash.*tts/.test(low)) return 960;
+        if (/flash.*tts/.test(low) && !/exp/.test(low)) return 920;
+        if (/2\.5-pro.*tts/.test(low)) return 860;
+        return (/flash/.test(low) ? 400 : 200) + (/2\.5|3\.[01]/.test(low) ? 50 : 0);
+      }
+      var isHelium = /helium/.test(low), isHydrogen = /hydrogen/.test(low), isNeon = /\bneon\b|-neon/.test(low), isCarbon = /\bcarbon\b|-carbon/.test(low);
       var is3Lite = !isUnverifiedVer && /3(?:\.[01])?-flash-lite/.test(low), isLite = !isUnverifiedVer && /flash-lite|-lite\b/.test(low);
       var is3Flash = !isUnverifiedVer && /gemini-3(?:\.[01])?-flash/.test(low) && !isLite, is25Flash = /gemini-2\.5-flash/.test(low) && !isLite, isPro = !isUnverifiedVer && /\bpro\b/.test(low);
       var stab = /exp|experimental/.test(low) ? -25 : /preview/.test(low) ? -4 : 10;
@@ -215,7 +222,7 @@
           if (!res.ok || !res.data || !Array.isArray(res.data.models)) { if (onDone) onDone(catalog, (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status)); return; }
           var nextCat = buildCatalogFromApi(res.data.models);
           if (nextCat.models.length) {
-            nextCat.ver = 2423; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
+            nextCat.ver = 2428; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
             var ids = nextCat.pools.BALANCED.slice();
             TELC.aiCfg.availableModels = ids;
             if (ids.indexOf(TELC.aiCfg.model) === -1) TELC.aiCfg.model = nextCat.tiers.BALANCED || ids[0];
@@ -361,27 +368,85 @@
           finishCall(null, cfg.lastError);
         });
       }
-      var catStale = !catalog.syncedAt || catalog.ver !== 2423;
+      var catStale = !catalog.syncedAt || catalog.ver !== 2428;
       if (cfg.autoMode && catStale) {
-        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2423; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false); });
+        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2428; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false); });
       } else runOnModel(0, 0, false);
     };
 
     TELC.callGeminiTTS = function (body, onDone) {
       var key = String((TELC.aiCfg && TELC.aiCfg.key) || '').trim();
       if (!key) { onDone(null, 'NO_KEY'); return; }
-      var tryTts = function (retried) {
-        var pool = (catalog.pools && catalog.pools.TTS && catalog.pools.TTS.length) ? catalog.pools.TTS : ['gemini-2.5-flash-preview-tts'];
-        var mId = pool[0], t0 = performance.now();
-        fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mId) + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
-          .then(function (res) {
-            if (!res.ok && !retried) { TELC.syncGeminiCatalog(true, function () { tryTts(true); }); return; }
-            TELC.aiCfg.lastMs = Math.round(performance.now() - t0); TELC.aiCfg.lastModel = mId; TELC.aiCfg.lastTier = 'TTS'; TELC.aiCfg.lastPillar = 'German Study'; TELC.aiCfg.lastTask = 'Listening Studio TTS';
-            onDone(res.data, res.ok ? null : ((res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status)));
-          }).catch(function (e) { onDone(null, (e && e.message) || 'TTS network error'); });
+      var cleanBody = {};
+      Object.keys(body || {}).forEach(function (k) {
+        if (k.charAt(0) !== '_') cleanBody[k] = body[k];
+      });
+      if (Array.isArray(cleanBody.contents)) {
+        cleanBody.contents = cleanBody.contents.map(function (c) {
+          return (c && !c.role) ? Object.assign({ role: 'user' }, c) : c;
+        });
+      }
+      var buildTtsCandidates = function () {
+        var raw = ['gemini-2.5-flash-preview-tts']
+          .concat((catalog.pools && catalog.pools.TTS) || [])
+          .concat(['gemini-2.5-pro-preview-tts']);
+        var seen = {}, pri = [], lowPri = [];
+        raw.forEach(function (id) {
+          if (!id || seen[id]) return;
+          seen[id] = 1;
+          if (/gemini-3\.[2-9]|gemini-[4-9]/i.test(id)) lowPri.push(id);
+          else pri.push(id);
+        });
+        return pri.concat(lowPri).slice(0, 4);
       };
-      tryTts(false);
+      var candidates = buildTtsCandidates(), refreshedCat = false;
+      var runAttempt = function (idx) {
+        var mId = candidates[idx] || 'gemini-2.5-flash-preview-tts';
+        var t0 = performance.now();
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 25000) : null;
+        fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mId) + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify(cleanBody)
+        })
+          .then(function (r) {
+            if (timer) clearTimeout(timer);
+            return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+          })
+          .then(function (res) {
+            var parts = res.data && res.data.candidates && res.data.candidates[0] && res.data.candidates[0].content && res.data.candidates[0].content.parts;
+            var hasAudio = Array.isArray(parts) && parts.some(function (p) { return p && p.inlineData && p.inlineData.data; });
+            if ((!res.ok || !hasAudio) && idx + 1 < candidates.length) {
+              runAttempt(idx + 1);
+              return;
+            }
+            if ((!res.ok || !hasAudio) && !refreshedCat) {
+              refreshedCat = true;
+              TELC.syncGeminiCatalog(true, function () {
+                candidates = buildTtsCandidates();
+                runAttempt(0);
+              });
+              return;
+            }
+            TELC.aiCfg.lastMs = Math.round(performance.now() - t0);
+            TELC.aiCfg.lastModel = mId;
+            TELC.aiCfg.lastTier = 'TTS';
+            TELC.aiCfg.lastPillar = 'Audio Studio';
+            TELC.aiCfg.lastTask = 'Gemini HD Studio TTS';
+            var errMsg = (!res.ok || !hasAudio)
+              ? ((res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status + ' on ' + mId))
+              : null;
+            onDone(hasAudio ? res.data : null, errMsg);
+          })
+          .catch(function (e) {
+            if (timer) clearTimeout(timer);
+            if (idx + 1 < candidates.length) { runAttempt(idx + 1); return; }
+            onDone(null, (e && e.message) || 'TTS network error');
+          });
+      };
+      runAttempt(0);
     };
 
     var _baseRenderGradeBox = TELC.renderGradeBox;

@@ -1617,9 +1617,9 @@
         /* ==================== MORNING GUIDED S.O.A.P. + AI STUDY Q&A ==================== */
         '<section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">' +
           '<div class="cd space-y-2.5">' +
-            '<div class="flex items-center justify-between gap-2">' +
-              '<h3 class="text-sm font-extrabold">✍️ Guided Morning S.O.A.P. Journal (' + esc(mRes.scripture) + ')</h3>' +
-              '<span class="tg bg-amber-100 text-amber-950">S • O • A • P</span>' +
+            '<div class="flex items-start sm:items-center justify-between gap-2">' +
+              '<h3 class="text-sm font-extrabold min-w-0 flex-1 leading-snug">✍️ Guided Morning S.O.A.P. Journal (' + esc(mRes.scripture) + ')</h3>' +
+              '<span class="tg bg-amber-100 text-amber-950 shrink-0 whitespace-nowrap">S &bull; O &bull; A &bull; P</span>' +
             '</div>' +
             '<div><label class="block text-xs font-bold text-slate-700 mb-1"><span class="tg bg-amber-500 text-slate-950 mr-1">S</span>Scripture — Key Verse or Phrase That Stood Out</label>' +
               '<input type="text" data-fsoap-kv="morning" value="' + esc(mSoap.keyVerse || '') + '" placeholder="e.g., ' + esc(mRes.scripture) + ' — copy or note 1 anchoring verse..." class="in" /></div>' +
@@ -4412,7 +4412,7 @@
       try {
         main.innerHTML = (TELC.views[TELC.state.activeTab] || TELC.views.command)();
         if (TELC.state.activeTab === 'command') syncV234StickyFlow();
-        if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
+        if (TELC.state.activeTab === 'study' && TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
       }
       catch (e) { main.innerHTML = '<div class="cd !border-rose-300 !bg-rose-50 text-xs space-y-2"><div class="font-extrabold text-rose-900">View Recovery (' + esc(TELC.state.activeTab) + ')</div><div>' + esc(e.message || String(e)) + '</div><button type="button" data-act="nav" data-tab="command" class="bp">Return to Command</button></div>'; }
     };

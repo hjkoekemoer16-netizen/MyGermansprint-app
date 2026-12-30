@@ -453,36 +453,52 @@
     return bytesToBase64(new Uint8Array(wav));
   }
 
-  function runTier3OfflineSynthesis(meta, cb) {
-    prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
-    savePrefs();
+  function makeWebSpeechHandledPayload() {
+    var p = buildSyntheticGeminiPayload(createTinySilentWavB64(), 'audio/wav');
+    p._webSpeechHandled = true;
+    return p;
+  }
 
+  function runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, origErr) {
     var packId = pickPackIdForVoice(meta.voice, meta.lang);
-    var worker = packId ? getPiperWorker() : null;
+    var hasInstalledPack = Boolean(packId && ui.installedPacks && ui.installedPacks[packId]);
+    var worker = hasInstalledPack ? getPiperWorker() : null;
 
-    if (!packId || !worker) {
+    if (!hasInstalledPack || !worker) {
+      if (skipBrowserSpeech) {
+        cb(null, origErr || 'Gemini HD TTS unavailable');
+        return;
+      }
+      prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
+      savePrefs();
       var ok = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
-      if (ok) cb(buildSyntheticGeminiPayload(createTinySilentWavB64(), 'audio/wav'), null);
-      else cb(null, 'Offline & no voice synthesizer available.');
+      if (ok) cb(makeWebSpeechHandledPayload(), null);
+      else cb(null, origErr || 'Offline & no voice synthesizer available.');
       return;
     }
 
     idbGet('models', packId).then(function (rec) {
       if (!rec || !rec.onnxBuf || !rec.configJson) {
+        if (skipBrowserSpeech) { cb(null, origErr || 'Offline voice pack missing.'); return; }
+        prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
+        savePrefs();
         var ok2 = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
-        if (ok2) cb(buildSyntheticGeminiPayload(createTinySilentWavB64(), 'audio/wav'), null);
-        else cb(null, 'Offline voice pack missing.');
+        if (ok2) cb(makeWebSpeechHandledPayload(), null);
+        else cb(null, origErr || 'Offline voice pack missing.');
         return;
       }
+      prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
+      savePrefs();
       var reqId = 'syn_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
       _workerCbs[reqId] = function (res) {
         if (res && res.type === 'SYNTH_OK' && res.wavBuf) {
           var b64 = bytesToBase64(new Uint8Array(res.wavBuf));
           cb(buildSyntheticGeminiPayload(b64, 'audio/wav'), null);
         } else {
+          if (skipBrowserSpeech) { cb(null, origErr || (res && res.error) || 'Synthesis failed.'); return; }
           var ok3 = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
-          if (ok3) cb(buildSyntheticGeminiPayload(createTinySilentWavB64(), 'audio/wav'), null);
-          else cb(null, (res && res.error) || 'Offline synthesis fallback failed.');
+          if (ok3) cb(makeWebSpeechHandledPayload(), null);
+          else cb(null, origErr || (res && res.error) || 'Offline synthesis fallback failed.');
         }
       };
       /* Clone buffer only on first load per session; worker caches compiled session */
@@ -507,7 +523,13 @@
     var origCallGeminiTTS = TELC.callGeminiTTS;
 
     var wrappedCallGeminiTTS = function (body, cb, optSilentPrewarm) {
-      var meta = extractPromptAndVoiceFromBody(body);
+      var skipBrowserSpeech = Boolean(optSilentPrewarm || (body && body._sfSkipBrowserSpeech));
+      var cleanBody = body;
+      if (body && body._sfSkipBrowserSpeech) {
+        cleanBody = {};
+        Object.keys(body).forEach(function (k) { if (k !== '_sfSkipBrowserSpeech') cleanBody[k] = body[k]; });
+      }
+      var meta = extractPromptAndVoiceFromBody(cleanBody);
 
       /* TIER 1: Instant Compressed IndexedDB Vault Lookup (<5ms, 100% Offline!) */
       idbGet('clips', meta.key).then(function (hit) {
@@ -533,23 +555,22 @@
             cb(null, 'Offline / Strict Local mode during prewarm');
             return;
           }
-          runTier3OfflineSynthesis(meta, cb);
+          runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, !hasKey ? 'NO_KEY' : (isOffline ? 'Browser offline' : 'Strict Offline mode active'));
           return;
         }
 
         /* TIER 2: Cloud Gemini HD Synthesis -> Compress 4:1 IMA-ADPCM -> Store Permanently */
-        origCallGeminiTTS.call(TELC, body, function (resp, err) {
-          var inl = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content &&
-            resp.candidates[0].content.parts && resp.candidates[0].content.parts[0] &&
-            resp.candidates[0].content.parts[0].inlineData;
+        origCallGeminiTTS.call(TELC, cleanBody, function (resp, err) {
+          var parts = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content && resp.candidates[0].content.parts;
+          var inlPart = Array.isArray(parts) ? parts.filter(function (p) { return p && p.inlineData && p.inlineData.data; })[0] : null;
+          var inl = inlPart && inlPart.inlineData;
 
           if (err || !inl || !inl.data) {
             if (optSilentPrewarm) {
               cb(null, err || 'Empty TTS response');
               return;
             }
-            /* Automatic Seamless Failover to Tier 3 Offline TTS! */
-            runTier3OfflineSynthesis(meta, cb);
+            runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, err || 'Empty TTS response');
             return;
           }
 

@@ -523,26 +523,27 @@
       }
 
       /* Fetches or resolves WAV buffer into memory/IndexedDB (usable for parallel pre-fetching!) */
-      function resolveWavBuffer(txt, voice, cb) {
+      function resolveWavBuffer(txt, voice, cb, optSilentPrewarm) {
         var k = clipKey(txt, voice);
-        if (st.memBuf[k]) { cb(st.memBuf[k], k); return; }
+        if (st.memBuf[k]) { cb(st.memBuf[k], k, false); return; }
         idbTts('readonly', function (store) {
           var fetchNet = function () {
             if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) || typeof TELC.callGeminiTTS !== 'function') {
-              cb(null, k); return;
+              cb(null, k, false); return;
             }
             var body = {
-              contents: [{ parts: [{ text: 'Lies diesen deutschen Satz natürlich, flüssig und freundlich vor: ' + txt }] }],
+              contents: [{ role: 'user', parts: [{ text: 'Lies diesen deutschen Satz natürlich, flüssig und freundlich vor: ' + txt }] }],
               generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
             };
             TELC.callGeminiTTS(body, function (d, err) {
+              if (d && d._webSpeechHandled) { cb(null, k, true); return; }
               var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
-              if (err || !inl || !inl.data) { cb(null, k); return; }
+              if (err || !inl || !inl.data) { cb(null, k, false); return; }
               var wav = pcm2wav(inl.data, inl.mimeType || '');
               st.memBuf[k] = wav;
               idbTts('readwrite', function (ws) { if (ws) ws.put({ buf: wav, ts: Date.now() }, k); });
-              cb(wav, k);
-            });
+              cb(wav, k, false);
+            }, Boolean(optSilentPrewarm));
           };
           if (!store) { fetchNet(); return; }
           var g = store.get(k);
@@ -594,7 +595,7 @@
           var t = cleanDe(rawDe); if (!t) { if (cb) cb(false); return; }
           var v = voice || 'Kore', k = clipKey(t, v);
           if (st.memBuf[k]) { if (cb) cb(true, k); return; }
-          if (allowNet) { resolveWavBuffer(t, v, function (wav) { if (cb) cb(Boolean(wav), k); }); return; }
+          if (allowNet) { resolveWavBuffer(t, v, function (wav) { if (cb) cb(Boolean(wav), k); }, true); return; }
           idbTts('readonly', function (store) {
             if (!store) { if (cb) cb(false, k); return; }
             var g = store.get(k);
@@ -1091,8 +1092,10 @@
           });
         });
 
-        /* Pass 2: Gently pre-generate up to 4 visible focal clips 1-by-1 when idle & connected */
+        /* Pass 2: Only pre-generate uncached clips over network if user explicitly enabled Auto-Prewarm in Settings */
         setTimeout(function () {
+          var autoPwOn = Boolean(TELC.HybridTTS && TELC.HybridTTS.getPrefs && TELC.HybridTTS.getPrefs().autoPrewarm === true);
+          if (!autoPwOn) return;
           if (genId !== pwGen || pwBusy || !uncachedQueue.length || netFetchedSession >= 36) return;
           if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) return;
           pwBusy = true;

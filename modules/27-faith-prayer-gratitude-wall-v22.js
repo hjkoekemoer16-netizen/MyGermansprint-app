@@ -315,15 +315,42 @@
     }, 45);
   }
 
+  function unlockFaithAudioCtxSync() {
+    var sharedCtx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+    if (sharedCtx) {
+      tts.ctx = sharedCtx;
+    } else {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!tts.ctx || tts.ctx.state === 'closed') tts.ctx = new Ctx();
+    }
+    try {
+      if (tts.ctx.state === 'suspended') tts.ctx.resume();
+      var sil = tts.ctx.createBuffer(1, 64, tts.ctx.sampleRate || 24000);
+      var sNode = tts.ctx.createBufferSource();
+      sNode.buffer = sil;
+      sNode.connect(tts.ctx.destination);
+      sNode.start(0);
+    } catch (e) {}
+    return tts.ctx;
+  }
+
   function playGeminiHdPassage(slot, rows, refLabel) {
     if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) || typeof TELC.callGeminiTTS !== 'function') {
-      TELC.showToast('Using Browser English Voice', 'Connect your Gemini API key in Settings for HD Studio AI Audio.', false);
-      tts.voiceChoice = 'auto_gb';
+      TELC.showToast('Connect Personal Gemini Key', 'Add your Gemini API key in Settings → AI Settings for HD Studio voice (reading with Browser Neural voice now).', false);
       speakBrowserVerseAt(slot, 0);
+      refreshReaderDom();
       return;
     }
-    var joined = rows.slice(0, 18).map(function (r) { return r.t; }).join(' ').slice(0, 2600);
+    var joined = rows.slice(0, 18).map(function (r) { return r.t; }).join(' ').slice(0, 2400);
     if (!joined) return;
+    /* Unlock mobile WebAudio synchronously inside the user's tap gesture BEFORE async IndexedDB/network fetch! */
+    var unlockedCtx = unlockFaithAudioCtxSync();
+    if (!unlockedCtx) {
+      speakBrowserVerseAt(slot, 0);
+      refreshReaderDom();
+      return;
+    }
     var myTok = ++tts.genToken;
     tts.slot = slot;
     tts.playing = true;
@@ -339,14 +366,9 @@
 
     var playBuf = function (wavBuf) {
       if (myTok !== tts.genToken) return;
-      var sharedCtx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
-      if (sharedCtx) {
-        tts.ctx = sharedCtx;
-      } else {
-        var Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) { tts.voiceChoice = 'auto_gb'; speakBrowserVerseAt(slot, 0); return; }
-        if (!tts.ctx) tts.ctx = new Ctx();
-        if (tts.ctx.state === 'suspended') tts.ctx.resume();
+      if (!tts.ctx || tts.ctx.state === 'closed') unlockFaithAudioCtxSync();
+      if (tts.ctx && tts.ctx.state === 'suspended') {
+        try { tts.ctx.resume(); } catch (e) {}
       }
       tts.ctx.decodeAudioData(wavBuf.slice(0), function (ab) {
         if (myTok !== tts.genToken) return;
@@ -373,16 +395,20 @@
     idbBibleTts('readonly', function (store) {
       var pullNet = function () {
         var body = {
-          contents: [{ parts: [{ text: 'Read this English Scripture passage (' + refLabel + ') reverently, warmly, and clearly at a steady devotional pace: ' + joined }] }],
+          _sfSkipBrowserSpeech: true,
+          contents: [{ role: 'user', parts: [{ text: 'Read this English Scripture passage aloud reverently, warmly, and clearly at a steady devotional pace: ' + joined }] }],
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } } }
         };
         TELC.callGeminiTTS(body, function (d, err) {
           if (myTok !== tts.genToken) return;
-          var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
+          var parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
+          var audPart = Array.isArray(parts) ? parts.filter(function (p) { return p && p.inlineData && p.inlineData.data; })[0] : null;
+          var inl = audPart && audPart.inlineData;
           if (err || !inl || !inl.data) {
             tts.busyHd = false;
-            tts.voiceChoice = 'auto_gb';
+            TELC.showToast('Gemini HD Voice Busy — Using Neural Voice', String(err || 'Temporary TTS limit — reading with local English voice.'), false);
             speakBrowserVerseAt(slot, 0);
+            refreshReaderDom();
             return;
           }
           var wav = pcmToWav27(inl.data, inl.mimeType || '');
@@ -573,6 +599,21 @@
       return;
     }
     if (tts.slot === slot && tts.playing && tts.voiceChoice === '__gemini_hd__') {
+      if (tts.busyHd) {
+        stopBibleTts(false);
+        return;
+      }
+      if (tts.ctx && tts.hdNode) {
+        if (!tts.paused) {
+          tts.paused = true;
+          try { tts.ctx.suspend(); } catch (e) {}
+        } else {
+          tts.paused = false;
+          try { tts.ctx.resume(); } catch (e) {}
+        }
+        refreshReaderDom();
+        return;
+      }
       stopBibleTts(false);
       return;
     }

@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.2.7';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.2.7 — Vault History Recovery, SW Cache Bypass & Mobile Select Containment)';
+  var APP_VERSION = 'v24.2.8';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.2.8 — Gemini HD Scripture TTS Fix, Silent Study Prewarm & Mobile S.O.A.P. Polish)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
