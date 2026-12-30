@@ -1171,3 +1171,6 @@ img, video { max-width: 100%; height: auto; }
 @media (min-width: 640px) { .sm\:min-w-\[240px\] { min-width: 240px; } }
 .from-indigo-400 { --tw-gradient-from: #818cf8; --tw-gradient-to: rgb(129 140 248 / 0); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
 .to-emerald-400 { --tw-gradient-to: #34d399; }
+.max-h-\[66vh\] { max-height: 66vh; }
+.max-h-\[64vh\] { max-height: 64vh; }
+.max-w-\[235px\] { max-width: 235px; }

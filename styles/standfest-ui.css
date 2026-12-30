@@ -4264,3 +4264,53 @@ html[data-theme="dark"] .sf-trap-box .text-rose-800 {
   background: rgba(6, 78, 59, 0.38);
   border-color: rgba(52, 211, 153, 0.5);
 }
+
+/* 11. Standfest v24.3.2 — Native .EPUB Reader Surface & 500 MB Mega-PDF Chunk Pills */
+.sf-epub-page {
+  background: #fffdf9;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.95rem;
+  padding: 1.05rem 1.2rem;
+}
+html[data-theme="dark"] .sf-epub-page {
+  background: #131c2e !important;
+  color: #e2e8f0 !important;
+  border-color: #2e3d59 !important;
+}
+html[data-theme="dark"] .sf-epub-page h4 {
+  color: #c7d2fe !important;
+}
+.sf-epub-para {
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.7rem;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.sf-epub-para:hover {
+  background: rgba(99, 102, 241, 0.06);
+  border-color: rgba(129, 140, 248, 0.28);
+}
+.sf-pdf-chunk-pill {
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.sf-pdf-chunk-pill:hover {
+  border-color: #818cf8;
+}
+.sf-pdf-chunk-pill.is-indexed {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(6, 78, 59, 0.35);
+}
+.sf-pdf-chunk-pill.is-active {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
+}
