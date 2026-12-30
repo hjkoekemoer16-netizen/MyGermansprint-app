@@ -489,37 +489,94 @@
     return { st: stObj, passages: passages };
   }
 
+  /* __V2429_OFFICIAL_ESV_ORG_AUDIO_PLAYER__ */
+  var FAITH_VOICE_LS_KEY = 'telc_faith_tts_voice_v1';
+  var _faithVoiceHydrated = false;
+
+  function ensureFaithVoiceHydrated() {
+    if (_faithVoiceHydrated) return;
+    _faithVoiceHydrated = true;
+    var saved = '';
+    try {
+      saved = (TELC.SafeStorage && TELC.SafeStorage.getItem)
+        ? (TELC.SafeStorage.getItem(FAITH_VOICE_LS_KEY) || '')
+        : (window.localStorage ? (window.localStorage.getItem(FAITH_VOICE_LS_KEY) || '') : '');
+    } catch (e) {}
+    if (saved) {
+      tts.voiceChoice = saved;
+    } else if (getTr() === 'ESV') {
+      tts.voiceChoice = '__esv_org__';
+    }
+  }
+
+  function saveFaithVoicePref(val) {
+    try {
+      if (TELC.SafeStorage && TELC.SafeStorage.setItem) TELC.SafeStorage.setItem(FAITH_VOICE_LS_KEY, val);
+      else if (window.localStorage) window.localStorage.setItem(FAITH_VOICE_LS_KEY, val);
+    } catch (e) {}
+  }
+
+  function buildEsvAudioEmbedUrl(rawRef) {
+    var clean = String(rawRef || 'Psalm 23')
+      .replace(/\s*\([A-Za-z0-9_-]+\)\s*$/g, '')
+      .replace(/[–—]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) clean = 'Psalm 23';
+    return 'https://www.esv.org/audio-player/' + encodeURIComponent(clean).replace(/%20/g, '+') + '/';
+  }
+
   function renderEnglishTtsBar(slot, rows, hdrLbl) {
+    ensureFaithVoiceHydrated();
     refreshEnVoices();
-    var isThis = (tts.slot === slot && tts.playing);
+    var isEsvVoice = (tts.voiceChoice === '__esv_org__');
+    var isEsvOpen = Boolean(isEsvVoice && tts.esvOpenSlot === slot);
+    var isThis = (!isEsvVoice && tts.slot === slot && tts.playing);
     var rateLbl = tts.rate === 0.85 ? '0.85×' : (tts.rate === 1.15 ? '1.15×' : '1.0×');
-    return '<div class="p-2 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">' +
-      '<div class="flex flex-wrap items-center gap-1">' +
-        '<button type="button" data-act="faith-tts-toggle" data-slot="' + esc(slot) + '" class="' + (isThis && !tts.paused ? 'ba' : 'bp') + ' !py-1 !px-2.5 !text-[11px]">' +
-          (tts.busyHd && isThis ? '⏳ HD…' : (isThis && !tts.paused ? '⏸ Pause' : (isThis && tts.paused ? '▶ Resume' : '🔊 Listen (EN)'))) +
-        '</button>' +
-        (isThis ? '<button type="button" data-act="faith-tts-stop" class="bg !py-1 !px-2 !text-[11px]" title="Stop Audio">⏹</button>' : '') +
-        (isThis && tts.voiceChoice !== '__gemini_hd__'
-          ? '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="-1" class="bg !py-1 !px-2 !text-[11px]" title="Previous Verse">⏮</button>' +
-            '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="1" class="bg !py-1 !px-2 !text-[11px]" title="Next Verse">⏭</button>'
-          : '') +
-        '<button type="button" data-act="faith-tts-rate" class="bg !py-1 !px-2 !text-[11px] font-mono" title="Cycle Playback Speed">' + rateLbl + '</button>' +
-        '<span id="v236-tts-prog-' + esc(slot) + '" class="font-mono font-bold text-indigo-800 px-1">' +
-          (isThis ? (tts.busyHd ? '⏳ HD Audio…' : ('v.' + (tts.activeVerseNum || (rows[0] && rows[0].v) || 1) + ' (' + (tts.vIdx + 1) + '/' + (rows.length || 1) + ')')) : ((rows.length ? rows.length + ' verses' : ''))) +
-        '</span>' +
+    var idleListenLbl = isEsvVoice ? '🔊 Listen (ESV)' : '🔊 Listen (EN)';
+    var mainBtnCls = isEsvVoice ? (isEsvOpen ? 'ba' : 'bp') : (isThis && !tts.paused ? 'ba' : 'bp');
+    var mainBtnLbl = isEsvVoice
+      ? (isEsvOpen ? '✕ Hide Player' : idleListenLbl)
+      : (tts.busyHd && isThis ? '⏳ HD…' : (isThis && !tts.paused ? '⏸ Pause' : (isThis && tts.paused ? '▶ Resume' : idleListenLbl)));
+    var esvEmbedHtml = !isEsvOpen ? '' :
+      '<div class="esv-audio-frame-wrap">' +
+        '<iframe src="' + esc(buildEsvAudioEmbedUrl(hdrLbl)) + '" class="esv-audio-frame" title="' + esc('Official ESV Audio: ' + (hdrLbl || 'Scripture')) + '"></iframe>' +
+      '</div>';
+
+    return '<div class="p-2 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2 text-[11px]">' +
+      '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+        '<div class="flex flex-wrap items-center gap-1">' +
+          '<button type="button" data-act="faith-tts-toggle" data-slot="' + esc(slot) + '" class="' + mainBtnCls + ' !py-1 !px-2.5 !text-[11px]">' +
+            mainBtnLbl +
+          '</button>' +
+          (!isEsvVoice && isThis ? '<button type="button" data-act="faith-tts-stop" class="bg !py-1 !px-2 !text-[11px]" title="Stop Audio">⏹</button>' : '') +
+          (!isEsvVoice && isThis && tts.voiceChoice !== '__gemini_hd__'
+            ? '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="-1" class="bg !py-1 !px-2 !text-[11px]" title="Previous Verse">⏮</button>' +
+              '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="1" class="bg !py-1 !px-2 !text-[11px]" title="Next Verse">⏭</button>'
+            : '') +
+          (!isEsvVoice ? '<button type="button" data-act="faith-tts-rate" class="bg !py-1 !px-2 !text-[11px] font-mono" title="Cycle Playback Speed">' + rateLbl + '</button>' : '') +
+          '<span id="v236-tts-prog-' + esc(slot) + '" class="font-mono font-bold text-indigo-800 px-1">' +
+            (isEsvOpen
+              ? ('📖 ' + esc(hdrLbl || 'ESV Audio'))
+              : (isThis ? (tts.busyHd ? '⏳ HD Audio…' : ('v.' + (tts.activeVerseNum || (rows[0] && rows[0].v) || 1) + ' (' + (tts.vIdx + 1) + '/' + (rows.length || 1) + ')')) : ((rows.length ? rows.length + ' verses' : '')))) +
+          '</span>' +
+        '</div>' +
+        '<select data-faith-tts-voice="1" data-slot="' + esc(slot) + '" aria-label="Select English Scripture Voice" class="sl !py-0.5 !px-2 !text-[11px] max-w-[230px]">' +
+          '<option value="__esv_org__" ' + (tts.voiceChoice === '__esv_org__' ? 'selected' : '') + '>📖 Official ESV.org Audio</option>' +
+          '<option value="__gemini_hd__" ' + (tts.voiceChoice === '__gemini_hd__' ? 'selected' : '') + '>✨ Gemini HD Studio AI</option>' +
+          '<option value="auto_gb" ' + (tts.voiceChoice === 'auto_gb' ? 'selected' : '') + '>🇬🇧 English Neural (UK)</option>' +
+          '<option value="auto_us" ' + (tts.voiceChoice === 'auto_us' ? 'selected' : '') + '>🇺🇸 English Neural (US)</option>' +
+          tts.voices.map(function (v) {
+            return '<option value="' + esc(v.name) + '" ' + (tts.voiceChoice === v.name ? 'selected' : '') + '>🗣️ ' + esc(v.name.replace(/Microsoft |Google /g, '')) + '</option>';
+          }).join('') +
+        '</select>' +
       '</div>' +
-      '<select data-faith-tts-voice="1" aria-label="Select English Scripture Voice" class="sl !py-0.5 !px-2 !text-[11px] max-w-[185px]">' +
-        '<option value="auto_gb" ' + (tts.voiceChoice === 'auto_gb' ? 'selected' : '') + '>🇬🇧 English Neural (UK)</option>' +
-        '<option value="auto_us" ' + (tts.voiceChoice === 'auto_us' ? 'selected' : '') + '>🇺🇸 English Neural (US)</option>' +
-        '<option value="__gemini_hd__" ' + (tts.voiceChoice === '__gemini_hd__' ? 'selected' : '') + '>✨ Gemini HD Studio AI</option>' +
-        tts.voices.map(function (v) {
-          return '<option value="' + esc(v.name) + '" ' + (tts.voiceChoice === v.name ? 'selected' : '') + '>🗣️ ' + esc(v.name.replace(/Microsoft |Google /g, '')) + '</option>';
-        }).join('') +
-      '</select>' +
+      esvEmbedHtml +
     '</div>';
   }
 
   function renderSlotReader(d, slot, slotRes) {
+    ensureFaithVoiceHydrated();
     slot = (slot === 'family' || slot === 'evening') ? slot : 'morning';
     var synced = ensureSlotSynced(d, slot, slotRes);
     var sObj = synced.st, passages = synced.passages;
@@ -557,7 +614,7 @@
       '<div class="flex flex-wrap items-center justify-between gap-2">' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
           '<button type="button" data-act="faith-slot-tog" data-slot="' + slot + '" class="' + (sObj.open ? 'bd' : 'bp') + ' !py-1 !px-2.5 !text-[11px]">' + (sObj.open ? '▲ Hide Scripture' : ('📖 Read ' + esc(activeRef))) + '</button>' +
-          (!sObj.open ? '<button type="button" data-act="faith-tts-open-play" data-slot="' + slot + '" class="ba !py-1 !px-2.5 !text-[11px]">🔊 Listen (EN)</button>' : '') +
+          (!sObj.open ? '<button type="button" data-act="faith-tts-open-play" data-slot="' + slot + '" class="ba !py-1 !px-2.5 !text-[11px]">' + (tts.voiceChoice === '__esv_org__' ? '🔊 Listen (ESV)' : '🔊 Listen (EN)') + '</button>' : '') +
           (slot === 'morning' ? '<button type="button" data-act="faith-rdr-autopin" class="bg !py-1 !px-2 !text-[10px]" title="Choose whether Morning Scripture starts open">' + (TELC.state.bibleAutoExpand !== false ? '📌 Auto-Open' : '📌 Collapsed') + '</button>' : '') +
           '<span class="text-xs font-extrabold text-slate-800">' + esc(hdrLbl) + ' (' + esc(tr) + ')</span>' +
         '</div>' +
@@ -581,12 +638,15 @@
   }
 
   function startOrToggleSlotTts(slot) {
+    ensureFaithVoiceHydrated();
     var d = TELC.getLifeDayObj ? TELC.getLifeDayObj() : TELC.getCurrentDayObj();
     var slotRes = (TELC.BiblePlans && TELC.BiblePlans.resolveSlot) ? TELC.BiblePlans.resolveSlot(d, slot) : null;
     var synced = ensureSlotSynced(d, slot, slotRes);
     var sObj = synced.st, passages = synced.passages;
+    var wasClosed = !sObj.open;
     sObj.open = true;
 
+    /* 1. If local/HD audio is currently active on this slot (including offline fallback), handle Pause/Resume */
     if (tts.slot === slot && tts.playing && tts.voiceChoice !== '__gemini_hd__' && 'speechSynthesis' in window) {
       if (!tts.paused) {
         tts.paused = true;
@@ -618,6 +678,24 @@
       return;
     }
 
+    /* 2. Official Crossway ESV.org Embedded Player (Q2A Compact Toggle + Q4A Offline Fallback) */
+    var offlineEsvFallback = false;
+    if (tts.voiceChoice === '__esv_org__') {
+      var isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+      if (!isOffline) {
+        stopBibleTts(true);
+        tts.esvOpenSlot = (tts.esvOpenSlot === slot && !wasClosed) ? '' : slot;
+        if (wasClosed) TELC.renderMain();
+        else refreshReaderDom();
+        return;
+      }
+      tts.esvOpenSlot = '';
+      offlineEsvFallback = true;
+      TELC.showToast('📴 Offline — Using Local Voice', 'ESV.org audio needs internet. Playing local offline voice instead.', false);
+    } else {
+      tts.esvOpenSlot = '';
+    }
+
     stopBibleTts(true);
     var activeRef = passages[Math.min(passages.length - 1, sObj.pIdx || 0)] || passages[0];
     var baseP = parseRefMultiSafe(activeRef) || { book: BOOKS[18], ch: 1, vMin: 0, vMax: 0, vSet: {}, hasVerses: false };
@@ -636,17 +714,19 @@
     var rows = getVisibleVerses(pack, viewP, effFull);
     if (!rows.length) return;
     tts.verses = rows;
-    if (tts.voiceChoice === '__gemini_hd__') {
+    if (tts.voiceChoice === '__gemini_hd__' || (offlineEsvFallback && TELC.hasPersonalKey && TELC.hasPersonalKey())) {
+      if (wasClosed) TELC.renderMain();
       playGeminiHdPassage(slot, rows, activeRef);
     } else {
       speakBrowserVerseAt(slot, 0);
-      refreshReaderDom();
+      if (wasClosed) TELC.renderMain();
+      else refreshReaderDom();
     }
   }
 
   TELC.BibleReader = {
     getTr: getTr, parseRef: parseRefMultiSafe, yvUrl: yvUrl,
-    stopTts: function () { stopBibleTts(true); },
+    stopTts: function () { tts.esvOpenSlot = ''; stopBibleTts(true); },
     syncDay: function (d) {
       if (!d || rdr.dayId === d.id) return;
       stopBibleTts(true);
@@ -752,6 +832,7 @@
       startOrToggleSlotTts(el.getAttribute('data-slot') || 'morning');
     },
     'faith-tts-stop': function () {
+      tts.esvOpenSlot = '';
       stopBibleTts(false);
     },
     'faith-tts-step': function (el) {
@@ -786,18 +867,37 @@
         TELC.renderMain();
       }
     } else if (t.hasAttribute('data-faith-tts-voice')) {
+      var prevChoice = tts.voiceChoice;
+      var changedSlot = t.getAttribute('data-slot') || tts.esvOpenSlot || tts.slot || 'morning';
       tts.voiceChoice = t.value || 'auto_gb';
-      if (tts.playing) {
-        var curSlot = tts.slot;
-        stopBibleTts(true);
-        startOrToggleSlotTts(curSlot);
+      saveFaithVoicePref(tts.voiceChoice);
+      if (tts.voiceChoice === '__esv_org__') {
+        if (tts.playing) {
+          var actSlot = tts.slot || changedSlot;
+          stopBibleTts(true);
+          if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+            tts.esvOpenSlot = actSlot;
+          }
+        }
+        refreshReaderDom();
+      } else {
+        var wasEsvOpen = Boolean(prevChoice === '__esv_org__' && tts.esvOpenSlot);
+        var targetSlot = tts.esvOpenSlot || tts.slot || changedSlot;
+        tts.esvOpenSlot = '';
+        if (tts.playing || wasEsvOpen) {
+          stopBibleTts(true);
+          startOrToggleSlotTts(targetSlot);
+        } else {
+          refreshReaderDom();
+        }
       }
     }
   });
 
   document.addEventListener('click', function (ev) {
     var navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-act="nav"]') : null;
-    if (navBtn && navBtn.getAttribute('data-tab') !== 'faith' && tts.playing) {
+    if (navBtn && navBtn.getAttribute('data-tab') !== 'faith' && (tts.playing || tts.esvOpenSlot)) {
+      tts.esvOpenSlot = '';
       stopBibleTts(true);
     }
   }, true);

@@ -1770,6 +1770,7 @@
     'telc_push_vault_v1': 1,
     'telc_theme_v1': 1,
     'telc_hybrid_tts_prefs_v1': 1,
+    'telc_faith_tts_voice_v1': 1,
     'telc_gdrive_digests_v242': 1
   };
 

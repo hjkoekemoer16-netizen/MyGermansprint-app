@@ -655,6 +655,8 @@
 
     var rawPodUrl = cm.customUrl || cm.listenUrl || cm.spotifyUrl || cm.appleUrl || cm.youtubeUrl || '';
     var podUrl = TELC.kit.safeHttpsUrl ? TELC.kit.safeHttpsUrl(rawPodUrl, false, '') : rawPodUrl;
+    /* Q3A: Official ESV Audio is now embedded directly in Scripture Reader; hide redundant developer-docs link */
+    if (!cm.customUrl && /esv\.org\/resources/i.test(podUrl)) podUrl = '';
     var safeYtUrl = (cm.youtubeUrl && TELC.kit.safeHttpsUrl) ? TELC.kit.safeHttpsUrl(cm.youtubeUrl, false, '') : (cm.youtubeUrl || '');
     var podLabel = cm.episodeTitle || cm.podcastTitle || 'Companion Podcast';
 
