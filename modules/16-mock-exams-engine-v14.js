@@ -127,9 +127,15 @@
         var nextHd = function () {
           if (idx >= tracks.length) { if (statusEl) statusEl.textContent = '✓ Hördurchgang abgeschlossen.'; TELC.renderStudyStage(); return; }
           var tr = tracks[idx++];
-          var isMaleSpk = /mann|herr|lukas|sprecher\s*1|ansager|arzt|kunde|kollege/i.test(tr.speaker || '') || (idx % 2 === 1);
-          if (statusEl) statusEl.textContent = '🎧 Studio-Stimme (' + (tr.speaker || (isMaleSpk ? 'Lukas' : 'Julia')) + ') …';
-          TELC.StudioTTS.speak(tr.text, isMaleSpk ? 'Charon' : 'Kore', function () { setTimeout(nextHd, 520); });
+          var spkRaw = String(tr.speaker || '');
+          var roleVoice = /ansage|moderator|durchsage|prüfer/i.test(spkRaw) ? 'role:examiner'
+            : (/arzt|herr|chef|kollege|markus|sprecher\s*2/i.test(spkRaw) ? 'role:markus'
+            : (/ärztin|kundin|chefin|sabine/i.test(spkRaw) ? 'role:sabine'
+            : (/frau|mutter|anna|lisa|maria|sprecherin/i.test(spkRaw) ? 'role:julia'
+            : (/mann|lukas|kunde|sprecher\s*1/i.test(spkRaw) ? 'role:lukas'
+            : (['role:lukas', 'role:julia', 'role:markus', 'role:sabine'][(idx - 1) % 4])))));
+          if (statusEl) statusEl.textContent = '🎧 WaveNet HD (' + (spkRaw || roleVoice.replace('role:', '')) + ') …';
+          TELC.StudioTTS.speak(tr.text, roleVoice, function () { setTimeout(nextHd, 480); });
         };
         nextHd();
         return;
@@ -769,7 +775,9 @@
             '<div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-600 text-white">🗣️ IN-APP LIVE PARTNER (' + esc(pObj.name.toUpperCase()) + ')</span>' +
               '<span class="text-xs font-extrabold text-slate-900">Direkt hier mit ' + esc(pObj.name) + ' sprechen (oder oben parallel Langua nutzen)</span></div>' +
             '<div class="flex flex-wrap gap-1.5">' +
-              '<button type="button" data-act="oral-set-partner" data-p="' + (pObj.id === 'lukas' ? 'julia' : 'lukas') + '" class="bg !py-1 !px-2 !text-[11px]">' + pObj.icon + ' ' + esc(pObj.name) + '</button>' +
+              (OS && OS.PARTNERS ? '<select data-oral-partner-sel="1" class="sl !py-0.5 !px-2 !text-[11px]">' +
+                Object.keys(OS.PARTNERS).map(function (pk) { var po = OS.PARTNERS[pk]; return '<option value="' + esc(pk) + '" ' + (pObj.id === pk ? 'selected' : '') + '>' + po.icon + ' ' + esc(po.name) + '</option>'; }).join('') +
+              '</select>' : '') +
               '<button type="button" data-act="oral-tog-guided" class="' + (st.oralGuidedPrompts ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + (st.oralGuidedPrompts ? '💡 Guided Prompts: ON' : '💡 Prompts: OFF') + '</button>' +
               '<button type="button" data-act="me-live-tog" class="' + (liveOpen ? 'bd' : 'bp') + ' !py-1 !px-2.5 !text-[11px]">' + (liveOpen ? '▲ Ausblenden' : ('▶️ Live mit ' + esc(pObj.name) + ' üben')) + '</button></div></div>' +
           (!liveOpen ? '' : '<div class="space-y-2 pt-1 border-t border-indigo-200/70 text-xs">' +

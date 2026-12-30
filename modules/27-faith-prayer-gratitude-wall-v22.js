@@ -337,22 +337,63 @@
     return tts.ctx;
   }
 
-  function playGeminiHdPassage(slot, rows, refLabel) {
-    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) || typeof TELC.callGeminiTTS !== 'function') {
-      TELC.showToast('Connect Personal Gemini Key', 'Add your Gemini API key in Settings → AI Settings for HD Studio voice (reading with Browser Neural voice now).', false);
+  /* __V2435_FAITH_NATURAL_HD_VOICES__ */
+  var FAITH_CLOUD_VOICES = [
+    ['en-GB-Wavenet-B',       '🇬🇧 WaveNet HD — Oliver (Warm UK Male)'],
+    ['en-GB-Wavenet-F',       '🇬🇧 WaveNet HD — Charlotte (Warm UK Female)'],
+    ['en-US-Wavenet-D',       '🇺🇸 WaveNet HD — David (Reverent US Male)'],
+    ['en-US-Wavenet-F',       '🇺🇸 WaveNet HD — Grace (Warm US Female)'],
+    ['en-US-Studio-Q',        '✨ Studio HD — Devotional Narrator (Male)'],
+    ['en-US-Studio-O',        '✨ Studio HD — Devotional Narrator (Female)'],
+    ['en-US-Chirp3-HD-Aoede', '🎭 Chirp 3 HD — Aoede (Expressive Female)'],
+    ['en-US-Chirp3-HD-Charon','🎭 Chirp 3 HD — Charon (Expressive Male)']
+  ];
+
+  function isCloudHdFaithChoice(val) {
+    var s = String(val || '');
+    return s === '__gemini_hd__' || /^en-(?:GB|US)-/i.test(s);
+  }
+
+  function isCloudOrPiperFaithChoice(val) {
+    return isCloudHdFaithChoice(val) || val === '__piper_en__';
+  }
+
+  function buildScriptureChunks(rows) {
+    var chunks = [], curVerses = [], curLen = 0;
+    (rows || []).forEach(function (r) {
+      var t = String((r && r.t) || '').trim();
+      if (!t) return;
+      if (curVerses.length > 0 && (curVerses.length >= 12 || (curLen + t.length) > 1550)) {
+        chunks.push(curVerses);
+        curVerses = [];
+        curLen = 0;
+      }
+      curVerses.push(r);
+      curLen += t.length + 1;
+    });
+    if (curVerses.length) chunks.push(curVerses);
+    return chunks;
+  }
+
+  function playGeminiHdPassage(slot, rows, refLabel, optExplicitVoice) {
+    var hasAnyKey = Boolean((TELC.hasPersonalKey && TELC.hasPersonalKey()) || (TELC.HybridTTS && TELC.HybridTTS.hasCloudKey && TELC.HybridTTS.hasCloudKey()));
+    if (!hasAnyKey || typeof TELC.callGeminiTTS !== 'function') {
+      TELC.showToast('Connect Cloud TTS or Gemini Key', 'Add your AIza… Cloud TTS key in Settings → Hybrid TTS for WaveNet HD Scripture voices (reading with Browser Neural now).', false);
       speakBrowserVerseAt(slot, 0);
       refreshReaderDom();
       return;
     }
-    var joined = rows.slice(0, 18).map(function (r) { return r.t; }).join(' ').slice(0, 2400);
-    if (!joined) return;
-    /* Unlock mobile WebAudio synchronously inside the user's tap gesture BEFORE async IndexedDB/network fetch! */
+    var chunks = buildScriptureChunks(rows);
+    if (!chunks.length) return;
     var unlockedCtx = unlockFaithAudioCtxSync();
     if (!unlockedCtx) {
       speakBrowserVerseAt(slot, 0);
       refreshReaderDom();
       return;
     }
+    var chosenVoice = optExplicitVoice || ( /^en-(?:GB|US)-/i.test(tts.voiceChoice || '') ? tts.voiceChoice : 'role:faith_hd' );
+    var gemPrebuilt = /(?:-F|-O|Aoede)$/i.test(chosenVoice) ? 'Aoede' : 'Charon';
+
     var myTok = ++tts.genToken;
     tts.slot = slot;
     tts.playing = true;
@@ -362,73 +403,78 @@
     tts.activeVerseNum = rows[0] ? rows[0].v : 1;
     refreshReaderDom();
 
-    var hash = 2166136261;
-    for (var i = 0; i < joined.length; i++) { hash ^= joined.charCodeAt(i); hash = Math.imul(hash, 16777619); }
-    var cKey = 'en_hd_' + (hash >>> 0).toString(36) + '_' + joined.length;
-
-    var playBuf = function (wavBuf) {
-      if (myTok !== tts.genToken) return;
-      if (!tts.ctx || tts.ctx.state === 'closed') unlockFaithAudioCtxSync();
-      if (tts.ctx && tts.ctx.state === 'suspended') {
-        try { tts.ctx.resume(); } catch (e) {}
-      }
-      tts.ctx.decodeAudioData(wavBuf.slice(0), function (ab) {
-        if (myTok !== tts.genToken) return;
-        tts.busyHd = false;
-        var nd = tts.ctx.createBufferSource();
-        nd.buffer = ab;
-        nd.playbackRate.value = tts.rate;
-        nd.connect(tts.ctx.destination);
-        tts.hdNode = nd;
-        nd.addEventListener('ended', function () {
-          if (myTok === tts.genToken) stopBibleTts(false);
-        });
-        nd.start(0);
-        refreshReaderDom();
-      }, function () {
-        tts.busyHd = false;
-        tts.voiceChoice = 'auto_gb';
-        speakBrowserVerseAt(slot, 0);
+    var fetchChunkWav = function (chunkRows, cb) {
+      var joined = chunkRows.map(function (r) { return r.t; }).join(' ');
+      var cKey = TELC.computeCanonicalTtsKey
+        ? TELC.computeCanonicalTtsKey(joined, chosenVoice, 'en-GB')
+        : ('en_hd3_' + chosenVoice + '_' + joined.length);
+      var ramHit = (TELC.Audio && TELC.Audio.getRamClip) ? TELC.Audio.getRamClip(cKey) : null;
+      if (ramHit) { cb(ramHit); return; }
+      var body = {
+        _sfSkipBrowserSpeech: true,
+        _sfVoiceToken: chosenVoice,
+        contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(joined, true, refLabel) : joined }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: gemPrebuilt } } } }
+      };
+      TELC.callGeminiTTS(body, function (d, err) {
+        var parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
+        var audPart = Array.isArray(parts) ? parts.filter(function (p) { return p && p.inlineData && p.inlineData.data; })[0] : null;
+        var inl = audPart && audPart.inlineData;
+        if (err || !inl || !inl.data) { cb(null); return; }
+        var wav = pcmToWav27(inl.data, inl.mimeType || '');
+        if (TELC.Audio && TELC.Audio.isValidSpeechWav && !TELC.Audio.isValidSpeechWav(wav, joined)) { cb(null); return; }
+        if (TELC.Audio && TELC.Audio.putRamClip) TELC.Audio.putRamClip(cKey, wav);
+        cb(wav);
       });
     };
 
-    var ramHit = (TELC.Audio && TELC.Audio.getRamClip) ? TELC.Audio.getRamClip(cKey) : null;
-    if (ramHit) { playBuf(ramHit); return; }
-    idbBibleTts('readonly', function (store) {
-      var pullNet = function () {
-        var body = {
-          _sfSkipBrowserSpeech: true,
-          contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(joined, true, refLabel) : joined }] }],
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } } }
-        };
-        TELC.callGeminiTTS(body, function (d, err) {
+    var playChunkAt = function (cIdx, rowOffset) {
+      if (myTok !== tts.genToken) return;
+      if (cIdx >= chunks.length) { stopBibleTts(false); return; }
+      var curChunk = chunks[cIdx];
+      tts.vIdx = rowOffset;
+      tts.activeVerseNum = curChunk[0] ? curChunk[0].v : 1;
+      tts.busyHd = true;
+      updateVerseHighlightDom();
+      fetchChunkWav(curChunk, function (wavBuf) {
+        if (myTok !== tts.genToken) return;
+        if (!wavBuf) {
+          tts.busyHd = false;
+          speakBrowserVerseAt(slot, rowOffset);
+          refreshReaderDom();
+          return;
+        }
+        if (!tts.ctx || tts.ctx.state === 'closed') unlockFaithAudioCtxSync();
+        if (tts.ctx && tts.ctx.state === 'suspended' && !tts.paused) {
+          try { tts.ctx.resume(); } catch (e) {}
+        }
+        /* Pre-warm next chunk silently in background while current chunk plays! */
+        if (cIdx + 1 < chunks.length) {
+          setTimeout(function () { if (myTok === tts.genToken) fetchChunkWav(chunks[cIdx + 1], function () {}); }, 120);
+        }
+        tts.ctx.decodeAudioData(wavBuf.slice(0), function (ab) {
           if (myTok !== tts.genToken) return;
-          var parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
-          var audPart = Array.isArray(parts) ? parts.filter(function (p) { return p && p.inlineData && p.inlineData.data; })[0] : null;
-          var inl = audPart && audPart.inlineData;
-          if (err || !inl || !inl.data) {
-            tts.busyHd = false;
-            /* Q4A: Silent zero-chime failover to GC-pinned English Neural (no raw Google quota URL wall!) */
-            speakBrowserVerseAt(slot, 0);
-            refreshReaderDom();
-            return;
-          }
-          var wav = pcmToWav27(inl.data, inl.mimeType || '');
-          if (TELC.Audio && TELC.Audio.isValidSpeechWav && !TELC.Audio.isValidSpeechWav(wav, joined)) {
-            tts.busyHd = false; speakBrowserVerseAt(slot, 0); refreshReaderDom(); return;
-          }
-          if (TELC.Audio && TELC.Audio.putRamClip) TELC.Audio.putRamClip(cKey, wav);
-          playBuf(wav);
+          tts.busyHd = false;
+          var nd = tts.ctx.createBufferSource();
+          nd.buffer = ab;
+          nd.playbackRate.value = tts.rate;
+          nd.connect(tts.ctx.destination);
+          tts.hdNode = nd;
+          nd.addEventListener('ended', function () {
+            if (myTok !== tts.genToken) return;
+            playChunkAt(cIdx + 1, rowOffset + curChunk.length);
+          });
+          nd.start(0);
+          refreshReaderDom();
+        }, function () {
+          tts.busyHd = false;
+          speakBrowserVerseAt(slot, rowOffset);
+          refreshReaderDom();
         });
-      };
-      if (!store) { pullNet(); return; }
-      var g = store.get(cKey);
-      g.addEventListener('success', function () {
-        if (g.result && g.result.buf) playBuf(g.result.buf);
-        else pullNet();
       });
-      g.addEventListener('error', pullNet);
-    });
+    };
+
+    playChunkAt(0, 0);
   }
 
   function parseRefMultiSafe(raw) {
@@ -555,7 +601,7 @@
             mainBtnLbl +
           '</button>' +
           (!isEsvVoice && isThis ? '<button type="button" data-act="faith-tts-stop" class="bg !py-1 !px-2 !text-[11px]" title="Stop Audio">⏹</button>' : '') +
-          (!isEsvVoice && isThis && (tts.voiceChoice !== '__gemini_hd__' && tts.voiceChoice !== '__piper_en__')
+          (!isEsvVoice && isThis && (!isCloudOrPiperFaithChoice(tts.voiceChoice))
             ? '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="-1" class="bg !py-1 !px-2 !text-[11px]" title="Previous Verse">⏮</button>' +
               '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="1" class="bg !py-1 !px-2 !text-[11px]" title="Next Verse">⏭</button>'
             : '') +
@@ -566,9 +612,12 @@
               : (isThis ? (tts.busyHd ? '⏳ HD Audio…' : ('v.' + (tts.activeVerseNum || (rows[0] && rows[0].v) || 1) + ' (' + (tts.vIdx + 1) + '/' + (rows.length || 1) + ')')) : ((rows.length ? rows.length + ' verses' : '')))) +
           '</span>' +
         '</div>' +
-        '<select data-faith-tts-voice="1" data-slot="' + esc(slot) + '" aria-label="Select English Scripture Voice" class="sl !py-0.5 !px-2 !text-[11px] max-w-[230px]">' +
+        '<select data-faith-tts-voice="1" data-slot="' + esc(slot) + '" aria-label="Select English Scripture Voice" class="sl !py-0.5 !px-2 !text-[11px] max-w-[245px]">' +
           '<option value="__esv_org__" ' + (tts.voiceChoice === '__esv_org__' ? 'selected' : '') + '>📖 Official ESV.org Audio</option>' +
-          '<option value="__gemini_hd__" ' + ((tts.voiceChoice === '__gemini_hd__' || tts.voiceChoice === '__piper_en__') ? 'selected' : '') + '>✨ Gemini HD Studio AI</option>' +
+          FAITH_CLOUD_VOICES.map(function (fv) {
+            return '<option value="' + esc(fv[0]) + '" ' + (tts.voiceChoice === fv[0] ? 'selected' : '') + '>' + esc(fv[1]) + '</option>';
+          }).join('') +
+          '<option value="__gemini_hd__" ' + (tts.voiceChoice === '__gemini_hd__' ? 'selected' : '') + '>✨ Default HD Devotional Voice</option>' +
           '<option value="__piper_en__" ' + (tts.voiceChoice === '__piper_en__' ? 'selected' : '') + '>🎙️ Alba Devotional (Offline Piper)</option>' +
           '<option value="auto_gb" ' + (tts.voiceChoice === 'auto_gb' ? 'selected' : '') + '>🇬🇧 English Neural (UK)</option>' +
           '<option value="auto_us" ' + (tts.voiceChoice === 'auto_us' ? 'selected' : '') + '>🇺🇸 English Neural (US)</option>' +
@@ -653,7 +702,7 @@
     sObj.open = true;
 
     /* 1. If local/HD audio is currently active on this slot (including offline fallback), handle Pause/Resume */
-    if (tts.slot === slot && tts.playing && (tts.voiceChoice !== '__gemini_hd__' && tts.voiceChoice !== '__piper_en__') && 'speechSynthesis' in window) {
+    if (tts.slot === slot && tts.playing && (!isCloudOrPiperFaithChoice(tts.voiceChoice)) && 'speechSynthesis' in window) {
       if (!tts.paused) {
         tts.paused = true;
         try { window.speechSynthesis.pause(); } catch (e) {}
@@ -664,7 +713,7 @@
       refreshReaderDom();
       return;
     }
-    if (tts.slot === slot && tts.playing && (tts.voiceChoice === '__gemini_hd__' || tts.voiceChoice === '__piper_en__')) {
+    if (tts.slot === slot && tts.playing && isCloudOrPiperFaithChoice(tts.voiceChoice)) {
       if (tts.busyHd) {
         stopBibleTts(false);
         return;
@@ -720,7 +769,7 @@
     var rows = getVisibleVerses(pack, viewP, effFull);
     if (!rows.length) return;
     tts.verses = rows;
-    if ((tts.voiceChoice === '__gemini_hd__' || tts.voiceChoice === '__piper_en__') || (offlineEsvFallback && TELC.hasPersonalKey && TELC.hasPersonalKey())) {
+    if (isCloudOrPiperFaithChoice(tts.voiceChoice) || (offlineEsvFallback && ((TELC.hasPersonalKey && TELC.hasPersonalKey()) || (TELC.HybridTTS && TELC.HybridTTS.hasCloudKey && TELC.HybridTTS.hasCloudKey())))) {
       if (wasClosed) TELC.renderMain();
       if (tts.voiceChoice === '__piper_en__' && TELC.HybridTTS && TELC.HybridTTS.synthesizeOffline) {
         unlockFaithAudioCtxSync();
@@ -871,7 +920,7 @@
     'faith-tts-rate': function () {
       tts.rate = tts.rate === 1.0 ? 1.15 : (tts.rate === 1.15 ? 0.85 : 1.0);
       if (tts.hdNode) tts.hdNode.playbackRate.value = tts.rate;
-      else if (tts.playing && (tts.voiceChoice !== '__gemini_hd__' && tts.voiceChoice !== '__piper_en__')) speakBrowserVerseAt(tts.slot, tts.vIdx);
+      else if (tts.playing && (!isCloudOrPiperFaithChoice(tts.voiceChoice))) speakBrowserVerseAt(tts.slot, tts.vIdx);
       refreshReaderDom();
     },
     'faith-xref': function (el) { var r = el.getAttribute('data-ref') || ''; if (rdr.xrefOpen && rdr.xref === r) rdr.xrefOpen = false; else { rdr.xref = r; rdr.xrefOpen = true; } TELC.renderMain(); },

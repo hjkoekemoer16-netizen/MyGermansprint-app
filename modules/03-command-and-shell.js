@@ -2147,13 +2147,15 @@
       };
 
       var PARTNERS = {
-        lukas: { id:'lukas', name:'Lukas', icon:'👨', voice:'Charon', bio:'Du bist Lukas (34, Logistikplaner aus Bremen-Schwachhausen, gehst gern an der Weser joggen und hast einen Hund). Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' },
-        julia: { id:'julia', name:'Julia', icon:'👩', voice:'Kore',   bio:'Du bist Julia (32, Physiotherapeutin aus Bremen-Findorff, fährst gern Rad im Bürgerpark und kochst gern). Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' }
+        lukas:  { id:'lukas',  name:'Lukas',  icon:'👨',   voice:'role:lukas',  roleTag:'Warm Peer • Schwachhausen', bio:'Du bist Lukas (34, Logistikplaner aus Bremen-Schwachhausen, gehst gern an der Weser joggen und hast einen Hund). Du sprichst warm, natürlich und kollegial. Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' },
+        julia:  { id:'julia',  name:'Julia',  icon:'👩',   voice:'role:julia',  roleTag:'Expressive • Findorff',     bio:'Du bist Julia (32, Physiotherapeutin aus Bremen-Findorff, fährst gern Rad im Bürgerpark und kochst gern). Du sprichst lebendig, freundlich und natürlich. Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' },
+        markus: { id:'markus', name:'Markus', icon:'👨‍🔧', voice:'role:markus', roleTag:'Technical / Beruf • Nord', bio:'Du bist Markus (39, Projektingenieur aus Bremen-Nord, strukturiert, praxisnah und lösungsorientiert, ideal für Beruf & Planung). Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' },
+        sabine: { id:'sabine', name:'Sabine', icon:'👩‍💼', voice:'role:sabine', roleTag:'Articulate • Horn',        bio:'Du bist Sabine (41, Architektin aus Bremen-Horn, klar artikuliert, freundlich aber mit durchdachten Gegenargumenten in Diskussionen). Du hast KEINE drei Söhne — der LERNENDE hat drei Söhne!' }
       };
 
       function getPartner() {
-        var k = (TELC.state && TELC.state.oralPartner) === 'julia' ? 'julia' : 'lukas';
-        return PARTNERS[k];
+        var k = String((TELC.state && TELC.state.oralPartner) || 'lukas');
+        return PARTNERS[k] || PARTNERS.lukas;
       }
 
       function getLevelSpec(lvl) {
@@ -3011,7 +3013,27 @@
 
       var coachBar = '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-slate-100 text-[11px]">' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<button type="button" data-act="oral-set-partner" data-p="' + (p.id === 'lukas' ? 'julia' : 'lukas') + '" class="bg !py-1 !px-2.5 font-extrabold">' + p.icon + ' Partner: ' + esc(p.name) + ' (Tap to switch)</button>' +
+          (function () {
+          var VC = TELC.VoiceCasting, cp = VC ? VC.getPrefs() : {};
+          var curModel = cp[p.id] || 'de-DE-Wavenet-D';
+          var exModel = cp.examiner || 'de-DE-Wavenet-C';
+          return '<select data-oral-partner-sel="1" aria-label="Select Oral Exam Partner Persona" class="sl !py-1 !px-2 !text-[11px] font-extrabold">' +
+            Object.keys(OS.PARTNERS).map(function (pk) {
+              var po = OS.PARTNERS[pk];
+              return '<option value="' + esc(pk) + '" ' + (p.id === pk ? 'selected' : '') + '>' + po.icon + ' Partner: ' + esc(po.name + ' (' + po.roleTag + ')') + '</option>';
+            }).join('') +
+          '</select>' +
+          '<button type="button" data-act="oral-surprise-partner" class="bg !py-1 !px-2 !text-[11px]" title="Pick a surprise exam partner to simulate real exam day">🎲</button>' +
+          (VC ? '<select data-oral-voice-model="' + esc(p.id) + '" aria-label="Partner Natural Voice Model" class="sl !py-1 !px-2 !text-[11px] max-w-[195px]">' +
+            VC.DE_VOICES.map(function (v) { return '<option value="' + esc(v.id) + '" ' + (curModel === v.id ? 'selected' : '') + '>' + esc(v.label) + '</option>'; }).join('') +
+          '</select>' : '') +
+          '<button type="button" data-act="oral-audition-partner" class="bg !py-1 !px-2 !text-[11px]" title="Preview active partner voice">🔊</button>' +
+          (VC ? '<select data-oral-examiner-voice="1" aria-label="Official Examiner Voice" class="sl !py-1 !px-2 !text-[11px] max-w-[185px]" title="Separate Official telc Examiner Voice">' +
+            [['de-DE-Wavenet-C','🧐 Prüferin (WaveNet-C)'],['de-DE-Wavenet-B','🧐 Prüfer (WaveNet-B)'],['de-DE-Studio-C','🧐 Prüferin (Studio-C)'],['de-DE-Studio-B','🧐 Prüfer (Studio-B)']].map(function (ev) {
+              return '<option value="' + ev[0] + '" ' + (exModel === ev[0] ? 'selected' : '') + '>' + ev[1] + '</option>';
+            }).join('') +
+          '</select>' : '');
+        })() +
           '<button type="button" data-act="oral-tog-coach" class="bg !py-1 !px-2.5 font-extrabold">' + (st.oralCoachMode === 'micro' ? '🎯 Micro-Coach (1-line tip)' : '🌊 Flow Mode (Recast)') + '</button>' +
           '<button type="button" data-act="oral-tog-fblang" class="bg !py-1 !px-2">' + (st.oralFeedbackLang === 'de' ? '🇩🇪 Feedback: DE' : '🇬🇧 Feedback: EN') + '</button></div>' +
         '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -3036,7 +3058,7 @@
       var leftSheet = '<div class="cd space-y-2.5 oral-non-print">' +
         '<div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold text-slate-900">' + esc(cur.title) + '</h4>' +
           '<div class="flex flex-wrap gap-1">' +
-            (TELC.ttsBtn ? TELC.ttsBtn(cur.cue, 'Prompt') : '') +
+            (TELC.ttsBtn ? TELC.ttsBtn(cur.cue, 'Examiner Prompt', '', 'role:examiner') : '') +
             (spec.prepMin ? '<button type="button" data-act="start-timer" data-dur="' + spec.prepMin + '" data-lbl="' + esc(lvl + ' Oral Prep (' + spec.prepMin + 'm)') + '" class="bg !py-1 !px-2 !text-[11px]">⏱️ ' + spec.prepMin + 'm Prep</button>' : '') +
             '<button type="button" data-act="start-timer" data-dur="4" data-lbl="' + esc(cur.title) + '" class="bd !py-1 !px-2 !text-[11px]">⏱️ 4:00</button>' +
             '<button type="button" data-act="start-timer" data-dur="' + spec.examMin + '" data-lbl="' + esc(spec.label + ' Full Oral') + '" class="bp !py-1 !px-2 !text-[11px]">⏱️ ' + spec.examMin + 'm Sim</button></div></div>' +
@@ -9686,6 +9708,56 @@
       TELC.state.phoneCmdRailMode = mode;
       TELC.saveState(false, true);
       TELC.renderMain();
+    }
+  });
+})();
+
+/* __V2435_ORAL_PERSONA_VOICE_HANDLERS__ */
+(function initV2435OralPersonaVoiceHandlers() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+  var SAMPLES = {
+    lukas: 'Hallo! Ich bin Lukas aus Schwachhausen. Wollen wir direkt mit unserer Prüfungsaufgabe loslegen?',
+    julia: 'Hallo, ich bin Julia aus Findorff! Ich freue mich auf unser gemeinsames Prüfungsgespräch.',
+    markus: 'Guten Tag, Markus hier. Lass uns die Punkte strukturiert durchgehen und eine gute Lösung finden.',
+    sabine: 'Guten Tag, ich bin Sabine! Ich bin gespannt auf deine Argumente und Ideen zu unserem Thema.'
+  };
+  TELC.registerActions({
+    'oral-surprise-partner': function () {
+      var keys = ['lukas', 'julia', 'markus', 'sabine'].filter(function (k) { return k !== TELC.state.oralPartner; });
+      var pick = keys[Math.floor(Math.random() * keys.length)] || 'markus';
+      TELC.state.oralPartner = pick;
+      if (TELC.state.oralLiveSession) TELC.state.oralLiveSession.partner = pick;
+      TELC.saveState(true);
+      if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+      if (TELC.StudioTTS) TELC.StudioTTS.speak(SAMPLES[pick], 'role:' + pick);
+    },
+    'oral-audition-partner': function () {
+      var pid = (TELC.state && TELC.state.oralPartner) || 'lukas';
+      if (TELC.StudioTTS) TELC.StudioTTS.speak(SAMPLES[pid] || SAMPLES.lukas, 'role:' + pid);
+    }
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!t) return;
+    if (t.hasAttribute('data-oral-partner-sel')) {
+      var nxt = t.value || 'lukas';
+      TELC.state.oralPartner = nxt;
+      if (TELC.state.oralLiveSession) TELC.state.oralLiveSession.partner = nxt;
+      TELC.saveState(true);
+      if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+    } else if (t.hasAttribute('data-oral-voice-model')) {
+      var role = t.getAttribute('data-oral-voice-model') || 'lukas';
+      if (TELC.VoiceCasting) TELC.VoiceCasting.setRoleVoice(role, t.value);
+      if (TELC.StudioTTS && TELC.StudioTTS.clearMemCache) TELC.StudioTTS.clearMemCache();
+      if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+      if (TELC.StudioTTS) TELC.StudioTTS.speak(SAMPLES[role] || SAMPLES.lukas, 'role:' + role);
+    } else if (t.hasAttribute('data-oral-examiner-voice')) {
+      if (TELC.VoiceCasting) TELC.VoiceCasting.setRoleVoice('examiner', t.value);
+      if (TELC.StudioTTS && TELC.StudioTTS.clearMemCache) TELC.StudioTTS.clearMemCache();
+      if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+      if (TELC.StudioTTS) TELC.StudioTTS.speak('Guten Tag und herzlich willkommen zur mündlichen Prüfung.', 'role:examiner');
     }
   });
 })();

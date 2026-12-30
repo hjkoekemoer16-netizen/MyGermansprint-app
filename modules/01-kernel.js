@@ -437,7 +437,7 @@
       function idbTts(mode, fn) { fn(null); }
 
       function cleanDe(raw) {
-        return stripTags(String(raw || '')).replace(/\[[^\]]*\]/g, '').replace(/❌[^→\n]+→/g, '').replace(/✅/g, '')
+        return stripTags(String(raw || '')).replace(/\*\*/g, '').replace(/\[[^\]]*\]/g, '').replace(/❌[^→\n]+→/g, '').replace(/✅/g, '')
           .replace(/\s*\((?:ENG|EN|e\.g\.|Nom|Akk|Dat|Gen|Pl|Wo\?|Wohin\?)[^)]*\)/gi, '').replace(/___+/g, ' ').replace(/\s+/g, ' ').trim();
       }
 
@@ -510,7 +510,7 @@
         if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
         try { window.speechSynthesis.cancel(); } catch (e) {}
         if (TELC.Audio && TELC.Audio.getContext) TELC.Audio.getContext();
-        var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(voice || '');
+        var wantMale = (TELC.VoiceCasting && TELC.VoiceCasting.isMaleVoice) ? TELC.VoiceCasting.isMaleVoice(voice, 'de-DE') : /^(?:charon|puck|fenrir|orus|de_lukas|role:lukas|role:markus)$/i.test(voice || '');
         var picked = pickBestGermanLocalVoice(wantMale);
         var u = new SpeechSynthesisUtterance(' ' + txt);
         if (TELC.Audio && TELC.Audio.pinUtterance) TELC.Audio.pinUtterance(u);
@@ -553,12 +553,15 @@
         if (st.memBuf[k]) { cb(st.memBuf[k], k, false); return; }
         idbTts('readonly', function (store) {
           var fetchNet = function () {
-            if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) || typeof TELC.callGeminiTTS !== 'function') {
+            var _hasAnyTtsKey = Boolean((TELC.hasPersonalKey && TELC.hasPersonalKey()) || (TELC.HybridTTS && TELC.HybridTTS.hasCloudKey && TELC.HybridTTS.hasCloudKey()));
+            if (!_hasAnyTtsKey || typeof TELC.callGeminiTTS !== 'function') {
               cb(null, k, false); return;
             }
+            var gemVoice = (TELC.VoiceCasting && TELC.VoiceCasting.resolveGeminiPrebuilt) ? TELC.VoiceCasting.resolveGeminiPrebuilt(voice, 'de-DE') : (voice || 'Kore');
             var body = {
+              _sfVoiceToken: voice,
               contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(txt, false) : txt }] }],
-              generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+              generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: gemVoice } } } }
             };
             TELC.callGeminiTTS(body, function (d, err) {
               if (d && d._webSpeechHandled) { cb(null, k, true); return; }
@@ -623,6 +626,7 @@
 
       TELC.StudioTTS = {
         warmUp: ensureWarmAudioCtx,
+        clearMemCache: function () { st.memBuf = {}; },
         hasMemClip: function (rawDe, voice) { var t = cleanDe(rawDe); return t ? Boolean(st.memBuf[clipKey(t, voice || 'Kore')]) : false; },
         hydrateOrFetchClip: function (rawDe, voice, allowNet, cb) {
           var t = cleanDe(rawDe); if (!t) { if (cb) cb(false); return; }
@@ -1809,6 +1813,7 @@
     'telc_push_vault_v1': 1,
     'telc_theme_v1': 1,
     'telc_hybrid_tts_prefs_v1': 1,
+    'telc_voice_casting_v1': 1,
     'telc_study_translator_v1': 1,
     'telc_cloud_tts_vault_v1': 1,
     'telc_faith_tts_voice_v1': 1,
@@ -2597,19 +2602,169 @@
     }, Math.max(1000, Number(delayMs) || 45000));
   };
 
-  /* Canonical Verbatim TTS Prompt Builder + Shared `ht2_` Key Hasher */
+  /* __V2435_VOICE_CASTING_AND_HT3_KEYS__ */
+  (function initV2435VoiceCastingEngine() {
+    var VC_LS_KEY = 'telc_voice_casting_v1';
+
+    var DE_VOICES = [
+      { id: 'de-DE-Wavenet-D', label: '🌊 WaveNet-D — Warm Baritone (Lukas Default)', gender: 'male', lang: 'de-DE', rate: 0.99, pitch: -0.4, geminiFallback: 'Charon' },
+      { id: 'de-DE-Wavenet-F', label: '🌊 WaveNet-F — Warm Natural Female (Julia Default)', gender: 'female', lang: 'de-DE', rate: 0.99, pitch: 0.2, geminiFallback: 'Kore' },
+      { id: 'de-DE-Wavenet-E', label: '🌊 WaveNet-E — Crisp Technical Male (Markus / Beruf)', gender: 'male', lang: 'de-DE', rate: 0.98, pitch: -0.6, geminiFallback: 'Puck' },
+      { id: 'de-DE-Wavenet-A', label: '🌊 WaveNet-A — Clear Articulate Female (Sabine)', gender: 'female', lang: 'de-DE', rate: 0.98, pitch: 0.0, geminiFallback: 'Aoede' },
+      { id: 'de-DE-Wavenet-C', label: '🌊 WaveNet-C — Authoritative Examiner Female (Prüferin)', gender: 'female', lang: 'de-DE', rate: 0.97, pitch: -0.2, geminiFallback: 'Kore' },
+      { id: 'de-DE-Wavenet-B', label: '🌊 WaveNet-B — Formal Examiner Male (Prüfer)', gender: 'male', lang: 'de-DE', rate: 0.97, pitch: -0.8, geminiFallback: 'Charon' },
+      { id: 'de-DE-Polyglot-1', label: '🎙️ Polyglot-1 — Conversational Male HD', gender: 'male', lang: 'de-DE', rate: 0.99, pitch: 0.0, geminiFallback: 'Charon' },
+      { id: 'de-DE-Studio-B', label: '✨ Studio-B — Broadcast Male Studio HD', gender: 'male', lang: 'de-DE', rate: 1.0, pitch: 0.0, geminiFallback: 'Charon' },
+      { id: 'de-DE-Studio-C', label: '✨ Studio-C — Broadcast Female Studio HD', gender: 'female', lang: 'de-DE', rate: 1.0, pitch: 0.0, geminiFallback: 'Kore' },
+      { id: 'de-DE-Chirp3-HD-Charon', label: '🎭 Chirp 3 HD — Charon Male', gender: 'male', lang: 'de-DE', rate: 1.0, pitch: 0.0, geminiFallback: 'Charon' },
+      { id: 'de-DE-Chirp3-HD-Kore', label: '🎭 Chirp 3 HD — Kore Female', gender: 'female', lang: 'de-DE', rate: 1.0, pitch: 0.0, geminiFallback: 'Kore' },
+      { id: 'de-DE-Neural2-D', label: '⚡ Neural2-D — Fast Male', gender: 'male', lang: 'de-DE', rate: 0.99, pitch: -0.3, geminiFallback: 'Charon' },
+      { id: 'de-DE-Neural2-F', label: '⚡ Neural2-F — Fast Female', gender: 'female', lang: 'de-DE', rate: 0.99, pitch: 0.1, geminiFallback: 'Kore' }
+    ];
+
+    var EN_VOICES = [
+      { id: 'en-GB-Wavenet-B', label: '🇬🇧 WaveNet HD — Oliver (Warm UK Male)', gender: 'male', lang: 'en-GB', rate: 0.95, pitch: -0.6, geminiFallback: 'Charon' },
+      { id: 'en-GB-Wavenet-F', label: '🇬🇧 WaveNet HD — Charlotte (Warm UK Female)', gender: 'female', lang: 'en-GB', rate: 0.95, pitch: 0.0, geminiFallback: 'Aoede' },
+      { id: 'en-GB-Wavenet-D', label: '🇬🇧 WaveNet HD — Arthur (Deep UK Male)', gender: 'male', lang: 'en-GB', rate: 0.94, pitch: -0.8, geminiFallback: 'Charon' },
+      { id: 'en-US-Wavenet-D', label: '🇺🇸 WaveNet HD — David (Reverent US Male)', gender: 'male', lang: 'en-US', rate: 0.94, pitch: -0.6, geminiFallback: 'Charon' },
+      { id: 'en-US-Wavenet-F', label: '🇺🇸 WaveNet HD — Grace (Warm US Female)', gender: 'female', lang: 'en-US', rate: 0.95, pitch: 0.2, geminiFallback: 'Aoede' },
+      { id: 'en-US-Studio-Q', label: '✨ Studio HD — Devotional Narrator (Male)', gender: 'male', lang: 'en-US', rate: 0.96, pitch: 0.0, geminiFallback: 'Charon' },
+      { id: 'en-US-Studio-O', label: '✨ Studio HD — Devotional Narrator (Female)', gender: 'female', lang: 'en-US', rate: 0.96, pitch: 0.0, geminiFallback: 'Aoede' },
+      { id: 'en-US-Chirp3-HD-Charon', label: '🎭 Chirp 3 HD — Charon (Expressive Male)', gender: 'male', lang: 'en-US', rate: 0.96, pitch: 0.0, geminiFallback: 'Charon' },
+      { id: 'en-US-Chirp3-HD-Aoede', label: '🎭 Chirp 3 HD — Aoede (Expressive Female)', gender: 'female', lang: 'en-US', rate: 0.96, pitch: 0.0, geminiFallback: 'Aoede' }
+    ];
+
+    var VOICE_BY_ID = {};
+    DE_VOICES.concat(EN_VOICES).forEach(function (v) { VOICE_BY_ID[v.id.toLowerCase()] = v; });
+
+    var DEFAULT_CAST = {
+      lukas: 'de-DE-Wavenet-D',
+      julia: 'de-DE-Wavenet-F',
+      markus: 'de-DE-Wavenet-E',
+      sabine: 'de-DE-Wavenet-A',
+      examiner: 'de-DE-Wavenet-C',
+      faithHd: 'en-GB-Wavenet-B',
+      listenMode: 'alternate' /* 'alternate' | 'male' | 'female' */
+    };
+
+    function loadCastPrefs() {
+      try {
+        var raw = (TELC.SafeStorage && TELC.SafeStorage.getItem)
+          ? TELC.SafeStorage.getItem(VC_LS_KEY)
+          : (window.localStorage ? window.localStorage.getItem(VC_LS_KEY) : null);
+        return Object.assign({}, DEFAULT_CAST, raw ? (JSON.parse(raw) || {}) : {});
+      } catch (e) {
+        return Object.assign({}, DEFAULT_CAST);
+      }
+    }
+
+    var castPrefs = loadCastPrefs();
+
+    function saveCastPrefs() {
+      try {
+        var ser = JSON.stringify(castPrefs);
+        if (TELC.SafeStorage && TELC.SafeStorage.setItem) TELC.SafeStorage.setItem(VC_LS_KEY, ser);
+        else if (window.localStorage) window.localStorage.setItem(VC_LS_KEY, ser);
+      } catch (e) {}
+    }
+
+    function resolveVoiceMeta(voiceToken, langHint) {
+      var raw = String(voiceToken || '').trim();
+      var low = raw.toLowerCase();
+      var isEn = /^en/i.test(langHint || '') || /^en-(?:gb|us)-/i.test(raw);
+
+      /* 1. Exact Cloud TTS voice model ID (e.g. 'de-DE-Wavenet-D', 'en-GB-Wavenet-B') */
+      if (VOICE_BY_ID[low]) return VOICE_BY_ID[low];
+      if (/^[a-z]{2}-[A-Z]{2}-/i.test(raw)) {
+        var parts = raw.split('-');
+        var lc = parts[0].toLowerCase() + '-' + parts[1].toUpperCase();
+        var isFemId = /(?:-f|-a|-c|aoede|kore|studio-c|studio-o)$/i.test(raw);
+        return { id: raw, label: raw, gender: isFemId ? 'female' : 'male', lang: lc, rate: isEn ? 0.95 : 0.98, pitch: 0.0, geminiFallback: isFemId ? 'Kore' : 'Charon' };
+      }
+
+      /* 2. Explicit Persona Role (`role:lukas`, `role:julia`, `role:markus`, `role:sabine`, `role:examiner`, `role:faith_hd`) */
+      if (low.indexOf('role:') === 0) {
+        var rKey = low.slice(5);
+        var mappedId = (rKey === 'faith_hd' ? castPrefs.faithHd : castPrefs[rKey]) || DEFAULT_CAST[rKey] || (isEn ? castPrefs.faithHd : castPrefs.lukas);
+        return VOICE_BY_ID[String(mappedId).toLowerCase()] || (isEn ? EN_VOICES[0] : DE_VOICES[0]);
+      }
+
+      /* 3. English Default HD (`__gemini_hd__` or English Charon/Aoede) */
+      if (isEn) {
+        var enId = /^(?:aoede|kore|female)$/i.test(low) ? 'en-GB-Wavenet-F' : (castPrefs.faithHd || 'en-GB-Wavenet-B');
+        return VOICE_BY_ID[enId.toLowerCase()] || EN_VOICES[0];
+      }
+
+      /* 4. Generic Study `🔊 Listen` Buttons (`Charon` / `Kore` / `de_lukas` / `de_julia`) */
+      if (castPrefs.listenMode === 'male') {
+        return VOICE_BY_ID[String(castPrefs.lukas || 'de-DE-Wavenet-D').toLowerCase()] || DE_VOICES[0];
+      }
+      if (castPrefs.listenMode === 'female') {
+        return VOICE_BY_ID[String(castPrefs.julia || 'de-DE-Wavenet-F').toLowerCase()] || DE_VOICES[1];
+      }
+      var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas|lukas|male)$/i.test(low);
+      var targetId = wantMale ? (castPrefs.lukas || 'de-DE-Wavenet-D') : (castPrefs.julia || 'de-DE-Wavenet-F');
+      return VOICE_BY_ID[String(targetId).toLowerCase()] || (wantMale ? DE_VOICES[0] : DE_VOICES[1]);
+    }
+
+    TELC.VoiceCasting = {
+      DE_VOICES: DE_VOICES,
+      EN_VOICES: EN_VOICES,
+      getPrefs: function () { return castPrefs; },
+      setRoleVoice: function (roleKey, voiceId) {
+        if (!roleKey || !voiceId) return;
+        castPrefs[roleKey] = String(voiceId).trim();
+        saveCastPrefs();
+      },
+      setListenMode: function (mode) {
+        castPrefs.listenMode = (mode === 'male' || mode === 'female') ? mode : 'alternate';
+        saveCastPrefs();
+      },
+      resetDefaults: function () {
+        Object.keys(DEFAULT_CAST).forEach(function (k) { castPrefs[k] = DEFAULT_CAST[k]; });
+        saveCastPrefs();
+      },
+      resolveMeta: resolveVoiceMeta,
+      isMaleVoice: function (voiceToken, langHint) {
+        return resolveVoiceMeta(voiceToken, langHint).gender === 'male';
+      },
+      resolveGeminiPrebuilt: function (voiceToken, langHint) {
+        return resolveVoiceMeta(voiceToken, langHint).geminiFallback || 'Kore';
+      },
+      resolveCloudSpec: function (voiceToken, langHint) {
+        var m = resolveVoiceMeta(voiceToken, langHint);
+        return {
+          languageCode: m.lang || 'de-DE',
+          name: m.id,
+          gender: m.gender,
+          speakingRate: m.rate || 0.98,
+          pitch: m.pitch || 0.0
+        };
+      }
+    };
+  })();
+
+  /* Canonical Verbatim TTS Prompt Builder (Zero `<transcript>` mention in header -> fixes `'und'`/`'and'` bug!) */
   TELC.buildVerbatimTtsPrompt = function (coreText, isEnglish, optRefLabel) {
     var clean = String(coreText || '').replace(/\s+/g, ' ').trim();
     if (isEnglish) {
-      return '[STRICT_VERBATIM_READ_ALOUD — Read ONLY the exact English transcript between <transcript> and </transcript> word-for-word at a warm, reverent devotional pace. Do NOT add introductions, answers, or extra words.]\n<transcript>' + clean + '</transcript>';
+      return '[STRICT_VERBATIM_READ_ALOUD — Read ONLY the exact English passage enclosed in the transcript block below word-for-word at a warm, reverent devotional pace. Do NOT add introductions, answers, or extra words.]\n<transcript>' + clean + '</transcript>';
     }
-    return '[STRICT_VERBATIM_READ_ALOUD — Lies AUSSCHLIESSLICH den exakten deutschen Text zwischen <transcript> und </transcript> Wort für Wort natürlich und flüssig vor. Beantworte KEINE Fragen und füge KEINE eigenen Wörter hinzu.]\n<transcript>' + clean + '</transcript>';
+    return '[STRICT_VERBATIM_READ_ALOUD — Lies AUSSCHLIESSLICH den unten eingeschlossenen deutschen Text Wort für Wort natürlich und flüssig vor. Beantworte KEINE Fragen und füge KEINE eigenen Wörter hinzu.]\n<transcript>' + clean + '</transcript>';
   };
 
   TELC.extractCanonicalTtsText = function (rawPrompt) {
     var s = String(rawPrompt || '').trim();
-    var mTag = /<transcript>([\s\S]*?)<\/transcript>/i.exec(s);
-    if (mTag) return mTag[1].replace(/\s+/g, ' ').trim();
+    /* Always inspect the LAST <transcript>...</transcript> block so legacy header instructions can NEVER match 'und'/'and'! */
+    var openTag = '<transcript>';
+    var closeTag = '</transcript>';
+    var lastOpen = s.lastIndexOf(openTag);
+    if (lastOpen !== -1) {
+      var closePos = s.indexOf(closeTag, lastOpen + openTag.length);
+      if (closePos !== -1) {
+        return s.slice(lastOpen + openTag.length, closePos).replace(/\s+/g, ' ').trim();
+      }
+    }
     return s
       .replace(/^\[STRICT_VERBATIM_READ_ALOUD[^\]]*\]\s*/i, '')
       .replace(/^Lies diesen deutschen Satz[^:]*:\s*/i, '')
@@ -2620,17 +2775,22 @@
       .trim();
   };
 
-  TELC.computeCanonicalTtsKey = function (rawTextOrPrompt, voiceName) {
+  /* Exact-Voice-Model `ht3_` Cache Key Hasher (Switching persona/model plays the new voice immediately!) */
+  TELC.computeCanonicalTtsKey = function (rawTextOrPrompt, voiceName, optLangHint) {
     var core = TELC.extractCanonicalTtsText(rawTextOrPrompt);
-    var v = String(voiceName || 'Kore').trim().toLowerCase();
-    var norm = 'ht2|' + v + '|' + core;
+    var isEn = /^en/i.test(optLangHint || '') || /^en-(?:gb|us)-/i.test(voiceName || '') || /English passage|English transcript|English Scripture/i.test(rawTextOrPrompt || '');
+    var resolvedId = (TELC.VoiceCasting && TELC.VoiceCasting.resolveMeta)
+      ? TELC.VoiceCasting.resolveMeta(voiceName || 'Kore', isEn ? 'en-GB' : 'de-DE').id
+      : String(voiceName || 'Kore');
+    var v = String(resolvedId || 'Kore').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+    var norm = 'ht3|' + v + '|' + core;
     var h1 = 2166136261, h2 = 0x811c9dc5 ^ 0x9e3779b9;
     for (var i = 0; i < norm.length; i++) {
       var c = norm.charCodeAt(i);
       h1 ^= c; h1 = Math.imul(h1, 16777619);
       h2 ^= c; h2 = Math.imul(h2, 16777219);
     }
-    return 'ht2_' + v + '_' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + '_' + core.length;
+    return 'ht3_' + v + '_' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + '_' + core.length;
   };
 
   /* -------------------------------------------------------------------

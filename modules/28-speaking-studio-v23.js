@@ -756,8 +756,19 @@
       return tList[0] || all[0];
     }
 
+    function resolveAutoRoleForScenario(scen) {
+      if (!scen) return 'role:lukas';
+      var roleStr = String(scen.partnerRole || '') + ' ' + String(scen.title || '');
+      var isFem = (scen.partner === 'julia') || /frau|ärztin|leiterin|direktorin|assistentin|mutter|kollegin/i.test(roleStr);
+      var isFormalOrTech = /^(?:t4|t5|t6)$/.test(scen.tier || '') || /meister|ingenieur|projektleiter|architekt|qualität|zulieferer|vorstellungsgespräch|8d|vde|sps/i.test(roleStr);
+      if (isFem) return isFormalOrTech ? 'role:sabine' : 'role:julia';
+      return isFormalOrTech ? 'role:markus' : 'role:lukas';
+    }
+
     function voiceFor(scen) {
-      return (scen && scen.partner === 'julia') ? 'Kore' : 'Charon';
+      var ov = TELC.state && TELC.state.spkVoiceOverride;
+      if (ov && ov !== 'auto') return ov;
+      return resolveAutoRoleForScenario(scen);
     }
 
     function speakHD(text, scen) {
@@ -1119,7 +1130,23 @@
           '<div><span class="tg bg-indigo-600 text-white">🪜 STEP-BY-STEP SPEAKING ACADEMY</span>' +
           '<h3 class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">Everyday Family Life &rarr; Installation Electrician (DIN VDE) &amp; Engineering Fachsprache</h3></div>' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
-            '<button type="button" data-act="spk-tog-en-slots" class="' + (showHelp ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-xs" title="Toggle Literal + Natural English translations and Word-Order Slot Blocks">' + (showHelp ? '👁️ EN + Word-Order Blocks: ON' : '🎯 Immersion Mode (EN/Slots Hidden)') + '</button>' +
+            (function () {
+              var VC = TELC.VoiceCasting, curOv = st.spkVoiceOverride || 'auto';
+              var autoRole = resolveAutoRoleForScenario(scen).replace('role:', '');
+              var autoLbl = autoRole.charAt(0).toUpperCase() + autoRole.slice(1);
+              var rateNow = (TELC.StudioTTS && TELC.StudioTTS.getRate) ? TELC.StudioTTS.getRate() : 1;
+              return '<select data-spk-voice-sel="1" aria-label="Speaking Academy Partner Voice" class="sl !py-1 !px-2 !text-[11px] max-w-[215px]">' +
+                '<option value="auto" ' + (curOv === 'auto' ? 'selected' : '') + '>🎭 Auto-Cast (' + esc(autoLbl) + ')</option>' +
+                '<option value="role:lukas" ' + (curOv === 'role:lukas' ? 'selected' : '') + '>👨 Lukas (Warm Male)</option>' +
+                '<option value="role:julia" ' + (curOv === 'role:julia' ? 'selected' : '') + '>👩 Julia (Warm Female)</option>' +
+                '<option value="role:markus" ' + (curOv === 'role:markus' ? 'selected' : '') + '>👨‍🔧 Markus (VDE / Beruf Male)</option>' +
+                '<option value="role:sabine" ' + (curOv === 'role:sabine' ? 'selected' : '') + '>👩‍💼 Sabine (Articulate Female)</option>' +
+                (VC ? VC.DE_VOICES.map(function (v) { return '<option value="' + esc(v.id) + '" ' + (curOv === v.id ? 'selected' : '') + '>' + esc(v.label) + '</option>'; }).join('') : '') +
+              '</select>' +
+              '<button type="button" data-act="spk-ac-voice-preview" class="bg !py-1 !px-2 !text-[11px]" title="Preview active scenario voice">🔊</button>' +
+              '<button type="button" data-act="spk-ac-rate-tog" class="bg !py-1 !px-2 !text-[11px] font-mono" title="Toggle speaking speed">' + rateNow + '×</button>';
+            })() +
+            '<button type="button" data-act="spk-tog-en-slots" class="' + (showHelp ? 'ba' : 'bg') + ' !py-1 !px-2.5 !text-xs" title="Toggle Literal + Natural English translations and Word-Order Slot Blocks">' + (showHelp ? '👁️ EN + Blocks: ON' : '🎯 Immersion Mode') + '</button>' +
             '<button type="button" data-act="spk-ac-gen-tog" class="' + (acUi.genOpen ? 'bd' : 'bp') + ' !py-1 !px-3 !text-xs">✨ + Custom Scenario</button>' +
           '</div></div>' +
         (!acUi.genOpen ? '' :
@@ -1410,6 +1437,15 @@
         TELC.state.spkAcademyDone = TELC.state.spkAcademyDone || {};
         TELC.state.spkAcademyDone[id] = !TELC.state.spkAcademyDone[id];
         TELC.saveState(true); TELC.renderStudyStage();
+      },
+      'spk-ac-voice-preview': function () {
+        var sc = getActiveScenario();
+        var sample = (sc && sc.roleplayOpen && sc.roleplayOpen.de) || (sc && sc.blocks && sc.blocks[0] && sc.blocks[0].dePlain) || 'Guten Tag! Lass uns diese Szene gemeinsam natürlich auf Deutsch üben.';
+        speakHD(sample, sc);
+      },
+      'spk-ac-rate-tog': function () {
+        if (TELC.StudioTTS && TELC.StudioTTS.toggleRate) TELC.StudioTTS.toggleRate();
+        TELC.renderStudyStage();
       },
       'spk-ac-gen-tog': function () { acUi.genOpen = !acUi.genOpen; TELC.renderStudyStage(); },
       'spk-ac-gen-run': function () { generateCustomScenarioAI(); },

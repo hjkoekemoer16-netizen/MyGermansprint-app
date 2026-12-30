@@ -315,8 +315,10 @@
       txt = String(body.contents[0].parts[0].text || '').trim();
     } catch (e) {}
     try {
-      voice = String(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName || 'Kore');
-    } catch (e) {}
+      voice = String((body && body._sfVoiceToken) || body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName || 'Kore');
+    } catch (e) {
+      if (body && body._sfVoiceToken) voice = String(body._sfVoiceToken);
+    }
 
     var coreText = (TELC.extractCanonicalTtsText ? TELC.extractCanonicalTtsText(txt) : txt)
       .replace(/^Lies diesen deutschen Satz[^:]*:\s*/i, '')
@@ -325,7 +327,7 @@
     var isEn = /English transcript|English Scripture/i.test(txt) || (!/[äöüß]/i.test(coreText) && /\b(the|Lord|and|unto|shall|peace|heart|house|grace|weary)\b/i.test(coreText));
     var lang = isEn ? 'en-GB' : 'de-DE';
     var key = TELC.computeCanonicalTtsKey
-      ? TELC.computeCanonicalTtsKey(coreText || txt, voice)
+      ? TELC.computeCanonicalTtsKey(coreText || txt, voice, lang)
       : ('ht2_' + voice.toLowerCase() + '_' + coreText.length);
     return { key: key, rawPrompt: txt, coreText: coreText || txt, voice: voice, lang: lang };
   }
@@ -421,7 +423,7 @@
       if (TELC.Audio && TELC.Audio.pinUtterance) TELC.Audio.pinUtterance(u);
       u.lang = lang || 'de-DE';
       var voices = window.speechSynthesis.getVoices() || [];
-      var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(voiceName || '');
+      var wantMale = (TELC.VoiceCasting && TELC.VoiceCasting.isMaleVoice) ? TELC.VoiceCasting.isMaleVoice(voiceName, u.lang) : /^(?:charon|puck|fenrir|orus|de_lukas|role:lukas|role:markus)$/i.test(voiceName || '');
       var langPrefix = String(u.lang).slice(0, 2).toLowerCase();
       var candidates = voices.filter(function (v) { return String(v.lang || '').toLowerCase().indexOf(langPrefix) === 0; });
       var matchedGender = false;
@@ -478,7 +480,7 @@
       enabled: true,
       reuseGeminiKey: true,
       dedicatedKey: '',
-      voiceTier: 'neural2',     /* 'neural2' (1M free/mo) | 'chirp3' | 'wavenet' (4M free/mo) */
+      voiceTier: 'wavenet',     /* 'neural2' (1M free/mo) | 'chirp3' | 'wavenet' (4M free/mo) */
       cooldownUntil: 0,
       lastStatus: 'Paste a Google Cloud Console AIza… API key (restricted to Cloud Text-to-Speech API) or reuse an AIza… Drive key.',
       charsThisMonth: 0,
@@ -494,6 +496,10 @@
       }
       if (!merged.dedicatedKey && window.sessionStorage) {
         merged.dedicatedKey = window.sessionStorage.getItem(CLOUD_TTS_SESSION_KEY) || '';
+      }
+      if (!merged.v2435WaveNetDefault) {
+        merged.v2435WaveNetDefault = true;
+        if (!merged.voiceTier || merged.voiceTier === 'neural2') merged.voiceTier = 'wavenet';
       }
       return merged;
     } catch (e) {
@@ -557,27 +563,24 @@
   }
 
   function pickGoogleCloudVoiceSpec(meta, tierOverride) {
-    var tier = tierOverride || cloudVault.voiceTier || 'neural2';
     var isEn = /^en/i.test(meta.lang || '');
-    var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(meta.voice || '');
-
+    if (!tierOverride && TELC.VoiceCasting && typeof TELC.VoiceCasting.resolveCloudSpec === 'function') {
+      var vcSpec = TELC.VoiceCasting.resolveCloudSpec(meta.voice, meta.lang);
+      /* Honor explicit model/persona selections; apply global tierOverride only when explicitly testing fallback */
+      if (vcSpec && vcSpec.name) return vcSpec;
+    }
+    var tier = tierOverride || cloudVault.voiceTier || 'wavenet';
+    var wantMale = (TELC.VoiceCasting && TELC.VoiceCasting.isMaleVoice)
+      ? TELC.VoiceCasting.isMaleVoice(meta.voice, meta.lang)
+      : /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(meta.voice || '');
     if (isEn) {
-      if (tier === 'chirp3') {
-        return { languageCode: 'en-US', name: wantMale ? 'en-US-Chirp3-HD-Charon' : 'en-US-Chirp3-HD-Aoede' };
-      }
-      if (tier === 'wavenet') {
-        return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Wavenet-B' : 'en-GB-Wavenet-A' };
-      }
-      return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Neural2-B' : 'en-GB-Neural2-A' };
+      if (tier === 'chirp3') return { languageCode: 'en-US', name: wantMale ? 'en-US-Chirp3-HD-Charon' : 'en-US-Chirp3-HD-Aoede', speakingRate: 0.96, pitch: 0 };
+      if (tier === 'neural2') return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Neural2-B' : 'en-GB-Neural2-A', speakingRate: 0.95, pitch: 0 };
+      return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Wavenet-B' : 'en-GB-Wavenet-F', speakingRate: 0.95, pitch: wantMale ? -0.6 : 0 };
     }
-
-    if (tier === 'chirp3') {
-      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Chirp3-HD-Charon' : 'de-DE-Chirp3-HD-Kore' };
-    }
-    if (tier === 'wavenet') {
-      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Wavenet-B' : 'de-DE-Wavenet-F' };
-    }
-    return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Neural2-B' : 'de-DE-Neural2-F' };
+    if (tier === 'chirp3') return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Chirp3-HD-Charon' : 'de-DE-Chirp3-HD-Kore', speakingRate: 0.99, pitch: 0 };
+    if (tier === 'neural2') return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Neural2-D' : 'de-DE-Neural2-F', speakingRate: 0.99, pitch: 0 };
+    return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Wavenet-D' : 'de-DE-Wavenet-F', speakingRate: 0.99, pitch: wantMale ? -0.4 : 0.2 };
   }
 
   /* Strips 44-byte RIFF WAV header from Cloud TTS LINEAR16 response so Stage-1 4:1 IMA-ADPCM compressor stores pure PCM16! */
@@ -628,15 +631,16 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl ? ctrl.signal : undefined,
-        body: JSON.stringify({
-          input: { text: text },
-          voice: vSpec,
-          audioConfig: {
+        body: JSON.stringify((function () {
+          var ac = {
             audioEncoding: 'LINEAR16',
             sampleRateHertz: 24000,
-            speakingRate: /^en/i.test(meta.lang || '') ? 0.96 : 0.98
-          }
-        })
+            speakingRate: vSpec.speakingRate || (/^en/i.test(meta.lang || '') ? 0.95 : 0.99)
+          };
+          /* Google Cloud TTS Studio, Chirp3 & Polyglot reject non-zero pitch with HTTP 400; apply pitch only on WaveNet/Neural2 */
+          if (vSpec.pitch && !/Studio|Chirp|Polyglot/i.test(vSpec.name || '')) ac.pitch = vSpec.pitch;
+          return { input: { text: text }, voice: { languageCode: vSpec.languageCode, name: vSpec.name }, audioConfig: ac };
+        })())
       }).then(function (r) {
         if (timer) clearTimeout(timer);
         return r.json().catch(function () { return {}; }).then(function (d) {
@@ -664,8 +668,8 @@
 
         var errMsg = (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status);
         /* If Chirp3 voice isn't available or requires v2 OAuth, auto-fallback immediately to v1 Neural2 */
-        if (!retriedFallback && tierName === 'chirp3' && (res.status === 400 || res.status === 401 || res.status === 404)) {
-          attemptTier('neural2', true);
+        if (!retriedFallback && !/Wavenet/i.test(vSpec.name || '') && (res.status === 400 || res.status === 404)) {
+          attemptTier('wavenet', true);
           return;
         }
         /* Handle 401 (AI Studio/Gemini-restricted key) & 403 (API disabled or restricted to Gemini API only) */
@@ -789,11 +793,12 @@
     var wrappedCallGeminiTTS = function (body, cb, optSilentPrewarm) {
       var skipBrowserSpeech = Boolean(optSilentPrewarm || (body && body._sfSkipBrowserSpeech));
       var cleanBody = body;
-      if (body && body._sfSkipBrowserSpeech) {
+      var voiceTok38 = body && body._sfVoiceToken;
+      if (body && (body._sfSkipBrowserSpeech || body._sfVoiceToken)) {
         cleanBody = {};
-        Object.keys(body).forEach(function (k) { if (k !== '_sfSkipBrowserSpeech') cleanBody[k] = body[k]; });
+        Object.keys(body).forEach(function (k) { if (k !== '_sfSkipBrowserSpeech' && k !== '_sfVoiceToken') cleanBody[k] = body[k]; });
       }
-      var meta = extractPromptAndVoiceFromBody(cleanBody);
+      var meta = extractPromptAndVoiceFromBody(voiceTok38 ? Object.assign({ _sfVoiceToken: voiceTok38 }, cleanBody) : cleanBody);
 
       /* STAGE 1: Validated Compressed IndexedDB Vault (<5ms, 0 API quota) */
       idbGet('clips', meta.key).then(function (hit) {
@@ -933,8 +938,8 @@
 
   function runPrewarmTodayQueue() {
     if (ui.prewarmRunning) return;
-    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
-      TELC.showToast('Connect Gemini Key First', 'Add your Gemini API key in Settings to pre-warm HD audio for offline use.', false);
+    if (!(TELC.hasPersonalKey && TELC.hasPersonalKey()) && !resolveCloudTtsApiKey()) {
+      TELC.showToast('Connect Cloud TTS or Gemini Key First', 'Add your Gemini API key in Settings to pre-warm HD audio for offline use.', false);
       return;
     }
     installCallGeminiTtsInterceptor();
@@ -1333,6 +1338,63 @@
         '<div class="text-[11px] font-bold text-emerald-950 bg-white/85 border border-emerald-200 rounded-lg px-2.5 py-1.5">Status: ' + esc(detectIncompatibleKeyReason() ? ('🔑 ' + detectIncompatibleKeyReason()) : (cloudVault.lastStatus || 'Ready')) + '</div>' +
       '</div>' +
 
+      /* 1C. Master Voice Casting & Live Audition Studio (v24.3.5) */
+      (function renderMasterVoiceCastingCard() {
+        var VC = TELC.VoiceCasting;
+        if (!VC) return '';
+        var cp = VC.getPrefs();
+        var deOpts = function (selId) {
+          return VC.DE_VOICES.map(function (v) {
+            return '<option value="' + esc(v.id) + '" ' + (selId === v.id ? 'selected' : '') + '>' + esc(v.label) + '</option>';
+          }).join('');
+        };
+        var enOpts = function (selId) {
+          return VC.EN_VOICES.map(function (v) {
+            return '<option value="' + esc(v.id) + '" ' + (selId === v.id ? 'selected' : '') + '>' + esc(v.label) + '</option>';
+          }).join('');
+        };
+        var roleRows = [
+          ['lukas',    '👨 Lukas — Primary Male & Oral Partner 1', deOpts(cp.lukas)],
+          ['julia',    '👩 Julia — Primary Female & Oral Partner 2', deOpts(cp.julia)],
+          ['markus',   '👨‍🔧 Markus — Technical / VDE / Beruf Partner', deOpts(cp.markus)],
+          ['sabine',   '👩‍💼 Sabine — Articulate Discussion Partner', deOpts(cp.sabine)],
+          ['examiner', '🧐 Official telc Examiner (Prüfer / Prüferin)', deOpts(cp.examiner)],
+          ['faithHd',  '✝️ Faith Scripture Default Natural HD Voice', enOpts(cp.faithHd)]
+        ];
+        return '<div class="cd !border-indigo-300 bg-gradient-to-br from-indigo-50/55 via-white to-amber-50/35 space-y-3">' +
+          '<div class="flex flex-wrap items-start justify-between gap-2">' +
+            '<div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<span class="tg bg-indigo-600 text-white font-extrabold">🎭 MASTER NATURAL VOICE CASTING &amp; AUDITION STUDIO</span>' +
+                '<span class="tg bg-emerald-100 text-emerald-950 border border-emerald-300">🌊 WaveNet HD Default (4M Free Chars/Mo)</span>' +
+              '</div>' +
+              '<h4 class="text-sm font-extrabold text-slate-900 mt-1">Assign Distinct Natural Voices for Oral Exam Personas, Speaking Academy, Study Hub &amp; Faith Scripture</h4>' +
+              '<p class="text-[11px] text-slate-600">Every voice uses exact-model <code>ht3_</code> cache keys — changing any voice below takes effect immediately across the entire app.</p>' +
+            '</div>' +
+            '<button type="button" data-act="vc38-reset-cast" class="bg !py-1 !px-2.5 !text-[11px]">↺ Reset Default Cast</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
+            roleRows.map(function (r) {
+              return '<div class="sc !p-2.5 space-y-1">' +
+                '<label class="block text-[11px] font-extrabold text-slate-800">' + r[1] + '</label>' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<select data-vc38-role="' + r[0] + '" class="sl flex-1 min-w-0 !py-1 !text-[11px]">' + r[2] + '</select>' +
+                  '<button type="button" data-act="vc38-audition" data-role="' + r[0] + '" class="bp !py-1 !px-2.5 !text-[11px] shrink-0" title="Audition this persona voice">🔊 Test</button>' +
+                '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          '<div class="pt-2 border-t border-indigo-200/70 flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="text-[11px] font-extrabold text-slate-800">🔊 App-Wide German Listen Button Mode (Grammar, Anki, Rule Boxes, EPUB &amp; Translator):</div>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              [['alternate', '🔄 Alternate Lukas & Julia'], ['male', '👨 Always Lukas'], ['female', '👩 Always Julia']].map(function (m) {
+                return '<button type="button" data-act="vc38-listen-mode" data-m="' + m[0] + '" class="' + (cp.listenMode === m[0] ? 'bp' : 'bg') + ' !py-1 !px-2.5 !text-[11px]">' + m[1] + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      })() +
+
       /* 2. Cross-Device Compressed Audio Sync (GitHub /audio-cache/ + Google Drive Pack) */
       '<div class="cd space-y-2.5">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -1428,7 +1490,8 @@
     getPrefs: function () { return prefs; },
     isPackInstalled: function (pid) { return Boolean(ui.installedPacks && ui.installedPacks[pid]); },
     isOrtReady: function () { getPiperWorker(); return Boolean(ui.ortReady); },
-    synthesizeOffline: synthesizeOfflinePackWav
+    synthesizeOffline: synthesizeOfflinePackWav,
+    hasCloudKey: function () { return Boolean(resolveCloudTtsApiKey()); }
   };
 
   TELC.registerActions({
@@ -1441,6 +1504,49 @@
         prefs.routingMode === 'offline_strict' ? 'Uses Local Vault + Offline Voices with zero cloud API calls.' : 'Checks Local Vault first (<5ms), caches Gemini HD when online, and falls back offline.',
         false
       );
+    },
+    'vc38-reset-cast': function () {
+      if (TELC.VoiceCasting) TELC.VoiceCasting.resetDefaults();
+      if (TELC.StudioTTS && TELC.StudioTTS.clearMemCache) TELC.StudioTTS.clearMemCache();
+      TELC.renderMain();
+      TELC.showToast('↺ Default WaveNet HD Cast Restored', 'Lukas (WaveNet-D), Julia (WaveNet-F), Markus (WaveNet-E), Sabine (WaveNet-A) & Oliver (UK WaveNet-B) active.', false);
+    },
+    'vc38-listen-mode': function (el) {
+      var m = (el && el.getAttribute('data-m')) || 'alternate';
+      if (TELC.VoiceCasting) TELC.VoiceCasting.setListenMode(m);
+      if (TELC.StudioTTS && TELC.StudioTTS.clearMemCache) TELC.StudioTTS.clearMemCache();
+      TELC.renderMain();
+    },
+    'vc38-audition': function (el) {
+      var role = (el && el.getAttribute('data-role')) || 'lukas';
+      var samples = {
+        lukas: 'Hallo, ich bin Lukas aus Bremen-Schwachhausen! Wollen wir heute zusammen für die mündliche Prüfung üben?',
+        julia: 'Hallo, ich bin Julia! Lass uns gemeinsam überlegen, wie wir das Fest am Wochenende am besten planen.',
+        markus: 'Guten Tag, Markus hier. Bevor wir am Schaltschrank arbeiten, prüfen wir allpolig die Spannungsfreiheit.',
+        sabine: 'Guten Tag! Das ist ein sehr interessanter Punkt, allerdings sehe ich bei der Planung noch eine Alternative.',
+        examiner: 'Guten Tag und herzlich willkommen zur mündlichen Prüfung. Beginnen wir jetzt mit Teil eins.'
+      };
+      if (role === 'faithHd') {
+        var vId = (TELC.VoiceCasting && TELC.VoiceCasting.getPrefs().faithHd) || 'en-GB-Wavenet-B';
+        var ctx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+        var enSample = 'The Lord is my shepherd; I shall not want. He makes me lie down in green pastures and restores my soul.';
+        TELC.callGeminiTTS({
+          _sfVoiceToken: vId,
+          contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(enSample, true) : enSample }] }],
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } } }
+        }, function (resp) {
+          if (resp && resp._webSpeechHandled) return;
+          var inl = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content.parts[0].inlineData;
+          if (ctx && inl && inl.data && TELC.Audio.pcmToAntiClipWav) {
+            var wav = TELC.Audio.pcmToAntiClipWav(inl.data, inl.mimeType || '');
+            ctx.decodeAudioData(wav.slice(0), function (ab) {
+              var src = ctx.createBufferSource(); src.buffer = ab; src.connect(ctx.destination); src.start(ctx.currentTime + 0.03);
+            });
+          }
+        });
+        return;
+      }
+      if (TELC.StudioTTS) TELC.StudioTTS.speak(samples[role] || samples.lukas, 'role:' + role);
     },
     'ht38-cloud-tog-key': function () { _showCloudTtsKey = !_showCloudTtsKey; TELC.renderMain(); },
     'ht38-cloud-save': function () {
@@ -1608,6 +1714,15 @@
       if (window.localStorage && !window.localStorage.getItem('telc_purged_tss_v2433')) {
         window.localStorage.setItem('telc_purged_tss_v2433', '1');
         purgeCorruptedShortVaultClips(false);
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.localStorage && !window.localStorage.getItem('telc_purged_und_ht2_v2435')) {
+        window.localStorage.setItem('telc_purged_und_ht2_v2435', '1');
+        if (TELC.StudioTTS && TELC.StudioTTS.clearMemCache) TELC.StudioTTS.clearMemCache();
+        if (TELC.Audio && TELC.Audio.clearRamClips) TELC.Audio.clearRamClips();
+        idbClearStore('clips').then(function () { refreshVaultTelemetry(); });
         return;
       }
     } catch (e) {}
