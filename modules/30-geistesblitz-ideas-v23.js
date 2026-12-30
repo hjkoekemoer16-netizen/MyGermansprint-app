@@ -671,7 +671,7 @@
                 var tm = TAG_META[tk];
                 return '<button type="button" data-act="gb-edit-tag" data-tag="' + tk + '" class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ' + (ui.editTag === tk ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 border-slate-200 text-slate-700') + '">' + esc(tm.icon + ' ' + tm.short) + '</button>';
               }).join('') + '</div>' +
-              '<textarea id="gb-edit-ta" rows="2" class="ta !text-xs">' + esc(ui.editText) + '</textarea>' +
+              '<textarea id="gb-edit-ta" rows="2" data-no-stt="1" class="ta w-full block !text-xs">' + esc(ui.editText) + '</textarea>' +
               '<div class="flex justify-end gap-1.5"><button type="button" data-act="gb-edit-cancel" class="bg !py-0.5 !px-2 !text-[11px]">Cancel</button><button type="button" data-act="gb-edit-save" data-id="' + esc(it.id) + '" class="bp !py-0.5 !px-2.5 !text-[11px]">💾 Save</button></div>' +
             '</div>'
           : '<div class="text-slate-900 font-semibold leading-relaxed whitespace-pre-wrap ' + (it.done ? 'line-through text-slate-400' : '') + '">' + esc(it.text) + '</div>') +
@@ -745,28 +745,30 @@
     }
     ov.classList.remove('hidden');
 
-    /* Header */
+    /* Header (100% Full-Width Dark Bar + Top-Right Close Button on PC & Phone) */
     var headEl = document.getElementById('v234-gb-head');
     if (headEl) {
       headEl.innerHTML =
-        '<div class="p-3.5 bg-slate-900 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">' +
-          '<div class="min-w-0">' +
-            '<div class="flex items-center gap-1.5">' +
-              '<span class="text-base">💡</span>' +
-              '<h3 class="text-sm font-extrabold tracking-tight text-white">Geistesblitz — Spark &amp; Memory Vault</h3>' +
-              '<span class="tg bg-amber-400 text-slate-950">' + activeCnt + '</span>' +
+        '<div class="p-3.5 bg-slate-900 text-white border-b border-slate-800 space-y-2 w-full">' +
+          '<div class="flex items-start justify-between gap-2 w-full">' +
+            '<div class="min-w-0 flex-1">' +
+              '<div class="flex items-center gap-1.5 min-w-0">' +
+                '<span class="text-base shrink-0">💡</span>' +
+                '<h3 class="text-sm font-extrabold tracking-tight text-white truncate">Geistesblitz — Spark &amp; Memory Vault</h3>' +
+                '<span class="tg bg-amber-400 text-slate-950 shrink-0">' + activeCnt + '</span>' +
+              '</div>' +
+              '<p class="text-[11px] text-slate-300 truncate mt-0.5">Capturing from: <strong>' + esc(detectCurrentContextLabel()) + '</strong> &bull; Shortcut: Ctrl/⌘+I</p>' +
             '</div>' +
-            '<p class="text-[11px] text-slate-300 truncate">Capturing from: <strong>' + esc(detectCurrentContextLabel()) + '</strong> &bull; Shortcut: Ctrl/⌘+I</p>' +
+            '<button type="button" data-act="gb-close" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white leading-none shrink-0" aria-label="Close Geistesblitz">&times;</button>' +
           '</div>' +
-          '<div class="flex items-center gap-1.5 shrink-0">' +
-            (appUpgradeCnt > 0 ? '<button type="button" data-act="gb-copy-upgrades" class="ba !py-1 !px-2 !text-[11px]" title="Copy all open App Upgrade ideas as numbered Markdown">📋 Upgrades (' + appUpgradeCnt + ')</button>' : '') +
-            '<button type="button" data-act="gb-flip-side" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200" title="Dock tab &amp; drawer to ' + (side === 'right' ? 'Left' : 'Right') + ' edge">⇄ ' + (side === 'right' ? 'Left' : 'Right') + '</button>' +
-            '<button type="button" data-act="gb-close" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white" aria-label="Close Geistesblitz">&times;</button>' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            (appUpgradeCnt > 0 ? '<button type="button" data-act="gb-copy-upgrades" class="ba !py-1 !px-2.5 !text-[11px]" title="Copy all open App Upgrade ideas as numbered Markdown">📋 Upgrades (' + appUpgradeCnt + ')</button>' : '') +
+            '<button type="button" data-act="gb-flip-side" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200" title="Dock tab &amp; drawer to ' + (side === 'right' ? 'Left' : 'Right') + ' edge">⇄ ' + (side === 'right' ? 'Left' : 'Right') + '</button>' +
           '</div>' +
         '</div>';
     }
 
-    /* Composer */
+    /* Composer (Full-Width 2-Line Textarea + Dedicated Action Button Row Below on PC & Phone) */
     var compEl = document.getElementById('v234-gb-composer');
     var existingIn = document.getElementById('gb-composer-in');
     if (existingIn && preserveInputs) ui.draftText = existingIn.value;
@@ -775,7 +777,7 @@
 
     if (compEl && !(preserveInputs && document.activeElement === existingIn)) {
       compEl.innerHTML =
-        '<div class="p-3.5 border-b border-slate-200 space-y-2 text-xs">' +
+        '<div class="p-3.5 border-b border-slate-200 space-y-2.5 text-xs w-full">' +
           '<div class="flex flex-wrap gap-1">' +
             TAG_ORDER.map(function (tk) {
               var tm = TAG_META[tk], on = (curTag === tk);
@@ -784,17 +786,20 @@
                 esc(tm.icon + ' ' + tm.short) + '</button>';
             }).join('') +
           '</div>' +
-          '<div class="flex items-center gap-1.5">' +
-            '<textarea rows="2" id="gb-composer-in" placeholder="Capture an idea, upgrade, phrase, or reminder (Enter to save)..." autocomplete="off" class="in flex-1 !py-2 v2434-gb-ta w-full block resize-y" data-no-stt="1">' + esc(ui.draftText) + '</textarea>' +
-            '<button type="button" data-act="gb-mic-lang" class="bg !py-2 !px-2 !text-[11px] shrink-0" title="Switch voice dictation language (English / German)">' + (micDe ? '🇩🇪 DE' : '🇬🇧 EN') + '</button>' +
-            '<button type="button" data-act="gb-mic-tog" class="' + (ui.micOn ? 'br animate-pulse' : 'bd') + ' !py-2 !px-2.5 shrink-0" title="Dictate idea by voice">' + (ui.micOn ? '⏹' : '🎙️') + '</button>' +
-            '<button type="button" data-act="gb-pin-draft" class="' + (ui.draftPinned ? 'ba' : 'bg') + ' !py-2 !px-2 shrink-0" title="Pin to top on save">⭐</button>' +
-            '<button type="button" data-act="gb-save" class="bp !py-2 !px-3 shrink-0">+ Save</button>' +
+          '<div class="w-full">' +
+            '<textarea id="gb-composer-in" rows="2" data-no-stt="1" placeholder="Capture an idea, upgrade, phrase, or reminder (Enter to save, Shift+Enter for new line)..." autocomplete="off" class="ta v2434-gb-ta w-full block !py-2 !px-3 !text-xs">' + esc(ui.draftText) + '</textarea>' +
+          '</div>' +
+          '<div class="v2434-gb-btn-row flex items-center justify-between gap-2 w-full">' +
+            '<div class="flex items-center gap-1.5">' +
+              '<button type="button" data-act="gb-mic-lang" class="bg !py-1.5 !px-2.5 !text-[11px] shrink-0" title="Switch voice dictation language (English / German)">' + (micDe ? '🇩🇪 DE' : '🇬🇧 EN') + '</button>' +
+              '<button type="button" data-act="gb-mic-tog" class="' + (ui.micOn ? 'br animate-pulse' : 'bd') + ' !py-1.5 !px-3 shrink-0" title="Dictate idea by voice">' + (ui.micOn ? '⏹' : '🎙️') + '</button>' +
+              '<button type="button" data-act="gb-pin-draft" class="' + (ui.draftPinned ? 'ba' : 'bg') + ' !py-1.5 !px-2.5 shrink-0" title="Pin to top on save">⭐</button>' +
+            '</div>' +
+            '<button type="button" data-act="gb-save" class="bp !py-1.5 !px-4 shrink-0">+ Save</button>' +
           '</div>' +
           (ui.micOn ? '<div class="text-[11px] font-bold text-rose-700 animate-pulse">🎙️ Listening (' + (micDe ? 'Deutsch de-DE' : 'English en-US') + ')… speak freely, then press Enter or + Save!</div>' : '') +
         '</div>';
     }
-
     /* Filters & List */
     var filtEl = document.getElementById('v234-gb-filters');
     var searchIn = document.getElementById('gb-search-in');
@@ -995,7 +1000,7 @@
     if (ev.key === 'Escape') {
       ev.preventDefault();
       closeDrawer();
-    } else if (ev.key === 'Enter' && ev.target && ev.target.id === 'gb-composer-in') {
+    } else if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target && ev.target.id === 'gb-composer-in') {
       ev.preventDefault();
       saveNewIdea();
     }
@@ -1312,20 +1317,4 @@
 
   applyBulbDockedPosition();
   setTimeout(applyBulbDockedPosition, 60);
-})();
-
-/* __V2434_GB_ENTER_AND_HEADER_GUARD__ */
-(function initV2434GbComposerKeyboardGuard() {
-  'use strict';
-  document.addEventListener('keydown', function (ev) {
-    var t = ev.target;
-    if (!t || t.id !== 'gb-composer-in') return;
-    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
-      ev.preventDefault();
-      var TELC = window.TELC;
-      var saveBtn = document.querySelector('#v234-gb-modal button[data-act*="save"], [id*="gb"] button[data-act="gb-save"]');
-      if (saveBtn) { saveBtn.click(); }
-      else if (TELC && TELC.actions && typeof TELC.actions['gb-save'] === 'function') { TELC.actions['gb-save'](); }
-    }
-  }, true);
 })();
