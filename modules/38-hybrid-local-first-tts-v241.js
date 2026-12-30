@@ -480,7 +480,7 @@
       dedicatedKey: '',
       voiceTier: 'neural2',     /* 'neural2' (1M free/mo) | 'chirp3' | 'wavenet' (4M free/mo) */
       cooldownUntil: 0,
-      lastStatus: 'Ready (Enable Cloud Text-to-Speech API on your Google key)',
+      lastStatus: 'Paste a Google Cloud Console AIza… API key (restricted to Cloud Text-to-Speech API) or reuse an AIza… Drive key.',
       charsThisMonth: 0,
       monthStamp: new Date().toISOString().slice(0, 7)
     };
@@ -521,13 +521,37 @@
     } catch (e) {}
   }
 
+  /* Google Cloud APIs (`texttospeech.googleapis.com`) require a standard `AIza...` Cloud Console API key.
+     Newer AI Studio `AQ...` keys are scoped exclusively to `generativelanguage.googleapis.com` and return HTTP 401! */
+  function isStandardCloudApiKey(k) {
+    return /^AIza[0-9A-Za-z_-]{20,}$/.test(String(k || '').trim());
+  }
+
+  function detectIncompatibleKeyReason() {
+    var ded = String(cloudVault.dedicatedKey || '').trim();
+    if (ded && !isStandardCloudApiKey(ded)) {
+      return 'The pasted key does not start with "AIza…". AI Studio "AQ…" keys only work on Gemini — create a standard "AIza…" key in Google Cloud Console → APIs & Services → Credentials → + Create Credentials → API key.';
+    }
+    if (!ded && cloudVault.reuseGeminiKey !== false && TELC.aiCfg) {
+      var dk = String(TELC.aiCfg.driveApiKey || '').trim();
+      var gk = String(TELC.aiCfg.key || '').trim();
+      if (!isStandardCloudApiKey(dk) && gk && !isStandardCloudApiKey(gk)) {
+        return 'Your main Gemini key is an AI Studio-only key (not "AIza…"), which Google Cloud TTS rejects with HTTP 401. In Google Cloud Console → APIs & Services → Credentials, click "+ Create Credentials → API key" (restrict to Cloud Text-to-Speech API) and paste that "AIza…" key into Box #1!';
+      }
+    }
+    return '';
+  }
+
   function resolveCloudTtsApiKey() {
     if (!cloudVault.enabled) return '';
     var ded = String(cloudVault.dedicatedKey || '').trim();
-    if (ded) return ded;
+    if (isStandardCloudApiKey(ded)) return ded;
+    if (ded) return ''; /* Do not send non-AIza key to Cloud TTS */
     if (cloudVault.reuseGeminiKey !== false && TELC.aiCfg) {
+      var dk = String(TELC.aiCfg.driveApiKey || '').trim();
+      if (isStandardCloudApiKey(dk)) return dk;
       var gk = String(TELC.aiCfg.key || '').trim();
-      if (gk) return gk;
+      if (isStandardCloudApiKey(gk)) return gk;
     }
     return '';
   }
@@ -578,7 +602,15 @@
 
   function callDedicatedGoogleCloudTTS(meta, forceTest, onDone) {
     var apiKey = resolveCloudTtsApiKey();
-    if (!apiKey) { onDone(null, 'NO_CLOUD_TTS_KEY'); return; }
+    if (!apiKey) {
+      var reason = detectIncompatibleKeyReason();
+      if (reason) {
+        cloudVault.lastStatus = '🔑 ' + reason;
+        saveCloudTtsVault();
+      }
+      onDone(null, reason || 'Paste a Google Cloud Console "AIza…" API key into Box #1 above (or reuse an AIza… Drive key).');
+      return;
+    }
     if (!forceTest && cloudVault.cooldownUntil && cloudVault.cooldownUntil > Date.now()) {
       onDone(null, 'CLOUD_TTS_COOLDOWN');
       return;
@@ -591,12 +623,10 @@
       var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
 
-      window.fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+      /* Pass ?key=AIza... in URL query string (matches Google Drive API & avoids custom-header CORS issues) */
+      window.fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(apiKey), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey
-        },
+        headers: { 'Content-Type': 'application/json' },
         signal: ctrl ? ctrl.signal : undefined,
         body: JSON.stringify({
           input: { text: text },
@@ -633,254 +663,23 @@
         }
 
         var errMsg = (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status);
-        /* If Chirp3 voice name isn't available in region/tier yet, auto-fallback once to Neural2 */
-        if (!retriedFallback && tierName === 'chirp3' && (res.status === 400 || res.status === 404)) {
+        /* If Chirp3 voice isn't available or requires v2 OAuth, auto-fallback immediately to v1 Neural2 */
+        if (!retriedFallback && tierName === 'chirp3' && (res.status === 400 || res.status === 401 || res.status === 404)) {
           attemptTier('neural2', true);
           return;
         }
-        /* If Cloud Text-to-Speech API is not enabled on this project yet (403), cache quiet 6h cooldown so clicks never lag! */
-        if (res.status === 403 || /has not been used|SERVICE_DISABLED|API key not valid|blocked/i.test(errMsg)) {
+        /* Handle 401 (AI Studio/Gemini-restricted key) & 403 (API disabled or restricted to Gemini API only) */
+        if (res.status === 401 || res.status === 403 || /API keys are not supported|has not been used|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED|API key not valid|blocked/i.test(errMsg)) {
           cloudVault.cooldownUntil = Date.now() + 6 * 3600000;
-          cloudVault.lastStatus = '⚪ Enable "Cloud Text-to-Speech API" in Google Cloud Console (or paste a dedicated TTS key)';
+          var friendly = /API keys are not supported|API_KEY_SERVICE_BLOCKED/i.test(errMsg)
+            ? 'Your current key is restricted to Gemini AI Studio only. Create a separate "AIza…" API key in Google Cloud Console → Credentials → + Create Credentials → API key (restrict to Cloud Text-to-Speech API) and paste it in Box #1!'
+            : ('Enable "Cloud Text-to-Speech API" & allow it under API Key Restrictions in Google Cloud Console (' + errMsg + ').');
+          cloudVault.lastStatus = '🔑 ' + friendly;
           saveCloudTtsVault();
-        } else if (res.status === 429) {
-          cloudVault.cooldownUntil = Date.now() + 15 * 60000;
-          cloudVault.lastStatus = '⏸ Cloud TTS rate-limited (15m cooldown)';
-          saveCloudTtsVault();
-        }
-        onDone(null, errMsg);
-      }).catch(function (err) {
-        if (timer) clearTimeout(timer);
-        cloudVault.cooldownUntil = Date.now() + 120000;
-        onDone(null, (err && err.name === 'AbortError') ? 'CLOUD_TTS_TIMEOUT' : ((err && err.message) || 'Network error'));
-      });
-    };
-
-    attemptTier(cloudVault.voiceTier || 'neural2', false);
-  }
-
-  /* Purges any previously cached <0.45s / low-RMS "tss" static clips from IndexedDB */
-  function purgeCorruptedShortVaultClips(manualToast) {
-    return openVaultDb().then(function (db) {
-      if (!db) return 0;
-      return idbGetAll('clips').then(function (all) {
-        var badKeys = [];
-        (all || []).forEach(function (c) {
-          if (!c || !c.key) return;
-          if (c.adpcm) {
-            var pcmBuf = decodeAdpcmToPcm16(c.adpcm);
-            var ok = (TELC.Audio && TELC.Audio.isValidSpeechPcm)
-              ? TELC.Audio.isValidSpeechPcm(pcmBuf, c.sampleRate || 24000, c.preview || 'wort')
-              : (pcmBuf.byteLength >= 9600);
-            if (!ok) badKeys.push(c.key);
-          } else if (c.rawBuf) {
-            var okW = (TELC.Audio && TELC.Audio.isValidSpeechWav)
-              ? TELC.Audio.isValidSpeechWav(c.rawBuf, c.preview || 'wort')
-              : (c.rawBuf.byteLength >= 9600);
-            if (!okW) badKeys.push(c.key);
-          }
-        });
-        if (!badKeys.length) {
-          if (manualToast) TELC.showToast('✓ Audio Vault Healthy', '0 corrupted or short clips found across ' + (all || []).length + ' cached clips.', false);
-          return 0;
-        }
-        return new Promise(function (resolve) {
-          try {
-            var tx = db.transaction('clips', 'readwrite');
-            var st = tx.objectStore('clips');
-            badKeys.forEach(function (k) { st.delete(k); });
-            tx.oncomplete = function () {
-              refreshVaultTelemetry();
-              if (manualToast) TELC.showToast('🧹 Purged ' + badKeys.length + ' Corrupted Clip(s)', 'Removed short/static clips while keeping all valid HD audio.', false);
-              resolve(badKeys.length);
-            };
-            tx.onerror = function () { resolve(0); };
-          } catch (e) { resolve(0); }
-        });
-      });
-    });
-  }
-
-  /* Q2A: Route automatic Tier-3 failover directly to GC-Pinned OS Neural Voices so unphonemized
-     regex-VITS Worker 39 NEVER emits a 0.08s 'tss' static burst during study or Scripture reading! */
-  /* =====================================================================
-     3B. STAGE 2A: DEDICATED GOOGLE CLOUD TEXT-TO-SPEECH API (`1M–4M` FREE
-         CHARS/MO, `<220ms`, 100% VERBATIM, ISOLATED CREDENTIAL VAULT)
-     ===================================================================== */
-  var CLOUD_TTS_VAULT_KEY = 'telc_cloud_tts_vault_v1';
-  var CLOUD_TTS_SESSION_KEY = 'telc_cloud_tts_session_key_v1';
-
-  function loadCloudTtsVault() {
-    var defs = {
-      enabled: true,
-      reuseGeminiKey: true,
-      dedicatedKey: '',
-      voiceTier: 'neural2',     /* 'neural2' (1M free/mo) | 'chirp3' | 'wavenet' (4M free/mo) */
-      cooldownUntil: 0,
-      lastStatus: 'Ready (Enable Cloud Text-to-Speech API on your Google key)',
-      charsThisMonth: 0,
-      monthStamp: new Date().toISOString().slice(0, 7)
-    };
-    try {
-      var raw = window.localStorage ? window.localStorage.getItem(CLOUD_TTS_VAULT_KEY) : null;
-      var obj = raw ? (JSON.parse(raw) || {}) : {};
-      var merged = Object.assign(defs, obj);
-      if (merged.monthStamp !== defs.monthStamp) {
-        merged.monthStamp = defs.monthStamp;
-        merged.charsThisMonth = 0;
-      }
-      if (!merged.dedicatedKey && window.sessionStorage) {
-        merged.dedicatedKey = window.sessionStorage.getItem(CLOUD_TTS_SESSION_KEY) || '';
-      }
-      return merged;
-    } catch (e) {
-      return defs;
-    }
-  }
-
-  var cloudVault = loadCloudTtsVault();
-  var _showCloudTtsKey = false;
-
-  function saveCloudTtsVault() {
-    try {
-      var storageMode = (TELC.aiCfg && TELC.aiCfg.storageMode) || 'local';
-      var toDisk = Object.assign({}, cloudVault, {
-        dedicatedKey: storageMode === 'local' ? (cloudVault.dedicatedKey || '') : ''
-      });
-      if (window.localStorage) window.localStorage.setItem(CLOUD_TTS_VAULT_KEY, JSON.stringify(toDisk));
-      if (window.sessionStorage) {
-        if (storageMode === 'session' && cloudVault.dedicatedKey) {
-          window.sessionStorage.setItem(CLOUD_TTS_SESSION_KEY, cloudVault.dedicatedKey);
-        } else {
-          window.sessionStorage.removeItem(CLOUD_TTS_SESSION_KEY);
-        }
-      }
-    } catch (e) {}
-  }
-
-  function resolveCloudTtsApiKey() {
-    if (!cloudVault.enabled) return '';
-    var ded = String(cloudVault.dedicatedKey || '').trim();
-    if (ded) return ded;
-    if (cloudVault.reuseGeminiKey !== false && TELC.aiCfg) {
-      var gk = String(TELC.aiCfg.key || '').trim();
-      if (gk) return gk;
-    }
-    return '';
-  }
-
-  function pickGoogleCloudVoiceSpec(meta, tierOverride) {
-    var tier = tierOverride || cloudVault.voiceTier || 'neural2';
-    var isEn = /^en/i.test(meta.lang || '');
-    var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(meta.voice || '');
-
-    if (isEn) {
-      if (tier === 'chirp3') {
-        return { languageCode: 'en-US', name: wantMale ? 'en-US-Chirp3-HD-Charon' : 'en-US-Chirp3-HD-Aoede' };
-      }
-      if (tier === 'wavenet') {
-        return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Wavenet-B' : 'en-GB-Wavenet-A' };
-      }
-      return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Neural2-B' : 'en-GB-Neural2-A' };
-    }
-
-    if (tier === 'chirp3') {
-      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Chirp3-HD-Charon' : 'de-DE-Chirp3-HD-Kore' };
-    }
-    if (tier === 'wavenet') {
-      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Wavenet-B' : 'de-DE-Wavenet-F' };
-    }
-    return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Neural2-B' : 'de-DE-Neural2-F' };
-  }
-
-  /* Strips 44-byte RIFF WAV header from Cloud TTS LINEAR16 response so Stage-1 4:1 IMA-ADPCM compressor stores pure PCM16! */
-  function extractRawPcm16FromLinear16B64(b64) {
-    var u8 = base64ToBytes(b64);
-    if (u8.byteLength > 48 && u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) {
-      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-      var sr = dv.getUint32(24, true) || 24000;
-      var off = 12;
-      while (off + 8 <= u8.byteLength) {
-        var cid = dv.getUint32(off, false), clen = dv.getUint32(off + 4, true);
-        if (cid === 0x64617461) {
-          var sub = u8.subarray(off + 8, Math.min(u8.byteLength, off + 8 + clen));
-          return { pcmBytes: sub, sampleRate: sr };
-        }
-        off += 8 + clen + (clen % 2);
-      }
-      return { pcmBytes: u8.subarray(44), sampleRate: sr };
-    }
-    return { pcmBytes: u8, sampleRate: 24000 };
-  }
-
-  function callDedicatedGoogleCloudTTS(meta, forceTest, onDone) {
-    var apiKey = resolveCloudTtsApiKey();
-    if (!apiKey) { onDone(null, 'NO_CLOUD_TTS_KEY'); return; }
-    if (!forceTest && cloudVault.cooldownUntil && cloudVault.cooldownUntil > Date.now()) {
-      onDone(null, 'CLOUD_TTS_COOLDOWN');
-      return;
-    }
-    var text = String(meta.coreText || '').trim();
-    if (!text) { onDone(null, 'EMPTY_TEXT'); return; }
-
-    var attemptTier = function (tierName, retriedFallback) {
-      var vSpec = pickGoogleCloudVoiceSpec(meta, tierName);
-      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
-
-      window.fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey
-        },
-        signal: ctrl ? ctrl.signal : undefined,
-        body: JSON.stringify({
-          input: { text: text },
-          voice: vSpec,
-          audioConfig: {
-            audioEncoding: 'LINEAR16',
-            sampleRateHertz: 24000,
-            speakingRate: /^en/i.test(meta.lang || '') ? 0.96 : 0.98
-          }
-        })
-      }).then(function (r) {
-        if (timer) clearTimeout(timer);
-        return r.json().catch(function () { return {}; }).then(function (d) {
-          return { ok: r.ok, status: r.status, data: d };
-        });
-      }).then(function (res) {
-        if (res.ok && res.data && res.data.audioContent) {
-          var parsed = extractRawPcm16FromLinear16B64(res.data.audioContent);
-          if (TELC.Audio && TELC.Audio.isValidSpeechPcm && !TELC.Audio.isValidSpeechPcm(parsed.pcmBytes, parsed.sampleRate, text)) {
-            onDone(null, 'CLOUD_TTS_SHORT_AUDIO');
-            return;
-          }
-          cloudVault.cooldownUntil = 0;
-          cloudVault.charsThisMonth = (Number(cloudVault.charsThisMonth) || 0) + text.length;
-          cloudVault.lastStatus = '🟢 Active (' + vSpec.name + ' • ' + cloudVault.charsThisMonth.toLocaleString() + ' chars used this month)';
-          saveCloudTtsVault();
-          onDone({
-            pcmBytes: parsed.pcmBytes,
-            sampleRate: parsed.sampleRate,
-            b64Pcm: bytesToBase64(parsed.pcmBytes),
-            voiceUsed: vSpec.name
-          }, null);
+          onDone(null, friendly);
           return;
         }
-
-        var errMsg = (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status);
-        /* If Chirp3 voice name isn't available in region/tier yet, auto-fallback once to Neural2 */
-        if (!retriedFallback && tierName === 'chirp3' && (res.status === 400 || res.status === 404)) {
-          attemptTier('neural2', true);
-          return;
-        }
-        /* If Cloud Text-to-Speech API is not enabled on this project yet (403), cache quiet 6h cooldown so clicks never lag! */
-        if (res.status === 403 || /has not been used|SERVICE_DISABLED|API key not valid|blocked/i.test(errMsg)) {
-          cloudVault.cooldownUntil = Date.now() + 6 * 3600000;
-          cloudVault.lastStatus = '⚪ Enable "Cloud Text-to-Speech API" in Google Cloud Console (or paste a dedicated TTS key)';
-          saveCloudTtsVault();
-        } else if (res.status === 429) {
+        if (res.status === 429) {
           cloudVault.cooldownUntil = Date.now() + 15 * 60000;
           cloudVault.lastStatus = '⏸ Cloud TTS rate-limited (15m cooldown)';
           saveCloudTtsVault();
@@ -1501,9 +1300,12 @@
             '<div class="flex flex-wrap items-center gap-1.5">' +
               '<span class="tg bg-emerald-600 text-white font-extrabold">🎙️ STAGE 2A: GOOGLE CLOUD TEXT-TO-SPEECH API</span>' +
               '<span class="tg bg-white border border-emerald-300 text-emerald-950">1,000,000 – 4,000,000 Free Chars / Month</span>' +
+              (resolveCloudTtsApiKey()
+                ? '<span class="tg bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Standard AIza… Cloud Key Detected</span>'
+                : '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">🔑 Needs Cloud Console AIza… Key in Box #1</span>') +
             '</div>' +
             '<h4 class="text-sm font-extrabold text-slate-900 mt-1">Eliminate AI Studio&rsquo;s 10-Request/Day Preview TTS Quota Limit</h4>' +
-            '<p class="text-[11px] text-slate-600">Enable <strong>&ldquo;Cloud Text-to-Speech API&rdquo;</strong> in Google Cloud Console on your existing key (just like Google Drive API) or paste a separate TTS key below. Every spoken clip auto-caches 4:1 into your local vault!</p>' +
+            '<p class="text-[11px] text-slate-600"><strong>Note on 2026 Google Keys:</strong> Keys created in <em>aistudio.google.com</em> (<code>AQ…</code>) are Gemini-only and return <em>&ldquo;API keys are not supported&rdquo;</em> on Cloud TTS. Instead, open <strong>Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; + Create Credentials &rarr; API key</strong> (starts with <code>AIza…</code>, restrict to <em>Cloud Text-to-Speech API</em>) and paste it into Box #1 below!</p>' +
           '</div>' +
           '<div class="flex items-center gap-1.5 shrink-0">' +
             '<button type="button" data-act="ht38-cloud-test" class="bp !bg-emerald-600 !py-1.5 !px-3">⚡ Test Cloud TTS</button>' +
@@ -1511,8 +1313,8 @@
           '</div>' +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
-          '<div><label class="block font-extrabold text-slate-800 mb-1">1. Optional Separate Cloud TTS API Key (Isolated Local Vault)</label>' +
-            '<div class="flex gap-1.5"><input id="ht38-cloud-key-in" type="' + (_showCloudTtsKey ? 'text' : 'password') + '" value="' + esc(cloudVault.dedicatedKey || '') + '" placeholder="Leave blank to reuse Personal Gemini / Drive key" autocomplete="off" spellcheck="false" class="in font-mono" data-no-stt="1" />' +
+          '<div><label class="block font-extrabold text-slate-800 mb-1">1. Google Cloud Console TTS API Key (Starts with AIza…)</label>' +
+            '<div class="flex gap-1.5"><input id="ht38-cloud-key-in" type="' + (_showCloudTtsKey ? 'text' : 'password') + '" value="' + esc(cloudVault.dedicatedKey || '') + '" placeholder="Paste AIza... key from Google Cloud Console -> Credentials" autocomplete="off" spellcheck="false" class="in font-mono" data-no-stt="1" />' +
             '<button type="button" data-act="ht38-cloud-tog-key" class="bg shrink-0">' + (_showCloudTtsKey ? 'Hide' : 'Show') + '</button></div></div>' +
           '<div><label class="block font-extrabold text-slate-800 mb-1">2. Cloud TTS Voice Quality Tier</label>' +
             '<select id="ht38-cloud-tier-sel" class="sl w-full">' +
@@ -1524,11 +1326,11 @@
         '<div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-emerald-200/70">' +
           '<div class="flex flex-wrap items-center gap-3">' +
             '<label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer"><input id="ht38-cloud-en" type="checkbox" ' + (cloudVault.enabled !== false ? 'checked' : '') + ' /> Enable Stage 2A Cloud TTS</label>' +
-            '<label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer"><input id="ht38-cloud-reuse" type="checkbox" ' + (cloudVault.reuseGeminiKey !== false ? 'checked' : '') + ' /> Reuse my Personal Gemini API key</label>' +
+            '<label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer"><input id="ht38-cloud-reuse" type="checkbox" ' + (cloudVault.reuseGeminiKey !== false ? 'checked' : '') + ' /> Also check Drive / Gemini slots for an AIza… key if Box #1 is blank</label>' +
           '</div>' +
           '<button type="button" data-act="ht38-cloud-save" class="bd !py-1 !px-3">💾 Save Cloud TTS Settings</button>' +
         '</div>' +
-        '<div class="text-[11px] font-bold text-emerald-950 bg-white/85 border border-emerald-200 rounded-lg px-2.5 py-1.5">Status: ' + esc(cloudVault.lastStatus || 'Ready') + '</div>' +
+        '<div class="text-[11px] font-bold text-emerald-950 bg-white/85 border border-emerald-200 rounded-lg px-2.5 py-1.5">Status: ' + esc(detectIncompatibleKeyReason() ? ('🔑 ' + detectIncompatibleKeyReason()) : (cloudVault.lastStatus || 'Ready')) + '</div>' +
       '</div>' +
 
       /* 2. Cross-Device Compressed Audio Sync (GitHub /audio-cache/ + Google Drive Pack) */
