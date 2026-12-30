@@ -226,6 +226,7 @@
         originCard +
       '</div>' +
       topKeysLine +
+      (TELC.BookStudio ? '<div class="pt-1 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2"><span>📖 <strong>Book &amp; Mega-PDF RAG Vault (IndexedDB + Sidecar Sync):</strong> ' + TELC.BookStudio.getChapterDigestCount() + ' indexed chapters (0 KB added to telc-state.json!)</span><button type="button" data-act="bs40-sync-digests-gh" class="bg !py-0.5 !px-2 !text-[10px] font-bold">☁️ Sync Book Digests</button></div>' : '') +
     '</div>';
   }
 
@@ -418,6 +419,7 @@
       }
       merged.driveDigestMap = outGd;
       merged.drivePagePins = Object.assign({}, (remote && remote.drivePagePins) || {}, (local && local.drivePagePins) || {});
+      merged.bookReadingPins = Object.assign({}, (remote && remote.bookReadingPins) || {}, (local && local.bookReadingPins) || {}, merged.bookReadingPins || {});
 
       var lAd = local && local.v22AiAdaptation, rAd = remote && remote.v22AiAdaptation;
       if (lAd || rAd) {

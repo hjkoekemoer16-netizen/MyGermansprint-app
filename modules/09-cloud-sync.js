@@ -1244,6 +1244,9 @@
           counts.driveDigests++;
         }
       });
+      if (hs.bookReadingPins && typeof hs.bookReadingPins === 'object') {
+        st.bookReadingPins = Object.assign({}, hs.bookReadingPins, st.bookReadingPins || {});
+      }
       Object.keys(hs.drivePagePins || {}).forEach(function (pk) {
         if (st.drivePagePins[pk] == null && hs.drivePagePins[pk] != null) {
           st.drivePagePins[pk] = hs.drivePagePins[pk];

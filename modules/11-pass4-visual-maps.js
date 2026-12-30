@@ -423,15 +423,18 @@
 
       function classifyDriveFile(f) {
         var nm = cleanName(f.name).toLowerCase(), mime = String(f.mimeType || '').toLowerCase();
-        var isPdf = /pdf/.test(mime) || /\.pdf$/i.test(nm);
+        var sz = Number(f.size) || 0;
+        var isEpub = /epub/.test(mime) || /\.epub$/i.test(nm);
+        var isPdf = !isEpub && (/pdf/.test(mime) || /\.pdf$/i.test(nm));
+        var isMegaPdf = Boolean(isPdf && sz > 20 * 1024 * 1024);
         var isImg = /^image\//.test(mime) || /\.(png|jpe?g|webp|gif|svg)$/i.test(nm);
         var isGDoc = /^application\/vnd\.google-apps\.(document|presentation)/.test(mime);
-        var role = 'extra';
-        if (isPdf && (/part\s*1\b/.test(nm) || /modules?\s*0?1\s*[-–]\s*0?5/.test(nm) || /001\s*[-–]\s*060/.test(nm))) role = 'part1';
-        else if (isPdf && (/part\s*2\b/.test(nm) || /modules?\s*0?6\s*[-–]\s*10/.test(nm) || /061\s*[-–]\s*120/.test(nm))) role = 'part2';
-        else if (/bonus\s*0?1|workbook/i.test(nm)) role = 'workbook';
-        else if (/vocab|wortschatz|mind\s*maps?/i.test(nm)) role = 'vocab_book';
-        return { isPdf: isPdf, isImg: isImg, isGDoc: isGDoc, role: role, cleanTitle: cleanName(f.name) };
+        var role = isEpub ? 'epub_book' : (isMegaPdf ? 'mega_pdf' : 'extra');
+        if (isPdf && !isMegaPdf && (/part\s*1\b/.test(nm) || /modules?\s*0?1\s*[-–]\s*0?5/.test(nm) || /001\s*[-–]\s*060/.test(nm))) role = 'part1';
+        else if (isPdf && !isMegaPdf && (/part\s*2\b/.test(nm) || /modules?\s*0?6\s*[-–]\s*10/.test(nm) || /061\s*[-–]\s*120/.test(nm))) role = 'part2';
+        else if (!isMegaPdf && /bonus\s*0?1|workbook/i.test(nm)) role = 'workbook';
+        else if (!isMegaPdf && /vocab|wortschatz|mind\s*maps?/i.test(nm)) role = 'vocab_book';
+        return { isEpub: isEpub, isPdf: isPdf, isMegaPdf: isMegaPdf, isImg: isImg, isGDoc: isGDoc, role: role, cleanTitle: cleanName(f.name) };
       }
 
       function isDigestCurrentForFile(dg, f) {
@@ -456,7 +459,8 @@
 
       function getFilesEnriched() {
         var digests = reconcileDigestVault(false);
-        var rawList = deduplicateCatalogFiles(catalog.files || []);
+        var localExtra = (TELC.BookStudio && TELC.BookStudio.getLocalBooks) ? TELC.BookStudio.getLocalBooks() : [];
+        var rawList = deduplicateCatalogFiles((catalog.files || []).concat(localExtra));
 
         /* Build content-fingerprint lookup so identical duplicate files in subfolders reuse existing digests in 0ms! */
         var byFp = {};
@@ -477,7 +481,7 @@
         var enriched = rawList.map(function (f) {
           var meta = classifyDriveFile(f);
           var isCoreBook = (meta.role === 'part1' || meta.role === 'part2');
-          var isIndexable = !isCoreBook && (meta.isImg || meta.isPdf || meta.isGDoc);
+          var isIndexable = !isCoreBook && (meta.isEpub || meta.isImg || meta.isPdf || meta.isGDoc);
           var dg = digests[f.id] || null;
           var fp = getFileFingerprint(f);
 
@@ -494,7 +498,8 @@
             clonedAny = true;
           }
 
-          var needsDigest = isIndexable && !isDigestCurrentForFile(dg, f);
+          var epubHasMoreCh = Boolean(meta.isEpub && TELC.BookStudio && TELC.BookStudio.hasUnindexedEpubChapters && TELC.BookStudio.hasUnindexedEpubChapters(f));
+          var needsDigest = isIndexable && (!isDigestCurrentForFile(dg, f) || epubHasMoreCh);
           return Object.assign({}, f, meta, {
             fileRev: getFileRev(f),
             fp: fp,
@@ -702,6 +707,11 @@
 
       function fetchAndCacheFile(file, forceNet, onDone) {
         if (!file || !file.id) { if (onDone) onDone(false, 'No file selected.'); return; }
+        if (file.isMegaPdf || file.isEpub || (Number(file.size) || 0) > 20 * 1024 * 1024) {
+          ui.loadingId = '';
+          if (onDone) onDone(true, 'Handled by Zero-RAM BookStudio');
+          return;
+        }
         idbDrive('readonly', function (st) {
           var downloadFromNet = function () {
             var auth = TELC.getDriveAuth ? TELC.getDriveAuth() : { apiKey: '' };
@@ -746,6 +756,10 @@
 
       function attachLocalFileToSlot(fileId, rawFile) {
         if (!fileId || !rawFile) return;
+        if (TELC.BookStudio && (rawFile.size > 20 * 1024 * 1024 || /\.epub$/i.test(rawFile.name))) {
+          TELC.BookStudio.attachLocalHandle(fileId, rawFile);
+          return;
+        }
         var rd = new FileReader();
         rd.onload = function (ev) {
           var mime = rawFile.type || (/\.pdf$/i.test(rawFile.name) ? 'application/pdf' : 'image/png');
@@ -820,7 +834,7 @@
 
       function stepPage(delta, explicitPage) {
         var nextP = explicitPage != null ? Number(explicitPage) : (ui.page + delta);
-        ui.page = Math.max(1, Math.min(450, Math.round(nextP) || 1));
+        ui.page = Math.max(1, Math.min(2500, Math.round(nextP) || 1));
         var files = getFilesEnriched(), f = files.filter(function (x) { return x.id === ui.fileId; })[0];
         if (f && (f.isPdf || f.isGDoc) && ui.viewMode !== 'preview') {
           fetchAndCacheFile(f, false, function () { renderModalDom(); });
@@ -874,7 +888,7 @@
         var filePicker = !files.length ? '' :
           '<select id="gd-modal-file-sel" class="sl !bg-slate-800 !text-white !border-slate-700 !py-1 !text-xs max-w-[230px]">' +
           files.map(function (it) {
-            var tag = it.role === 'part1' ? '📘 Part 1 (001–060): ' : it.role === 'part2' ? '📗 Part 2 (061–120): ' : it.isImg ? '🖼️ ' : '📄 ';
+            var tag = it.role === 'part1' ? '📘 Part 1 (001–060): ' : it.role === 'part2' ? '📗 Part 2 (061–120): ' : it.isEpub ? '📖 EPUB: ' : it.isMegaPdf ? '📚 Mega-PDF: ' : it.isImg ? '🖼️ ' : '📄 ';
             return '<option value="' + esc(it.id) + '" ' + (it.id === ui.fileId ? 'selected' : '') + '>' + esc(tag + it.cleanTitle) + '</option>';
           }).join('') + '</select>';
 
@@ -890,6 +904,10 @@
             '</div></div>';
         } else if (ui.loadingId === f.id) {
           stageHtml = '<div class="py-16 text-center text-xs text-indigo-200 space-y-2"><div class="text-sm font-extrabold animate-pulse">⏳ Downloading &amp; Caching "' + esc(f.cleanTitle) + '" in Offline IndexedDB…</div><div class="text-slate-400">First load only — instant 0ms offline opens afterwards!</div></div>';
+        } else if (f.isEpub && TELC.BookStudio) {
+          stageHtml = TELC.BookStudio.renderEpubStage(f, ui);
+        } else if (f.isMegaPdf && TELC.BookStudio) {
+          stageHtml = TELC.BookStudio.renderMegaPdfStage(f, ui);
         } else if (f.isImg) {
           var imgSrc = ui.blobUrl || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w1600');
           stageHtml = '<div class="overflow-auto max-h-[72vh] bg-slate-950 rounded-xl p-2 flex justify-center items-start">' +
@@ -906,11 +924,11 @@
             '<iframe key="p_' + ui.page + '" src="' + esc(frameSrc) + '" class="gd-pdf-frame" title="' + esc(ui.title) + '"></iframe></div>';
         }
 
-        var pageControls = (!f || f.isImg)
+        var pageControls = (!f || f.isImg || f.isEpub)
           ? (f && f.isImg ? '<div class="flex items-center gap-1"><button type="button" data-act="gd-zoom" data-z="100" class="' + (ui.zoom===100?'bp':'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2 !text-[11px]">100%</button><button type="button" data-act="gd-zoom" data-z="140" class="' + (ui.zoom===140?'bp':'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2 !text-[11px]">140%</button><button type="button" data-act="gd-zoom" data-z="185" class="' + (ui.zoom===185?'bp':'bg !bg-slate-800 !text-white !border-slate-700') + ' !py-1 !px-2 !text-[11px]">185%</button></div>' : '')
           : '<div class="flex flex-wrap items-center gap-1">' +
               '<button type="button" data-act="gd-page-step" data-d="-1" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2 !text-xs">◀</button>' +
-              '<label class="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white"><span>Pg</span><input id="gd-page-in" type="number" min="1" max="450" value="' + ui.page + '" class="w-12 bg-transparent font-mono font-extrabold text-center text-amber-300 focus:outline-none" /></label>' +
+              '<label class="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-0.5 text-xs text-white"><span>Pg</span><input id="gd-page-in" type="number" min="1" max="2500" value="' + ui.page + '" class="w-12 bg-transparent font-mono font-extrabold text-center text-amber-300 focus:outline-none" /></label>' +
               '<button type="button" data-act="gd-page-step" data-d="1" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2 !text-xs">▶</button>' +
               '<button type="button" data-act="gd-pin-page" class="' + (isPinned ? 'ba' : 'bg !bg-slate-800 !text-amber-200 !border-slate-700') + ' !py-1 !px-2.5 !text-[11px]" title="Lock this exact PDF page (and auto-calibrate book offset)">📌 ' + (isPinned ? 'Pinned Pg ' + ui.page : 'Pin Exact Page') + '</button>' +
               '<button type="button" data-act="gd-tog-viewmode" class="bg !bg-slate-800 !text-slate-200 !border-slate-700 !py-1 !px-2 !text-[11px]">' + (ui.viewMode === 'preview' ? '💻 Offline PDF' : '📱 Drive Preview') + '</button>' +
@@ -1307,6 +1325,10 @@
       /* Single-file indexer (preserved public API + fallback) */
       DS.indexSingleFile = function (file, onDone) {
         if (!file || !file.id) { if (onDone) onDone(false); return; }
+        if (file.isEpub && TELC.BookStudio && TELC.BookStudio.indexEpubBatch) {
+          TELC.BookStudio.indexEpubBatch(file, 3, function (cnt, err) { if (onDone) onDone(cnt > 0, err); });
+          return;
+        }
         fetchCompactMediaForDigest(file, MAX_PER_FILE_DIGEST_BYTES, function (mediaPart) {
           var sys = 'You are a DaF & telc Deutsch A1-B2 curriculum indexer. Analyze this study resource from the learner\'s Google Drive folder and extract a compact teaching digest so AI Teacher Mode can teach from it. Return ONLY valid JSON: {"topic":"short German grammar/vocab topic","cefr":"A1|A2|B1|B2","summary":"2-sentence teaching takeaway","keyPoints":["rule or vocab point 1","point 2","point 3"],"exampleTagged":"1 model German sentence using 5-color tags {m:..}{f:..}{n:..}{p:..}{y:..}","vgmCodes":["073"]}';
           var prompt = 'Resource Filename: "' + file.cleanTitle + '"' + (file.parentName ? ' (Folder: ' + file.parentName + ')' : '') +
@@ -1333,6 +1355,20 @@
       /* Multi-File Single-Request AI Batch Indexer */
       function runSingleAiBatch(batchFiles, onBatchDone) {
         if (!batchFiles || !batchFiles.length) { onBatchDone(0, null); return; }
+        var epubHit = batchFiles.filter(function (f) { return f && f.isEpub; })[0];
+        if (epubHit && TELC.BookStudio && TELC.BookStudio.indexEpubBatch) {
+          autoIdx.inFlightIds[epubHit.id] = 1;
+          TELC.BookStudio.indexEpubBatch(epubHit, 3, function (savedCh, err) {
+            delete autoIdx.inFlightIds[epubHit.id];
+            if (savedCh > 0) autoIdx.sessionIndexed += savedCh;
+            else {
+              autoIdx.failCounts[epubHit.id] = (autoIdx.failCounts[epubHit.id] || 0) + 1;
+              if (autoIdx.failCounts[epubHit.id] >= 2) autoIdx.cooldownUntil[epubHit.id] = Date.now() + 30 * 60000;
+            }
+            onBatchDone(savedCh, err);
+          });
+          return;
+        }
         if (batchFiles.length === 1) {
           var only = batchFiles[0];
           autoIdx.inFlightIds[only.id] = 1;
@@ -1631,6 +1667,20 @@
           });
         };
 
+        if (f && (f.isEpub || f.isMegaPdf) && TELC.BookStudio && TELC.BookStudio.teachActiveBook) {
+          TELC.BookStudio.teachActiveBook(f, ui.page || 1, function (lbl, js) {
+            lastVisualDrills = { label: lbl, mapCode: '073', items: Array.isArray(js.drills) ? js.drills : [] };
+            var bHtml = (Array.isArray(js.ruleBoxes) && js.ruleBoxes.length && TELC.TeachingBoxes)
+              ? '<div class="text-slate-900 pt-1">' + TELC.TeachingBoxes.render(TELC.TeachingBoxes.fromSignalLesson({ shortcut: js.coachNote || '', ruleBoxes: js.ruleBoxes })) + '</div>'
+              : ('<p class="leading-relaxed text-slate-200">' + esc(js.coachNote || '') + '</p>');
+            ui.teachHtml =
+              '<div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-amber-300">👩‍🏫 AI Book Chapter Breakdown — ' + esc(lbl) + '</span>' +
+              (lastVisualDrills.items.length ? '<button type="button" data-act="gd-start-visual-drills" class="bp !py-1 !px-3 !text-[11px]">🎯 Practice ' + lastVisualDrills.items.length + ' Drills from This Chapter →</button>' : '') + '</div>' +
+              bHtml;
+            DS.renderModalDom();
+          });
+          return;
+        }
         if (f && (f.isImg || (f.role === 'extra' && Number(f.size || 0) <= MAX_INLINE_BYTES))) {
           fetchMediaPartForAi(f, runTeach);
         } else {
@@ -1639,8 +1689,11 @@
       };
 
       /* 3. Build Compact, Weakness-Prioritized Drive Knowledge Context for All AI Teacher Prompts */
-      DS.getTeacherPromptContext = function () {
+      DS.getTeacherPromptContext = function (taskOpts) {
         var files = DS.getFiles();
+        if (TELC.BookStudio && typeof TELC.BookStudio.buildRankedPromptContext === 'function') {
+          return TELC.BookStudio.buildRankedPromptContext(taskOpts, files);
+        }
         var hasBooks = files.some(function (f) { return f.role === 'part1' || f.role === 'part2'; });
         var digests = files.map(function (f) { return f.digest; }).filter(function (d) { return d && d.topic; });
         if (!digests.length) {
@@ -1684,8 +1737,8 @@
           var _tid11 = String((opts && opts.taskId) || '');
           var _wantsDriveCtx = /^(?:tm-|gram-ai|verb-ai-|sb-arch-ai|cloze-ai|brief-ai|oral-ai|card-ai|vgm-ai|voc-anki-ai|sb-lesson-ai|spk-acad-gen)/.test(_tid11);
           if (opts && typeof opts === 'object' && _wantsDriveCtx) {
-            var extraCtx = DS.getTeacherPromptContext();
-            if (extraCtx && String(opts.system || '').indexOf('LINKED GOOGLE DRIVE STUDY RESOURCES') === -1) {
+            var extraCtx = DS.getTeacherPromptContext(opts);
+            if (extraCtx && String(opts.system || '').indexOf('LINKED GOOGLE DRIVE') === -1) {
               opts = Object.assign({}, opts, { system: String(opts.system || '') + extraCtx });
             }
           }
@@ -1735,6 +1788,7 @@
 
         var p1 = files.filter(function (f) { return f.role === 'part1'; })[0];
         var p2 = files.filter(function (f) { return f.role === 'part2'; })[0];
+        var booksAndMega = files.filter(function (f) { return f.isEpub || f.isMegaPdf; }).slice(0, 4);
         var shownPills = DS.ui.showAllDigests ? digestPills : digestPills.slice(0, 8);
 
         var countLabel = files.length
@@ -1757,10 +1811,16 @@
             '<div class="flex flex-wrap items-center gap-1.5">' +
               (p1 ? '<button type="button" data-act="gd-open-map" data-fid="' + esc(p1.id) + '" data-title="Part 1 (Maps 001–060)" class="bg !py-1 !px-2.5 !text-[11px]">📘 Part 1 (001–060)</button>' : '') +
               (p2 ? '<button type="button" data-act="gd-open-map" data-fid="' + esc(p2.id) + '" data-title="Part 2 (Maps 061–120)" class="bg !py-1 !px-2.5 !text-[11px]">📗 Part 2 (061–120)</button>' : '') +
+              booksAndMega.map(function (bm) {
+                var ico = bm.isEpub ? '📖 ' : '📚 ';
+                return '<button type="button" data-act="gd-open-map" data-fid="' + esc(bm.id) + '" data-title="' + esc(bm.cleanTitle) + '" class="bg !border-emerald-300 !text-emerald-950 !py-1 !px-2.5 !text-[11px]">' + ico + esc(bm.cleanTitle.slice(0, 24)) + '</button>';
+              }).join('') +
               (pend.length
                 ? '<button type="button" data-act="gd-tog-auto-index" class="' + (stAuto.autoEnabled ? 'bg' : 'bp') + ' !py-1 !px-2.5 !text-[11px]">' + (stAuto.autoEnabled ? '⏸ Pause Auto' : ('▶ Resume Auto (' + pend.length + ')')) + '</button>' +
                   (!stAuto.running ? '<button type="button" data-act="gd-index-new" class="ba !py-1 !px-2.5 !text-[11px]">⚡ Run Batch Now</button>' : '')
                 : '') +
+              '<label class="bg !py-1 !px-2.5 !text-[11px] cursor-pointer inline-flex items-center gap-1" title="Open any local .epub E-Book or 500 MB .pdf Textbook with 0 RAM load"><span>📖 + Local EPUB/PDF</span><input type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" data-bs40-open-local="1" class="hidden" data-no-stt="1" /></label>' +
+              (TELC.BookStudio && TELC.BookStudio.getChapterDigestCount() > 0 ? '<button type="button" data-act="bs40-sync-digests-gh" class="bg !py-1 !px-2.5 !text-[11px]" title="Sync Book &amp; Chapter RAG Digests across PC &amp; Android Phone via GitHub /book-digests/">☁️ Book Sync (' + TELC.BookStudio.getChapterDigestCount() + ' Ch)</button>' : '') +
               '<button type="button" data-act="gd-sync-now" class="bd !py-1 !px-2.5 !text-[11px]">' + (TELC.isBusy('gdrive-sync') ? '⏳…' : '🔄 Sync Drive') + '</button>' +
             '</div></div>' +
           (pend.length && indexable.length

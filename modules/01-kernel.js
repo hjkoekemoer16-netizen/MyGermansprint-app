@@ -1805,7 +1805,8 @@
     'telc_hybrid_tts_prefs_v1': 1,
     'telc_faith_tts_voice_v1': 1,
     'telc_gdrive_digests_v242': 1,
-    'telc_recovery_meta_v2430': 1
+    'telc_recovery_meta_v2430': 1,
+    'telc_book_studio_meta_v1': 1
   };
 
   var EVICTABLE_PREFIXES = [

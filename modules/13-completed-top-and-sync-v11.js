@@ -528,6 +528,14 @@
     }
 
     /* __V231_MP4_MULTIMODAL_TEACHER__ */
+    if (local.bookReadingPins || remote.bookReadingPins) {
+      var bpOut = {}, bpKeys = Object.keys(Object.assign({}, remote.bookReadingPins || {}, local.bookReadingPins || {}));
+      bpKeys.forEach(function (bid) {
+        var a = (otherState.bookReadingPins || {})[bid], b = (mainState.bookReadingPins || {})[bid];
+        bpOut[bid] = !a ? deepClone(b) : (!b ? deepClone(a) : deepClone(((Number(b.updatedAt) || 0) >= (Number(a.updatedAt) || 0)) ? b : a));
+      });
+      merged.bookReadingPins = bpOut;
+    }
     if (local.drivePagePins || remote.drivePagePins) {
       merged.drivePagePins = Object.assign({}, otherState.drivePagePins || {}, mainState.drivePagePins || {});
     }
