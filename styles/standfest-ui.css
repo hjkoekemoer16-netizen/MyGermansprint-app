@@ -4187,3 +4187,80 @@ html[data-theme="dark"] .esv-audio-frame-wrap {
   border: 0;
   background: #ffffff;
 }
+
+/* 10. Standfest v24.3.1 — Modular Rule+Example Teaching Boxes & Study Priority Strip */
+.sf-rule-box {
+  background: var(--sf-cd, #ffffff);
+  border: 1.5px solid var(--sf-bdr, #e2e8f0);
+  border-radius: 0.95rem;
+  padding: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.55rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sf-rule-box:hover {
+  border-color: var(--sf-ring, #818cf8);
+  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.16);
+}
+.sf-rbox-indigo  { border-left: 4px solid #4f46e5 !important; }
+.sf-rbox-emerald { border-left: 4px solid #059669 !important; }
+.sf-rbox-amber   { border-left: 4px solid #d97706 !important; }
+.sf-rbox-violet  { border-left: 4px solid #7c3aed !important; }
+
+.sf-rule-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--sf-sc, #f1f5f9);
+  color: var(--sf-txt, #1e293b);
+  border: 1px dashed var(--sf-bdr, #cbd5e1);
+  border-radius: 0.55rem;
+  padding: 0.28rem 0.55rem;
+}
+.sf-rule-ex {
+  background: var(--sf-sc, #f8fafc);
+  border: 1px solid var(--sf-bdr, #e2e8f0);
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.65rem;
+}
+.sf-trap-box {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-left: 4px solid #e11d48;
+  border-radius: 0.85rem;
+  padding: 0.62rem 0.75rem;
+}
+html[data-theme="dark"] .sf-trap-box {
+  background: rgba(136, 19, 55, 0.25) !important;
+  border-color: rgba(244, 63, 94, 0.4) !important;
+}
+html[data-theme="dark"] .sf-trap-box .text-rose-950,
+html[data-theme="dark"] .sf-trap-box .text-rose-800 {
+  color: #fecdd3 !important;
+}
+
+.sf-prio-strip {
+  background: linear-gradient(135deg, var(--sf-hdr1, #1e1b4b) 0%, var(--sf-hdr2, #0f172a) 58%, var(--sf-hdr1, #1e1b4b) 100%);
+  color: #f8fafc;
+  border: 1.5px solid var(--sf-ring, #6366f1);
+  border-radius: 1rem;
+  padding: 0.72rem 0.85rem;
+  box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.35);
+}
+.sf-prio-slot {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.8rem;
+  padding: 0.52rem 0.68rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.sf-prio-slot.is-now-active {
+  background: rgba(6, 78, 59, 0.38);
+  border-color: rgba(52, 211, 153, 0.5);
+}
