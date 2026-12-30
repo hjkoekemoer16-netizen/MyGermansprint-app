@@ -68,7 +68,7 @@
         keys.forEach(function (k) { var g = st.get(k); g.onsuccess = g.onerror = function () { if (g.result && g.result.buf) { aud.meta[k] = { src:g.result.src, name:g.result.name }; hit = true; } if (--left === 0 && hit) TELC.renderStudyStage(); }; });
       });
     }
-    function pcm2wav(b64, mime) {
+    function pcm2wav(b64, mime) { if (TELC.Audio && TELC.Audio.pcmToAntiClipWav) return TELC.Audio.pcmToAntiClipWav(b64, mime);
       var bin = atob(String(b64 || '').replace(/\s+/g, '')), len = bin.length, pcm = new Uint8Array(len);
       for (var i = 0; i < len; i++) pcm[i] = bin.charCodeAt(i);
       if (/wav|mpeg|mp3|ogg/i.test(mime || '')) return pcm.buffer;
@@ -122,16 +122,27 @@
       var hit = null; (exam && exam.blocks || []).forEach(function (b) { (b.parts || []).forEach(function (p) { if (p.id === pid) hit = p; }); }); return hit;
     }
     function speakFallbackTracks(part, run, statusEl) {
+      var tracks = part.tracks || [], idx = 0;
+      if (TELC.StudioTTS && typeof TELC.StudioTTS.speak === 'function') {
+        var nextHd = function () {
+          if (idx >= tracks.length) { if (statusEl) statusEl.textContent = '✓ Hördurchgang abgeschlossen.'; TELC.renderStudyStage(); return; }
+          var tr = tracks[idx++];
+          var isMaleSpk = /mann|herr|lukas|sprecher\s*1|ansager|arzt|kunde|kollege/i.test(tr.speaker || '') || (idx % 2 === 1);
+          if (statusEl) statusEl.textContent = '🎧 Studio-Stimme (' + (tr.speaker || (isMaleSpk ? 'Lukas' : 'Julia')) + ') …';
+          TELC.StudioTTS.speak(tr.text, isMaleSpk ? 'Charon' : 'Kore', function () { setTimeout(nextHd, 520); });
+        };
+        nextHd();
+        return;
+      }
       if (!('speechSynthesis' in window)) { if (statusEl) statusEl.textContent = '⚠️ Keine Sprachausgabe verfügbar.'; return; }
       var voices = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^de/i.test(v.lang || ''); });
-      var tracks = part.tracks || [], idx = 0;
       var nextT = function () {
         if (idx >= tracks.length) { if (statusEl) statusEl.textContent = '✓ Hördurchgang abgeschlossen.'; TELC.renderStudyStage(); return; }
-        var tr = tracks[idx++], u = new SpeechSynthesisUtterance(tr.text);
-        if (statusEl) statusEl.textContent = '🔊 Browser-Stimme: ' + tr.speaker + ' …';
+        var tr = tracks[idx++], u = new SpeechSynthesisUtterance('  ' + tr.text);
+        if (statusEl) statusEl.textContent = '🔊 Stimme: ' + tr.speaker + ' …';
         u.lang = 'de-DE'; u.rate = (tr.rate || 0.96) * aud.rate; u.pitch = tr.pitch || 1.0;
         if (voices.length > 1) u.voice = voices[(idx - 1) % voices.length]; else if (voices[0]) u.voice = voices[0];
-        u.onend = function () { setTimeout(nextT, 650); }; u.onerror = nextT; window.speechSynthesis.speak(u);
+        u.onend = function () { setTimeout(nextT, 650); }; u.onerror = nextT; setTimeout(function () { window.speechSynthesis.speak(u); }, 200);
       }; nextT();
     }
     function playListeningPart(part, isReview) {
@@ -587,7 +598,7 @@
         delete finalReport.corrections; delete finalReport.extraHtml;
         run.report = finalReport;
         TELC.state.mockExamHistory = TELC.state.mockExamHistory || [];
-        TELC.state.mockExamHistory.unshift(finalReport);
+        if (TELC.completeStudySessionAuto) TELC.completeStudySessionAuto('mockexams', 80); TELC.state.mockExamHistory.unshift(finalReport);
         if (TELC.state.mockExamHistory.length > 25) TELC.state.mockExamHistory.length = 25;
         TELC.saveState(true);
         TELC.showToast(finalReport.passed ? '🏆 Prüfung Bestanden!' : '📋 Ergebnisübersicht bereit', finalReport.gradeBand + ' • ' + finalReport.loggedCount + ' Fehler im Vault gespeichert.', false);

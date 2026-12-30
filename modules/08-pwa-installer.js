@@ -276,7 +276,7 @@
     var _lastVisSwCheck = 0;
     function registerServiceWorker() {
       if (!pwa.isSecureHost || !('serviceWorker' in navigator)) return;
-      navigator.serviceWorker.register('./sw.js?v=v24.3.0', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=v24.3.1', { scope: './', updateViaCache: 'none' }).then(function (reg) {
         pwa.swRegistered = true;
         pwa.swReg = reg;
         try { reg.update(); } catch (e) {}

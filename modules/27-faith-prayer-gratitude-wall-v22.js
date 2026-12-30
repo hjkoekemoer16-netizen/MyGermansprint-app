@@ -214,6 +214,7 @@
   function idbBibleTts(mode, fn) { fn(null); }
 
   function pcmToWav27(b64, mime) {
+    if (TELC.Audio && TELC.Audio.pcmToAntiClipWav) return TELC.Audio.pcmToAntiClipWav(b64, mime);
     var bin = atob(String(b64 || '').replace(/\s+/g, '')), len = bin.length, pcm = new Uint8Array(len);
     for (var i = 0; i < len; i++) pcm[i] = bin.charCodeAt(i);
     if (/wav|mpeg|mp3|ogg/i.test(mime || '')) return pcm.buffer;
@@ -312,7 +313,7 @@
     setTimeout(function () {
       if (myTok !== tts.genToken) return;
       try { window.speechSynthesis.speak(u); } catch (e) { stopBibleTts(false); }
-    }, 45);
+    }, 200);
   }
 
   function unlockFaithAudioCtxSync() {
@@ -396,7 +397,7 @@
       var pullNet = function () {
         var body = {
           _sfSkipBrowserSpeech: true,
-          contents: [{ role: 'user', parts: [{ text: 'Read this English Scripture passage aloud reverently, warmly, and clearly at a steady devotional pace: ' + joined }] }],
+          contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(joined, true, refLabel) : joined }] }],
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } } }
         };
         TELC.callGeminiTTS(body, function (d, err) {
@@ -550,7 +551,7 @@
             mainBtnLbl +
           '</button>' +
           (!isEsvVoice && isThis ? '<button type="button" data-act="faith-tts-stop" class="bg !py-1 !px-2 !text-[11px]" title="Stop Audio">⏹</button>' : '') +
-          (!isEsvVoice && isThis && tts.voiceChoice !== '__gemini_hd__'
+          (!isEsvVoice && isThis && (tts.voiceChoice !== '__gemini_hd__' && tts.voiceChoice !== '__piper_en__')
             ? '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="-1" class="bg !py-1 !px-2 !text-[11px]" title="Previous Verse">⏮</button>' +
               '<button type="button" data-act="faith-tts-step" data-slot="' + esc(slot) + '" data-d="1" class="bg !py-1 !px-2 !text-[11px]" title="Next Verse">⏭</button>'
             : '') +
@@ -563,7 +564,8 @@
         '</div>' +
         '<select data-faith-tts-voice="1" data-slot="' + esc(slot) + '" aria-label="Select English Scripture Voice" class="sl !py-0.5 !px-2 !text-[11px] max-w-[230px]">' +
           '<option value="__esv_org__" ' + (tts.voiceChoice === '__esv_org__' ? 'selected' : '') + '>📖 Official ESV.org Audio</option>' +
-          '<option value="__gemini_hd__" ' + (tts.voiceChoice === '__gemini_hd__' ? 'selected' : '') + '>✨ Gemini HD Studio AI</option>' +
+          '<option value="__gemini_hd__" ' + ((tts.voiceChoice === '__gemini_hd__' || tts.voiceChoice === '__piper_en__') ? 'selected' : '') + '>✨ Gemini HD Studio AI</option>' +
+          '<option value="__piper_en__" ' + (tts.voiceChoice === '__piper_en__' ? 'selected' : '') + '>🎙️ Alba Devotional (Offline Piper)</option>' +
           '<option value="auto_gb" ' + (tts.voiceChoice === 'auto_gb' ? 'selected' : '') + '>🇬🇧 English Neural (UK)</option>' +
           '<option value="auto_us" ' + (tts.voiceChoice === 'auto_us' ? 'selected' : '') + '>🇺🇸 English Neural (US)</option>' +
           tts.voices.map(function (v) {
@@ -647,7 +649,7 @@
     sObj.open = true;
 
     /* 1. If local/HD audio is currently active on this slot (including offline fallback), handle Pause/Resume */
-    if (tts.slot === slot && tts.playing && tts.voiceChoice !== '__gemini_hd__' && 'speechSynthesis' in window) {
+    if (tts.slot === slot && tts.playing && (tts.voiceChoice !== '__gemini_hd__' && tts.voiceChoice !== '__piper_en__') && 'speechSynthesis' in window) {
       if (!tts.paused) {
         tts.paused = true;
         try { window.speechSynthesis.pause(); } catch (e) {}
@@ -658,7 +660,7 @@
       refreshReaderDom();
       return;
     }
-    if (tts.slot === slot && tts.playing && tts.voiceChoice === '__gemini_hd__') {
+    if (tts.slot === slot && tts.playing && (tts.voiceChoice === '__gemini_hd__' || tts.voiceChoice === '__piper_en__')) {
       if (tts.busyHd) {
         stopBibleTts(false);
         return;
@@ -714,9 +716,28 @@
     var rows = getVisibleVerses(pack, viewP, effFull);
     if (!rows.length) return;
     tts.verses = rows;
-    if (tts.voiceChoice === '__gemini_hd__' || (offlineEsvFallback && TELC.hasPersonalKey && TELC.hasPersonalKey())) {
+    if ((tts.voiceChoice === '__gemini_hd__' || tts.voiceChoice === '__piper_en__') || (offlineEsvFallback && TELC.hasPersonalKey && TELC.hasPersonalKey())) {
       if (wasClosed) TELC.renderMain();
-      playGeminiHdPassage(slot, rows, activeRef);
+      if (tts.voiceChoice === '__piper_en__' && TELC.HybridTTS && TELC.HybridTTS.synthesizeOffline) {
+        unlockFaithAudioCtxSync();
+        var pJoined = rows.slice(0, 18).map(function (r) { return r.t; }).join(' ').slice(0, 2200);
+        var pTok = ++tts.genToken; tts.slot = slot; tts.playing = true; tts.paused = false; tts.busyHd = true; refreshReaderDom();
+        TELC.HybridTTS.synthesizeOffline('en_devo', pJoined, tts.rate, function (wavBuf, _err, wsDone) {
+          if (pTok !== tts.genToken) return;
+          tts.busyHd = false;
+          if (wsDone) { refreshReaderDom(); return; }
+          if (wavBuf && tts.ctx) {
+            tts.ctx.decodeAudioData(wavBuf.slice(0), function (ab) {
+              if (pTok !== tts.genToken) return;
+              var nd = tts.ctx.createBufferSource(); nd.buffer = ab; nd.playbackRate.value = tts.rate; nd.connect(tts.ctx.destination);
+              tts.hdNode = nd; nd.onended = function () { if (pTok === tts.genToken) stopBibleTts(false); };
+              nd.start(tts.ctx.currentTime + 0.04); refreshReaderDom();
+            }, function () { speakBrowserVerseAt(slot, 0); refreshReaderDom(); });
+          } else { speakBrowserVerseAt(slot, 0); refreshReaderDom(); }
+        });
+      } else {
+        playGeminiHdPassage(slot, rows, activeRef);
+      }
     } else {
       speakBrowserVerseAt(slot, 0);
       if (wasClosed) TELC.renderMain();
@@ -846,7 +867,7 @@
     'faith-tts-rate': function () {
       tts.rate = tts.rate === 1.0 ? 1.15 : (tts.rate === 1.15 ? 0.85 : 1.0);
       if (tts.hdNode) tts.hdNode.playbackRate.value = tts.rate;
-      else if (tts.playing && tts.voiceChoice !== '__gemini_hd__') speakBrowserVerseAt(tts.slot, tts.vIdx);
+      else if (tts.playing && (tts.voiceChoice !== '__gemini_hd__' && tts.voiceChoice !== '__piper_en__')) speakBrowserVerseAt(tts.slot, tts.vIdx);
       refreshReaderDom();
     },
     'faith-xref': function (el) { var r = el.getAttribute('data-ref') || ''; if (rdr.xrefOpen && rdr.xref === r) rdr.xrefOpen = false; else { rdr.xref = r; rdr.xrefOpen = true; } TELC.renderMain(); },

@@ -516,7 +516,9 @@
                               : '<button type="button" data-act="verb-ai-gen" data-pt="' + sub + '" class="ba !py-1.5 !px-2.5">' + (TELC.isBusy('verb-ai-' + sub) ? '⏳...' : (isPhoneP2() ? '✨ 8 AI Verbs' : '✨ Generate 8 Fresh AI Verb Sentences')) + '</button>') +
                   '</div>' +
                 '</div>' +
-                ((!isPhoneP2() || v235P2Ui.verbRulesOpen) ? '<p class="text-xs text-slate-700 leading-relaxed">' + esc(meta[2]) + '</p>' : '') +
+                ((!isPhoneP2() || v235P2Ui.verbRulesOpen)
+                  ? (TELC.TeachingBoxes ? TELC.TeachingBoxes.render(TELC.TeachingBoxes.fromVerbPart(sub, meta[1], meta[2])) : ('<p class="text-xs text-slate-700 leading-relaxed">' + esc(meta[2]) + '</p>'))
+                  : '') +
               '</div>' +
               '<div class="flex justify-end">' + TELC.umlautBar() + '</div>' +
               aiHtml + pGrids + pDrills + p7Extra +

@@ -286,6 +286,7 @@
         };
         if (!(TELC.state.geminiKey || '').trim()) {
           var offRes = offlineBuild(), capOff = TELC.logCorrections(opts.source, offRes.corrections);
+          if (TELC.StudyTelemetry && TELC.StudyTelemetry.recordGrade) TELC.StudyTelemetry.recordGrade(opts, offRes, capOff);
           onHtmlDone(TELC.renderGradeBox(offRes, capOff), offRes, capOff); return;
         }
         var sys = 'You are a strict, encouraging telc Deutsch A2-B1 / B2 examiner. Return ONLY valid JSON: {"score":number,"band":"A2 | B1 Lock | B2 Stretch","summary":"concise coaching summary","modelUpgradeTagged":"upgraded B1+/B2 German using {m:der N} {f:die N} {n:das N} {p:die Pl} and {y:...}/{ym:...}/{yf:...}/{yn:...}/{yp:...} changed-form tags","corrections":[{"category":"Cases | Articles | Conjugation | Gender & Plural | Word Order | Prepositions | Vocabulary","original":"exact error","correctedTagged":"5-color tagged fix","correctedPlain":"plain fix","quizPrompt":"German sentence with ___","quizAnswer":"exact word(s)","explanation":"1-line rule"}]}.';
@@ -295,6 +296,7 @@
           /* Single deduplicated merge: deterministic errors take priority, AI adds explanations/free-text errors */
           var mergedCorrs = (detMissed || []).concat(Array.isArray(res.corrections) ? res.corrections : []);
           var cap = TELC.logCorrections(opts.source, mergedCorrs);
+          if (TELC.StudyTelemetry && TELC.StudyTelemetry.recordGrade) TELC.StudyTelemetry.recordGrade(opts, res, cap);
           onHtmlDone(TELC.renderGradeBox(res, cap), res, cap);
         });
       }
@@ -403,7 +405,7 @@
     /* __V2313_FAST_ANTICLIP_TTS__ */
     (function initStudioTTS() {
       var LS_CFG = 'telc_studio_tts_cfg_v1';
-      var st = { ctx:null, node:null, rate:1, fastLocal:false, busyKey:'', playKey:'', queue:[], onQueueDone:null, memBuf:{} };
+      var st = { ctx:null, node:null, rate:1, fastLocal:false, busyKey:'', playKey:'', seqId:0, queue:[], onQueueDone:null, memBuf:{} };
       try {
         var sv = window.localStorage && JSON.parse(window.localStorage.getItem(LS_CFG) || '{}');
         if (sv.rate === 0.85) st.rate = 0.85;
@@ -426,8 +428,9 @@
           } catch (e) {}
           if (cb) cb(st.ctx);
         };
-        if (st.ctx.state === 'suspended') st.ctx.resume().then(fire).catch(fire);
-        else fire();
+        if (st.ctx.state === 'suspended') {
+          st.ctx.resume().then(function () { setTimeout(fire, 140); }).catch(fire);
+        } else fire();
         return st.ctx;
       }
 
@@ -439,13 +442,15 @@
       }
 
       function clipKey(txt, voice) {
-        var s = 'v2_' + (voice || 'Kore') + '::' + txt.toLowerCase(), h = 2166136261;
+        if (TELC.computeCanonicalTtsKey) return TELC.computeCanonicalTtsKey(txt, voice || 'Kore');
+        var s = 'ht2_' + (voice || 'Kore') + '::' + txt, h = 2166136261;
         for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-        return (voice || 'Kore') + '_' + (h >>> 0).toString(36) + '_' + txt.length;
+        return 'ht2_' + (voice || 'Kore') + '_' + (h >>> 0).toString(36) + '_' + txt.length;
       }
 
       /* Prepends 320ms of clean digital silence so OS / Bluetooth hardware NEVER clips "Hallo"! */
       function pcm2wav(b64, mime) {
+        if (TELC.Audio && TELC.Audio.pcmToAntiClipWav) return TELC.Audio.pcmToAntiClipWav(b64, mime);
         var bin = atob(String(b64 || '').replace(/\s+/g, '')), len = bin.length, pcm = new Uint8Array(len);
         for (var i = 0; i < len; i++) pcm[i] = bin.charCodeAt(i);
         if (/wav|mpeg|mp3|ogg/i.test(mime || '')) return pcm.buffer;
@@ -475,37 +480,56 @@
       }
 
       function stopAll(clearQ) {
+        st.seqId = (st.seqId || 0) + 1;
         if (clearQ !== false) { st.queue = []; st.onQueueDone = null; }
         if (st.node) { try { st.node.onended = null; st.node.stop(); } catch (e) {} st.node = null; }
         try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
         st.playKey = ''; st.busyKey = ''; syncBtns();
       }
 
+      var MALE_VOICE_RE = /\b(?:conrad|stefan|markus|killian|florian|klaus|jonas|christoph|bernd|ralf|daniel|ryan|george|guy|male)\b/i;
+      var FEMALE_VOICE_RE = /\b(?:katja|amala|hedda|anna|seraphina|vicki|petra|marlene|gisela|anja|elke|alba|sonia|libby|jenny|aria|female)\b/i;
       function pickBestGermanLocalVoice(preferMale) {
-        if (!('speechSynthesis' in window)) return null;
+        if (!('speechSynthesis' in window)) return { voice: null, matchedGender: false };
         var vs = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^de/i.test(v.lang || ''); });
-        if (!vs.length) return null;
-        vs.sort(function (a, b) {
-          var sa = (/natural|online|neural|google|premium/i.test(a.name) ? 10 : 0) + (preferMale && /conrad|stefan|markus|killian|male/i.test(a.name) ? 5 : (!preferMale && /katja|amala|hedda|anna|female/i.test(a.name) ? 5 : 0));
-          var sb = (/natural|online|neural|google|premium/i.test(b.name) ? 10 : 0) + (preferMale && /conrad|stefan|markus|killian|male/i.test(b.name) ? 5 : (!preferMale && /katja|amala|hedda|anna|female/i.test(b.name) ? 5 : 0));
-          return sb - sa;
-        });
-        return vs[0];
+        if (!vs.length) return { voice: null, matchedGender: false };
+        var scoreV = function (v) {
+          var nm = String(v.name || '');
+          var isM = MALE_VOICE_RE.test(nm), isF = FEMALE_VOICE_RE.test(nm) || (!isM && /google\s+deutsch/i.test(nm));
+          var q = /natural|online|neural|premium/i.test(nm) ? 10 : (/google/i.test(nm) ? 7 : 0);
+          var g = preferMale ? (isM ? 24 : (isF ? -16 : 0)) : (isF ? 22 : (isM ? -16 : 0));
+          return q + g;
+        };
+        vs.sort(function (a, b) { return scoreV(b) - scoreV(a); });
+        var top = vs[0], topNm = String((top && top.name) || '');
+        var matched = preferMale ? MALE_VOICE_RE.test(topNm) : (FEMALE_VOICE_RE.test(topNm) || /google\s+deutsch/i.test(topNm));
+        return { voice: top, matchedGender: matched };
       }
 
-      function fallbackWebSpeech(txt, k, voice, onEnd) {
+      function fallbackWebSpeech(txt, k, voice, onEnd, mySeq) {
         if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
         try { window.speechSynthesis.cancel(); } catch (e) {}
-        /* Leading space + slight 60ms delay prevents WebSpeech first-syllable clipping */
-        var u = new SpeechSynthesisUtterance(' ' + txt);
-        u.lang = 'de-DE'; u.rate = 0.96 * st.rate;
-        var bestV = pickBestGermanLocalVoice(voice === 'Charon');
-        if (bestV) u.voice = bestV;
+        if (TELC.Audio && TELC.Audio.getContext) TELC.Audio.getContext();
+        var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(voice || '');
+        var picked = pickBestGermanLocalVoice(wantMale);
+        var u = new SpeechSynthesisUtterance('  ' + txt);
+        u.lang = 'de-DE';
+        u.rate = (wantMale && !picked.matchedGender ? 0.93 : 0.96) * st.rate;
+        u.pitch = picked.matchedGender ? 1.0 : (wantMale ? 0.84 : 1.08);
+        if (picked.voice) u.voice = picked.voice;
         st.playKey = k; syncBtns();
         var done = false;
-        var fin = function () { if (done) return; done = true; st.playKey = ''; syncBtns(); if (onEnd) onEnd(); };
+        var fin = function () {
+          if (done) return;
+          done = true;
+          if (!mySeq || mySeq === st.seqId) { st.playKey = ''; syncBtns(); if (onEnd) onEnd(); }
+        };
         u.onend = fin; u.onerror = fin;
-        setTimeout(function () { try { window.speechSynthesis.speak(u); } catch (e) { fin(); } }, 60);
+        /* 220ms post-cancel settle prevents OS speech engine from swallowing syllable 1 */
+        setTimeout(function () {
+          if (mySeq && mySeq !== st.seqId) return;
+          try { window.speechSynthesis.speak(u); } catch (e) { fin(); }
+        }, 220);
       }
 
       function playWavBuf(rawBuf, k, onEnd) {
@@ -532,7 +556,7 @@
               cb(null, k, false); return;
             }
             var body = {
-              contents: [{ role: 'user', parts: [{ text: 'Lies diesen deutschen Satz natürlich, flüssig und freundlich vor: ' + txt }] }],
+              contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(txt, false) : txt }] }],
               generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
             };
             TELC.callGeminiTTS(body, function (d, err) {
@@ -560,15 +584,19 @@
         var v = voice || (txt.length % 2 === 0 ? 'Kore' : 'Charon'), k = clipKey(txt, v);
         if (st.playKey === k || st.busyKey === k) { stopAll(true); return; }
         stopAll(false);
+        var mySeq = st.seqId;
         if (st.fastLocal || forceInstant) {
-          fallbackWebSpeech(txt, k, v, onDone);
+          fallbackWebSpeech(txt, k, v, onDone, mySeq);
           return;
         }
         st.busyKey = k; syncBtns();
-        resolveWavBuffer(txt, v, function (wav) {
+        ensureWarmAudioCtx();
+        resolveWavBuffer(txt, v, function (wav, _ck, webSpeechDone) {
+          if (mySeq !== st.seqId) return;
           st.busyKey = '';
-          if (wav) playWavBuf(wav, k, onDone);
-          else fallbackWebSpeech(txt, k, v, onDone);
+          if (webSpeechDone) { syncBtns(); if (onDone) onDone(); return; }
+          if (wav) playWavBuf(wav, k, function () { if (mySeq === st.seqId && onDone) onDone(); });
+          else fallbackWebSpeech(txt, k, v, onDone, mySeq);
         });
       }
 
@@ -634,26 +662,30 @@
             speakOne(list.join(' '), v, function () { var cb = st.onQueueDone; st.onQueueDone = null; if (cb) cb(); }, true);
             return;
           }
+          var mySeq = st.seqId;
           ensureWarmAudioCtx();
-          var readyBufs = new Array(list.length), fetched = new Array(list.length), idx = 0, cancelled = false;
-          var oldStop = stopAll;
+          var readyBufs = new Array(list.length), webSpoken = new Array(list.length), fetched = new Array(list.length);
           list.forEach(function (sentence, i) {
-            resolveWavBuffer(sentence, v, function (wav) {
-              readyBufs[i] = wav; fetched[i] = true;
+            resolveWavBuffer(sentence, v, function (wav, _ck, wsHandled) {
+              if (mySeq !== st.seqId) return;
+              readyBufs[i] = wav; webSpoken[i] = Boolean(wsHandled); fetched[i] = true;
             });
           });
           var playIdx = function (i) {
-            if (cancelled || i >= list.length) {
+            if (mySeq !== st.seqId) return;
+            if (i >= list.length) {
               var doneCb = st.onQueueDone; st.onQueueDone = null;
               if (doneCb) doneCb();
               return;
             }
             var sentence = list[i], k = clipKey(sentence, v);
             var waitReady = function () {
+              if (mySeq !== st.seqId) return;
               if (!fetched[i]) { st.busyKey = k; syncBtns(); setTimeout(waitReady, 45); return; }
               st.busyKey = '';
-              if (readyBufs[i]) playWavBuf(readyBufs[i], k, function () { playIdx(i + 1); });
-              else fallbackWebSpeech(sentence, k, v, function () { playIdx(i + 1); });
+              if (webSpoken[i]) { playIdx(i + 1); return; }
+              if (readyBufs[i]) playWavBuf(readyBufs[i], k, function () { if (mySeq === st.seqId) playIdx(i + 1); });
+              else fallbackWebSpeech(sentence, k, v, function () { if (mySeq === st.seqId) playIdx(i + 1); }, mySeq);
             };
             waitReady();
           };
@@ -787,6 +819,7 @@
           var sKeys = Object.keys(TELC.state.studySessionLog).sort();
           while (sKeys.length > 45) delete TELC.state.studySessionLog[sKeys.shift()];
           TELC.saveState();
+          if (TELC.completeStudySessionAuto) TELC.completeStudySessionAuto(mod, Math.round(res.score), { silentToast: false });
         },
         getMetrics: function (dayId) {
           var st = TELC.state, dId = dayId || curDayId(), lg = ensureDayLog(dId);
@@ -2344,5 +2377,1082 @@
   navigator.serviceWorker.addEventListener('message', function (ev) {
     var d = ev && ev.data;
     if (d && d.type === 'SW_ACTIVATED_RELOAD') safeReloadOnSwUpgrade();
+  });
+})();
+
+/* __V2431_TEACHING_BOXES_PRIORITY_AND_AUTOTIMER__ */
+(function initV2431UnifiedTeachingPriorityAndTimer() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2431Orchestrator) return;
+  TELC._v2431Orchestrator = true;
+
+  var esc = TELC.kit.esc;
+  var fmtBold = TELC.kit.fmtBold;
+
+  /* -------------------------------------------------------------------
+     A. Hardware-Wake Anti-Clipping WAV Helper & Ready Tick (`TELC.Audio`)
+        420ms -58 dB 38 Hz sub-audible pilot wakes sleeping Bluetooth /
+        mobile / Windows DACs BEFORE syllable 1 ("Hallo") begins!
+     ------------------------------------------------------------------- */
+  TELC.Audio = TELC.Audio || {};
+  TELC.Audio.pcmToAntiClipWav = function (b64OrBytes, mime) {
+    var pcm;
+    if (typeof b64OrBytes === 'string') {
+      var bin = window.atob(b64OrBytes.replace(/\s+/g, ''));
+      pcm = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) pcm[i] = bin.charCodeAt(i);
+    } else {
+      pcm = b64OrBytes instanceof Uint8Array ? b64OrBytes : new Uint8Array(b64OrBytes);
+    }
+    if (/wav|mpeg|mp3|ogg/i.test(mime || '') && pcm.length > 44 && pcm[0] === 82 && pcm[1] === 73) {
+      return pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength);
+    }
+    var m = /rate=(\d+)/i.exec(mime || '');
+    var sr = m ? Number(m[1]) : 24000;
+    var wakeSamples = Math.round(sr * 0.42);   /* 420ms -58 dB sub-audible DAC wake pilot */
+    var gapSamples = Math.round(sr * 0.08);    /* 80ms clean air before syllable 1 */
+    var tailSamples = Math.round(sr * 0.14);   /* 140ms tail cushion so final consonant never clips */
+    var leadBytes = (wakeSamples + gapSamples) * 2;
+    var tailBytes = tailSamples * 2;
+    var evenLen = pcm.byteLength - (pcm.byteLength % 2);
+    var totalLen = leadBytes + evenLen + tailBytes;
+
+    var wav = new ArrayBuffer(44 + totalLen);
+    var v = new DataView(wav);
+    var wr = function (o, s) { for (var j = 0; j < s.length; j++) v.setUint8(o + j, s.charCodeAt(j)); };
+    wr(0, 'RIFF'); v.setUint32(4, 36 + totalLen, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    wr(36, 'data'); v.setUint32(40, totalLen, true);
+
+    /* Write smooth Hann-windowed 38 Hz pilot tone at amplitude 36 (~-59 dBFS: completely inaudible, keeps DAC awake) */
+    var twoPiF = 2 * Math.PI * 38 / sr;
+    for (var s = 0; s < wakeSamples; s++) {
+      var env = 0.5 * (1 - Math.cos((2 * Math.PI * s) / wakeSamples));
+      var val = Math.round(Math.sin(s * twoPiF) * 38 * env);
+      v.setInt16(44 + s * 2, val, true);
+    }
+    new Uint8Array(wav, 44 + leadBytes, evenLen).set(pcm.subarray(0, evenLen));
+    return wav;
+  };
+
+  /* Prepends a 420ms DAC-wake pilot ahead of an existing WAV ArrayBuffer (e.g. Piper ONNX output) */
+  TELC.Audio.padWavWithWakePilot = function (wavBuf) {
+    try {
+      var dv = new DataView(wavBuf);
+      if (wavBuf.byteLength < 48 || dv.getUint32(0, false) !== 0x52494646) return wavBuf;
+      var numCh = dv.getUint16(22, true) || 1;
+      var sr = dv.getUint32(24, true) || 22050;
+      var bps = dv.getUint16(34, true) || 16;
+      if (numCh !== 1 || bps !== 16) return wavBuf;
+      /* Find 'data' chunk offset */
+      var off = 12, dataOff = 44, dataLen = wavBuf.byteLength - 44;
+      while (off + 8 <= wavBuf.byteLength) {
+        var cid = dv.getUint32(off, false);
+        var clen = dv.getUint32(off + 4, true);
+        if (cid === 0x64617461) { dataOff = off + 8; dataLen = Math.min(clen, wavBuf.byteLength - dataOff); break; }
+        off += 8 + clen + (clen % 2);
+      }
+      var pcmSlice = new Uint8Array(wavBuf, dataOff, dataLen);
+      return TELC.Audio.pcmToAntiClipWav(pcmSlice, 'audio/pcm;rate=' + sr);
+    } catch (e) {
+      return wavBuf;
+    }
+  };
+
+  /* Plays a crisp 35ms "Mic Live — Speak Now" ready cue when microphone hardware actually opens */
+  TELC.Audio.playMicReadyTick = function () {
+    try {
+      if (TELC.state && TELC.state.chimeEnabled === false) return;
+      var ctx = TELC.Audio.getContext ? TELC.Audio.getContext() : null;
+      if (!ctx) return;
+      var t0 = ctx.currentTime + 0.01;
+      var osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, t0);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, t0 + 0.055);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.08);
+    } catch (e) {}
+  };
+
+  /* Shared Pre-Warmed Microphone Stream Helper (Eliminates 400-700ms cold mic startup cutoff!) */
+  var _warmMicStream = null;
+  var _warmMicTimer = null;
+  TELC.Audio.acquireWarmMicStream = function (cb) {
+    if (_warmMicTimer) { clearTimeout(_warmMicTimer); _warmMicTimer = null; }
+    if (_warmMicStream && _warmMicStream.getAudioTracks) {
+      var tr = _warmMicStream.getAudioTracks()[0];
+      if (tr && tr.readyState === 'live') {
+        /* 90ms settle on already-live stream */
+        setTimeout(function () { cb(_warmMicStream, true); }, 90);
+        return;
+      }
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cb(null, false);
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    }).then(function (stream) {
+      _warmMicStream = stream;
+      /* Wait 240ms for OS AGC / Bluetooth HFP mic gate to unmute before recording/recognizing! */
+      setTimeout(function () { cb(stream, false); }, 240);
+    }).catch(function () {
+      cb(null, false);
+    });
+  };
+
+  TELC.Audio.scheduleWarmMicRelease = function (delayMs) {
+    if (_warmMicTimer) clearTimeout(_warmMicTimer);
+    _warmMicTimer = setTimeout(function () {
+      _warmMicTimer = null;
+      if (_warmMicStream) {
+        try { _warmMicStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        _warmMicStream = null;
+      }
+    }, Math.max(1000, Number(delayMs) || 45000));
+  };
+
+  /* Canonical Verbatim TTS Prompt Builder + Shared `ht2_` Key Hasher */
+  TELC.buildVerbatimTtsPrompt = function (coreText, isEnglish, optRefLabel) {
+    var clean = String(coreText || '').replace(/\s+/g, ' ').trim();
+    if (isEnglish) {
+      return '[STRICT_VERBATIM_READ_ALOUD — Read ONLY the exact English transcript between <transcript> and </transcript> word-for-word at a warm, reverent devotional pace. Do NOT add introductions, answers, or extra words.]\n<transcript>' + clean + '</transcript>';
+    }
+    return '[STRICT_VERBATIM_READ_ALOUD — Lies AUSSCHLIESSLICH den exakten deutschen Text zwischen <transcript> und </transcript> Wort für Wort natürlich und flüssig vor. Beantworte KEINE Fragen und füge KEINE eigenen Wörter hinzu.]\n<transcript>' + clean + '</transcript>';
+  };
+
+  TELC.extractCanonicalTtsText = function (rawPrompt) {
+    var s = String(rawPrompt || '').trim();
+    var mTag = /<transcript>([\s\S]*?)<\/transcript>/i.exec(s);
+    if (mTag) return mTag[1].replace(/\s+/g, ' ').trim();
+    return s
+      .replace(/^\[STRICT_VERBATIM_READ_ALOUD[^\]]*\]\s*/i, '')
+      .replace(/^Lies diesen deutschen Satz[^:]*:\s*/i, '')
+      .replace(/^Read this English Scripture passage[^:]*:\s*/i, '')
+      .replace(/^Speak clearly in natural standard German[^:]*:\s*/i, '')
+      .replace(/^Read aloud[^:]*:\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
+
+  TELC.computeCanonicalTtsKey = function (rawTextOrPrompt, voiceName) {
+    var core = TELC.extractCanonicalTtsText(rawTextOrPrompt);
+    var v = String(voiceName || 'Kore').trim().toLowerCase();
+    var norm = 'ht2|' + v + '|' + core;
+    var h1 = 2166136261, h2 = 0x811c9dc5 ^ 0x9e3779b9;
+    for (var i = 0; i < norm.length; i++) {
+      var c = norm.charCodeAt(i);
+      h1 ^= c; h1 = Math.imul(h1, 16777619);
+      h2 ^= c; h2 = Math.imul(h2, 16777219);
+    }
+    return 'ht2_' + v + '_' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + '_' + core.length;
+  };
+
+  /* -------------------------------------------------------------------
+     B. Universal Modular "1 Sub-Rule = 1 Box + Paired Example" Engine
+        (`TELC.TeachingBoxes` — Powers Q7A, Q8A, Q9A, Q10A Offline & AI!)
+     ------------------------------------------------------------------- */
+  var BOX_ACCENTS = ['sf-rbox-indigo', 'sf-rbox-emerald', 'sf-rbox-amber', 'sf-rbox-violet'];
+  var BADGE_STYLES = [
+    'bg-indigo-100 text-indigo-950',
+    'bg-emerald-100 text-emerald-950',
+    'bg-amber-100 text-amber-950',
+    'bg-violet-100 text-violet-950'
+  ];
+
+  function extractBoldTokens(str) {
+    var out = [], re = /\*\*([^*]+)\*\*/g, m;
+    while ((m = re.exec(String(str || ''))) !== null) {
+      var clean = m[1].trim().toLowerCase();
+      if (clean && clean.length >= 2) out.push(clean);
+    }
+    return out;
+  }
+
+  function matchBestExampleForSegment(segText, examples, usedMap) {
+    if (!Array.isArray(examples) || !examples.length) return null;
+    var tokens = extractBoldTokens(segText);
+    var words = [];
+    tokens.forEach(function (tk) {
+      tk.split(/[\/,;+()]+/).forEach(function (piece) {
+        var w = piece.trim().replace(/[^a-zäöüß0-9-]/gi, '');
+        if (w.length >= 2 && !/^(pos|verb|end|subj|subject|very|after|gap|nom|akk|dat|gen)$/i.test(w)) {
+          words.push(w.toLowerCase());
+        }
+      });
+    });
+
+    var bestIdx = -1, bestScore = -1;
+    for (var i = 0; i < examples.length; i++) {
+      var ex = examples[i];
+      if (!ex || !ex.de) continue;
+      var plainLow = ' ' + TELC.stripColorTags(String(ex.de).replace(/\*\*/g, '')).toLowerCase().replace(/[.,!?;:"„“]/g, ' ') + ' ';
+      var sc = usedMap[i] ? 0 : 3;
+      words.forEach(function (w) {
+        if (plainLow.indexOf(' ' + w + ' ') !== -1) sc += 12;
+        else if (w.length >= 4 && plainLow.indexOf(w) !== -1) sc += 5;
+      });
+      if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+    }
+    if (bestIdx === -1) {
+      for (var j = 0; j < examples.length; j++) {
+        if (!usedMap[j]) { bestIdx = j; break; }
+      }
+      if (bestIdx === -1) bestIdx = 0;
+    }
+    usedMap[bestIdx] = true;
+    return examples[bestIdx];
+  }
+
+  function buildBoxesFromSignalLesson(les) {
+    if (!les) return { anchor: '', boxes: [], extraExamples: [] };
+    var examples = Array.isArray(les.examples) ? les.examples : [];
+
+    /* 1. Native structured `ruleBoxes` from upgraded v24.3.1 AI Teacher / Signal prompts */
+    if (Array.isArray(les.ruleBoxes) && les.ruleBoxes.length) {
+      return {
+        anchor: String(les.shortcut || les.anchor || '').trim(),
+        boxes: les.ruleBoxes.map(function (b, idx) {
+          return {
+            badge: b.badge || ('RULE #' + (idx + 1)),
+            lvl: b.lvl || b.cefr || '',
+            titleHtml: fmtBold(b.title || ('Part ' + (idx + 1))),
+            ruleHtml: fmtBold(b.rule || ''),
+            formula: b.formula || '',
+            exDe: b.exampleDe || b.de || '',
+            exEn: b.exampleEn || b.en || ''
+          };
+        }),
+        extraExamples: []
+      };
+    }
+
+    /* 2. Deterministic offline splitter for all 10 built-in SB Signal Lessons */
+    var rawSig = String(les.signal || '').trim();
+    var sentences = rawSig.split(/(?<=[.!])\s+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var anchor = '';
+    var ruleParts = [];
+
+    if (sentences.length >= 2 && /[!:]$/.test(sentences[0]) && sentences[0].indexOf('=') === -1) {
+      anchor = sentences[0];
+      sentences = sentences.slice(1);
+    }
+
+    sentences.forEach(function (sent) {
+      /* Split multi-branch lines like "Verb at **very end** = **weil / da** (reason) or **sodass** (result)." */
+      var orSplit = /^(.+?\*\*[^*]+\*\*\s*=\s*)(\*\*[^*]+\*\*\s*\([^)]+\))\s+or\s+(\*\*[^*]+\*\*\s*\([^)]+\))\.?$/i.exec(sent);
+      if (orSplit) {
+        ruleParts.push(orSplit[1] + orSplit[2] + '.');
+        ruleParts.push(orSplit[1] + orSplit[3] + '.');
+        return;
+      }
+      sent.split(/\s*[•;]\s*/).forEach(function (sub) {
+        if (sub.trim()) ruleParts.push(sub.trim());
+      });
+    });
+
+    if (!ruleParts.length && rawSig) ruleParts = [rawSig];
+
+    var usedEx = {};
+    var boxes = ruleParts.map(function (seg, idx) {
+      var ex = matchBestExampleForSegment(seg, examples, usedEx);
+      var eqIdx = seg.indexOf('=');
+      var titlePart = '', bodyPart = seg, formulaStr = '';
+      if (eqIdx !== -1) {
+        var lhs = seg.slice(0, eqIdx).trim();
+        var rhs = seg.slice(eqIdx + 1).trim().replace(/\.$/, '');
+        titlePart = rhs;
+        bodyPart = 'Signal Condition: ' + lhs;
+        formulaStr = lhs.replace(/\*\*/g, '') + ' → ' + rhs.replace(/\*\*/g, '');
+      } else {
+        var bolds = extractBoldTokens(seg);
+        titlePart = bolds.length ? ('**' + bolds.slice(0, 2).join(' / ') + '**') : ('Rule #' + (idx + 1));
+      }
+      return {
+        badge: 'PART ' + (idx + 1),
+        lvl: (ex && ex.lvl) || '',
+        titleHtml: fmtBold(titlePart),
+        ruleHtml: fmtBold(bodyPart),
+        formula: formulaStr,
+        exDe: (ex && ex.de) || '',
+        exEn: (ex && ex.en) || ''
+      };
+    });
+
+    /* Any remaining unused examples become clean additional boxes so 0 examples are ever hidden! */
+    var extras = [];
+    examples.forEach(function (ex, ei) {
+      if (!usedEx[ei] && ex && ex.de) extras.push(ex);
+    });
+
+    return { anchor: anchor, boxes: boxes, extraExamples: extras };
+  }
+
+  function buildBoxesFromTeacherUnit(u) {
+    if (!u) return { anchor: '', boxes: [] };
+    if (Array.isArray(u.ruleBoxes) && u.ruleBoxes.length) {
+      return buildBoxesFromSignalLesson(u);
+    }
+    var sents = String(u.summary || '').split(/(?<=[.!])\s+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var exs = Array.isArray(u.examples) ? u.examples : [];
+    var count = Math.max(sents.length, exs.length, 1);
+    var boxes = [];
+    for (var i = 0; i < count; i++) {
+      var ruleTxt = sents[i] || (sents[sents.length - 1] || u.title);
+      var ex = exs[i] || exs[0] || null;
+      var colonLabel = (ex && ex.en && ex.en.indexOf(':') !== -1) ? ex.en.split(':')[0].trim() : ('Core Pattern #' + (i + 1));
+      boxes.push({
+        badge: u.level + ' • BOX ' + (i + 1),
+        lvl: u.cat || '',
+        titleHtml: esc(colonLabel),
+        ruleHtml: fmtBold(ruleTxt),
+        formula: (u.svgLabels && u.svgLabels[i]) ? String(u.svgLabels[i]) : '',
+        exDe: ex ? ex.de : '',
+        exEn: ex ? ex.en : ''
+      });
+    }
+    return { anchor: 'Break this unit down box-by-box — read each German example aloud before doing the 4-point check:', boxes: boxes, extraExamples: [] };
+  }
+
+  var VERB_EXAMPLE_PAIRS = {
+    p1: [
+      ['Ich {y:lerne} jeden Tag, und du {y:machst} Fortschritte.', 'Standard regular endings (-e, -st, -t, -en, -t, -en).'],
+      ['Du {y:arbeitest} heute im Werk, und er {y:öffnet} {m:den Schaltschrank}.', '-t/-d stems add -e- before -st/-t for pronunciation.'],
+      ['Wie {y:heißt} du, und wohin {y:reist} du morgen?', '-s/-ß/-z stems add only -t in the du-form (du heißt).'],
+      ['Du {y:fährst} nach Bremen, und er {y:spricht} fließend Deutsch.', 'Stem-vowel change happens ONLY in du & er/sie/es!'],
+      ['Ich {y:sammle} {p:die Messwerte} für {n:das Prüfprotokoll}.', '-eln verbs drop the internal -e- in the ich-form.']
+    ],
+    p2: [
+      ['Ich {y:kann} heute wegen {yn:des Babys} leider nicht {y:kommen}.', 'Modal Pos 2 + Main Verb Infinitive at the very end.'],
+      ['Ich {y:muss} prüfen, er {y:muss} prüfen — aber wir {y:müssen} prüfen.', 'Singular has NO ending on ich/er and NO umlaut!'],
+      ['Du {y:musst nicht} warten (not required) ≠ Hier {y:darfst} du {y:nicht} schalten (forbidden!).', 'Classic telc exam contrast: nicht müssen vs. nicht dürfen.']
+    ],
+    p3: [
+      ['Ich {y:rufe} dich nach {yf:der Besprechung} sofort {y:zurück}.', 'Main clause: separable prefix jumps to the right bracket (end).'],
+      ['..., {y:weil} ich {m:den Stromkreis} zuerst {y:freischalte} (Perfekt: {y:freigeschaltet}).', 'Nebensatz reunites prefix+verb; Partizip II tucks -ge- in the middle.'],
+      ['Er hat {f:die Vorschrift} sofort {y:verstanden} und {f:die Rechnung} {y:bezahlt}.', 'Inseparable (be-, emp-, ent-, er-, ge-, ver-, zer-): NO ge- in Perfekt!']
+    ],
+    p4: [
+      ['Ich {y:freue mich} sehr auf {n:das Wochenende} mit {yp:meinen Söhnen}.', 'Accusative reflexive (mich/dich/sich) when reflexive pronoun is the only object.'],
+      ['Ich {y:wasche mir} {p:die Hände} und {y:putze mir} {p:die Zähne}.', 'Dative reflexive (mir/dir/sich) whenever a separate Accusative object exists!'],
+      ['Wir {y:haben} uns gestern sehr über {f:die Einladung} {y:gefreut}.', 'Reflexive verbs ALWAYS build the Perfekt with haben.']
+    ],
+    p5: [
+      ['Wir {y:sind} früh {y:aufgestanden} und nach Hamburg {y:gefahren}.', 'SEIN: movement A→B, change of state, plus sein / bleiben / passieren.'],
+      ['Ich {y:habe} {f:die Anlage} {y:geprüft}, {y:angerufen} und alles {y:dokumentiert}.', 'HABEN for transitive/reflexive verbs; -ieren verbs take NO ge-.']
+    ],
+    p6: [
+      ['Gestern {y:war} ich müde, {y:hatte} viel Arbeit und {y:musste} früh los.', 'In spoken German & B1 emails, use Präteritum for sein, haben & modals!'],
+      ['Er {y:arbeitete} lange, {y:ging} nach Hause und {y:konnte} gut schlafen.', 'Regular -te/-ete; irregular ich = er/sie/es (no ending); modals drop umlaut.']
+    ],
+    p7: [
+      ['❌ Ich bin gestern viel gearbeitet → ✅ Ich {y:habe} gestern viel {y:gearbeitet}.', 'Spot auxiliary, stem-shift, and verb-bracket slips & read aloud!']
+    ]
+  };
+
+  function buildBoxesFromVerbPart(partKey, title, rawRulesText) {
+    var segs = String(rawRulesText || '')
+      .replace(/Say every corrected form aloud!$/i, '')
+      .split(/\s*•\s*|\.\s+(?=[A-ZÄÖÜ-])/g)
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 4; });
+    var pairs = VERB_EXAMPLE_PAIRS[partKey] || [];
+    var boxes = segs.slice(0, Math.max(pairs.length, Math.min(5, segs.length))).map(function (seg, idx) {
+      var exPair = pairs[idx] || pairs[pairs.length - 1] || ['', ''];
+      var head = seg.indexOf(':') !== -1 ? seg.split(':')[0].trim() : ('Verb Rule #' + (idx + 1));
+      return {
+        badge: 'VERB RULE #' + (idx + 1),
+        lvl: title.split(':')[0] || '',
+        titleHtml: esc(head.slice(0, 46)),
+        ruleHtml: fmtBold(seg),
+        formula: '',
+        exDe: exPair[0],
+        exEn: exPair[1]
+      };
+    });
+    return { anchor: '', boxes: boxes, extraExamples: [] };
+  }
+
+  function renderTeachingBoxesGrid(parsed, opts) {
+    opts = opts || {};
+    if (!parsed || !Array.isArray(parsed.boxes) || !parsed.boxes.length) return '';
+    var anchorHtml = (parsed.anchor && opts.hideAnchor !== true)
+      ? '<div class="p-2.5 rounded-xl bg-indigo-50/85 border border-indigo-200 text-xs text-indigo-950 flex items-start gap-2">' +
+          '<span class="shrink-0">🧭</span><div><strong>5-Second Shortcut:</strong> ' + fmtBold(parsed.anchor) + '</div>' +
+        '</div>'
+      : '';
+
+    var cardsHtml = '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
+      parsed.boxes.map(function (b, idx) {
+        var accCls = BOX_ACCENTS[idx % BOX_ACCENTS.length];
+        var bdgCls = BADGE_STYLES[idx % BADGE_STYLES.length];
+        var plainDe = b.exDe ? TELC.stripColorTags(String(b.exDe).replace(/❌[^→]+→\s*/g, '').replace(/✅/g, '').replace(/\*\*/g, '')).trim() : '';
+        var highlightedDe = b.exDe
+          ? (/\{[mfnpy]:/.test(b.exDe) ? TELC.highlightDE(b.exDe) : fmtBold(b.exDe))
+          : '';
+        var voice = idx % 2 === 0 ? 'Kore' : 'Charon';
+
+        return '<div class="sf-rule-box ' + accCls + '">' +
+          '<div class="space-y-1.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+              '<span class="tg ' + bdgCls + '">' + esc(b.badge || ('PART ' + (idx + 1))) + '</span>' +
+              (b.lvl ? '<span class="tg bg-slate-100 text-slate-700">' + esc(b.lvl) + '</span>' : '') +
+            '</div>' +
+            '<div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">' + (b.titleHtml || '') + '</div>' +
+            (b.ruleHtml ? '<div class="text-xs text-slate-700 leading-relaxed">' + b.ruleHtml + '</div>' : '') +
+            (b.formula ? '<div class="sf-rule-formula">' + esc(b.formula) + '</div>' : '') +
+          '</div>' +
+          (highlightedDe
+            ? '<div class="sf-rule-ex space-y-1">' +
+                '<div class="flex items-start justify-between gap-2">' +
+                  '<div class="text-xs font-bold text-slate-900 leading-relaxed">' + highlightedDe + '</div>' +
+                  (plainDe && TELC.ttsBtn ? TELC.ttsBtn(plainDe, 'Listen', '!py-0.5 !px-2 !text-[10px] shrink-0', voice) : '') +
+                '</div>' +
+                (b.exEn ? '<div class="text-[11px] text-slate-500">🇬🇧 ' + esc(b.exEn) + '</div>' : '') +
+              '</div>'
+            : '') +
+        '</div>';
+      }).join('') +
+    '</div>';
+
+    var extrasHtml = (Array.isArray(parsed.extraExamples) && parsed.extraExamples.length)
+      ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">' + parsed.extraExamples.map(function (e, ei) {
+          var plain = TELC.stripColorTags(String(e.de || '').replace(/\*\*/g, ''));
+          return '<div class="sc !bg-white space-y-1">' +
+            '<div class="flex items-center justify-between gap-1"><span class="tg bg-indigo-100 text-indigo-800">+ ' + esc(e.lvl || 'Example') + '</span>' +
+              (plain && TELC.ttsBtn ? TELC.ttsBtn(plain, 'Listen', '!py-0.5 !px-2 !text-[10px]', ei % 2 === 0 ? 'Charon' : 'Kore') : '') +
+            '</div>' +
+            '<div class="text-xs font-bold">' + (/\{[mfnpy]:/.test(e.de) ? TELC.highlightDE(e.de) : fmtBold(e.de)) + '</div>' +
+            (e.en ? '<div class="text-[11px] text-slate-500">🇬🇧 ' + esc(e.en) + '</div>' : '') +
+          '</div>';
+        }).join('') + '</div>'
+      : '';
+
+    var trapsList = Array.isArray(opts.traps) ? opts.traps : [];
+    var trapsHtml = trapsList.length
+      ? '<div class="grid grid-cols-1 md:grid-cols-' + (trapsList.length > 1 ? '2' : '1') + ' gap-2">' +
+          trapsList.map(function (t, ti) {
+            return '<div class="sf-trap-box">' +
+              '<div class="text-[11px] font-extrabold uppercase text-rose-800 mb-0.5">⚠️ Exam Trap #' + (ti + 1) + '</div>' +
+              '<div class="text-xs text-rose-950 leading-relaxed">' + fmtBold(t) + '</div>' +
+            '</div>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    return '<div class="space-y-2.5">' + anchorHtml + cardsHtml + extrasHtml + trapsHtml + '</div>';
+  }
+
+  TELC.TeachingBoxes = {
+    fromSignalLesson: buildBoxesFromSignalLesson,
+    fromTeacherUnit: buildBoxesFromTeacherUnit,
+    fromVerbPart: buildBoxesFromVerbPart,
+    render: renderTeachingBoxesGrid
+  };
+
+  /* -------------------------------------------------------------------
+     C. Reactive Teacher Plan Sync, Study Hub "🎯 Train Now & Next Up"
+        & Automatic Session + Schedule Completion on Grading (Q3A & Q4A)
+     ------------------------------------------------------------------- */
+  var STUDY_MOD_LABELS = {
+    teachermode: '👩‍🏫 AI Teacher Lesson',
+    roadmap:     '🗺️ Roadmap & Mind Maps',
+    mockexams:   '🏛️ CEFR Mock Exam',
+    vgm:         '📘 Visual Grammar Maps (120)',
+    grammar:     '⚡ Daily AI Grammar',
+    verbs:       '🔥 Verb Mastery',
+    sentbuilder: '🧱 Sentence Builder',
+    vocab:       '🎨 Visual Anki Vocab',
+    lessons:     '🧩 SB Signal Lessons',
+    cloze:       '🧪 Exam Cloze Sim',
+    drills:      '🛠️ 7 Repair Cards',
+    write:       '✍️ 25m Exam Brief',
+    oral:        '🎙️ Oral & Speaking Studio',
+    corrections: '🔧 Corrections Vault'
+  };
+
+  function getTodayIsoSafe() {
+    return (TELC.kit && TELC.kit.time && TELC.kit.time.todayIso) ? TELC.kit.time.todayIso() : new Date().toISOString().slice(0, 10);
+  }
+
+  function findMatchingStudyScheduleBlock(dayObj, mod) {
+    if (!dayObj || !TELC.DaySolver) return null;
+    var solved = (TELC.DaySolver.getLastSolved && TELC.DaySolver.getLastSolved(dayObj.id)) || TELC.DaySolver.solve(dayObj);
+    var active = (solved && solved.activeBlocks) || [];
+    var doneMap = (TELC.state.dayBlocksDone && TELC.state.dayBlocksDone[dayObj.id]) || {};
+
+    /* 1. Exact active timer block if running for study */
+    var tm = TELC.activeTimer || {};
+    if (tm.blockId && !doneMap[tm.blockId]) {
+      var byTimer = active.filter(function (b) { return b.id === tm.blockId; })[0];
+      if (byTimer && (byTimer.pillar === 'study' || /^study_|^bonus_/.test(byTimer.id))) return byTimer;
+    }
+
+    /* 2. Match by block targetSub / link sub */
+    for (var i = 0; i < active.length; i++) {
+      var b = active[i];
+      if (doneMap[b.id]) continue;
+      if (b.targetTab === mod || b.studySub === mod) return b;
+      if (Array.isArray(b.links) && b.links.some(function (lk) { return lk && lk.tab === 'study' && lk.sub === mod; })) {
+        return b;
+      }
+    }
+
+    /* 3. Match by output / repair / input category */
+    var isOut = (mod === 'write' || mod === 'oral' || mod === 'mockexams');
+    var isInp = (mod === 'vocab' || mod === 'roadmap' || mod === 'vgm');
+    for (var j = 0; j < active.length; j++) {
+      var blk = active[j];
+      if (doneMap[blk.id]) continue;
+      if (isInp && /study_vocab|study_inp/.test(blk.id)) return blk;
+      if (isOut && /study_out/.test(blk.id)) return blk;
+      if (!isInp && !isOut && /study_rep|study_drill|study_teach|^bonus_/.test(blk.id)) return blk;
+    }
+    return null;
+  }
+
+  var _lastPlanFp = '';
+  TELC.TeacherPlanSync = {
+    notifyResourceOrGradeShift: function (reason) {
+      var st = TELC.state || {};
+      var dId = st.selectedDayId || getTodayIsoSafe();
+      var digCnt = Object.keys(st.driveDigestMap || {}).length;
+      var actCorrs = (st.correctionsLog || []).filter(function (c) { return c && !c.mastered; }).length;
+      var lg = (TELC.StudyTelemetry && TELC.StudyTelemetry.ensureDayLog) ? TELC.StudyTelemetry.ensureDayLog(dId) : { manualDone: {} };
+      var doneMods = Object.keys(lg.manualDone || {}).filter(function (k) { return lg.manualDone[k]; }).sort().join(',');
+      var fp = [dId, digCnt, actCorrs, doneMods].join('|');
+      if (fp === _lastPlanFp) return;
+      _lastPlanFp = fp;
+
+      /* Keep deterministic Pace Note immediately fresh (0 API cost) */
+      var rec = TELC.computeStudyPriorityModel ? TELC.computeStudyPriorityModel() : null;
+      if (rec && rec.nextUp) {
+        st.studyPaceNote = {
+          ts: Date.now(),
+          dayId: dId,
+          note: 'Auto-synced (' + (reason || 'live progress') + '): Next highest-ROI focus is ' + rec.nextUp.label + ' — ' + rec.nextUp.why,
+          recMod: rec.nextUp.sub
+        };
+      }
+    }
+  };
+
+  /* Complete Session + Schedule Block + Teacher Syllabus Unit automatically on Grading (Q4A) */
+  TELC.completeStudySessionAuto = function (mod, scorePct, optMeta) {
+    if (!TELC.state || !mod) return;
+    var st = TELC.state;
+    var dObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : { id: st.selectedDayId || getTodayIsoSafe() };
+    var dId = dObj.id;
+
+    /* 1. Mark ✓ Completed Session in StudyTelemetry & clear Partial */
+    if (TELC.StudyTelemetry && TELC.StudyTelemetry.ensureDayLog) {
+      var lg = TELC.StudyTelemetry.ensureDayLog(dId);
+      lg.manualDone = lg.manualDone || {};
+      lg.partial = lg.partial || {};
+      lg.manualDone[mod] = true;
+      lg.partial[mod] = false;
+      lg.updatedAt = Date.now();
+    }
+
+    /* 2. Mark Teacher Syllabus Unit mastered when score >= 75% */
+    if (typeof scorePct === 'number' && scorePct >= 75) {
+      if (mod === 'teachermode' && st.tmActiveUnitId) {
+        st.tmUnitDone = st.tmUnitDone || {};
+        st.tmUnitDone[st.tmActiveUnitId] = true;
+      } else if (mod === 'lessons' && st.activeSbLesson && !(st.sbAiLesson && st.sbAiLesson.id === st.activeSbLesson)) {
+        st.sbLessonDone = st.sbLessonDone || {};
+        st.sbLessonDone[st.activeSbLesson] = true;
+      }
+    }
+
+    /* 3. Check off matching Daily Command schedule block (if linked or active) */
+    var matchedBlk = findMatchingStudyScheduleBlock(dObj, mod);
+    var checkedBlockTitle = '';
+    if (matchedBlk) {
+      st.dayBlocksDone = st.dayBlocksDone || {};
+      st.dayBlocksDone[dId] = st.dayBlocksDone[dId] || {};
+      if (!st.dayBlocksDone[dId][matchedBlk.id]) {
+        st.dayBlocksDone[dId][matchedBlk.id] = true;
+        checkedBlockTitle = matchedBlk.title || '';
+      }
+      /* Stop header timer cleanly if it was tracking this exact block or module */
+      var tm = TELC.activeTimer;
+      if (tm && tm.mode && (tm.blockId === matchedBlk.id || tm.studyMod === mod)) {
+        tm.running = false;
+        tm.mode = null;
+        tm.blockId = '';
+        tm.studyMod = '';
+      }
+    } else if (TELC.activeTimer && TELC.activeTimer.mode && TELC.activeTimer.studyMod === mod) {
+      TELC.activeTimer.running = false;
+      TELC.activeTimer.mode = null;
+      TELC.activeTimer.studyMod = '';
+    }
+
+    TELC.TeacherPlanSync.notifyResourceOrGradeShift('graded ' + (STUDY_MOD_LABELS[mod] || mod));
+    TELC.saveState(true);
+    if (checkedBlockTitle && !(optMeta && optMeta.silentToast)) {
+      TELC.showToast('✓ Session & Schedule Block Completed!', (STUDY_MOD_LABELS[mod] || mod) + ' marked complete (' + checkedBlockTitle + ' ✓).', false);
+    }
+  };
+
+  /* Compute "Train Now" (Active Scheduled / Locked Teacher Task) + "Next Highest-ROI Priority" */
+  TELC.computeStudyPriorityModel = function () {
+    var st = TELC.state || {};
+    var dObj = TELC.getCurrentDayObj ? TELC.getCurrentDayObj() : { id: st.selectedDayId || getTodayIsoSafe() };
+    var lg = (TELC.StudyTelemetry && TELC.StudyTelemetry.ensureDayLog) ? TELC.StudyTelemetry.ensureDayLog(dObj.id) : { manualDone: {}, partial: {}, minByMod: {} };
+    var doneMods = lg.manualDone || {};
+    var partMods = lg.partial || {};
+
+    /* 1. Determine TRAIN NOW */
+    var trainNow = null;
+    if (TELC.DaySolver && dObj) {
+      var solved = (TELC.DaySolver.getLastSolved && TELC.DaySolver.getLastSolved(dObj.id)) || TELC.DaySolver.solve(dObj);
+      var doneBlocks = (st.dayBlocksDone && st.dayBlocksDone[dObj.id]) || {};
+      var studyBlocks = ((solved && solved.activeBlocks) || []).filter(function (b) {
+        if (doneBlocks[b.id]) return false;
+        if (b.pillar === 'study' || /^study_|^bonus_/.test(b.id)) return true;
+        return Array.isArray(b.links) && b.links.some(function (lk) { return lk && lk.tab === 'study'; });
+      });
+      var curBlk = studyBlocks.filter(function (b) { return b.isNow; })[0] || studyBlocks[0] || null;
+      if (curBlk) {
+        var lk = (curBlk.links || []).filter(function (x) { return x && x.tab === 'study'; })[0];
+        var sub = (lk && lk.sub) || curBlk.targetTab || (/vocab|inp/.test(curBlk.id) ? 'vocab' : (/out1/.test(curBlk.id) ? 'write' : (/out2/.test(curBlk.id) ? 'oral' : 'teachermode')));
+        trainNow = {
+          sub: sub,
+          uid: (lk && lk.uid) || curBlk.targetUnitId || '',
+          blockId: curBlk.id,
+          dur: Number(curBlk.dur) || 30,
+          timeBadge: (curBlk.startHm || '') + (curBlk.isNow ? ' • NOW' : ''),
+          label: curBlk.title || STUDY_MOD_LABELS[sub] || 'Study Block',
+          why: curBlk.sub || ('Scheduled ' + (curBlk.dur || 30) + 'm block on Daily Command')
+        };
+      }
+    }
+
+    /* Check if AI Teacher has an active locked homework assignment not yet completed today */
+    var metaMap = st.studySourceMeta || {};
+    var lockedMods = Object.keys(metaMap).filter(function (m) {
+      return metaMap[m] && metaMap[m].isTeacherActive && !metaMap[m].override && metaMap[m].gradedPct == null && !doneMods[m];
+    });
+    if (!trainNow && lockedMods.length) {
+      var lm = lockedMods[0];
+      trainNow = {
+        sub: lm, uid: '', blockId: '', dur: 25, timeBadge: '👩‍🏫 Assigned',
+        label: STUDY_MOD_LABELS[lm] || lm,
+        why: metaMap[lm].src || 'Active locked AI Teacher homework assignment'
+      };
+    }
+
+    /* 2. Determine NEXT HIGHEST-ROI PRIORITY (Vault Weaknesses + Anki Due + Drive Digests + Partial + Output Balance) */
+    var wk = TELC.v19AnalyzeWeaknesses ? TELC.v19AnalyzeWeaknesses() : { totalActive: 0, ranked: [], revMaps: [] };
+    var vocPlan = (TELC.VocabStudio && TELC.VocabStudio.buildTodayAiQueue) ? TELC.VocabStudio.buildTodayAiQueue() : { dueCount: 0, cards: [], budgetMin: 15 };
+    var coreLessons = (TELC._coreRef && TELC._coreRef.lessons) || [];
+    var sbDone = coreLessons.filter(function (l) { return (st.sbLessonDone || {})[l.id]; }).length;
+    var digCount = Object.keys(st.driveDigestMap || {}).length;
+    var met = (TELC.StudyTelemetry && TELC.StudyTelemetry.getMetrics) ? TELC.StudyTelemetry.getMetrics(dObj.id) : { outMin: 0, drillsToday: 0 };
+
+    var candidates = [];
+    /* Resume any Partial (Out of Time) module first if different from Train Now */
+    Object.keys(partMods).forEach(function (pm) {
+      if (partMods[pm] && !doneMods[pm]) {
+        candidates.push({
+          sub: pm, dur: 20, score: 96,
+          label: (STUDY_MOD_LABELS[pm] || pm) + ' (Resume Partial)',
+          why: 'Marked Partial (Out of Time) earlier today — finish & grade to lock in retention.'
+        });
+      }
+    });
+
+    if ((vocPlan.dueCount || 0) >= 3 && !doneMods.vocab) {
+      candidates.push({
+        sub: 'vocab', dur: vocPlan.budgetMin || 15, score: 88 + Math.min(8, vocPlan.dueCount),
+        label: '🎨 Visual Anki Vocab (' + vocPlan.dueCount + ' Due)',
+        why: 'Spaced-repetition due cards + today\'s Words in Orbit.'
+      });
+    }
+
+    if (wk.ranked && wk.ranked.length) {
+      var topW = wk.ranked[0];
+      var tSub = (topW.target && topW.target.sub) || 'grammar';
+      if (!doneMods[tSub]) {
+        candidates.push({
+          sub: tSub, dur: (topW.target && topW.target.mins) || 25, score: 92,
+          label: STUDY_MOD_LABELS[tSub] || topW.target.subName,
+          why: 'Top Vault weakness: ' + topW.cat + ' (' + topW.count + ' active slips' + (digCount ? ' • ' + digCount + ' Drive resources linked' : '') + ').'
+        });
+      }
+    }
+
+    if (sbDone < coreLessons.length && !doneMods.lessons) {
+      candidates.push({
+        sub: 'lessons', dur: 20, score: 82,
+        label: '🧩 SB Signal Lessons (' + sbDone + '/' + coreLessons.length + ')',
+        why: 'High-yield Sprachbausteine connector & case signals.'
+      });
+    }
+
+    if (met.outMin === 0 && (!doneMods.write || !doneMods.oral)) {
+      var outSub = !doneMods.write ? 'write' : 'oral';
+      candidates.push({
+        sub: outSub, dur: 25, score: 85,
+        label: STUDY_MOD_LABELS[outSub],
+        why: '60% Output Rule: lock in active telc writing/speaking points today.'
+      });
+    }
+
+    if (wk.revMaps && wk.revMaps.length && !doneMods.vgm) {
+      candidates.push({
+        sub: 'vgm', dur: 20, score: 78,
+        label: '📘 Visual Maps Re-Drill (' + wk.revMaps.length + ' Flagged)',
+        why: 'Reinforce flagged Visual Grammar Maps from recent drills.'
+      });
+    }
+
+    candidates.push({
+      sub: 'cloze', dur: 20, score: 70,
+      label: '🧪 Interactive Exam Cloze Sim',
+      why: '6-gap timed telc Sprachbausteine email simulation.'
+    });
+
+    candidates.sort(function (a, b) { return b.score - a.score; });
+
+    if (!trainNow) {
+      var firstPick = candidates[0];
+      trainNow = {
+        sub: firstPick.sub, uid: '', blockId: '', dur: firstPick.dur || 25,
+        timeBadge: '🎯 Top ROI', label: firstPick.label, why: firstPick.why
+      };
+    }
+
+    var nextUp = candidates.filter(function (c) { return c.sub !== trainNow.sub; })[0] || candidates[0];
+    return { trainNow: trainNow, nextUp: nextUp, doneCount: Object.keys(doneMods).filter(function (k) { return doneMods[k]; }).length, driveIndexedCount: digCount };
+  };
+
+  var _prioCollapsedPhone = false;
+  TELC.renderStudyPriorityStrip = function () {
+    var model = TELC.computeStudyPriorityModel();
+    var tn = model.trainNow, nx = model.nextUp;
+    var curSub = (TELC.state && TELC.state.studySubTab) || 'teachermode';
+    var isPh = TELC.isPhone ? TELC.isPhone() : false;
+
+    if (isPh && _prioCollapsedPhone) {
+      return '<div class="sf-prio-strip flex items-center justify-between gap-2 text-xs !py-2 !px-3 mb-2.5">' +
+        '<div class="truncate font-extrabold text-amber-300">🎯 Now: <span class="text-white">' + esc(tn.label) + '</span></div>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          (curSub !== tn.sub ? '<button type="button" data-act="v2431-prio-go" data-sub="' + esc(tn.sub) + '" data-bid="' + esc(tn.blockId || '') + '" data-dur="' + (tn.dur || 25) + '" data-lbl="' + esc(tn.label) + '" class="ba !py-1 !px-2 !text-[11px]">▶ Go</button>' : '') +
+          '<button type="button" data-act="v2431-prio-tog" class="bg !bg-slate-800 !text-slate-200 !border-slate-700 !py-1 !px-2 !text-[11px]">▾</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var isTrainingNowHere = (curSub === tn.sub);
+    return '<div class="sf-prio-strip space-y-2 text-xs mb-3">' +
+      '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+        '<div class="flex flex-wrap items-center gap-1.5">' +
+          '<span class="tg bg-amber-400 text-slate-950">🎯 TRAIN NOW &amp; NEXT PRIORITY</span>' +
+          '<span class="text-[11px] text-slate-300 font-semibold">✓ ' + model.doneCount + ' Completed Today' + (model.driveIndexedCount ? (' &bull; 📂 ' + model.driveIndexedCount + ' Drive Resources Active') : '') + ' &bull; Auto-Completes on Grade</span>' +
+        '</div>' +
+        (isPh ? '<button type="button" data-act="v2431-prio-tog" class="bg !bg-slate-800 !text-slate-200 !border-slate-700 !py-0.5 !px-2 !text-[10px]">▲ Slim</button>' : '') +
+      '</div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' +
+        '<div class="sf-prio-slot ' + (isTrainingNowHere ? 'is-now-active' : '') + '">' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="text-[10px] font-extrabold uppercase text-emerald-300">▶ Train Now (' + esc(tn.timeBadge || (tn.dur + 'm')) + ')</div>' +
+            '<div class="text-xs font-extrabold text-white truncate">' + esc(tn.label) + '</div>' +
+            '<div class="text-[11px] text-slate-300 truncate">' + esc(tn.why) + '</div>' +
+          '</div>' +
+          (isTrainingNowHere
+            ? '<span class="tg bg-emerald-500 text-slate-950 shrink-0">● Active Here</span>'
+            : '<button type="button" data-act="v2431-prio-go" data-sub="' + esc(tn.sub) + '" data-uid="' + esc(tn.uid || '') + '" data-bid="' + esc(tn.blockId || '') + '" data-dur="' + (tn.dur || 25) + '" data-lbl="' + esc(tn.label) + '" class="ba !py-1.5 !px-3 !text-[11px] shrink-0">▶ Train Now</button>') +
+        '</div>' +
+        '<div class="sf-prio-slot">' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="text-[10px] font-extrabold uppercase text-amber-300">⚡ Next Highest-ROI Priority (' + (nx.dur || 20) + 'm)</div>' +
+            '<div class="text-xs font-extrabold text-white truncate">' + esc(nx.label) + '</div>' +
+            '<div class="text-[11px] text-slate-300 truncate">' + esc(nx.why) + '</div>' +
+          '</div>' +
+          '<button type="button" data-act="v2431-prio-go" data-sub="' + esc(nx.sub) + '" data-dur="' + (nx.dur || 20) + '" data-lbl="' + esc(nx.label) + '" class="bp !py-1.5 !px-3 !text-[11px] shrink-0">⚡ Jump Next &rarr;</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  };
+
+  /* -------------------------------------------------------------------
+     D. Sticky Top Header Auto-Timer & Non-Blocking 3-Choice Time-Up Modal
+        (Workstream 5: Q5A & Q6A)
+     ------------------------------------------------------------------- */
+  var _timeUpContext = null;
+
+  function fmtSecClock(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  TELC.syncGlobalHeaderTimerDom = function () {
+    var host = document.getElementById('sf-global-hdr-timer');
+    if (!host) return;
+    var t = TELC.activeTimer || {};
+    if (!t.mode) {
+      if (!host.classList.contains('hidden')) {
+        host.classList.add('hidden');
+        host.innerHTML = '';
+      }
+      return;
+    }
+    host.classList.remove('hidden');
+    var pct = t.totalSec > 0 ? Math.min(100, Math.round(((t.totalSec - t.remainingSec) / t.totalSec) * 100)) : 0;
+
+    var ro = document.getElementById('sf-hdr-timer-ro');
+    var bar = document.getElementById('sf-hdr-timer-bar');
+    var lbl = document.getElementById('sf-hdr-timer-lbl');
+    var tog = document.getElementById('sf-hdr-timer-tog');
+    if (ro && bar && lbl && tog) {
+      ro.textContent = fmtSecClock(t.remainingSec);
+      bar.style.width = pct + '%';
+      lbl.textContent = t.label || 'Focus Task';
+      tog.textContent = t.running ? '⏸' : '▶';
+      return;
+    }
+
+    host.innerHTML =
+      '<div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2">' +
+        '<div class="rounded-xl bg-slate-950/95 border border-indigo-400/45 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="flex items-center gap-1.5">' +
+              '<span class="w-2 h-2 rounded-full ' + (t.running ? 'bg-emerald-400 pulse-dot' : 'bg-amber-400') + '"></span>' +
+              '<span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300 shrink-0">Active Timer</span>' +
+              '<strong id="sf-hdr-timer-lbl" class="text-white truncate">' + esc(t.label || 'Focus Task') + '</strong>' +
+            '</div>' +
+            '<div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-1"><div id="sf-hdr-timer-bar" class="h-full bg-gradient-to-r from-indigo-400 to-emerald-400" style="width:' + pct + '%"></div></div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<span id="sf-hdr-timer-ro" class="font-mono text-sm sm:text-base font-black text-amber-300 px-1">' + fmtSecClock(t.remainingSec) + '</span>' +
+            '<button id="sf-hdr-timer-tog" type="button" data-act="timer-toggle" class="bg !bg-slate-800 !text-white !border-slate-700 !py-1 !px-2 !text-[11px]" title="Pause / Resume Timer">' + (t.running ? '⏸' : '▶') + '</button>' +
+            '<button type="button" data-act="timer-add5" class="bg !bg-slate-800 !text-indigo-200 !border-slate-700 !py-1 !px-2 !text-[11px]" title="Add 5 Minutes">+5m</button>' +
+            '<button type="button" data-act="v2431-timer-finish-early" class="bp !bg-emerald-600 !py-1 !px-2 !text-[11px]" title="Mark Task Completed Now">✓ Done</button>' +
+            '<button type="button" data-act="timer-stop" class="bg !bg-slate-800 !text-rose-300 !border-slate-700 !py-1 !px-2 !text-[11px]" title="Stop Timer">✕</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  };
+
+  TELC.autoStartTaskTimer = function (opts) {
+    opts = opts || {};
+    var t = TELC.activeTimer;
+    if (!t) return;
+    var bid = opts.blockId || '';
+    var mod = opts.studyMod || '';
+    var tab = opts.pillarTab || (TELC.state && TELC.state.activeTab) || 'command';
+    var lbl = String(opts.label || (mod && STUDY_MOD_LABELS[mod]) || 'Focus Session').trim();
+    var durMin = Math.max(5, Math.min(180, Number(opts.durMin) || 25));
+
+    /* Do not clobber or restart if timer is ALREADY running for this exact block or study module! */
+    if (t.mode && t.running) {
+      if ((bid && t.blockId === bid) || (!bid && mod && t.studyMod === mod) || (t.label === lbl)) {
+        TELC.syncGlobalHeaderTimerDom();
+        return;
+      }
+    }
+
+    t.mode = 'run';
+    t.label = lbl;
+    t.blockId = bid;
+    t.studyMod = mod;
+    t.pillarTab = tab;
+    t.dayId = (TELC.state && TELC.state.selectedDayId) || getTodayIsoSafe();
+    t.startedAtMs = Date.now();
+    t.totalSec = Math.round(durMin * 60);
+    t.running = true;
+    t.remainingSec = t.totalSec;
+    TELC.syncGlobalHeaderTimerDom();
+  };
+
+  function ensureTimeUpModalEl() {
+    var el = document.getElementById('sf-timeup-modal');
+    if (el) return el;
+    if (!document.body) return null;
+    el = document.createElement('div');
+    el.id = 'sf-timeup-modal';
+    el.className = 'hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm p-3 flex items-center justify-center no-print';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function closeTimeUpModal() {
+    var el = document.getElementById('sf-timeup-modal');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+    _timeUpContext = null;
+  }
+
+  TELC.openTimeUpPromptModal = function (snap) {
+    _timeUpContext = snap || {};
+    if (TELC.state && TELC.state.chimeEnabled && typeof TELC.playGentleChime === 'function') {
+      TELC.playGentleChime();
+    }
+    if (typeof TELC.notifySystem === 'function') {
+      TELC.notifySystem('⏰ Focus Timer Complete: ' + (_timeUpContext.label || 'Task'), 'Continue +10m, mark Completed, or save as Partial.', { tag: 'standfest-timer-done', renotify: true });
+    }
+    var host = ensureTimeUpModalEl();
+    if (!host) return;
+    var durMin = Math.max(1, Math.round((Number(_timeUpContext.totalSec) || 1500) / 60));
+    host.classList.remove('hidden');
+    host.innerHTML =
+      '<div class="bg-white border-2 border-indigo-500 rounded-2xl shadow-2xl max-w-md w-full p-4 space-y-3 text-xs">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="tg bg-amber-100 text-amber-950 border border-amber-300">⏰ FOCUS TIMER COMPLETE (' + durMin + 'm)</span>' +
+          '<button type="button" data-act="v2431-tu-dismiss" class="bg !py-0.5 !px-2">&times;</button>' +
+        '</div>' +
+        '<div>' +
+          '<h3 class="text-base font-extrabold text-slate-900">Time&rsquo;s Up: ' + esc(_timeUpContext.label || 'Active Task') + '</h3>' +
+          '<p class="text-slate-600 mt-1 leading-relaxed">Would you like to continue and finish this task, mark it completed now, or stop here and log a partial session?</p>' +
+        '</div>' +
+        '<div class="space-y-2 pt-1">' +
+          '<div class="flex gap-1.5">' +
+            '<button type="button" data-act="v2431-tu-continue" data-add="10" class="bp flex-1 !py-2.5 flex items-center justify-between"><span>▶ Continue &amp; Finish Task</span><span class="tg bg-white/20 text-white">+10m</span></button>' +
+            '<button type="button" data-act="v2431-tu-continue" data-add="5" class="bg !py-2.5 !px-2.5 font-extrabold" title="Continue +5m">+5m</button>' +
+            '<button type="button" data-act="v2431-tu-continue" data-add="15" class="bg !py-2.5 !px-2.5 font-extrabold" title="Continue +15m">+15m</button>' +
+          '</div>' +
+          '<button type="button" data-act="v2431-tu-complete" class="bp !bg-emerald-600 w-full !py-2.5 flex items-center justify-between">' +
+            '<span>✓ Finished — Mark Completed Session</span>' +
+            '<span class="tg bg-white/20 text-white">Updates Schedule &amp; AI ✓</span>' +
+          '</button>' +
+          '<button type="button" data-act="v2431-tu-partial" class="bg !bg-amber-50 !border-amber-400 !text-amber-950 w-full !py-2.5 flex items-center justify-between font-extrabold">' +
+            '<span>⏳ Stop Now — Mark Partial (Out of Time)</span>' +
+            '<span class="tg bg-amber-200 text-amber-950">Queues in Next Up</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+  };
+
+  function applyTimerCompletionDecision(isComplete) {
+    var ctx = _timeUpContext || {};
+    var st = TELC.state || {};
+    var dId = ctx.dayId || st.selectedDayId || getTodayIsoSafe();
+    var mod = ctx.studyMod || (st.activeTab === 'study' ? st.studySubTab : '');
+    var bid = ctx.blockId || '';
+    var elapsedMin = Math.max(1, Math.round((Number(ctx.totalSec) || 900) / 60));
+
+    if (isComplete) {
+      if (mod) {
+        TELC.completeStudySessionAuto(mod, null, { silentToast: true });
+      }
+      if (bid) {
+        st.dayBlocksDone = st.dayBlocksDone || {};
+        st.dayBlocksDone[dId] = st.dayBlocksDone[dId] || {};
+        st.dayBlocksDone[dId][bid] = true;
+      }
+      if (ctx.pillarTab === 'exercise' || /^ex/.test(bid)) {
+        st.dayHabits = st.dayHabits || {};
+        st.dayHabits[dId] = st.dayHabits[dId] || {};
+        st.dayHabits[dId].fitness = true;
+      } else if (ctx.pillarTab === 'faith' || /^faith/.test(bid)) {
+        st.dayHabits = st.dayHabits || {};
+        st.dayHabits[dId] = st.dayHabits[dId] || {};
+        st.dayHabits[dId].faith = true;
+      }
+      TELC.TeacherPlanSync.notifyResourceOrGradeShift('completed ' + (ctx.label || 'session'));
+      TELC.saveState(true);
+      closeTimeUpModal();
+      TELC.syncGlobalHeaderTimerDom();
+      TELC.renderMain();
+      TELC.showToast('✓ Marked Completed!', (ctx.label || 'Session') + ' checked off & AI Teacher priorities updated.', false);
+    } else {
+      /* Partial (Out of Time) cascade */
+      if (mod && TELC.StudyTelemetry && TELC.StudyTelemetry.ensureDayLog) {
+        var lg = TELC.StudyTelemetry.ensureDayLog(dId);
+        lg.partial = lg.partial || {};
+        lg.manualDone = lg.manualDone || {};
+        if (!lg.manualDone[mod]) lg.partial[mod] = true;
+        lg.minByMod = lg.minByMod || {};
+        lg.minByMod[mod] = Math.max(Number(lg.minByMod[mod]) || 0, elapsedMin);
+        lg.updatedAt = Date.now();
+      }
+      TELC.TeacherPlanSync.notifyResourceOrGradeShift('partial ' + (ctx.label || mod || 'session'));
+      TELC.saveState(true);
+      closeTimeUpModal();
+      TELC.syncGlobalHeaderTimerDom();
+      TELC.renderMain();
+      TELC.showToast('⏳ Logged as Partial (Out of Time)', 'Logged ' + elapsedMin + 'm on ' + (ctx.label || 'task') + ' & queued remaining work in AI Teacher Next Priority.', false);
+    }
+  }
+
+  TELC.registerActions({
+    'v2431-prio-tog': function () {
+      _prioCollapsedPhone = !_prioCollapsedPhone;
+      if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+    },
+    'v2431-prio-go': function (el) {
+      var sub = el.getAttribute('data-sub') || 'teachermode';
+      var uid = el.getAttribute('data-uid') || '';
+      var bid = el.getAttribute('data-bid') || '';
+      var dur = Number(el.getAttribute('data-dur')) || 25;
+      var lbl = el.getAttribute('data-lbl') || STUDY_MOD_LABELS[sub] || 'Study Focus';
+      TELC.state.activeTab = 'study';
+      TELC.state.lastPrimaryTab = 'study';
+      TELC.state.studySubTab = sub;
+      if (sub === 'teachermode' && uid) {
+        TELC.state.tmActiveUnitId = uid;
+        TELC.state.tmActiveView = 'lesson';
+      }
+      TELC.autoStartTaskTimer({ blockId: bid, studyMod: sub, pillarTab: 'study', durMin: dur, label: lbl });
+      TELC.saveState();
+      TELC.renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    'v2431-timer-finish-early': function () {
+      var t = TELC.activeTimer || {};
+      if (!t.mode) return;
+      _timeUpContext = {
+        label: t.label, blockId: t.blockId, studyMod: t.studyMod,
+        pillarTab: t.pillarTab, dayId: t.dayId,
+        totalSec: Math.max(60, (Number(t.totalSec) || 600) - (Number(t.remainingSec) || 0))
+      };
+      t.running = false;
+      t.mode = null;
+      applyTimerCompletionDecision(true);
+    },
+    'v2431-tu-continue': function (el) {
+      var addMin = Number(el && el.getAttribute('data-add')) || 10;
+      var ctx = _timeUpContext || {};
+      var t = TELC.activeTimer;
+      if (t) {
+        t.mode = 'run';
+        t.label = ctx.label || t.label || 'Focus Task';
+        t.blockId = ctx.blockId || '';
+        t.studyMod = ctx.studyMod || '';
+        t.pillarTab = ctx.pillarTab || '';
+        t.dayId = ctx.dayId || getTodayIsoSafe();
+        t.totalSec = (Number(ctx.totalSec) || 0) + addMin * 60;
+        t.running = true;
+        t.remainingSec = addMin * 60;
+      }
+      closeTimeUpModal();
+      TELC.syncGlobalHeaderTimerDom();
+      TELC.renderMain();
+    },
+    'v2431-tu-complete': function () {
+      applyTimerCompletionDecision(true);
+    },
+    'v2431-tu-partial': function () {
+      applyTimerCompletionDecision(false);
+    },
+    'v2431-tu-dismiss': function () {
+      closeTimeUpModal();
+      TELC.syncGlobalHeaderTimerDom();
+      TELC.renderMain();
+    }
   });
 })();

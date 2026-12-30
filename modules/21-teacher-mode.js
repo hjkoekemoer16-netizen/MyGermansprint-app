@@ -361,14 +361,9 @@
           '<div class="cd space-y-3">' +
             '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base sm:text-lg font-extrabold text-slate-900">👩‍🏫 ' + esc(u.title) + '</h3>' +
               ((u.examples && u.examples.length) ? '<button type="button" data-act="studio-tts-seq" data-txts="' + esc((u.examples || []).map(function (e) { return TELC.stripColorTags(e.de); }).join('||')) + '" data-v="Kore" class="bd !py-1 !px-2.5 !text-[11px]">🎧 Play All ' + u.examples.length + ' Examples (Studio AI)</button>' : '') + '</div>' +
-            '<p class="text-xs sm:text-sm leading-relaxed text-slate-700 font-medium">' + esc(u.summary) + '</p>' +
             renderUnitSvg(u) +
-            '<div class="grid grid-cols-1 md:grid-cols-3 gap-2">' + (u.examples || []).map(function (ex, ei) {
-              var plain = TELC.stripColorTags(ex.de);
-              return '<div class="sc space-y-1 flex flex-col justify-between"><div><div class="text-xs font-bold leading-relaxed">' + TELC.highlightDE(ex.de) + '</div>' +
-                '<div class="text-[11px] text-slate-500 mt-0.5">' + esc(ex.en) + '</div></div>' +
-                '<div class="pt-1 flex justify-end">' + (TELC.ttsBtn ? TELC.ttsBtn(plain, 'Listen', '!py-0.5 !px-2 !text-[10px]', ei % 2 === 0 ? 'Kore' : 'Charon') : '<button type="button" data-act="tm-speak" data-txt="' + esc(plain) + '" class="bg !py-0.5 !px-2 !text-[10px]">🔊 Listen</button>') + '</div></div>';
-            }).join('') + '</div></div>' +
+            (TELC.TeachingBoxes ? TELC.TeachingBoxes.render(TELC.TeachingBoxes.fromTeacherUnit(u)) : ('<p class="text-xs sm:text-sm leading-relaxed text-slate-700 font-medium">' + esc(u.summary) + '</p>')) +
+          '</div>' +
 
           '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">' +
             '<div class="cd !border-amber-300 bg-amber-50/40 space-y-2.5 flex flex-col justify-between">' +

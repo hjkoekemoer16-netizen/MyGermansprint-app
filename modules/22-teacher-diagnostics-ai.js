@@ -660,7 +660,7 @@
     var srcTag = '👩‍🏫 AI Teacher Assigned (' + topCat + ')';
 
     var schemas = {
-      lessons: 'Create 1 high-impact SB Signal Lesson bridging A2-B1 exam certainty with B2/C1 & Engineering/VDE signals (use **bold** around German signal words). Return ONLY JSON: {"label":"Teacher Signal","title":"Signal Lesson Title","signal":"Core decision rule with **bold** signal words","traps":["⚠️ Trap 1 with **bold**","⚠️ Trap 2"],"examples":[{"lvl":"A2·B1 Exam","de":"5-color sentence {m:..}{f:..}{n:..}{p:..}{y:..}","en":"English"},{"lvl":"B1 Family","de":"...","en":"..."},{"lvl":"B2 VDE/SPS","de":"...","en":"..."},{"lvl":"C1 Eng.","de":"...","en":"..."}],"quiz":[{"q":"German cloze with ___","opts":["a","b","c"],"ans":0,"why":"1-line signal"}]} (4 examples, 4 quiz items)',
+      lessons: 'Create 1 high-impact SB Signal Lesson bridging A2-B1 exam certainty with B2/C1 & Engineering/VDE signals. Break the teaching into 3–4 separate `ruleBoxes` where EACH box teaches ONE sub-rule/connector/case pattern paired directly with its own 5-color German example! Return ONLY JSON: {"label":"Teacher Signal","title":"Signal Lesson Title","shortcut":"1-line 5-second exam decision rule","ruleBoxes":[{"badge":"1. VERB-END REASON","lvl":"A2·B1 Core","title":"**weil / da** (because)","rule":"1-line explanation","formula":"..., weil + Subj + ... + [Verb]","exampleDe":"5-color sentence {m:..}{f:..}{n:..}{p:..}{y:..}","exampleEn":"English meaning"}],"traps":["❌ wrong -> ✅ right (1-line why)","⚠️ Trap 2"],"examples":[],"quiz":[{"q":"German cloze with ___","opts":["a","b","c"],"ans":0,"why":"1-line signal"}]} (3-4 ruleBoxes, 2 traps, 4 quiz items)',
       grammar: 'Create 8 targeted German grammar cloze items repairing Vault errors & compounding Orbit words. Return ONLY JSON: {"items":[{"cat":"Cases|Articles|Conjugation","lvl":"B1-C1","q":"German sentence with ___","cue":"base word + hint","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line rule"}]}',
       verbs: 'Create 8 targeted German verb conjugation/Perfekt/Modal/Passiv cloze items. Return ONLY JSON: {"part":"p1|p2|p3|p4|p5|p6","items":[{"cat":"Conjugation","q":"German sentence with ___","cue":"infinitive + tense hint","accepted":["exact answer"],"tagged":"5-color tagged sentence","why":"1-line verb rule"}]}',
       sentbuilder: 'Create 6 scrambled-tile German word-order challenges repairing connector & bracket errors. Return ONLY JSON: {"items":[{"cat":"Word Order","cue":"Rule hint","q":"Combine/build instruction","tiles":["scrambled","tokens","."],"accepted":["Correct German sentence."],"tagged":"5-color tagged sentence","why":"1-line rule"}]}',
@@ -680,7 +680,7 @@
       var ok = false;
       if (pick === 'lessons' && js.title && Array.isArray(js.quiz)) {
         var lid = 'sbai_tm_' + Date.now();
-        var lObj = { id:lid, label:js.label||topCat, title:String(js.title), signal:String(js.signal||''), traps:js.traps||[], examples:js.examples||[], quiz:js.quiz.slice(0,4), src:srcTag };
+        var lObj = { id:lid, label:js.label||topCat, title:String(js.title), shortcut:String(js.shortcut||''), ruleBoxes:Array.isArray(js.ruleBoxes)?js.ruleBoxes:[], signal:String(js.signal||js.shortcut||''), traps:js.traps||[], examples:js.examples||[], quiz:js.quiz.slice(0,4), src:srcTag };
         st.sbAiLesson = lObj; if (SS) SS.assign('lessons', srcTag, lObj.title, true, lObj); ok = true;
       } else if (pick === 'grammar' && Array.isArray(js.items) && js.items.length) {
         var gClean = js.items.map(function (x, i) { delete (st.gramAnswers||{})['gai_'+i]; return { id:'gai_'+i, cat:x.cat||topCat, lvl:x.lvl||'B1-C1', meta:'AI Teacher #' + (i+1), q:String(x.q||''), cue:String(x.cue||''), accepted:Array.isArray(x.accepted)?x.accepted.map(String):[String(x.accepted||'')], tagged:String(x.tagged||''), why:String(x.why||'') }; }).filter(function(x){return x.q;});
@@ -707,6 +707,7 @@
       }
       if (!ok) { TELC.showToast('AI Teacher Notice', 'Assignment format incomplete — please tap Assign again.', false); return; }
       st.activeTab = 'study'; st.lastPrimaryTab = 'study'; st.studySubTab = pick;
+      if (TELC.autoStartTaskTimer) TELC.autoStartTaskTimer({ studyMod: pick, pillarTab: 'study', durMin: 25, label: HOL_MOD_NAMES[pick] || pick });
       TELC.saveState(true); TELC.renderMain();
       TELC.showToast('🎯 AI Teacher Homework Assigned!', 'Locked into ' + (HOL_MOD_NAMES[pick] || pick) + ' — recoverable anytime via Manual Override.', false);
     });

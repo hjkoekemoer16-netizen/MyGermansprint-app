@@ -990,6 +990,7 @@
     }
 
     function renderTimerBanner() {
+      if (document.getElementById('sf-global-hdr-timer')) return '';
       var t = TELC.activeTimer; if (!t.mode) return '';
       var pct = t.totalSec > 0 ? Math.min(100, Math.round(((t.totalSec - t.remainingSec) / t.totalSec) * 100)) : 0;
       return '<div class="bg-slate-900 text-white rounded-2xl p-3.5 border border-indigo-500/40 shadow-md flex flex-wrap items-center justify-between gap-3">' +
@@ -1925,13 +1926,10 @@
                         : '<button type="button" data-act="sb-gen-ai" class="ba">' + (TELC.isBusy('sb-lesson-ai') ? '⏳ Authoring…' : '✨ AI Signal Lesson (Exam + C1 Fach)') + '</button>') +
               '<button type="button" data-act="tog-sbles" data-lid="' + esc(act.id) + '" class="' + (st.sbLessonDone[act.id] ? 'bp !bg-emerald-600' : 'bg') + '">' + (st.sbLessonDone[act.id] ? '✓ Mastered' : 'Mark Mastered') + '</button>' +
             '</div></div></div>' +
-        '<div class="cd space-y-3.5"><h3 class="text-base font-extrabold">' + esc(act.title) + '</h3>' +
-          '<div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs leading-relaxed">' + fmtBold(act.signal) + '</div>' +
-          '<div class="space-y-1.5">' + (act.traps || []).map(function (t) { return '<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs">' + fmtBold(t) + '</div>'; }).join('') + '</div>' +
-          '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + (act.examples || []).map(function (e) {
-            var plain = TELC.stripColorTags(String(e.de || '').replace(/\*\*/g, ''));
-            return '<div class="sc space-y-1"><div class="flex items-center justify-between gap-1"><span class="tg bg-indigo-100 text-indigo-800">' + esc(e.lvl) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(plain, 'Listen HD') : '') + '</div><div class="text-xs font-bold">' + (e.de && /\{[mfnpy]:/.test(e.de) ? TELC.highlightDE(e.de) : fmtBold(e.de)) + '</div><div class="text-[11px] text-slate-500">' + esc(e.en) + '</div></div>';
-          }).join('') + '</div>' +
+        '<div class="cd space-y-3.5"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base font-extrabold">' + esc(act.title) + '</h3><span class="tg bg-indigo-50 text-indigo-900 border border-indigo-200">📦 1 Rule = 1 Box + Example</span></div>' +
+          (TELC.TeachingBoxes
+            ? TELC.TeachingBoxes.render(TELC.TeachingBoxes.fromSignalLesson(act), { traps: act.traps || [] })
+            : ('<div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs leading-relaxed">' + fmtBold(act.signal) + '</div>')) +
           '<div class="pt-2 border-t border-slate-100 space-y-2"><div class="flex justify-between items-center"><span class="text-xs font-extrabold text-indigo-700">' + (act.quiz || []).length + '-Question Signal Check</span><button type="button" data-act="grade-sbq" data-lid="' + esc(act.id) + '" class="bp">' + (TELC.isBusy('sbq-' + act.id) ? '⏳...' : '✨ Grade &amp; Log Corrections') + '</button></div>' +
           '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + (act.quiz || []).map(function (q, qi) {
             var qk = act.id + '-' + qi, pk = Object.prototype.hasOwnProperty.call(st.sbQuizAnswers, qk) ? st.sbQuizAnswers[qk] : null;
@@ -2361,6 +2359,7 @@
 
             r.onaudiostart = function () {
               ui.micReady = true;
+              if (TELC.Audio && TELC.Audio.playMicReadyTick) TELC.Audio.playMicReadyTick();
               updateMicBadgeDom();
             };
 
@@ -3483,7 +3482,7 @@
       var drHost = document.getElementById('v2381-phone-drawer-host');
       if (drHost) drHost.innerHTML = buildPhoneSlideDrawerInnerHtml(tabs);
 
-      el.innerHTML = stageHtml;
+      el.innerHTML = (TELC.renderStudyPriorityStrip ? TELC.renderStudyPriorityStrip() : '') + stageHtml;
       if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
     };
 
@@ -3504,7 +3503,7 @@
               buildStudyRailInnerHtml(tabs) +
             '</nav>' +
           '</div>' +
-          '<div id="study-stage" class="min-w-0">' + stageHtml + '</div>' +
+          '<div id="study-stage" class="min-w-0">' + (TELC.renderStudyPriorityStrip ? TELC.renderStudyPriorityStrip() : '') + stageHtml + '</div>' +
         '</div>';
     };
 
@@ -4415,6 +4414,7 @@
 
     TELC.renderMain = function () {
       renderShell();
+      if (TELC.syncGlobalHeaderTimerDom) TELC.syncGlobalHeaderTimerDom();
       var main = document.getElementById('app-main'); if (!main) return;
       try {
         main.innerHTML = (TELC.views[TELC.state.activeTab] || TELC.views.command)();
@@ -4554,10 +4554,38 @@
         TELC.saveState(false, true);
         TELC.renderStudyStage();
       },
-      'jump-study': function (el) { TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = el.getAttribute('data-sub'); TELC.saveState(); TELC.renderMain(); window.scrollTo({top:0,behavior:'smooth'}); },
+      'jump-study': function (el) {
+        var sub = el.getAttribute('data-sub') || 'teachermode';
+        TELC.state.activeTab = 'study'; TELC.state.lastPrimaryTab = 'study'; TELC.state.studySubTab = sub;
+        if (TELC.autoStartTaskTimer) {
+          var d0 = curDay(), sch0 = buildSchedule(d0), b0 = (sch0.activeBlocks || []).filter(function (x) { return x.pillar === 'study' && !(TELC.state.dayBlocksDone[d0.id] || {})[x.id]; })[0];
+          TELC.autoStartTaskTimer({ blockId: b0 ? b0.id : '', studyMod: sub, pillarTab: 'study', durMin: b0 ? b0.dur : 25, label: b0 ? b0.title : ('German Study: ' + sub) });
+        }
+        TELC.saveState(); TELC.renderMain(); window.scrollTo({top:0,behavior:'smooth'});
+      },
       /* __V224_FAITH_DEEPLINKS__ */
       'jump-dest': function (el) {
         var t = el.getAttribute('data-jtab'), s = el.getAttribute('data-jsub'), u = el.getAttribute('data-juid'), o = el.getAttribute('data-joral'), dg = el.getAttribute('data-jdiag'), fs = el.getAttribute('data-jfsec');
+        /* Q5A: Automatically start sticky top header Focus Timer for the schedule card being entered! */
+        try {
+          var cardEl = el && el.closest ? el.closest('.sched-card[data-bid]') : null;
+          var bid = (el && el.getAttribute('data-bid')) || (cardEl && cardEl.getAttribute('data-bid')) || '';
+          var dNow = curDay(), doneNow = (TELC.state.dayBlocksDone && TELC.state.dayBlocksDone[dNow.id]) || {};
+          if (TELC.autoStartTaskTimer) {
+            var schNow = buildSchedule(dNow);
+            var blkObj = bid ? (schNow.blocks || []).filter(function (x) { return x.id === bid; })[0] : null;
+            if (!blkObj && t) {
+              blkObj = (schNow.activeBlocks || []).filter(function (x) {
+                return !doneNow[x.id] && Array.isArray(x.links) && x.links.some(function (lk) { return lk.tab === t && (!s || lk.sub === s); });
+              })[0] || null;
+            }
+            if (blkObj && !doneNow[blkObj.id]) {
+              TELC.autoStartTaskTimer({ blockId: blkObj.id, studyMod: s || '', pillarTab: t || 'command', durMin: blkObj.dur || 25, label: blkObj.title });
+            } else if (t === 'study' && s) {
+              TELC.autoStartTaskTimer({ blockId: '', studyMod: s, pillarTab: 'study', durMin: 25, label: 'German Study: ' + s });
+            }
+          }
+        } catch (e) {}
         TELC.state.activeTab = t; TELC.state.lastPrimaryTab = t;
         if (s) TELC.state.studySubTab = s;
         if (o && s === 'oral') { TELC.state.activeOralCat = o; TELC.state.activeOralIdx = 0; }
@@ -4753,7 +4781,7 @@
         var sch = buildSchedule(d), blk = sch.blocks.filter(function (x) { return x.id === bid; })[0];
         if (blk) {
           var t = TELC.activeTimer;
-          t.mode = 'run'; t.label = blk.title; t.totalSec = Math.round(blk.dur * 60); t.remainingSec = t.totalSec; t.running = true;
+          var lk0 = (blk.links || [])[0]; t.mode = 'run'; t.label = blk.title; t.blockId = blk.id; t.studyMod = (lk0 && lk0.tab === 'study' ? lk0.sub : '') || blk.targetTab || ''; t.pillarTab = (lk0 && lk0.tab) || blk.pillar || 'command'; t.dayId = d.id; t.totalSec = Math.round(blk.dur * 60); t.remainingSec = t.totalSec; t.running = true;
         }
         TELC.renderMain();
         if (blk) TELC.showToast('▶ Started at ' + blk.startHm + '–' + blk.endLabel, blk.title + ' (' + blk.dur + 'm Focus Clock active).', false);
@@ -4781,10 +4809,10 @@
       },
       'move-block': function (el) { moveBlock(Number(el.getAttribute('data-idx')), Number(el.getAttribute('data-idx')) + Number(el.getAttribute('data-dir'))); },
       'toggle-habit': function (el) { var id = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id, hk = el.getAttribute('data-hk'); TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; var nx = !TELC.state.dayHabits[id][hk]; TELC.state.dayHabits[id][hk] = nx; if (hk === 'faith' || hk === 'sleep') { var bid = hk === 'faith' ? 'faith' : 'faith_eve_devo'; TELC.state.dayBlocksDone[id] = TELC.state.dayBlocksDone[id] || {}; TELC.state.dayBlocksDone[id][bid] = nx; } TELC.saveState(); TELC.renderMain(); },
-      'start-timer': function (el) { var m = Number(el.getAttribute('data-dur'))||25, t = TELC.activeTimer; t.mode = 'run'; t.label = el.getAttribute('data-lbl'); t.totalSec = Math.round(m*60); t.remainingSec = t.totalSec; t.running = true; TELC.renderMain(); },
+      'start-timer': function (el) { var m = Number(el.getAttribute('data-dur'))||25; if (TELC.autoStartTaskTimer) TELC.autoStartTaskTimer({ durMin: m, label: el.getAttribute('data-lbl') || 'Focus Timer', studyMod: TELC.state.activeTab === 'study' ? TELC.state.studySubTab : '', pillarTab: TELC.state.activeTab }); TELC.renderMain(); },
       'timer-toggle': function () { TELC.activeTimer.running = !TELC.activeTimer.running; TELC.renderMain(); },
       'timer-add5': function () { TELC.activeTimer.remainingSec += 300; TELC.activeTimer.totalSec += 300; TELC.renderMain(); },
-      'timer-stop': function () { TELC.activeTimer.mode = null; TELC.activeTimer.running = false; TELC.renderMain(); },
+      'timer-stop': function () { TELC.activeTimer.mode = null; TELC.activeTimer.running = false; TELC.activeTimer.blockId = ''; TELC.activeTimer.studyMod = ''; if (TELC.syncGlobalHeaderTimerDom) TELC.syncGlobalHeaderTimerDom(); TELC.renderMain(); },
       'ins-umlaut': function (el) {
         var ch = el.getAttribute('data-ch'), inp = TELC.lastDeInput;
         if (inp && document.body.contains(inp)) {
@@ -5111,7 +5139,7 @@
           var u = TELC.normAns(redrill.answers[it.id]||''), ok = u && (u === TELC.normAns(it.quizAnswer) || u === TELC.normAns(it.correctedPlain));
           rm[it.id] = { ok:ok }; if (ok) { it.mastered = true; cnt++; }
         });
-        redrill.results = rm; TELC.saveState(); TELC.showToast('Re-Drill Checked', cnt + ' correction(s) mastered!', false); TELC.renderStudyStage();
+        redrill.results = rm; TELC.saveState(); if (TELC.completeStudySessionAuto) TELC.completeStudySessionAuto('corrections', 85, { silentToast: true }); TELC.showToast('Re-Drill Checked', cnt + ' correction(s) mastered & session marked complete!', false); TELC.renderStudyStage();
       },
       /* Universal DrillEngine Actions */
       'de-clear': function (el) { var uk = el.getAttribute('data-uk'), cfg = DE.activeConfigs[uk]; if (!cfg) return; var m = TELC.state[cfg.stateKey]||{}; if (cfg.items) cfg.items.forEach(function(i){delete m[i.id];}); if (cfg.cols) cfg.cols.forEach(function(c){cfg.rows.forEach(function(_,ri){delete m[uk+'_'+c.id+'_'+ri];});}); delete TELC.aiOutputs.grades[uk]; delete TELC.aiOutputs.cells[uk]; TELC.saveState(); TELC.renderStudyStage(); },
@@ -6015,10 +6043,18 @@
       var tm = TELC.activeTimer;
       if (tm.mode && tm.running) {
         tm.remainingSec--;
+        if (TELC.syncGlobalHeaderTimerDom) TELC.syncGlobalHeaderTimerDom();
         var ro = document.getElementById('live-timer-readout'), bar = document.getElementById('live-timer-bar');
         if (ro) ro.textContent = fmtSec(tm.remainingSec);
         if (bar && tm.totalSec > 0) bar.style.width = Math.min(100, Math.round(((tm.totalSec - tm.remainingSec)/tm.totalSec)*100)) + '%';
-        if (tm.remainingSec <= 0) { var lb = tm.label; tm.running = false; tm.mode = null; TELC.showToast('Timer Complete!', lb + ' finished. Stretch or snooze 10m.', true); TELC.renderMain(); }
+        if (tm.remainingSec <= 0) {
+          var snap = { label: tm.label, blockId: tm.blockId || '', studyMod: tm.studyMod || '', pillarTab: tm.pillarTab || '', dayId: tm.dayId || '', totalSec: tm.totalSec || 1500 };
+          tm.running = false; tm.mode = null; tm.blockId = ''; tm.studyMod = '';
+          if (TELC.syncGlobalHeaderTimerDom) TELC.syncGlobalHeaderTimerDom();
+          if (TELC.openTimeUpPromptModal) TELC.openTimeUpPromptModal(snap);
+          else TELC.showToast('Timer Complete!', snap.label + ' finished.', true);
+          TELC.renderMain();
+        }
       }
       if (TELC.snoozedAlerts.length) {
         var now = Date.now(), due = [], kp = [];

@@ -1234,6 +1234,9 @@
       function commitAllDigestsDurably() {
         if (!TELC.state || !TELC.state.driveDigestMap) return;
         DS.persistDigestVault(TELC.state.driveDigestMap);
+        if (TELC.TeacherPlanSync && TELC.TeacherPlanSync.notifyResourceOrGradeShift) {
+          TELC.TeacherPlanSync.notifyResourceOrGradeShift('new Drive resources indexed');
+        }
         TELC.saveState(true);
       }
 
@@ -1596,7 +1599,7 @@
             ? ('Visual Grammar Map ' + vgmObj.code + ' (' + vgmObj.cefr + '): ' + vgmObj.title + ' | Main Rule: ' + vgmObj.rule + ' | Visual Structure: ' + vgmObj.how + ' | Watch Out: ' + vgmObj.watch + ' | Common Mistake: ' + vgmObj.mistake)
             : ('Drive Study Resource: "' + (f ? f.cleanTitle : ui.title) + '" (Page ' + ui.page + ')');
 
-          var sys = 'You are an encouraging DaF & telc B1/B2 Visual Teacher coaching a 42yo dad of 3 boys in Bremen. Teach the visual map/picture clearly and create 6 targeted practice items on it. Return ONLY valid JSON: {"coachNote":"2-3 crisp sentences explaining the core visual pattern & telc exam shortcut","examplesTagged":["5-color sentence 1 using {m:..}{f:..}{n:..}{p:..}{y:..}","5-color sentence 2"],"drills":[{"cat":"Grammar","cue":"short hint","q":"German cloze with ___ or Fix: ...","accepted":["exact answer"],"tagged":"full 5-color solved sentence","why":"1-line rule"}]}';
+          var sys = 'You are an encouraging DaF & telc B1/B2 Visual Teacher coaching a 42yo dad of 3 boys in Bremen. Break the visual down into 2–4 distinct sub-rule boxes (each pairing 1 rule/pattern with 1 concrete 5-color German example) and create 6 targeted practice items. Return ONLY valid JSON: {"coachNote":"1-line 5-second exam shortcut","ruleBoxes":[{"badge":"RULE 1","title":"sub-rule title with **bold** signal","rule":"1-line clear explanation","formula":"slot/case pattern","exampleDe":"5-color German sentence/phrase using {m:..}{f:..}{n:..}{p:..}{y:..}","exampleEn":"English meaning"}],"examplesTagged":["5-color sentence 1"],"drills":[{"cat":"Grammar","cue":"short hint","q":"German cloze with ___ or Fix: ...","accepted":["exact answer"],"tagged":"full 5-color solved sentence","why":"1-line rule"}]}';
           TELC.callAI({
             taskId: 'gdrive-teach-ai',
             expectJson: true,
@@ -1617,11 +1620,13 @@
             var exHtml = (Array.isArray(js.examplesTagged) ? js.examplesTagged : []).slice(0, 2).map(function (ex) {
               return '<div class="p-2 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-between gap-2"><span>' + TELC.highlightDE(ex) + '</span>' + (TELC.ttsBtn ? TELC.ttsBtn(ex, 'Listen', '!bg-slate-800 !text-amber-300 !border-slate-700') : '') + '</div>';
             }).join('');
+            var boxesHtml11 = (Array.isArray(js.ruleBoxes) && js.ruleBoxes.length && TELC.TeachingBoxes)
+              ? '<div class="text-slate-900 pt-1">' + TELC.TeachingBoxes.render(TELC.TeachingBoxes.fromSignalLesson({ shortcut: js.coachNote || '', ruleBoxes: js.ruleBoxes })) + '</div>'
+              : ('<p class="leading-relaxed text-slate-200">' + esc(js.coachNote || '') + '</p>' + (exHtml ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 pt-1">' + exHtml + '</div>' : ''));
             ui.teachHtml =
               '<div class="flex flex-wrap items-center justify-between gap-2"><span class="font-extrabold text-amber-300">👩‍🏫 AI Visual Breakdown — ' + esc(lastVisualDrills.label) + '</span>' +
               (lastVisualDrills.items.length ? '<button type="button" data-act="gd-start-visual-drills" class="bp !py-1 !px-3 !text-[11px]">🎯 Practice ' + lastVisualDrills.items.length + ' Drills on This Visual →</button>' : '') + '</div>' +
-              '<p class="leading-relaxed text-slate-200">' + esc(js.coachNote || '') + '</p>' +
-              (exHtml ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 pt-1">' + exHtml + '</div>' : '');
+              boxesHtml11;
             DS.renderModalDom();
           });
         };
@@ -1676,7 +1681,9 @@
       if (typeof TELC.callAI === 'function' && !TELC.callAI._v231DriveHooked) {
         var baseCallAI = TELC.callAI;
         var hookedCallAI = function (opts, onDone) {
-          if (opts && typeof opts === 'object' && /^tm-/.test(String(opts.taskId || ''))) {
+          var _tid11 = String((opts && opts.taskId) || '');
+          var _wantsDriveCtx = /^(?:tm-|gram-ai|verb-ai-|sb-arch-ai|cloze-ai|brief-ai|oral-ai|card-ai|vgm-ai|voc-anki-ai|sb-lesson-ai|spk-acad-gen)/.test(_tid11);
+          if (opts && typeof opts === 'object' && _wantsDriveCtx) {
             var extraCtx = DS.getTeacherPromptContext();
             if (extraCtx && String(opts.system || '').indexOf('LINKED GOOGLE DRIVE STUDY RESOURCES') === -1) {
               opts = Object.assign({}, opts, { system: String(opts.system || '') + extraCtx });

@@ -99,7 +99,7 @@
     var spc = (idMap[' '] && idMap[' '][0]) != null ? idMap[' '][0] : 3;
 
     var chars = textToIpaChars(text, lang);
-    var ids = [bos, pad];
+    var ids = [bos, pad, spc, pad];
     for (var i = 0; i < chars.length; i++) {
       var ch = chars[i];
       var mapped = idMap[ch];
@@ -111,7 +111,7 @@
         ids.push(spc, pad);
       }
     }
-    ids.push(eos);
+    ids.push(spc, pad, eos);
     return ids;
   }
 

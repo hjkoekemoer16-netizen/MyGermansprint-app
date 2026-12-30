@@ -318,7 +318,7 @@
     var isDe = (session.lang === 'de-DE');
     bar.innerHTML =
       '<button type="button" class="v241-stt-chip" data-v241-lang-btn="1" tabindex="-1" title="Switch dictation language (English / Deutsch)">' +
-        (isDe ? '🇩🇪 DE' : '🇬🇧 EN') +
+        (!session.micReady && session.mode === 'sr' ? '🟡 Wait…' : (isDe ? '🟢 DE' : '🟢 EN')) +
       '</button>' +
       '<button type="button" class="v241-stt-mic is-rec" data-v241-stt-btn="1" tabindex="-1" title="Stop dictation" aria-label="Stop voice dictation">' +
         STOP_SVG +
@@ -345,7 +345,7 @@
     if (session.rec) {
       var oldRec = session.rec;
       session.rec = null;
-      try { if (oldRec.state !== 'inactive') oldRec.stop(); } catch (e) {}
+      try { if (oldRec.state === 'recording') { try { oldRec.requestData(); } catch (e0) {} setTimeout(function () { try { if (oldRec.state !== 'inactive') oldRec.stop(); } catch (e1) {} }, 140); } else if (oldRec.state !== 'inactive') oldRec.stop(); } catch (e) {}
     } else if (session.stream) {
       try { session.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
       session.stream = null;
@@ -366,7 +366,8 @@
     session.el = null;
     session.elId = '';
     session.wrap = null;
-    session.mode = '';
+    session.mode = ''; session.micReady = false;
+    if (TELC.Audio && TELC.Audio.scheduleWarmMicRelease) TELC.Audio.scheduleWarmMicRelease(45000);
 
     if (wasActive && showPolishChip && prevWrap && prevEl) {
       showPunctChipFor(prevWrap, prevEl, prevLang);
@@ -387,12 +388,22 @@
 
   function startSpeechRecognitionEngine() {
     var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var r = new Rec();
-    r.lang = session.lang;
-    r.continuous = true;
-    r.interimResults = true;
-    session.sr = r;
     session.mode = 'sr';
+    session.micReady = false;
+    renderBarControls();
+    var launchSr = function () {
+      if (!session.active) return;
+      var r = new Rec();
+      r.lang = session.lang;
+      r.continuous = true;
+      r.interimResults = true;
+      session.sr = r;
+      r.addEventListener('audiostart', function () {
+        if (session.sr !== r || !session.active) return;
+        session.micReady = true;
+        renderBarControls();
+        if (TELC.Audio && TELC.Audio.playMicReadyTick) TELC.Audio.playMicReadyTick();
+      });
 
     r.addEventListener('result', function (ev) {
       if (session.sr !== r || !session.active) return;
@@ -429,10 +440,16 @@
       stopActiveDictation(true);
     });
 
-    try {
-      r.start();
-    } catch (e) {
-      stopActiveDictation(false);
+      try {
+        r.start();
+      } catch (e) {
+        stopActiveDictation(false);
+      }
+    };
+    if (TELC.Audio && TELC.Audio.acquireWarmMicStream) {
+      TELC.Audio.acquireWarmMicStream(function () { launchSr(); });
+    } else {
+      launchSr();
     }
   }
 
@@ -498,7 +515,7 @@
         reader.readAsDataURL(blob);
       });
 
-      rec.start();
+      session.micReady = true; renderBarControls(); if (TELC.Audio && TELC.Audio.playMicReadyTick) TELC.Audio.playMicReadyTick(); rec.start(250);
     }).catch(function () {
       TELC.showToast('🎙️ Microphone Blocked', 'Allow microphone permission to dictate hands-free.', false);
       stopActiveDictation(false);

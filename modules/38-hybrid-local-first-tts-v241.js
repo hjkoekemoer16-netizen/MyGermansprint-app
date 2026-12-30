@@ -34,8 +34,8 @@
       id: 'de_julia',
       lang: 'de-DE',
       gender: 'female',
-      label: '🇩🇪 Julia — Kerstin Low (de-DE • Fast 28 MB)',
-      sizeMb: 28,
+      label: '🇩🇪 Julia — Kerstin VITS (de-DE • 60 MB)',
+      sizeMb: 60,
       onnxUrl: 'https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx',
       jsonUrl: 'https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx.json'
     },
@@ -318,23 +318,15 @@
       voice = String(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName || 'Kore');
     } catch (e) {}
 
-    /* Strip verbose wrapper instructions to isolate canonical spoken text for stable cache keys */
-    var coreText = txt
-      .replace(/^Read this English Scripture passage[^:]*:\s*/i, '')
-      .replace(/^Speak clearly in natural standard German[^:]*:\s*/i, '')
-      .replace(/^Read aloud[^:]*:\s*/i, '')
+    var coreText = (TELC.extractCanonicalTtsText ? TELC.extractCanonicalTtsText(txt) : txt)
+      .replace(/^Lies diesen deutschen Satz[^:]*:\s*/i, '')
       .trim();
 
-    var isEn = /English Scripture/i.test(txt) || (!/[äöüß]/i.test(coreText) && /\b(the|Lord|and|unto|shall|peace|heart|house)\b/i.test(coreText));
+    var isEn = /English transcript|English Scripture/i.test(txt) || (!/[äöüß]/i.test(coreText) && /\b(the|Lord|and|unto|shall|peace|heart|house|grace|weary)\b/i.test(coreText));
     var lang = isEn ? 'en-GB' : 'de-DE';
-
-    var norm = (voice.toLowerCase() + '|' + coreText.replace(/\s+/g, ' ').trim());
-    var h = 2166136261;
-    for (var i = 0; i < norm.length; i++) {
-      h ^= norm.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    var key = 'ht1_' + voice.toLowerCase() + '_' + (h >>> 0).toString(36) + '_' + coreText.length;
+    var key = TELC.computeCanonicalTtsKey
+      ? TELC.computeCanonicalTtsKey(coreText || txt, voice)
+      : ('ht2_' + voice.toLowerCase() + '_' + coreText.length);
     return { key: key, rawPrompt: txt, coreText: coreText || txt, voice: voice, lang: lang };
   }
 
@@ -410,6 +402,7 @@
   }
 
   function pickPackIdForVoice(voiceName, lang) {
+    if (/^(?:de_lukas|de_julia|en_devo)$/.test(voiceName || '')) return voiceName;
     if (/^en/i.test(lang || '')) return 'en_devo';
     var isMale = /^(charon|puck|fenrir|orus)$/i.test(voiceName || '');
     if (isMale && ui.installedPacks.de_lukas) return 'de_lukas';
@@ -417,25 +410,38 @@
     return ui.installedPacks.de_lukas ? 'de_lukas' : (ui.installedPacks.de_julia ? 'de_julia' : '');
   }
 
+  var M38_MALE_RE = /\b(?:conrad|stefan|markus|killian|florian|klaus|jonas|christoph|daniel|ryan|george|guy|male)\b/i;
+  var M38_FEM_RE = /\b(?:katja|amala|hedda|anna|seraphina|vicki|petra|marlene|alba|sonia|libby|jenny|aria|female)\b/i;
   function speakViaBrowserNeuralFallback(text, lang, voiceName) {
     if (!('speechSynthesis' in window)) return false;
     try {
       window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(' ' + String(text || '').trim());
+      if (TELC.Audio && TELC.Audio.getContext) TELC.Audio.getContext();
+      var u = new SpeechSynthesisUtterance('  ' + String(text || '').trim());
       u.lang = lang || 'de-DE';
       var voices = window.speechSynthesis.getVoices() || [];
-      var wantMale = /^(charon|puck|fenrir|orus)$/i.test(voiceName || '');
+      var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(voiceName || '');
       var langPrefix = String(u.lang).slice(0, 2).toLowerCase();
       var candidates = voices.filter(function (v) { return String(v.lang || '').toLowerCase().indexOf(langPrefix) === 0; });
+      var matchedGender = false;
       if (candidates.length) {
-        candidates.sort(function (a, b) {
-          var sa = (/natural|neural|online|google/i.test(a.name) ? 10 : 0) + (wantMale && /male|stefan|conrad|markus|daniel/i.test(a.name) ? 4 : 0);
-          var sb = (/natural|neural|online|google/i.test(b.name) ? 10 : 0) + (wantMale && /male|stefan|conrad|markus|daniel/i.test(b.name) ? 4 : 0);
-          return sb - sa;
-        });
+        var scoreFn = function (v) {
+          var nm = String(v.name || '');
+          var isM = M38_MALE_RE.test(nm), isF = M38_FEM_RE.test(nm) || (!isM && /google\s+deutsch/i.test(nm));
+          var q = /natural|neural|online|premium/i.test(nm) ? 10 : (/google/i.test(nm) ? 7 : 0);
+          var g = wantMale ? (isM ? 24 : (isF ? -16 : 0)) : (isF ? 22 : (isM ? -16 : 0));
+          return q + g;
+        };
+        candidates.sort(function (a, b) { return scoreFn(b) - scoreFn(a); });
         u.voice = candidates[0];
+        var topNm = String((u.voice && u.voice.name) || '');
+        matchedGender = wantMale ? M38_MALE_RE.test(topNm) : (M38_FEM_RE.test(topNm) || /google\s+deutsch/i.test(topNm));
       }
-      window.speechSynthesis.speak(u);
+      u.rate = (!matchedGender && wantMale) ? 0.93 : 0.96;
+      u.pitch = matchedGender ? 1.0 : (wantMale ? 0.84 : 1.08);
+      setTimeout(function () {
+        try { window.speechSynthesis.speak(u); } catch (e) {}
+      }, 220);
       return true;
     } catch (e) {
       return false;
@@ -492,7 +498,8 @@
       var reqId = 'syn_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
       _workerCbs[reqId] = function (res) {
         if (res && res.type === 'SYNTH_OK' && res.wavBuf) {
-          var b64 = bytesToBase64(new Uint8Array(res.wavBuf));
+          var paddedWav = (TELC.Audio && TELC.Audio.padWavWithWakePilot) ? TELC.Audio.padWavWithWakePilot(res.wavBuf) : res.wavBuf;
+          var b64 = bytesToBase64(new Uint8Array(paddedWav));
           cb(buildSyntheticGeminiPayload(b64, 'audio/wav'), null);
         } else {
           if (skipBrowserSpeech) { cb(null, origErr || (res && res.error) || 'Synthesis failed.'); return; }
@@ -639,9 +646,7 @@
       seen[sig] = 1;
       queue.push({
         voice: voice,
-        prompt: isEnglish
-          ? ('Read this English Scripture passage reverently, warmly, and clearly at a steady devotional pace: ' + clean)
-          : clean
+        prompt: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(clean, isEnglish) : clean
       });
     }
 
@@ -1090,7 +1095,8 @@
               '<div class="flex items-center gap-1.5 shrink-0">' +
                 (isDl
                   ? '<span id="ht38-dl-txt-' + esc(v.id) + '" class="font-mono font-extrabold text-indigo-700">' + ui.dlPct + '%</span>'
-                  : '<button type="button" data-act="ht38-test-voice" data-id="' + esc(v.id) + '" class="bg !py-1 !px-2.5 !text-[11px]">▶ Test</button>' +
+                  : '<button type="button" data-act="ht38-test-hd" data-id="' + esc(v.id) + '" class="bg !py-1 !px-2.5 !text-[11px]" title="Test Tier 1/2 Gemini HD Studio Voice">▶ Test HD</button>' +
+                    '<button type="button" data-act="ht38-test-voice" data-id="' + esc(v.id) + '" class="bg !py-1 !px-2.5 !text-[11px]" title="Test Tier 3 Offline Piper ONNX / Browser Voice">▶ Test Offline</button>' +
                     '<button type="button" data-act="ht38-dl-pack" data-id="' + esc(v.id) + '" class="' + (inst ? 'bg' : 'bp') + ' !py-1 !px-3 !text-[11px]">' + (inst ? '🔄 Re-Download' : ('⬇️ Download (' + v.sizeMb + ' MB)')) + '</button>') +
               '</div>' +
             '</div>';
@@ -1109,12 +1115,30 @@
   };
   TELC.SettingsHub.registerPanel('hybrid_tts', renderHybridTtsSettingsPanel);
 
+  function synthesizeOfflinePackWav(packId, text, rate, onWavDone) {
+    var lang = packId === 'en_devo' ? 'en-GB' : 'de-DE';
+    var voice = packId === 'de_lukas' ? 'Charon' : 'Kore';
+    runTier3OfflineSynthesis({ coreText: text, lang: lang, voice: packId || voice }, function (payload, err) {
+      if (payload && payload._webSpeechHandled) { onWavDone(null, null, true); return; }
+      var inl = payload && payload.candidates && payload.candidates[0] && payload.candidates[0].content.parts[0].inlineData;
+      if (inl && inl.data) {
+        var bytes = base64ToBytes(inl.data);
+        onWavDone(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), null, false);
+      } else {
+        onWavDone(null, err || 'Offline voice unavailable', false);
+      }
+    }, false);
+  }
+
   TELC.HybridTTS = {
     prewarmToday: runPrewarmTodayQueue,
     syncGithubAudio: syncAudioVaultViaGithub,
     exportPack: exportPortableAudioPack,
     refreshStats: refreshVaultTelemetry,
-    getPrefs: function () { return prefs; }
+    getPrefs: function () { return prefs; },
+    isPackInstalled: function (pid) { return Boolean(ui.installedPacks && ui.installedPacks[pid]); },
+    isOrtReady: function () { getPiperWorker(); return Boolean(ui.ortReady); },
+    synthesizeOffline: synthesizeOfflinePackWav
   };
 
   TELC.registerActions({
@@ -1147,31 +1171,64 @@
     'ht38-dl-wasm-helper': function () {
       downloadVendorWasmSetupScript();
     },
+    'ht38-test-hd': function (el) {
+      var pid = el.getAttribute('data-id') || 'de_lukas';
+      var isEn = (pid === 'en_devo');
+      var sample = isEn
+        ? 'Unless the Lord builds the house, those who build it labor in vain.'
+        : (pid === 'de_lukas'
+            ? 'Guten Tag, ich bin Lukas! Ich prüfe heute den Schutzleiter im Schaltschrank.'
+            : 'Hallo, ich bin Julia! Lass uns heute gemeinsam unsere deutschen Sätze üben.');
+      if (!isEn && TELC.StudioTTS) {
+        TELC.StudioTTS.speak(sample, pid === 'de_lukas' ? 'Charon' : 'Kore');
+        return;
+      }
+      var ctx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+      TELC.callGeminiTTS({
+        contents: [{ role: 'user', parts: [{ text: TELC.buildVerbatimTtsPrompt ? TELC.buildVerbatimTtsPrompt(sample, true) : sample }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } } }
+      }, function (resp) {
+        var inl = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content.parts[0].inlineData;
+        if (ctx && inl && inl.data && TELC.Audio.pcmToAntiClipWav) {
+          var wav = TELC.Audio.pcmToAntiClipWav(inl.data, inl.mimeType || '');
+          ctx.decodeAudioData(wav.slice(0), function (ab) {
+            var src = ctx.createBufferSource(); src.buffer = ab; src.connect(ctx.destination); src.start(ctx.currentTime + 0.04);
+          });
+        }
+      });
+    },
     'ht38-test-voice': function (el) {
       var pid = el.getAttribute('data-id') || 'de_lukas';
       var isEn = (pid === 'en_devo');
       var sample = isEn
         ? 'Unless the Lord builds the house, those who build it labor in vain.'
         : (pid === 'de_lukas'
-            ? 'Guten Tag! Ich prüfe heute den Schutzleiter im Schaltschrank.'
-            : 'Hallo! Lass uns heute gemeinsam unsere deutschen Sätze üben.');
+            ? 'Guten Tag, ich bin Lukas! Ich prüfe heute den Schutzleiter im Schaltschrank.'
+            : 'Hallo, ich bin Julia! Lass uns heute gemeinsam unsere deutschen Sätze üben.');
+      var ctx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+      var usingPiper = Boolean(ui.ortReady && ui.installedPacks && ui.installedPacks[pid]);
+      TELC.showToast(
+        usingPiper ? ('🎙️ Testing Offline Piper ONNX (' + (pid === 'de_lukas' ? 'Lukas' : pid === 'de_julia' ? 'Julia' : 'Alba') + ')') : ('🗣️ Testing Offline Browser Neural (' + (pid === 'de_lukas' ? 'Male' : 'Female') + ')'),
+        usingPiper ? 'Synthesizing 100% locally via WebAssembly VITS model…' : (!ui.installedPacks[pid] ? 'Download the voice pack to use Piper ONNX offline.' : 'Loading local ONNX runtime…'),
+        false
+      );
       runTier3OfflineSynthesis({
         coreText: sample,
         lang: isEn ? 'en-GB' : 'de-DE',
-        voice: pid === 'de_lukas' ? 'Charon' : 'Kore'
+        voice: pid
       }, function (payload) {
+        if (payload && payload._webSpeechHandled) return;
         var inl = payload && payload.candidates && payload.candidates[0] && payload.candidates[0].content.parts[0].inlineData;
-        if (inl && inl.data && inl.data.length > 600) {
+        if (ctx && inl && inl.data && inl.data.length > 600) {
           var wavBytes = base64ToBytes(inl.data);
-          var ctx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
-          if (ctx) {
-            ctx.decodeAudioData(wavBytes.buffer.slice(0), function (ab) {
-              var src = ctx.createBufferSource();
-              src.buffer = ab;
-              src.connect(ctx.destination);
-              src.start(0);
+          var sliceBuf = wavBytes.buffer.slice(wavBytes.byteOffset, wavBytes.byteOffset + wavBytes.byteLength);
+          var launch = function () {
+            ctx.decodeAudioData(sliceBuf, function (ab) {
+              var src = ctx.createBufferSource(); src.buffer = ab; src.connect(ctx.destination); src.start(ctx.currentTime + 0.04);
             });
-          }
+          };
+          if (ctx.state === 'suspended') ctx.resume().then(function () { setTimeout(launch, 140); }).catch(launch);
+          else launch();
         }
       });
     }
@@ -1205,6 +1262,16 @@
   installCallGeminiTtsInterceptor();
   setTimeout(function () {
     installCallGeminiTtsInterceptor();
+    getPiperWorker();
+    try {
+      if (window.localStorage && !window.localStorage.getItem('telc_purged_ht1_clips_v2431')) {
+        idbClearStore('clips').then(function () {
+          try { window.localStorage.setItem('telc_purged_ht1_clips_v2431', '1'); } catch (e) {}
+          refreshVaultTelemetry();
+        });
+        return;
+      }
+    } catch (e) {}
     refreshVaultTelemetry();
   }, 80);
 })();

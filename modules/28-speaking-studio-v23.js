@@ -822,7 +822,7 @@
           var r = new Rec();
           r.lang = 'de-DE'; r.continuous = true; r.interimResults = false;
           acUi.sr = r;
-          r.onaudiostart = function () { acUi.micReady = true; TELC.renderStudyStage(); };
+          r.onaudiostart = function () { acUi.micReady = true; if (TELC.Audio && TELC.Audio.playMicReadyTick) TELC.Audio.playMicReadyTick(); TELC.renderStudyStage(); };
           r.onresult = function (ev) {
             var add = '';
             for (var i = ev.resultIndex; i < ev.results.length; i++) {
@@ -1632,7 +1632,12 @@
           if (ev.data && ev.data.size > 0) capUi.chunks.push(ev.data);
         };
 
-        mr.start(1000);
+        /* 250ms timeslice + hardware ready tick after 180ms AGC settle so word 1 is 100% captured! */
+        setTimeout(function () {
+          if (capUi.rec !== mr || capUi.recState !== 'recording') return;
+          try { mr.start(250); } catch (e) {}
+          if (TELC.Audio && TELC.Audio.playMicReadyTick) TELC.Audio.playMicReadyTick();
+        }, 180);
         capUi.timerId = setInterval(function () {
           if (capUi.recState !== 'recording') return;
           capUi.elapsedSec++;
@@ -1829,7 +1834,12 @@
         rd.readAsArrayBuffer(blob);
       };
 
-      try { mr.stop(); } catch (e) { wipeRawAudioAndStopHardware(); capUi.recState = 'idle'; TELC.renderStudyStage(); }
+      try {
+        if (mr.state === 'recording') { try { mr.requestData(); } catch (e0) {} }
+        setTimeout(function () {
+          try { if (mr.state !== 'inactive') mr.stop(); } catch (e1) { wipeRawAudioAndStopHardware(); capUi.recState = 'idle'; TELC.renderStudyStage(); }
+        }, 140);
+      } catch (e) { wipeRawAudioAndStopHardware(); capUi.recState = 'idle'; TELC.renderStudyStage(); }
     }
 
     /* Convert Any Captured Session into a 4-Step Lesson in Speaking Academy (`Q6: A`) */

@@ -409,6 +409,7 @@
       var r = new Rec();
       r.lang = 'de-DE'; r.continuous = false; r.interimResults = false;
       ui.sr = r;
+      r.onaudiostart = function () { if (TELC.Audio && TELC.Audio.playMicReadyTick) TELC.Audio.playMicReadyTick(); };
       r.onresult = function (ev) {
         var said = (ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
         stopPronMedia();
