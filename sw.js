@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v24.3.2';
+const CACHE_NAME = 'telc-sprint-pwa-v24.3.3';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -247,7 +247,7 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
 
   /* Never intercept live AI or GitHub Sync API requests */
-  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('huggingface.co') || url.hostname.endsWith('.hf.co') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev') || url.hostname.endsWith('esv.org') || url.hostname.endsWith('esvmedia.org')) {
+  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('texttospeech.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('huggingface.co') || url.hostname.endsWith('.hf.co') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev') || url.hostname.endsWith('esv.org') || url.hostname.endsWith('esvmedia.org')) {
     return;
   }
 
