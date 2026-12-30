@@ -417,7 +417,8 @@
     try {
       window.speechSynthesis.cancel();
       if (TELC.Audio && TELC.Audio.getContext) TELC.Audio.getContext();
-      var u = new SpeechSynthesisUtterance('  ' + String(text || '').trim());
+      var u = new SpeechSynthesisUtterance(' ' + String(text || '').trim());
+      if (TELC.Audio && TELC.Audio.pinUtterance) TELC.Audio.pinUtterance(u);
       u.lang = lang || 'de-DE';
       var voices = window.speechSynthesis.getVoices() || [];
       var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(voiceName || '');
@@ -441,7 +442,7 @@
       u.pitch = matchedGender ? 1.0 : (wantMale ? 0.84 : 1.08);
       setTimeout(function () {
         try { window.speechSynthesis.speak(u); } catch (e) {}
-      }, 220);
+      }, 150);
       return true;
     } catch (e) {
       return false;
@@ -465,65 +466,285 @@
     return p;
   }
 
-  function runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, origErr) {
-    var packId = pickPackIdForVoice(meta.voice, meta.lang);
-    var hasInstalledPack = Boolean(packId && ui.installedPacks && ui.installedPacks[packId]);
-    var worker = hasInstalledPack ? getPiperWorker() : null;
+  /* =====================================================================
+     3B. STAGE 2A: DEDICATED GOOGLE CLOUD TEXT-TO-SPEECH API (`1M–4M` FREE
+         CHARS/MO, `<220ms`, 100% VERBATIM, ISOLATED CREDENTIAL VAULT)
+     ===================================================================== */
+  var CLOUD_TTS_VAULT_KEY = 'telc_cloud_tts_vault_v1';
+  var CLOUD_TTS_SESSION_KEY = 'telc_cloud_tts_session_key_v1';
 
-    if (!hasInstalledPack || !worker) {
-      if (skipBrowserSpeech) {
-        cb(null, origErr || 'Gemini HD TTS unavailable');
-        return;
+  function loadCloudTtsVault() {
+    var defs = {
+      enabled: true,
+      reuseGeminiKey: true,
+      dedicatedKey: '',
+      voiceTier: 'neural2',     /* 'neural2' (1M free/mo) | 'chirp3' | 'wavenet' (4M free/mo) */
+      cooldownUntil: 0,
+      lastStatus: 'Ready (Enable Cloud Text-to-Speech API on your Google key)',
+      charsThisMonth: 0,
+      monthStamp: new Date().toISOString().slice(0, 7)
+    };
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem(CLOUD_TTS_VAULT_KEY) : null;
+      var obj = raw ? (JSON.parse(raw) || {}) : {};
+      var merged = Object.assign(defs, obj);
+      if (merged.monthStamp !== defs.monthStamp) {
+        merged.monthStamp = defs.monthStamp;
+        merged.charsThisMonth = 0;
       }
-      prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
-      savePrefs();
-      var ok = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
-      if (ok) cb(makeWebSpeechHandledPayload(), null);
-      else cb(null, origErr || 'Offline & no voice synthesizer available.');
-      return;
+      if (!merged.dedicatedKey && window.sessionStorage) {
+        merged.dedicatedKey = window.sessionStorage.getItem(CLOUD_TTS_SESSION_KEY) || '';
+      }
+      return merged;
+    } catch (e) {
+      return defs;
+    }
+  }
+
+  var cloudVault = loadCloudTtsVault();
+  var _showCloudTtsKey = false;
+
+  function saveCloudTtsVault() {
+    try {
+      var storageMode = (TELC.aiCfg && TELC.aiCfg.storageMode) || 'local';
+      var toDisk = Object.assign({}, cloudVault, {
+        dedicatedKey: storageMode === 'local' ? (cloudVault.dedicatedKey || '') : ''
+      });
+      if (window.localStorage) window.localStorage.setItem(CLOUD_TTS_VAULT_KEY, JSON.stringify(toDisk));
+      if (window.sessionStorage) {
+        if (storageMode === 'session' && cloudVault.dedicatedKey) {
+          window.sessionStorage.setItem(CLOUD_TTS_SESSION_KEY, cloudVault.dedicatedKey);
+        } else {
+          window.sessionStorage.removeItem(CLOUD_TTS_SESSION_KEY);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function resolveCloudTtsApiKey() {
+    if (!cloudVault.enabled) return '';
+    var ded = String(cloudVault.dedicatedKey || '').trim();
+    if (ded) return ded;
+    if (cloudVault.reuseGeminiKey !== false && TELC.aiCfg) {
+      var gk = String(TELC.aiCfg.key || '').trim();
+      if (gk) return gk;
+    }
+    return '';
+  }
+
+  function pickGoogleCloudVoiceSpec(meta, tierOverride) {
+    var tier = tierOverride || cloudVault.voiceTier || 'neural2';
+    var isEn = /^en/i.test(meta.lang || '');
+    var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(meta.voice || '');
+
+    if (isEn) {
+      if (tier === 'chirp3') {
+        return { languageCode: 'en-US', name: wantMale ? 'en-US-Chirp3-HD-Charon' : 'en-US-Chirp3-HD-Aoede' };
+      }
+      if (tier === 'wavenet') {
+        return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Wavenet-B' : 'en-GB-Wavenet-A' };
+      }
+      return { languageCode: 'en-GB', name: wantMale ? 'en-GB-Neural2-B' : 'en-GB-Neural2-A' };
     }
 
-    idbGet('models', packId).then(function (rec) {
-      if (!rec || !rec.onnxBuf || !rec.configJson) {
-        if (skipBrowserSpeech) { cb(null, origErr || 'Offline voice pack missing.'); return; }
-        prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
-        savePrefs();
-        var ok2 = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
-        if (ok2) cb(makeWebSpeechHandledPayload(), null);
-        else cb(null, origErr || 'Offline voice pack missing.');
-        return;
-      }
-      prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
-      savePrefs();
-      var reqId = 'syn_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
-      _workerCbs[reqId] = function (res) {
-        if (res && res.type === 'SYNTH_OK' && res.wavBuf) {
-          var paddedWav = (TELC.Audio && TELC.Audio.padWavWithWakePilot) ? TELC.Audio.padWavWithWakePilot(res.wavBuf) : res.wavBuf;
-          var b64 = bytesToBase64(new Uint8Array(paddedWav));
-          cb(buildSyntheticGeminiPayload(b64, 'audio/wav'), null);
-        } else {
-          if (skipBrowserSpeech) { cb(null, origErr || (res && res.error) || 'Synthesis failed.'); return; }
-          var ok3 = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
-          if (ok3) cb(makeWebSpeechHandledPayload(), null);
-          else cb(null, origErr || (res && res.error) || 'Offline synthesis fallback failed.');
+    if (tier === 'chirp3') {
+      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Chirp3-HD-Charon' : 'de-DE-Chirp3-HD-Kore' };
+    }
+    if (tier === 'wavenet') {
+      return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Wavenet-B' : 'de-DE-Wavenet-F' };
+    }
+    return { languageCode: 'de-DE', name: wantMale ? 'de-DE-Neural2-B' : 'de-DE-Neural2-F' };
+  }
+
+  /* Strips 44-byte RIFF WAV header from Cloud TTS LINEAR16 response so Stage-1 4:1 IMA-ADPCM compressor stores pure PCM16! */
+  function extractRawPcm16FromLinear16B64(b64) {
+    var u8 = base64ToBytes(b64);
+    if (u8.byteLength > 48 && u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) {
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      var sr = dv.getUint32(24, true) || 24000;
+      var off = 12;
+      while (off + 8 <= u8.byteLength) {
+        var cid = dv.getUint32(off, false), clen = dv.getUint32(off + 4, true);
+        if (cid === 0x64617461) {
+          var sub = u8.subarray(off + 8, Math.min(u8.byteLength, off + 8 + clen));
+          return { pcmBytes: sub, sampleRate: sr };
         }
-      };
-      /* Clone buffer only on first load per session; worker caches compiled session */
-      worker.postMessage({
-        type: 'SYNTHESIZE',
-        reqId: reqId,
-        packId: packId,
-        text: meta.coreText,
-        lang: meta.lang,
-        rate: 1.0,
-        configJson: rec.configJson,
-        modelBuf: rec.onnxBuf
+        off += 8 + clen + (clen % 2);
+      }
+      return { pcmBytes: u8.subarray(44), sampleRate: sr };
+    }
+    return { pcmBytes: u8, sampleRate: 24000 };
+  }
+
+  function callDedicatedGoogleCloudTTS(meta, forceTest, onDone) {
+    var apiKey = resolveCloudTtsApiKey();
+    if (!apiKey) { onDone(null, 'NO_CLOUD_TTS_KEY'); return; }
+    if (!forceTest && cloudVault.cooldownUntil && cloudVault.cooldownUntil > Date.now()) {
+      onDone(null, 'CLOUD_TTS_COOLDOWN');
+      return;
+    }
+    var text = String(meta.coreText || '').trim();
+    if (!text) { onDone(null, 'EMPTY_TEXT'); return; }
+
+    var attemptTier = function (tierName, retriedFallback) {
+      var vSpec = pickGoogleCloudVoiceSpec(meta, tierName);
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+
+      window.fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey
+        },
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          input: { text: text },
+          voice: vSpec,
+          audioConfig: {
+            audioEncoding: 'LINEAR16',
+            sampleRateHertz: 24000,
+            speakingRate: /^en/i.test(meta.lang || '') ? 0.96 : 0.98
+          }
+        })
+      }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          return { ok: r.ok, status: r.status, data: d };
+        });
+      }).then(function (res) {
+        if (res.ok && res.data && res.data.audioContent) {
+          var parsed = extractRawPcm16FromLinear16B64(res.data.audioContent);
+          if (TELC.Audio && TELC.Audio.isValidSpeechPcm && !TELC.Audio.isValidSpeechPcm(parsed.pcmBytes, parsed.sampleRate, text)) {
+            onDone(null, 'CLOUD_TTS_SHORT_AUDIO');
+            return;
+          }
+          cloudVault.cooldownUntil = 0;
+          cloudVault.charsThisMonth = (Number(cloudVault.charsThisMonth) || 0) + text.length;
+          cloudVault.lastStatus = '🟢 Active (' + vSpec.name + ' • ' + cloudVault.charsThisMonth.toLocaleString() + ' chars used this month)';
+          saveCloudTtsVault();
+          onDone({
+            pcmBytes: parsed.pcmBytes,
+            sampleRate: parsed.sampleRate,
+            b64Pcm: bytesToBase64(parsed.pcmBytes),
+            voiceUsed: vSpec.name
+          }, null);
+          return;
+        }
+
+        var errMsg = (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status);
+        /* If Chirp3 voice name isn't available in region/tier yet, auto-fallback once to Neural2 */
+        if (!retriedFallback && tierName === 'chirp3' && (res.status === 400 || res.status === 404)) {
+          attemptTier('neural2', true);
+          return;
+        }
+        /* If Cloud Text-to-Speech API is not enabled on this project yet (403), cache quiet 6h cooldown so clicks never lag! */
+        if (res.status === 403 || /has not been used|SERVICE_DISABLED|API key not valid|blocked/i.test(errMsg)) {
+          cloudVault.cooldownUntil = Date.now() + 6 * 3600000;
+          cloudVault.lastStatus = '⚪ Enable "Cloud Text-to-Speech API" in Google Cloud Console (or paste a dedicated TTS key)';
+          saveCloudTtsVault();
+        } else if (res.status === 429) {
+          cloudVault.cooldownUntil = Date.now() + 15 * 60000;
+          cloudVault.lastStatus = '⏸ Cloud TTS rate-limited (15m cooldown)';
+          saveCloudTtsVault();
+        }
+        onDone(null, errMsg);
+      }).catch(function (err) {
+        if (timer) clearTimeout(timer);
+        cloudVault.cooldownUntil = Date.now() + 120000;
+        onDone(null, (err && err.name === 'AbortError') ? 'CLOUD_TTS_TIMEOUT' : ((err && err.message) || 'Network error'));
+      });
+    };
+
+    attemptTier(cloudVault.voiceTier || 'neural2', false);
+  }
+
+  /* Purges any previously cached <0.45s / low-RMS "tss" static clips from IndexedDB */
+  function purgeCorruptedShortVaultClips(manualToast) {
+    return openVaultDb().then(function (db) {
+      if (!db) return 0;
+      return idbGetAll('clips').then(function (all) {
+        var badKeys = [];
+        (all || []).forEach(function (c) {
+          if (!c || !c.key) return;
+          if (c.adpcm) {
+            var pcmBuf = decodeAdpcmToPcm16(c.adpcm);
+            var ok = (TELC.Audio && TELC.Audio.isValidSpeechPcm)
+              ? TELC.Audio.isValidSpeechPcm(pcmBuf, c.sampleRate || 24000, c.preview || 'wort')
+              : (pcmBuf.byteLength >= 9600);
+            if (!ok) badKeys.push(c.key);
+          } else if (c.rawBuf) {
+            var okW = (TELC.Audio && TELC.Audio.isValidSpeechWav)
+              ? TELC.Audio.isValidSpeechWav(c.rawBuf, c.preview || 'wort')
+              : (c.rawBuf.byteLength >= 9600);
+            if (!okW) badKeys.push(c.key);
+          }
+        });
+        if (!badKeys.length) {
+          if (manualToast) TELC.showToast('✓ Audio Vault Healthy', '0 corrupted or short clips found across ' + (all || []).length + ' cached clips.', false);
+          return 0;
+        }
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction('clips', 'readwrite');
+            var st = tx.objectStore('clips');
+            badKeys.forEach(function (k) { st.delete(k); });
+            tx.oncomplete = function () {
+              refreshVaultTelemetry();
+              if (manualToast) TELC.showToast('🧹 Purged ' + badKeys.length + ' Corrupted Clip(s)', 'Removed short/static clips while keeping all valid HD audio.', false);
+              resolve(badKeys.length);
+            };
+            tx.onerror = function () { resolve(0); };
+          } catch (e) { resolve(0); }
+        });
       });
     });
   }
 
+  /* Q2A: Route automatic Tier-3 failover directly to GC-Pinned OS Neural Voices so unphonemized
+     regex-VITS Worker 39 NEVER emits a 0.08s 'tss' static burst during study or Scripture reading! */
+  function runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, origErr) {
+    if (skipBrowserSpeech) {
+      cb(null, origErr || 'Cloud HD TTS in cooldown');
+      return;
+    }
+    prefs.offlineFallbacks = (Number(prefs.offlineFallbacks) || 0) + 1;
+    savePrefs();
+    var ok = speakViaBrowserNeuralFallback(meta.coreText, meta.lang, meta.voice);
+    if (ok) cb(makeWebSpeechHandledPayload(), null);
+    else cb(null, origErr || 'Offline & no voice synthesizer available.');
+  }
+
+  function storeVerifiedPcmInVault(meta, pcmBytes, sr) {
+    try {
+      if (pcmBytes.byteLength % 2 !== 0) pcmBytes = pcmBytes.subarray(0, pcmBytes.byteLength - 1);
+      if (TELC.Audio && TELC.Audio.isValidSpeechPcm && !TELC.Audio.isValidSpeechPcm(pcmBytes, sr, meta.coreText)) return;
+      var alignedBuf = pcmBytes.buffer.slice(pcmBytes.byteOffset, pcmBytes.byteOffset + pcmBytes.byteLength);
+      var adpcm = encodePcm16ToAdpcm(alignedBuf);
+      idbPut('clips', {
+        key: meta.key,
+        voice: meta.voice,
+        lang: meta.lang,
+        preview: meta.coreText.slice(0, 72),
+        sampleRate: sr,
+        origBytes: pcmBytes.byteLength,
+        adpcm: adpcm,
+        ts: Date.now()
+      }).then(function () {
+        prefs.cloudSaves = (Number(prefs.cloudSaves) || 0) + 1;
+        savePrefs();
+        ui.clipCount++;
+        ui.totalCompressedBytes += adpcm.byteLength;
+        ui.rawSavedBytes += Math.max(0, pcmBytes.byteLength - adpcm.byteLength);
+        scheduleClipsLruPrune();
+      });
+    } catch (e) {}
+  }
+
   /* =====================================================================
-     4. TRANSPARENT 3-TIER WATERFALL WRAPPER ON `TELC.callGeminiTTS`
+     4. 4-STAGE WATERFALL INTERCEPTOR ON `TELC.callGeminiTTS`
+        Stage 1 (Validated Vault) -> Stage 2A (Google Cloud TTS 1M–4M Free)
+        -> Stage 2B (Gemini 2.5 Preview TTS w/ 6h 429 Skip) -> Stage 3 (GC-Pinned OS Neural)
      ===================================================================== */
   function installCallGeminiTtsInterceptor() {
     if (typeof TELC.callGeminiTTS !== 'function' || TELC.callGeminiTTS._v241HybridWrapped) return;
@@ -538,90 +759,83 @@
       }
       var meta = extractPromptAndVoiceFromBody(cleanBody);
 
-      /* TIER 1: Instant Compressed IndexedDB Vault Lookup (<5ms, 100% Offline!) */
+      /* STAGE 1: Validated Compressed IndexedDB Vault (<5ms, 0 API quota) */
       idbGet('clips', meta.key).then(function (hit) {
         if (hit && (hit.adpcm || hit.rawBuf)) {
-          touchClipHitAsync(hit);
-          prefs.vaultHits = (Number(prefs.vaultHits) || 0) + 1;
-          savePrefs();
           if (hit.adpcm) {
             var pcmBuf = decodeAdpcmToPcm16(hit.adpcm);
-            var b64 = bytesToBase64(new Uint8Array(pcmBuf));
-            cb(buildSyntheticGeminiPayload(b64, 'audio/pcm;rate=' + (hit.sampleRate || 24000)), null);
-          } else {
-            cb(buildSyntheticGeminiPayload(bytesToBase64(new Uint8Array(hit.rawBuf)), hit.mimeType || 'audio/wav'), null);
-          }
-          return;
-        }
-
-        /* Check if Offline, Strict Local-First Mode, or No Gemini Key */
-        var isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
-        var hasKey = Boolean(TELC.hasPersonalKey && TELC.hasPersonalKey());
-        if (prefs.routingMode === 'offline_strict' || isOffline || !hasKey) {
-          if (optSilentPrewarm) {
-            cb(null, 'Offline / Strict Local mode during prewarm');
-            return;
-          }
-          runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, !hasKey ? 'NO_KEY' : (isOffline ? 'Browser offline' : 'Strict Offline mode active'));
-          return;
-        }
-
-        /* TIER 2: Cloud Gemini HD Synthesis -> Compress 4:1 IMA-ADPCM -> Store Permanently */
-        origCallGeminiTTS.call(TELC, cleanBody, function (resp, err) {
-          var parts = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content && resp.candidates[0].content.parts;
-          var inlPart = Array.isArray(parts) ? parts.filter(function (p) { return p && p.inlineData && p.inlineData.data; })[0] : null;
-          var inl = inlPart && inlPart.inlineData;
-
-          if (err || !inl || !inl.data) {
-            if (optSilentPrewarm) {
-              cb(null, err || 'Empty TTS response');
+            var validPcm = !TELC.Audio || !TELC.Audio.isValidSpeechPcm || TELC.Audio.isValidSpeechPcm(pcmBuf, hit.sampleRate || 24000, meta.coreText);
+            if (validPcm) {
+              touchClipHitAsync(hit);
+              prefs.vaultHits = (Number(prefs.vaultHits) || 0) + 1;
+              savePrefs();
+              var b64 = bytesToBase64(new Uint8Array(pcmBuf));
+              cb(buildSyntheticGeminiPayload(b64, 'audio/pcm;rate=' + (hit.sampleRate || 24000)), null);
               return;
             }
-            runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, err || 'Empty TTS response');
+          } else if (hit.rawBuf) {
+            var validWav = !TELC.Audio || !TELC.Audio.isValidSpeechWav || TELC.Audio.isValidSpeechWav(hit.rawBuf, meta.coreText);
+            if (validWav) {
+              touchClipHitAsync(hit);
+              prefs.vaultHits = (Number(prefs.vaultHits) || 0) + 1;
+              savePrefs();
+              cb(buildSyntheticGeminiPayload(bytesToBase64(new Uint8Array(hit.rawBuf)), hit.mimeType || 'audio/wav'), null);
+              return;
+            }
+          }
+        }
+
+        var isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        var hasCloudKey = Boolean(resolveCloudTtsApiKey());
+        var hasGemKey = Boolean(TELC.hasPersonalKey && TELC.hasPersonalKey());
+        if (prefs.routingMode === 'offline_strict' || isOffline || (!hasCloudKey && !hasGemKey)) {
+          if (optSilentPrewarm) { cb(null, 'Offline / Strict Local mode'); return; }
+          runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, 'OFFLINE_OR_NO_KEY');
+          return;
+        }
+
+        /* STAGE 2A: Dedicated Google Cloud Text-to-Speech API (1M–4M Free Chars/Mo, <220ms) */
+        callDedicatedGoogleCloudTTS(meta, false, function (cloudRes, cloudErr) {
+          if (cloudRes && cloudRes.b64Pcm) {
+            storeVerifiedPcmInVault(meta, cloudRes.pcmBytes, cloudRes.sampleRate || 24000);
+            cb(buildSyntheticGeminiPayload(cloudRes.b64Pcm, 'audio/pcm;rate=' + (cloudRes.sampleRate || 24000)), null);
             return;
           }
 
-          try {
+          /* STAGE 2B: Verified Gemini 2.5 Flash Preview TTS (instant <1ms skip if 10/day Free quota used) */
+          if (!hasGemKey) {
+            if (optSilentPrewarm) { cb(null, cloudErr || 'No Gemini key'); return; }
+            runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, cloudErr || 'NO_KEY');
+            return;
+          }
+          origCallGeminiTTS.call(TELC, cleanBody, function (resp, err) {
+            var parts = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content && resp.candidates[0].content.parts;
+            var inlPart = Array.isArray(parts) ? parts.filter(function (p) { return p && p.inlineData && p.inlineData.data; })[0] : null;
+            var inl = inlPart && inlPart.inlineData;
+
+            if (err || !inl || !inl.data) {
+              if (optSilentPrewarm) { cb(null, err || 'Empty TTS response'); return; }
+              runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, err || 'Empty TTS response');
+              return;
+            }
+
             var mime = String(inl.mimeType || 'audio/pcm;rate=24000');
             var rawBytes = base64ToBytes(inl.data);
             var srMatch = /rate=(\d+)/i.exec(mime);
             var sr = srMatch ? Number(srMatch[1]) : 24000;
-
-            if (/pcm/i.test(mime) && rawBytes.byteLength % 2 === 0) {
-              var alignedBuf = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength);
-              var adpcm = encodePcm16ToAdpcm(alignedBuf);
-              idbPut('clips', {
-                key: meta.key,
-                voice: meta.voice,
-                lang: meta.lang,
-                preview: meta.coreText.slice(0, 72),
-                sampleRate: sr,
-                origBytes: rawBytes.byteLength,
-                adpcm: adpcm,
-                ts: Date.now()
-              }).then(function () {
-                prefs.cloudSaves = (Number(prefs.cloudSaves) || 0) + 1;
-                savePrefs();
-                ui.clipCount++;
-                ui.totalCompressedBytes += adpcm.byteLength;
-                ui.rawSavedBytes += Math.max(0, rawBytes.byteLength - adpcm.byteLength);
-                scheduleClipsLruPrune();
-              });
-            } else {
-              idbPut('clips', {
-                key: meta.key,
-                voice: meta.voice,
-                lang: meta.lang,
-                preview: meta.coreText.slice(0, 72),
-                mimeType: mime,
-                origBytes: rawBytes.byteLength,
-                rawBuf: rawBytes,
-                ts: Date.now()
-              });
+            var valid = /pcm/i.test(mime)
+              ? (!TELC.Audio || !TELC.Audio.isValidSpeechPcm || TELC.Audio.isValidSpeechPcm(rawBytes, sr, meta.coreText))
+              : (!TELC.Audio || !TELC.Audio.isValidSpeechWav || TELC.Audio.isValidSpeechWav(rawBytes, meta.coreText));
+            if (!valid) {
+              if (optSilentPrewarm) { cb(null, 'Rejected short/corrupted TTS audio'); return; }
+              runTier3OfflineSynthesis(meta, cb, skipBrowserSpeech, 'SHORT_AUDIO');
+              return;
             }
-          } catch (e) {}
-
-          cb(resp, null);
+            if (/pcm/i.test(mime)) {
+              storeVerifiedPcmInVault(meta, rawBytes, sr);
+            }
+            cb(resp, null);
+          });
         });
       });
     };
@@ -1043,6 +1257,43 @@
         '</div>' +
       '</div>' +
 
+      /* 1B. Dedicated Google Cloud Text-to-Speech API Vault (Stage 2A: 1M–4M Free Chars/Mo) */
+      '<div class="cd !border-emerald-300 bg-emerald-50/35 space-y-2.5">' +
+        '<div class="flex flex-wrap items-start justify-between gap-2">' +
+          '<div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="tg bg-emerald-600 text-white font-extrabold">🎙️ STAGE 2A: GOOGLE CLOUD TEXT-TO-SPEECH API</span>' +
+              '<span class="tg bg-white border border-emerald-300 text-emerald-950">1,000,000 – 4,000,000 Free Chars / Month</span>' +
+            '</div>' +
+            '<h4 class="text-sm font-extrabold text-slate-900 mt-1">Eliminate AI Studio&rsquo;s 10-Request/Day Preview TTS Quota Limit</h4>' +
+            '<p class="text-[11px] text-slate-600">Enable <strong>&ldquo;Cloud Text-to-Speech API&rdquo;</strong> in Google Cloud Console on your existing key (just like Google Drive API) or paste a separate TTS key below. Every spoken clip auto-caches 4:1 into your local vault!</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<button type="button" data-act="ht38-cloud-test" class="bp !bg-emerald-600 !py-1.5 !px-3">⚡ Test Cloud TTS</button>' +
+            '<button type="button" data-act="ht38-purge-short" class="bg !py-1.5 !px-2.5" title="Scan &amp; delete any short/corrupted (<0.45s) audio clips">🧹 Clean Short Clips</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
+          '<div><label class="block font-extrabold text-slate-800 mb-1">1. Optional Separate Cloud TTS API Key (Isolated Local Vault)</label>' +
+            '<div class="flex gap-1.5"><input id="ht38-cloud-key-in" type="' + (_showCloudTtsKey ? 'text' : 'password') + '" value="' + esc(cloudVault.dedicatedKey || '') + '" placeholder="Leave blank to reuse Personal Gemini / Drive key" autocomplete="off" spellcheck="false" class="in font-mono" data-no-stt="1" />' +
+            '<button type="button" data-act="ht38-cloud-tog-key" class="bg shrink-0">' + (_showCloudTtsKey ? 'Hide' : 'Show') + '</button></div></div>' +
+          '<div><label class="block font-extrabold text-slate-800 mb-1">2. Cloud TTS Voice Quality Tier</label>' +
+            '<select id="ht38-cloud-tier-sel" class="sl w-full">' +
+              '<option value="neural2" ' + (cloudVault.voiceTier === 'neural2' ? 'selected' : '') + '>⚡ Neural2 HD (1M Free Chars/Mo • Ultra-Fast &lt;200ms)</option>' +
+              '<option value="chirp3" ' + (cloudVault.voiceTier === 'chirp3' ? 'selected' : '') + '>✨ Chirp 3: HD Voices (Conversational Studio Realism)</option>' +
+              '<option value="wavenet" ' + (cloudVault.voiceTier === 'wavenet' ? 'selected' : '') + '>🛡️ WaveNet HD (4M Free Chars/Mo • Maximum Allowance)</option>' +
+            '</select></div>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-emerald-200/70">' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+            '<label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer"><input id="ht38-cloud-en" type="checkbox" ' + (cloudVault.enabled !== false ? 'checked' : '') + ' /> Enable Stage 2A Cloud TTS</label>' +
+            '<label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer"><input id="ht38-cloud-reuse" type="checkbox" ' + (cloudVault.reuseGeminiKey !== false ? 'checked' : '') + ' /> Reuse my Personal Gemini API key</label>' +
+          '</div>' +
+          '<button type="button" data-act="ht38-cloud-save" class="bd !py-1 !px-3">💾 Save Cloud TTS Settings</button>' +
+        '</div>' +
+        '<div class="text-[11px] font-bold text-emerald-950 bg-white/85 border border-emerald-200 rounded-lg px-2.5 py-1.5">Status: ' + esc(cloudVault.lastStatus || 'Ready') + '</div>' +
+      '</div>' +
+
       /* 2. Cross-Device Compressed Audio Sync (GitHub /audio-cache/ + Google Drive Pack) */
       '<div class="cd space-y-2.5">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -1152,6 +1403,48 @@
         false
       );
     },
+    'ht38-cloud-tog-key': function () { _showCloudTtsKey = !_showCloudTtsKey; TELC.renderMain(); },
+    'ht38-cloud-save': function () {
+      var kEl = document.getElementById('ht38-cloud-key-in');
+      var tEl = document.getElementById('ht38-cloud-tier-sel');
+      var eEl = document.getElementById('ht38-cloud-en');
+      var rEl = document.getElementById('ht38-cloud-reuse');
+      if (kEl) cloudVault.dedicatedKey = kEl.value.trim();
+      if (tEl) cloudVault.voiceTier = tEl.value || 'neural2';
+      if (eEl) cloudVault.enabled = Boolean(eEl.checked);
+      if (rEl) cloudVault.reuseGeminiKey = Boolean(rEl.checked);
+      cloudVault.cooldownUntil = 0;
+      cloudVault.lastStatus = 'Saved — tap ⚡ Test Cloud TTS to verify connection.';
+      saveCloudTtsVault();
+      if (TELC.AiRouterHealth && TELC.AiRouterHealth.clearCooldowns) TELC.AiRouterHealth.clearCooldowns();
+      TELC.renderMain();
+      TELC.showToast('💾 Cloud TTS Settings Saved', 'Cooldowns cleared & Stage 2A ready.', false);
+    },
+    'ht38-cloud-test': function () {
+      var kEl = document.getElementById('ht38-cloud-key-in'), tEl = document.getElementById('ht38-cloud-tier-sel');
+      var eEl = document.getElementById('ht38-cloud-en'), rEl = document.getElementById('ht38-cloud-reuse');
+      if (kEl) cloudVault.dedicatedKey = kEl.value.trim();
+      if (tEl) cloudVault.voiceTier = tEl.value || 'neural2';
+      if (eEl) cloudVault.enabled = Boolean(eEl.checked);
+      if (rEl) cloudVault.reuseGeminiKey = Boolean(rEl.checked);
+      cloudVault.cooldownUntil = 0;
+      saveCloudTtsVault();
+      var ctx = (TELC.Audio && TELC.Audio.getContext) ? TELC.Audio.getContext() : null;
+      var sample = 'Guten Tag! Die Google Cloud Sprachausgabe läuft jetzt schnell, klar und ohne Unterbrechung.';
+      callDedicatedGoogleCloudTTS({ coreText: sample, lang: 'de-DE', voice: 'Charon' }, true, function (res, err) {
+        TELC.renderMain();
+        if (res && res.b64Pcm && ctx && TELC.Audio.pcmToAntiClipWav) {
+          var wav = TELC.Audio.pcmToAntiClipWav(res.b64Pcm, 'audio/pcm;rate=' + (res.sampleRate || 24000));
+          ctx.decodeAudioData(wav.slice(0), function (ab) {
+            var src = ctx.createBufferSource(); src.buffer = ab; src.connect(ctx.destination); src.start(ctx.currentTime + 0.03);
+          });
+          TELC.showToast('🟢 Google Cloud TTS Connected!', 'Playing ' + res.voiceUsed + ' (1M+ free chars/mo active).', false);
+        } else {
+          TELC.showToast('Cloud TTS Setup Notice', String(err || 'Enable Cloud Text-to-Speech API in Google Cloud Console on your API key.'), false);
+        }
+      });
+    },
+    'ht38-purge-short': function () { purgeCorruptedShortVaultClips(true); },
     'ht38-prewarm-now': function () { runPrewarmTodayQueue(); },
     'ht38-sync-gh': function () { syncAudioVaultViaGithub(); },
     'ht38-export-pack': function () { exportPortableAudioPack(); },
@@ -1269,6 +1562,13 @@
           try { window.localStorage.setItem('telc_purged_ht1_clips_v2431', '1'); } catch (e) {}
           refreshVaultTelemetry();
         });
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.localStorage && !window.localStorage.getItem('telc_purged_tss_v2433')) {
+        window.localStorage.setItem('telc_purged_tss_v2433', '1');
+        purgeCorruptedShortVaultClips(false);
         return;
       }
     } catch (e) {}

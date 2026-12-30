@@ -75,7 +75,7 @@
         var id = m.name.replace(/^models\//, '');
         var item = { id: id, outMax: Number(m.outputTokenLimit) || 32768 };
         if (/tts/i.test(id)) {
-          ttsPool.push(item);
+          if (!/gemini-3\.[2-9]|gemini-[4-9]|exp/i.test(id)) ttsPool.push(item);
         } else if (!/embedding|imagen|veo|aqa|attribution|bisheng|learnlm|audio|robotics|computer-use|cyber|argon|decision|nano-banana|image/i.test(id)) {
           textPool.push(item);
         }
@@ -222,7 +222,7 @@
           if (!res.ok || !res.data || !Array.isArray(res.data.models)) { if (onDone) onDone(catalog, (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status)); return; }
           var nextCat = buildCatalogFromApi(res.data.models);
           if (nextCat.models.length) {
-            nextCat.ver = 2428; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
+            nextCat.ver = 2433; catalog = nextCat; writeJsonLS(CAT_STORAGE_KEY, catalog);
             var ids = nextCat.pools.BALANCED.slice();
             TELC.aiCfg.availableModels = ids;
             if (ids.indexOf(TELC.aiCfg.model) === -1) TELC.aiCfg.model = nextCat.tiers.BALANCED || ids[0];
@@ -368,15 +368,31 @@
           finishCall(null, cfg.lastError);
         });
       }
-      var catStale = !catalog.syncedAt || catalog.ver !== 2428;
+      var catStale = !catalog.syncedAt || catalog.ver !== 2433;
       if (cfg.autoMode && catStale) {
-        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2428; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false); });
+        TELC.syncGeminiCatalog(true, function () { catalog.ver = 2433; writeJsonLS(CAT_STORAGE_KEY, catalog); chain = candidateChainForTier(route.tier); runOnModel(0, 0, false); });
       } else runOnModel(0, 0, false);
     };
 
     TELC.callGeminiTTS = function (body, onDone) {
       var key = String((TELC.aiCfg && TELC.aiCfg.key) || '').trim();
       if (!key) { onDone(null, 'NO_KEY'); return; }
+      var hMap = (TELC.AiRouterHealth && TELC.AiRouterHealth.getMap) ? TELC.AiRouterHealth.getMap() : {};
+      var now = Date.now();
+      var rawPool = ['gemini-2.5-flash-preview-tts'].concat((catalog.pools && catalog.pools.TTS) || []);
+      var seen = {}, candidates = [];
+      rawPool.forEach(function (id) {
+        if (!id || seen[id] || /gemini-3\.[2-9]|gemini-[4-9]|pro-preview-tts|exp/i.test(id)) return;
+        seen[id] = 1;
+        var hr = hMap[id];
+        if (hr && hr.cooldownUntil && hr.cooldownUntil > now) return;
+        candidates.push(id);
+      });
+      /* Instant <1ms skip when Gemini Preview TTS 10/day Free-Tier quota is in cooldown! */
+      if (!candidates.length) {
+        onDone(null, 'GEMINI_TTS_COOLDOWN');
+        return;
+      }
       var cleanBody = {};
       Object.keys(body || {}).forEach(function (k) {
         if (k.charAt(0) !== '_') cleanBody[k] = body[k];
@@ -386,67 +402,36 @@
           return (c && !c.role) ? Object.assign({ role: 'user' }, c) : c;
         });
       }
-      var buildTtsCandidates = function () {
-        var raw = ['gemini-2.5-flash-preview-tts']
-          .concat((catalog.pools && catalog.pools.TTS) || [])
-          .concat(['gemini-2.5-pro-preview-tts']);
-        var seen = {}, pri = [], lowPri = [];
-        raw.forEach(function (id) {
-          if (!id || seen[id]) return;
-          seen[id] = 1;
-          if (/gemini-3\.[2-9]|gemini-[4-9]/i.test(id)) lowPri.push(id);
-          else pri.push(id);
-        });
-        return pri.concat(lowPri).slice(0, 4);
-      };
-      var candidates = buildTtsCandidates(), refreshedCat = false;
-      var runAttempt = function (idx) {
-        var mId = candidates[idx] || 'gemini-2.5-flash-preview-tts';
-        var t0 = performance.now();
-        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 25000) : null;
-        fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mId) + ':generateContent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          signal: ctrl ? ctrl.signal : undefined,
-          body: JSON.stringify(cleanBody)
+      var mId = candidates[0];
+      var t0 = performance.now();
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 7500) : null;
+      fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mId) + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify(cleanBody)
+      })
+        .then(function (r) {
+          if (timer) clearTimeout(timer);
+          return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
         })
-          .then(function (r) {
-            if (timer) clearTimeout(timer);
-            return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
-          })
-          .then(function (res) {
-            var parts = res.data && res.data.candidates && res.data.candidates[0] && res.data.candidates[0].content && res.data.candidates[0].content.parts;
-            var hasAudio = Array.isArray(parts) && parts.some(function (p) { return p && p.inlineData && p.inlineData.data; });
-            if ((!res.ok || !hasAudio) && idx + 1 < candidates.length) {
-              runAttempt(idx + 1);
-              return;
-            }
-            if ((!res.ok || !hasAudio) && !refreshedCat) {
-              refreshedCat = true;
-              TELC.syncGeminiCatalog(true, function () {
-                candidates = buildTtsCandidates();
-                runAttempt(0);
-              });
-              return;
-            }
+        .then(function (res) {
+          var parts = res.data && res.data.candidates && res.data.candidates[0] && res.data.candidates[0].content && res.data.candidates[0].content.parts;
+          var hasAudio = Array.isArray(parts) && parts.some(function (p) { return p && p.inlineData && p.inlineData.data; });
+          if (res.ok && hasAudio) {
             TELC.aiCfg.lastMs = Math.round(performance.now() - t0);
             TELC.aiCfg.lastModel = mId;
             TELC.aiCfg.lastTier = 'TTS';
-            TELC.aiCfg.lastPillar = 'Audio Studio';
-            TELC.aiCfg.lastTask = 'Gemini HD Studio TTS';
-            var errMsg = (!res.ok || !hasAudio)
-              ? ((res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status + ' on ' + mId))
-              : null;
-            onDone(hasAudio ? res.data : null, errMsg);
-          })
-          .catch(function (e) {
-            if (timer) clearTimeout(timer);
-            if (idx + 1 < candidates.length) { runAttempt(idx + 1); return; }
-            onDone(null, (e && e.message) || 'TTS network error');
-          });
-      };
-      runAttempt(0);
+            onDone(res.data, null);
+            return;
+          }
+          onDone(null, (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status));
+        })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          onDone(null, (e && e.name === 'AbortError') ? 'TTS_TIMEOUT_7S' : ((e && e.message) || 'TTS network error'));
+        });
     };
 
     var _baseRenderGradeBox = TELC.renderGradeBox;
@@ -567,6 +552,11 @@
           '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100"><div class="flex flex-wrap gap-2"><button type="button" data-act="p-ai-save" class="bp">💾 Save &amp; Activate Personal API</button><button type="button" data-act="p-ai-test" class="bd">' + (TELC.isBusy('ai-ping') ? '⏳ Pinging...' : '⚡ Test Connection') + '</button></div><button type="button" data-act="p-ai-clear" class="bg !text-rose-700">🗑️ Clear Key</button></div>' +
           (cfg.testMessage ? '<div class="p-3 rounded-xl border text-xs font-semibold ' + (cfg.testMessage.indexOf('✓') === 0 ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-900') + '">' + esc(cfg.testMessage) + '</div>' : '') +
           (cfg.lastError && !cfg.testMessage ? '<div class="p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-900 text-xs"><strong>Last API Notice:</strong> ' + esc(cfg.lastError) + '</div>' : '') +
+        '</div>' +
+        '<div class="cd !p-3 !border-emerald-300 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+          '<div><div class="flex items-center gap-1.5"><span class="tg bg-emerald-600 text-white">🎙️ DEDICATED CLOUD TTS API</span><strong class="text-slate-900">1,000,000–4,000,000 Free HD Characters/Month (&lt;220ms, 0 Clipping)</strong></div>' +
+          '<div class="text-[11px] text-slate-600 mt-0.5">Avoid AI Studio&rsquo;s 10-request/day preview TTS cap by enabling <strong>Cloud Text-to-Speech API</strong> on your key or adding a dedicated TTS key.</div></div>' +
+          '<button type="button" data-act="v2413-set-sub" data-sub="hybrid_tts" class="bp !bg-emerald-600 !py-1.5 !px-3 shrink-0">⚙️ Configure Cloud TTS &rarr;</button>' +
         '</div>' +
         '<div class="cd !border-indigo-300 space-y-3">' +
           '<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-600 text-white">📂 GOOGLE DRIVE VISUAL MAPS &amp; TEACHER VAULT</span>' +
@@ -778,8 +768,8 @@
       var isTtsCall = /tts/i.test(modelId);
       var now = Date.now();
 
-      /* Fast-skip models known to be 404 / limit:0 / timed-out / 45s rate-limited */
-      if (!isTtsCall && _inFlightCount > 0 && isAutoRoutingActive() && _skipCountInTurn < 4) {
+      /* Fast-skip models (including TTS!) known to be 404 / limit:0 / daily-exhausted / timed-out */
+      if ((isTtsCall || (_inFlightCount > 0 && isAutoRoutingActive())) && _skipCountInTurn < 4) {
         var hRec = healthMap[modelId];
         if (hRec && hRec.cooldownUntil && hRec.cooldownUntil > now) {
           _skipCountInTurn++;
@@ -814,7 +804,6 @@
 
       var t0 = Date.now();
       return _origFetch06(input, patchedInit).then(function (resp) {
-        if (isTtsCall) return resp;
         var dt = Math.max(1, Date.now() - t0);
         var rec = healthMap[modelId] = healthMap[modelId] || {};
 
@@ -839,8 +828,8 @@
           try {
             resp.clone().text().then(function (errTxt) {
               var isZeroQuota = /limit:\s*0\b|free_tier.*0|billing/i.test(errTxt || '');
-              var isDailyExhausted = /per[_ -]?day|GenerateRequestsPerDay/i.test(errTxt || '');
-              rec.cooldownUntil = Date.now() + (isZeroQuota ? (6 * 3600000) : isDailyExhausted ? (45 * 60000) : 45000);
+              var isDailyExhausted = /per[_ -]?day|GenerateRequestsPerDay|free_tier_requests/i.test(errTxt || '');
+              rec.cooldownUntil = Date.now() + (isZeroQuota ? (6 * 3600000) : isDailyExhausted ? (6 * 3600000) : 60000);
               rec.reason = isZeroQuota ? 'limit_0' : (isDailyExhausted ? 'daily_quota' : ('http_' + resp.status));
               persistHealthMap();
             }).catch(function () {});
@@ -852,8 +841,8 @@
         }
         return resp;
       }).catch(function (netErr) {
-        /* Persist AbortError / timeout cooldowns so dead experimental models (e.g. 3.6/3.7) never stall 20s again! */
-        if (!isTtsCall) {
+        /* Persist AbortError / timeout cooldowns for both Text & TTS models! */
+        if (true) {
           var isAbort = netErr && (netErr.name === 'AbortError' || /abort/i.test(netErr.message || ''));
           if (isAbort || (typeof navigator !== 'undefined' && navigator.onLine !== false)) {
             var recErr = healthMap[modelId] = healthMap[modelId] || {};

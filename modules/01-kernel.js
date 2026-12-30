@@ -512,7 +512,8 @@
         if (TELC.Audio && TELC.Audio.getContext) TELC.Audio.getContext();
         var wantMale = /^(?:charon|puck|fenrir|orus|de_lukas)$/i.test(voice || '');
         var picked = pickBestGermanLocalVoice(wantMale);
-        var u = new SpeechSynthesisUtterance('  ' + txt);
+        var u = new SpeechSynthesisUtterance(' ' + txt);
+        if (TELC.Audio && TELC.Audio.pinUtterance) TELC.Audio.pinUtterance(u);
         u.lang = 'de-DE';
         u.rate = (wantMale && !picked.matchedGender ? 0.93 : 0.96) * st.rate;
         u.pitch = picked.matchedGender ? 1.0 : (wantMale ? 0.84 : 1.08);
@@ -529,7 +530,7 @@
         setTimeout(function () {
           if (mySeq && mySeq !== st.seqId) return;
           try { window.speechSynthesis.speak(u); } catch (e) { fin(); }
-        }, 220);
+        }, 150);
       }
 
       function playWavBuf(rawBuf, k, onEnd) {
@@ -564,6 +565,9 @@
               var inl = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].inlineData;
               if (err || !inl || !inl.data) { cb(null, k, false); return; }
               var wav = pcm2wav(inl.data, inl.mimeType || '');
+              if (TELC.Audio && TELC.Audio.isValidSpeechWav && !TELC.Audio.isValidSpeechWav(wav, txt)) {
+                cb(null, k, false); return;
+              }
               st.memBuf[k] = wav;
               idbTts('readwrite', function (ws) { if (ws) ws.put({ buf: wav, ts: Date.now() }, k); });
               cb(wav, k, false);
@@ -603,16 +607,17 @@
       function splitSentencesForStreaming(rawText) {
         var clean = cleanDe(rawText);
         if (!clean) return [];
+        /* Q3A: Keep 1–4 sentence turns (<= 440 chars) as ONE single cohesive audio request! */
+        if (clean.length <= 440) return [clean];
         var parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
-        var chunks = [], acc = '';
+        var chunks = [], cur = '';
         parts.forEach(function (p) {
           var s = p.trim(); if (!s) return;
-          /* Merge ultra-short 1-2 word greetings like "Hallo!" with sentence 2 so greeting flows naturally */
-          if (!acc && s.split(/\s+/).length <= 3) { acc = s; }
-          else if (acc) { chunks.push(acc + ' ' + s); acc = ''; }
-          else { chunks.push(s); }
+          if (!cur) { cur = s; }
+          else if ((cur.length + 1 + s.length) <= 380) { cur += ' ' + s; }
+          else { chunks.push(cur); cur = s; }
         });
-        if (acc) { if (chunks.length) chunks[0] = acc + ' ' + chunks[0]; else chunks.push(acc); }
+        if (cur) chunks.push(cur);
         return chunks;
       }
 
@@ -664,13 +669,6 @@
           }
           var mySeq = st.seqId;
           ensureWarmAudioCtx();
-          var readyBufs = new Array(list.length), webSpoken = new Array(list.length), fetched = new Array(list.length);
-          list.forEach(function (sentence, i) {
-            resolveWavBuffer(sentence, v, function (wav, _ck, wsHandled) {
-              if (mySeq !== st.seqId) return;
-              readyBufs[i] = wav; webSpoken[i] = Boolean(wsHandled); fetched[i] = true;
-            });
-          });
           var playIdx = function (i) {
             if (mySeq !== st.seqId) return;
             if (i >= list.length) {
@@ -679,15 +677,23 @@
               return;
             }
             var sentence = list[i], k = clipKey(sentence, v);
-            var waitReady = function () {
+            st.busyKey = k; syncBtns();
+            resolveWavBuffer(sentence, v, function (wav, _ck, wsHandled) {
               if (mySeq !== st.seqId) return;
-              if (!fetched[i]) { st.busyKey = k; syncBtns(); setTimeout(waitReady, 45); return; }
               st.busyKey = '';
-              if (webSpoken[i]) { playIdx(i + 1); return; }
-              if (readyBufs[i]) playWavBuf(readyBufs[i], k, function () { if (mySeq === st.seqId) playIdx(i + 1); });
+              if (wsHandled) {
+                /* Wait for browser speechSynthesis to finish current chunk before advancing */
+                var pollWs = function () {
+                  if (mySeq !== st.seqId) return;
+                  if (window.speechSynthesis && window.speechSynthesis.speaking) { setTimeout(pollWs, 90); return; }
+                  playIdx(i + 1);
+                };
+                setTimeout(pollWs, 220);
+                return;
+              }
+              if (wav) playWavBuf(wav, k, function () { if (mySeq === st.seqId) playIdx(i + 1); });
               else fallbackWebSpeech(sentence, k, v, function () { if (mySeq === st.seqId) playIdx(i + 1); }, mySeq);
-            };
-            waitReady();
+            });
           };
           playIdx(0);
         },
@@ -1803,6 +1809,7 @@
     'telc_push_vault_v1': 1,
     'telc_theme_v1': 1,
     'telc_hybrid_tts_prefs_v1': 1,
+    'telc_cloud_tts_vault_v1': 1,
     'telc_faith_tts_voice_v1': 1,
     'telc_gdrive_digests_v242': 1,
     'telc_recovery_meta_v2430': 1,
@@ -2396,7 +2403,76 @@
         420ms -58 dB 38 Hz sub-audible pilot wakes sleeping Bluetooth /
         mobile / Windows DACs BEFORE syllable 1 ("Hallo") begins!
      ------------------------------------------------------------------- */
+
+  /* __V2433_WAVEFORM_SANITY_AND_GC_PIN__ */
+  window.__sfPinnedUtterances = window.__sfPinnedUtterances || [];
   TELC.Audio = TELC.Audio || {};
+
+  TELC.Audio.pinUtterance = function (u) {
+    if (!u) return;
+    var bag = window.__sfPinnedUtterances;
+    bag.push(u);
+    if (bag.length > 16) bag.splice(0, bag.length - 16);
+    var release = function () {
+      var idx = bag.indexOf(u);
+      if (idx !== -1) bag.splice(idx, 1);
+    };
+    u.addEventListener('end', release);
+    u.addEventListener('error', release);
+    setTimeout(release, 65000);
+  };
+
+  /* Rejects collapsed <0.35s "tss" bursts or near-silent buffers (ignores leading 38Hz wake pilot) */
+  TELC.Audio.isValidSpeechPcm = function (pcmBytesOrBuf, sampleRate, expectedText) {
+    try {
+      var u8 = pcmBytesOrBuf instanceof Uint8Array ? pcmBytesOrBuf : new Uint8Array(pcmBytesOrBuf);
+      var evenLen = u8.byteLength - (u8.byteLength % 2);
+      if (evenLen < 3600) return false;
+      var sr = Number(sampleRate) || 24000;
+      var totalSamples = evenLen >> 1;
+      var durSec = totalSamples / sr;
+      var words = String(expectedText || '').trim().split(/\s+/).filter(Boolean).length;
+      var minDurSec = Math.max(0.34, Math.min(2.2, words * 0.12));
+      if (durSec < minDurSec) return false;
+
+      var dv = new DataView(u8.buffer, u8.byteOffset, evenLen);
+      var sumSq = 0, peak = 0, step = Math.max(1, Math.floor(totalSamples / 1200)), cnt = 0;
+      for (var i = 0; i < totalSamples; i += step) {
+        var s = Math.abs(dv.getInt16(i * 2, true));
+        if (s > peak) peak = s;
+        sumSq += s * s;
+        cnt++;
+      }
+      var rms = cnt ? Math.sqrt(sumSq / cnt) : 0;
+      /* 38 Hz wake pilot has peak=38, rms~20; real speech has peak > 650 and rms > 95 */
+      return peak > 600 && rms > 85;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  TELC.Audio.isValidSpeechWav = function (wavBuf, expectedText) {
+    try {
+      var u8 = wavBuf instanceof Uint8Array ? wavBuf : new Uint8Array(wavBuf);
+      if (u8.byteLength < 4000) return false;
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      if (dv.getUint32(0, false) !== 0x52494646) return u8.byteLength > 3600;
+      var sr = dv.getUint32(24, true) || 24000;
+      var off = 12, dataOff = 44, dataLen = u8.byteLength - 44;
+      while (off + 8 <= u8.byteLength) {
+        var cid = dv.getUint32(off, false), clen = dv.getUint32(off + 4, true);
+        if (cid === 0x64617461) { dataOff = off + 8; dataLen = Math.min(clen, u8.byteLength - dataOff); break; }
+        off += 8 + clen + (clen % 2);
+      }
+      /* Strip up to 500ms of leading wake-pilot padding before measuring true speech duration! */
+      var pilotBytes = Math.min(Math.floor(dataLen * 0.6), Math.round(sr * 0.5) * 2);
+      var speechSlice = u8.subarray(dataOff + pilotBytes, dataOff + dataLen);
+      return TELC.Audio.isValidSpeechPcm(speechSlice, sr, expectedText);
+    } catch (e) {
+      return false;
+    }
+  };
+
   TELC.Audio.pcmToAntiClipWav = function (b64OrBytes, mime) {
     var pcm;
     if (typeof b64OrBytes === 'string') {

@@ -285,6 +285,7 @@
 
     try { window.speechSynthesis.cancel(); } catch (e) {}
     var u = new SpeechSynthesisUtterance(' ' + row.t);
+    if (TELC.Audio && TELC.Audio.pinUtterance) TELC.Audio.pinUtterance(u);
     u.rate = tts.rate;
     refreshEnVoices();
     if (tts.voiceChoice === 'auto_us') {
@@ -407,12 +408,15 @@
           var inl = audPart && audPart.inlineData;
           if (err || !inl || !inl.data) {
             tts.busyHd = false;
-            TELC.showToast('Gemini HD Voice Busy — Using Neural Voice', String(err || 'Temporary TTS limit — reading with local English voice.'), false);
+            /* Q4A: Silent zero-chime failover to GC-pinned English Neural (no raw Google quota URL wall!) */
             speakBrowserVerseAt(slot, 0);
             refreshReaderDom();
             return;
           }
           var wav = pcmToWav27(inl.data, inl.mimeType || '');
+          if (TELC.Audio && TELC.Audio.isValidSpeechWav && !TELC.Audio.isValidSpeechWav(wav, joined)) {
+            tts.busyHd = false; speakBrowserVerseAt(slot, 0); refreshReaderDom(); return;
+          }
           if (TELC.Audio && TELC.Audio.putRamClip) TELC.Audio.putRamClip(cKey, wav);
           playBuf(wav);
         });
