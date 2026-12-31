@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.4.2';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.2 — Instant Reshuffle Timer Sync & Family Reopen Countdown Guard)';
+  var APP_VERSION = 'v24.4.4';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.4 — Manual ✓ Apply Time Editing & Full Reset Times)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

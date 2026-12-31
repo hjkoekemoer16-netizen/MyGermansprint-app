@@ -4830,10 +4830,18 @@
       'sched-catch-back': function () { catchBackSchedule(curDay()); },
       'sched-reset-times': function () {
         var d = curDay();
+        if (TELC.SchedHistory && TELC.SchedHistory.fullResetToStartOfDay) {
+          TELC.SchedHistory.fullResetToStartOfDay(d.id, d.label);
+          return;
+        }
         if (TELC.state.dayBlockOverrides) delete TELC.state.dayBlockOverrides[d.id];
         if (TELC.state.dayTransitionMin) delete TELC.state.dayTransitionMin[d.id];
-        TELC.saveState(); TELC.renderMain();
-        TELC.showToast('Schedule Times Reset', 'Restored preset block times and 10m buffers for ' + d.label + '.', false);
+        if (TELC.state.dayFlowCursor) delete TELC.state.dayFlowCursor[d.id];
+        if (TELC.state.dayCatchCompress) delete TELC.state.dayCatchCompress[d.id];
+        if (TELC.state.dayCardOrder) delete TELC.state.dayCardOrder[d.id];
+        if (TELC.state.dayBlockOrders) delete TELC.state.dayBlockOrders[d.id];
+        TELC.saveState(true); TELC.renderMain();
+        TELC.showToast('↺ Schedule Times Reset', 'Restored preset times, anchors & cleared Rollover overrides for ' + d.label + '.', false);
       },
       'move-block': function (el) { moveBlock(Number(el.getAttribute('data-idx')), Number(el.getAttribute('data-idx')) + Number(el.getAttribute('data-dir'))); },
       'toggle-habit': function (el) { var id = (TELC.getActivePillarDay ? TELC.getActivePillarDay() : curDay()).id, hk = el.getAttribute('data-hk'); TELC.state.dayHabits[id] = TELC.state.dayHabits[id] || {}; var nx = !TELC.state.dayHabits[id][hk]; TELC.state.dayHabits[id][hk] = nx; if (hk === 'faith' || hk === 'sleep') { var bid = hk === 'faith' ? 'faith' : 'faith_eve_devo'; TELC.state.dayBlocksDone[id] = TELC.state.dayBlocksDone[id] || {}; TELC.state.dayBlocksDone[id][bid] = nx; } TELC.saveState(); TELC.renderMain(); },
@@ -5909,13 +5917,8 @@
         TELC.saveState(); TELC.renderMain();
       }
       else if (t.hasAttribute('data-sched-start') || t.hasAttribute('data-sched-end')) {
-        if (!t.value) return;
-        t.setAttribute('data-dirty', '1');
-        var sBid = t.getAttribute(t.hasAttribute('data-sched-start') ? 'data-sched-start' : 'data-sched-end');
-        var onPhone = Boolean(TELC.device && TELC.device.mode === 'phone');
-        if (onPhone || document.activeElement !== t) {
-          if (commitCardTimeInputs(sBid)) TELC.renderMain();
-        }
+        /* v24.4.4: Wait for explicit '✓ Apply' button (or Enter) — never auto-commit while editing! */
+        if (t.value) t.setAttribute('data-dirty', '1');
       }
       else if (t.hasAttribute('data-cfg-workmode')) {
         var nextWm = t.value || 'none';
@@ -6020,19 +6023,7 @@
       }
     });
     document.addEventListener('focusout', function (ev) {
-      var t = ev.target;
-      if (!t || !t.getAttribute('data-dirty')) return;
-      if (t.hasAttribute('data-sched-start') || t.hasAttribute('data-sched-end')) {
-        var bid = t.getAttribute(t.hasAttribute('data-sched-start') ? 'data-sched-start' : 'data-sched-end');
-        if (schedBlurTimer) clearTimeout(schedBlurTimer);
-        if (!window._v227PtrHook) { window._v227PtrHook = 1; document.addEventListener('pointerdown', function () { window._v227PtrDown = true; setTimeout(function () { window._v227PtrDown = false; }, 250); }, true); }
-        schedBlurTimer = setTimeout(function () {
-          schedBlurTimer = null; if (window._v227PtrDown) return;
-          var active = document.activeElement;
-          if (active && (active.getAttribute('data-sched-start') === bid || active.getAttribute('data-sched-end') === bid)) return;
-          if (commitCardTimeInputs(bid)) TELC.renderMain();
-        }, 160);
-      }
+      /* v24.4.4: Intentional no-op for data-sched-start/end so blur never triggers Rollover cascades. */
     });
     document.addEventListener('keydown', function (ev) {
       var t = ev.target;
@@ -6067,6 +6058,12 @@
         if (lblEl) lblEl.textContent = 'Exam ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][exDt.getMonth()] + ' ' + exDt.getDate() + ' • ' + exHm;
         var df = exDt.getTime() - Date.now();
         el.textContent = df <= 0 ? 'EXAM TIME!' : Math.floor(df/86400000)+'d '+Math.floor((df%86400000)/3600000)+'h '+Math.floor((df%3600000)/60000)+'m';
+        var _exBox = el.parentElement;
+        if (_exBox && _exBox.setAttribute) {
+          var _dRem = df / 86400000;
+          var _stage = _dRem <= 1 ? '1d' : _dRem <= 3 ? '3d' : _dRem <= 7 ? '7d' : _dRem <= 14 ? '14d' : 'normal';
+          if (_exBox.getAttribute('data-exam-stage') !== _stage) _exBox.setAttribute('data-exam-stage', _stage);
+        }
       }
       var tm = TELC.activeTimer;
       if (tm.mode && tm.running) {
@@ -9766,4 +9763,119 @@
       if (TELC.StudioTTS) TELC.StudioTTS.speak('Guten Tag und herzlich willkommen zur mündlichen Prüfung.', 'role:examiner');
     }
   });
+})();
+
+/* __V2444_SCHED_HISTORY_TRACKER__ */
+(function initV2444ScheduleHistoryTracker() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC.SchedHistory) return;
+  var LS_KEY = 'telc_sched_history_v2444';
+  var MAX_STEPS = 25;
+  var TRACK_KEYS = ['dayBlockOverrides', 'dayTransitionMin', 'dayFlowCursor', 'dayCatchCompress', 'dayCardOrder', 'dayBlockOrders', 'dayBlocksDone'];
+  var MUTATING_ACTS = /^(?:sched-apply-time|sched-shift-now|sched-start-now|sched-reset-card|sched-resume-now|sched-catch-back|sched-reset-times|move-block|toggle-block|v221-scale-dur|v221-defer-restore|v221-defer-tomorrow|v2434-rollover-donow|v2434-rollover-skiptoday|v235-tog-shuffle)$/;
+  function loadStore() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveStore(stObj) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(stObj)); } catch (e) {}
+  }
+  function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  function takeDaySnap(dayId) {
+    var s = TELC.state || {}, out = { ts: Date.now() };
+    TRACK_KEYS.forEach(function (k) {
+      var map = s[k];
+      if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, dayId)) {
+        out[k] = clone(map[dayId]);
+      }
+    });
+    return out;
+  }
+  function applyDaySnap(dayId, snap) {
+    if (!snap || !TELC.state) return;
+    TRACK_KEYS.forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(snap, k) && snap[k] !== undefined) {
+        TELC.state[k] = TELC.state[k] || {};
+        TELC.state[k][dayId] = clone(snap[k]);
+      } else if (TELC.state[k]) {
+        delete TELC.state[k][dayId];
+      }
+    });
+  }
+  function getDayBucket(store, dayId) {
+    if (!store[dayId]) store[dayId] = { baseline: takeDaySnap(dayId), undo: [] };
+    return store[dayId];
+  }
+  function recordBeforeChange(dayId) {
+    if (!dayId) return;
+    var store = loadStore(), b = getDayBucket(store, dayId);
+    var snap = takeDaySnap(dayId);
+    var last = b.undo.length ? b.undo[b.undo.length - 1] : null;
+    if (!last || JSON.stringify(last) !== JSON.stringify(snap)) {
+      b.undo.push(snap);
+      if (b.undo.length > MAX_STEPS) b.undo.shift();
+      saveStore(store);
+    }
+  }
+  function rollbackOneStep(dayId) {
+    var store = loadStore(), b = store[dayId];
+    if (!b || !b.undo || !b.undo.length) {
+      TELC.showToast('Nothing to Roll Back', 'Already at the earliest tracked state for today.', false);
+      return;
+    }
+    var prev = b.undo.pop();
+    saveStore(store);
+    applyDaySnap(dayId, prev);
+    TELC.saveState(true); TELC.renderMain();
+    TELC.showToast('↩ Rolled Back 1 Step', 'Restored the previous schedule state (' + b.undo.length + ' step(s) left).', false);
+  }
+  function fullResetToStartOfDay(dayId, label) {
+    recordBeforeChange(dayId);
+    var store = loadStore(), b = getDayBucket(store, dayId);
+    if (b.baseline) applyDaySnap(dayId, b.baseline);
+    else {
+      TRACK_KEYS.forEach(function (k) { if (TELC.state[k]) delete TELC.state[k][dayId]; });
+    }
+    TELC.saveState(true); TELC.renderMain();
+    TELC.showToast('↺ Full Reset Complete', 'Restored ' + (label || dayId) + ' to its start-of-day baseline (tap ↩ Roll Back to undo).', false);
+  }
+  /* Capture baseline early & snapshot before every mutating schedule action */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act') || '';
+    if (MUTATING_ACTS.test(act) && act !== 'sched-reset-times' && TELC.state && TELC.state.selectedDayId) {
+      recordBeforeChange(TELC.state.selectedDayId);
+    }
+  }, true);
+  /* Inject compact ↩ Roll Back button right beside ↺ Reset Times in Daily Command */
+  function injectRollbackBtn() {
+    if (!TELC.state || TELC.state.activeTab !== 'command') return;
+    var rBtns = document.querySelectorAll('[data-act="sched-reset-times"]');
+    Array.prototype.forEach.call(rBtns, function (rb) {
+      if (!rb.parentNode || rb.parentNode.querySelector('[data-act="sched-rollback-1"]')) return;
+      var ub = document.createElement('button');
+      ub.type = 'button'; ub.setAttribute('data-act', 'sched-rollback-1');
+      ub.className = 'bg !py-1 !px-2 !text-[11px] !text-indigo-700 !border-indigo-200 font-bold';
+      ub.title = 'Undo last schedule change (Roll Back 1 Step)';
+      ub.textContent = '↩ Roll Back';
+      rb.parentNode.insertBefore(ub, rb);
+    });
+  }
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2444Hist) {
+    var _prevRM = TELC.renderMain;
+    var _nextRM = function () {
+      var r = _prevRM.apply(TELC, arguments);
+      if (TELC.state && TELC.state.selectedDayId) { var s = loadStore(); getDayBucket(s, TELC.state.selectedDayId); saveStore(s); }
+      injectRollbackBtn();
+      return r;
+    };
+    _nextRM._v2444Hist = true;
+    TELC.renderMain = _nextRM;
+  }
+  TELC.registerActions({
+    'sched-rollback-1': function () { if (TELC.state && TELC.state.selectedDayId) rollbackOneStep(TELC.state.selectedDayId); }
+  });
+  TELC.SchedHistory = { record: recordBeforeChange, rollback: rollbackOneStep, fullResetToStartOfDay: fullResetToStartOfDay };
+  setTimeout(injectRollbackBtn, 80);
 })();
