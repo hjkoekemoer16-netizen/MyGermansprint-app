@@ -1732,6 +1732,10 @@
     if (!btn) return;
     var act = btn.getAttribute('data-act') || '';
     if (/^(?:move-block|v235-tog-shuffle|sched-resume-now|sched-catch-back|sched-reset-times|v221-late-shift|toggle-block)$/.test(act)) {
-      setTimeout(runScheduleAutoCountdownTick, 45);
+      setTimeout(function () {
+        if (window.TELC && TELC.ScheduleAutoTimer && typeof TELC.ScheduleAutoTimer.tickNow === 'function') {
+          TELC.ScheduleAutoTimer.tickNow();
+        }
+      }, 45);
     }
   }, false);

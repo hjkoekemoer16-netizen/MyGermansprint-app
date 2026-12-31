@@ -580,17 +580,20 @@
   /* Inject quick `📬 Scan Mail` & `🚗 Travel Buffer` buttons into Daily Command top header */
   function injectDailyCommandCloudShortcutsDom() {
     if (!TELC.state || TELC.state.activeTab !== 'command') return;
-    var host = document.getElementById('v240-cmd-ph-hdr') || document.getElementById('v2353-flow-card');
-    if (!host || document.getElementById('gc44-cmd-shortcuts')) return;
-    var strip = document.createElement('div');
-    strip.id = 'gc44-cmd-shortcuts';
-    strip.className = 'flex flex-wrap items-center gap-1.5 pt-1.5 mt-1.5 border-t border-slate-200/70 text-[11px] w-full';
-    strip.innerHTML =
-      '<span class="font-extrabold text-slate-500">☁️ Quick Tools:</span>' +
-      '<button type="button" data-act="gc43-mail-open" class="bg !py-0.5 !px-2 !text-[10.5px] font-bold">📬 Scan German Letter</button>' +
-      '<button type="button" data-act="gc44-route-open" class="bg !py-0.5 !px-2 !text-[10.5px] font-bold">🚗 Smart Commute Buffer</button>' +
-      (hasValidExtToken('drive.appdata') ? '<button type="button" data-act="gc44-appdata-sync" class="bg !py-0.5 !px-2 !text-[10.5px] !text-emerald-800 font-bold">⚡ &lt;200ms Drive Sync</button>' : '');
-    host.appendChild(strip);
+    /* v24.4.6: Remove any stale #gc44-cmd-shortcuts inside Phone sticky top bar */
+    var stale = document.getElementById('gc44-cmd-shortcuts');
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    /* Mount compact 🚗 Commute Buffer inside Schedule Actions row (never sticky top bar) */
+    var actRow = document.querySelector('#v2353-flow-card .v234-flow-actions-row, #v2353-flow-card .v238-act-row');
+    if (!actRow || document.getElementById('gc44-route-act-btn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'gc44-route-act-btn';
+    btn.type = 'button';
+    btn.setAttribute('data-act', 'gc44-route-open');
+    btn.className = 'bg sf-slim-act !py-1 !px-2 !text-[11px] font-bold shrink-0';
+    btn.title = 'Smart Bremen Commute Buffer (Routes API)';
+    btn.textContent = '🚗 Buffer';
+    actRow.appendChild(btn);
   }
 
   /* =====================================================================
@@ -979,6 +982,16 @@
     btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-extrabold text-white';
     btn.textContent = _busyTasksSync ? '⏳ Tasks…' : '📲 Google Tasks';
     row.appendChild(btn);
+    if (!document.getElementById('gc44-gb-mail-btn')) {
+      var mailBtn = document.createElement('button');
+      mailBtn.id = 'gc44-gb-mail-btn';
+      mailBtn.type = 'button';
+      mailBtn.setAttribute('data-act', 'gc43-mail-open');
+      mailBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-extrabold text-white';
+      mailBtn.title = 'Scan & translate a German letter (Cloud Vision OCR)';
+      mailBtn.textContent = '📬 Scan Mail';
+      row.appendChild(mailBtn);
+    }
   }
 
   /* =====================================================================

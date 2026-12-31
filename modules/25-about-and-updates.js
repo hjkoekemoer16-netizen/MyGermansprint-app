@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.4.4';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.4 — Manual ✓ Apply Time Editing & Full Reset Times)';
+  var APP_VERSION = 'v24.4.6';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.6 — Clean Single-Line Phone Top Bar & Relocated Quick Tools)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
