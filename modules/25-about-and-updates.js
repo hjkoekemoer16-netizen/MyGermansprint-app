@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.5.0';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.5.0 — Exact Auto-Width & Scrollable Settings Sidebar)';
+  var APP_VERSION = 'v24.5.1';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.5.1 — Grammar Coach, Pinned EN⇄DE Vocab Translator & Bremen Holiday/Situation Family Hub)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
