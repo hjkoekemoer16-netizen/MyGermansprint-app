@@ -2177,18 +2177,6 @@
     if (TELC.state && TELC.state.settingsSubTab === 'recovery') {
       return renderDataRecoverySettingsPanel();
     }
-    if (TELC.state && TELC.state.settingsSubTab === 'sync') {
-      var quickCard =
-        '<div class="cd !p-3 !border-indigo-300 bg-indigo-50/40 flex flex-wrap items-center justify-between gap-2 text-xs mt-3">' +
-          '<div><strong class="text-indigo-950">🛟 Missing Saved Letters, Corrections, or Older Progress?</strong>' +
-          '<div class="text-[11px] text-slate-600">Run a non-destructive 250/500-commit deep history merge without overwriting today\'s schedule.</div></div>' +
-          '<div class="flex items-center gap-1.5">' +
-            '<button type="button" data-act="v2426-recover-vault" class="ba !py-1.5 !px-3 font-extrabold">' + (recUi.busy ? '⏳ Scanning…' : '🛟 Quick Recover (250 Commits)') + '</button>' +
-            '<button type="button" data-act="v2413-set-sub" data-sub="recovery" class="bg !py-1.5 !px-2.5 font-bold">Open Recovery Studio &rarr;</button>' +
-          '</div>' +
-        '</div>';
-      return html + quickCard;
-    }
     return html;
   };
 
@@ -2259,4 +2247,71 @@
       runDeepHistoryRecovery({ manual: false, dryRun: false, commitLimit: 250 });
     }
   }, 1600);
+})();
+
+/* __V2446_PAIRING_CODE_GENERATOR__ */
+(function initV2446PairingCodeGenerator() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+  var _lastCode = '';
+  function buildPairingCode() {
+    var cfg = (TELC.sync && TELC.sync.cfg) || {};
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem('telc_cloud_sync_v1') || '{}') || {}; } catch (e) {}
+    var payload = {
+      owner: cfg.owner || saved.owner || '',
+      repo: cfg.repo || saved.repo || '',
+      branch: cfg.branch || saved.branch || 'main',
+      path: cfg.path || saved.path || 'telc-state.json',
+      token: cfg.token || saved.token || ''
+    };
+    if (!payload.owner || !payload.repo || !payload.token) {
+      return { code: '', err: 'Save your GitHub Owner, Repo & Token in Cloud Sync first.' };
+    }
+    try {
+      var utf8 = new TextEncoder().encode(JSON.stringify(payload));
+      var bin = '';
+      for (var i = 0; i < utf8.length; i++) bin += String.fromCharCode(utf8[i]);
+      return { code: 'SF1-' + btoa(bin), err: '' };
+    } catch (err) {
+      return { code: '', err: 'Could not encode pairing code.' };
+    }
+  }
+  function injectGeneratorUi() {
+    if (!TELC.state || TELC.state.activeTab !== 'settings') return;
+    var pasteIn = document.querySelector('input[placeholder*="pairing code" i]');
+    if (!pasteIn) return;
+    pasteIn.setAttribute('data-no-stt', '1');
+    var card = pasteIn.closest('.cd') || pasteIn.parentElement;
+    if (!card || card.querySelector('#sf-pair-gen-box')) return;
+    var box = document.createElement('div');
+    box.id = 'sf-pair-gen-box';
+    box.className = 'mt-2 pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2 text-xs';
+    box.innerHTML =
+      '<button type="button" data-act="v2446-gen-pair-code" class="ba !py-1.5 !px-3 font-extrabold">⚡ Generate Pairing Code</button>' +
+      '<input id="sf-pair-code-out" type="text" readonly data-no-stt="1" value="' + (_lastCode || '') + '" placeholder="Click Generate Pairing Code to reveal code here…" class="in font-mono flex-1 min-w-[200px] !py-1.5 !text-[11px] bg-slate-50" />';
+    card.appendChild(box);
+  }
+  TELC.registerActions({
+    'v2446-gen-pair-code': function () {
+      var res = buildPairingCode();
+      var outEl = document.getElementById('sf-pair-code-out');
+      if (res.err) {
+        TELC.showToast('Cannot Generate Code Yet', res.err, false);
+        return;
+      }
+      _lastCode = res.code;
+      if (outEl) { outEl.value = res.code; outEl.focus(); outEl.select(); }
+      try { navigator.clipboard.writeText(res.code); } catch (e) {}
+      TELC.showToast('⚡ Pairing Code Generated & Copied!', 'Paste it into your second device and tap Apply Code.', false);
+    }
+  });
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2446PairGen) {
+    var _prevRM = TELC.renderMain;
+    var _nextRM = function () { var r = _prevRM.apply(TELC, arguments); setTimeout(injectGeneratorUi, 30); return r; };
+    _nextRM._v2446PairGen = true;
+    TELC.renderMain = _nextRM;
+  }
+  setTimeout(injectGeneratorUi, 120);
 })();

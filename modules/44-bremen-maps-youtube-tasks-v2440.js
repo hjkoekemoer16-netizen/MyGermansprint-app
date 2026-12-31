@@ -1003,7 +1003,7 @@
       var _nextS44 = function () {
         var h = _prevS44.apply(this, arguments);
         var sub = (TELC.state && TELC.state.settingsSubTab) || 'ai';
-        if ((sub === 'gcal' || sub === 'sync') && h.indexOf('sf-gtasks-appdata-card') === -1) {
+        if (sub === 'sync' && h.indexOf('sf-gtasks-appdata-card') === -1) {
           return h + renderTasksAndAppDataSettingsCard();
         }
         return h;
@@ -1012,7 +1012,7 @@
       TELC.views.settings = _nextS44;
     }
     if (TELC.SettingsHub && TELC.SettingsHub.panels) {
-      ['gcal', 'sync'].forEach(function (pk) {
+      ['sync'].forEach(function (pk) {
         if (typeof TELC.SettingsHub.panels[pk] === 'function' && !TELC.SettingsHub.panels[pk]._v2440TasksWrapped) {
           var _origFn = TELC.SettingsHub.panels[pk];
           var _newFn = function () {

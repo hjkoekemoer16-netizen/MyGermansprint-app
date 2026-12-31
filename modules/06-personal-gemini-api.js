@@ -553,11 +553,6 @@
           (cfg.testMessage ? '<div class="p-3 rounded-xl border text-xs font-semibold ' + (cfg.testMessage.indexOf('✓') === 0 ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-900') + '">' + esc(cfg.testMessage) + '</div>' : '') +
           (cfg.lastError && !cfg.testMessage ? '<div class="p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-900 text-xs"><strong>Last API Notice:</strong> ' + esc(cfg.lastError) + '</div>' : '') +
         '</div>' +
-        '<div class="cd !p-3 !border-emerald-300 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-          '<div><div class="flex items-center gap-1.5"><span class="tg bg-emerald-600 text-white">🎙️ DEDICATED CLOUD TTS API</span><strong class="text-slate-900">1,000,000–4,000,000 Free HD Characters/Month (&lt;220ms, 0 Clipping)</strong></div>' +
-          '<div class="text-[11px] text-slate-600 mt-0.5">Avoid AI Studio&rsquo;s 10-request/day preview TTS cap by enabling <strong>Cloud Text-to-Speech API</strong> on your key or adding a dedicated TTS key.</div></div>' +
-          '<button type="button" data-act="v2413-set-sub" data-sub="hybrid_tts" class="bp !bg-emerald-600 !py-1.5 !px-3 shrink-0">⚙️ Configure Cloud TTS &rarr;</button>' +
-        '</div>' +
         '<div class="cd !border-indigo-300 space-y-3">' +
           '<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="tg bg-indigo-600 text-white">📂 GOOGLE DRIVE VISUAL MAPS &amp; TEACHER VAULT</span>' +
             '<span class="tg ' + (cfg.driveFolderId ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700') + '">' + (cfg.driveFolderId ? ('Folder Linked: ' + esc(cfg.driveFolderId.slice(0, 10)) + '…') : 'No Folder Linked') + '</span>' +

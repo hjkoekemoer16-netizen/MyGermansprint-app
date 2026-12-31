@@ -1392,38 +1392,6 @@
 
       '<div class="text-[11px] font-bold text-emerald-950 bg-white/90 border border-emerald-200 rounded-lg px-2.5 py-1.5">Status: ' + esc(teacherVault.lastStatus || 'Ready') + '</div>' +
 
-      /* Live 90-Day Trial & Post-Trial Monthly Euro (€) Cost Estimator */
-      '<div class="p-2.5 rounded-xl bg-slate-900 text-slate-100 space-y-2">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2">' +
-          '<span class="font-extrabold text-amber-300">💶 Live Usage &amp; Post-Trial Monthly Cost Estimator (' + esc(costStats.month) + ')</span>' +
-          '<div class="flex items-center gap-2">' +
-            '<span class="text-[10.5px] text-slate-300">' + cost.teacherCalls + ' Teacher calls &bull; ' + cost.groundedCalls + ' Web-Grounded &bull; Cloud TTS WaveNet: <strong>€0.00</strong> (&lt;4M/mo Free Tier)</span>' +
-            '<button type="button" data-act="tl42-reset-cost" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300">Reset Meter</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px]">' +
-          '<div class="p-2 rounded-lg bg-slate-800/90 border border-slate-700">' +
-            '<div class="text-slate-400 font-semibold">Month-to-Date Est.</div>' +
-            '<div class="text-sm font-black text-emerald-300 mt-0.5">€' + cost.mtdEur.toFixed(2) + '</div>' +
-            '<div class="text-[10px] text-slate-400">of €' + cost.trialCreditEur.toFixed(2) + ' Trial Credit</div>' +
-          '</div>' +
-          '<div class="p-2 rounded-lg bg-slate-800/90 border border-slate-700">' +
-            '<div class="text-slate-400 font-semibold">90-Day Trial Total Est.</div>' +
-            '<div class="text-sm font-black text-amber-300 mt-0.5">~€' + cost.projected90DayEur.toFixed(2) + ' / 90d</div>' +
-            '<div class="text-[10px] text-slate-400">Leaves ~€' + Math.max(0, cost.trialCreditEur - cost.projected90DayEur).toFixed(0) + ' unused</div>' +
-          '</div>' +
-          '<div class="p-2 rounded-lg bg-slate-800/90 border border-slate-700">' +
-            '<div class="text-slate-400 font-semibold">Post-Trial: Full Pro+Flash</div>' +
-            '<div class="text-sm font-black text-white mt-0.5">~€' + cost.projectedFullPaidEur.toFixed(2) + ' / mo</div>' +
-            '<div class="text-[10px] text-slate-400">Or ~€' + cost.projectedHybridEur.toFixed(2) + '/mo Hybrid</div>' +
-          '</div>' +
-          '<div class="p-2 rounded-lg bg-emerald-950/70 border border-emerald-500/40">' +
-            '<div class="text-emerald-300 font-semibold">Post-Trial: Free Mode</div>' +
-            '<div class="text-sm font-black text-emerald-300 mt-0.5">€0.00 / mo</div>' +
-            '<div class="text-[10px] text-emerald-200/80">Unbilled AI Studio + 4M WaveNet</div>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
     '</div>';
   }
 
