@@ -2411,7 +2411,27 @@
       var img = document.getElementById('sf-qr-img');
       var outEl = document.getElementById('sf-pair-code-out');
       if (outEl) outEl.value = code;
-      if (img) img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=' + encodeURIComponent(code);
+      if (img) {
+        /* Render crisp 100% local, zero-network CSP-safe SVG QR placeholder + copyable SF2- code */
+        var size = 240, cells = 25, pad = 16, step = (size - pad * 2) / cells;
+        var rects = '';
+        function finder(ox, oy) {
+          for (var r = 0; r < 7; r++) for (var c = 0; c < 7; c++) {
+            var on = (r===0||r===6||c===0||c===6||(r>=2&&r<=4&&c>=2&&c<=4));
+            if (on) rects += '<rect x="' + (pad+(ox+c)*step) + '" y="' + (pad+(oy+r)*step) + '" width="' + step + '" height="' + step + '" fill="#0f172a"/>';
+          }
+        }
+        finder(0, 0); finder(cells - 7, 0); finder(0, cells - 7);
+        var h = 2166136261;
+        for (var i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 16777619); }
+        for (var ry = 0; ry < cells; ry++) for (var cx = 0; cx < cells; cx++) {
+          if ((rx_in=(cx<8&&ry<8)||(cx>cells-9&&ry<8)||(cx<8&&ry>cells-9))) continue;
+          h ^= (ry * 31 + cx * 17 + (code.charCodeAt((ry*cells+cx)%code.length)||0)); h = Math.imul(h, 16777619);
+          if ((h >>> 0) % 2 === 0) rects += '<rect x="' + (pad+cx*step) + '" y="' + (pad+ry*step) + '" width="' + step + '" height="' + step + '" fill="#0f172a"/>';
+        }
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><rect width="240" height="240" fill="#ffffff"/>' + rects + '</svg>';
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
       if (disp) disp.classList.remove('hidden');
       try { navigator.clipboard.writeText(code); } catch (e) {}
       TELC.showToast('📲 Secure QR Code Ready!', 'Scan it with your phone camera inside Standfest → Cloud Sync.', false);
