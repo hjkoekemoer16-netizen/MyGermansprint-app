@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v24.3.6';
+const CACHE_NAME = 'telc-sprint-pwa-v24.4.1';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -64,6 +64,8 @@ const APP_SHELL = [
   "./modules/25-about-and-updates.js",
   "./modules/41-rollover-and-study-translator-v2434.js",
   "./modules/42-teacher-directives-timer-pace-v2436.js",
+  "./modules/43-gcloud-suite-and-exam-accelerators-v2440.js",
+  "./modules/44-bremen-maps-youtube-tasks-v2440.js",
   "./modules/98-v17-security-and-quota.js",
   "./modules/99-boot-scheduler.js",
   "./modules/39-piper-onnx-worker-v241.js"
@@ -249,7 +251,7 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
 
   /* Never intercept live AI or GitHub Sync API requests */
-  if (url.hostname.includes('generativelanguage.googleapis.com') || url.hostname.includes('api.openai.com') || url.hostname.includes('texttospeech.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('huggingface.co') || url.hostname.endsWith('.hf.co') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev') || url.hostname.endsWith('esv.org') || url.hostname.endsWith('esvmedia.org')) {
+  if (url.hostname.endsWith('googleapis.com') || url.hostname.includes('api.openai.com') || url.hostname.includes('texttospeech.googleapis.com') || url.hostname.includes('api.github.com') || url.hostname.includes('huggingface.co') || url.hostname.endsWith('.hf.co') || url.hostname.includes('www.googleapis.com') || url.hostname.includes('oauth2.googleapis.com') || url.hostname.includes('accounts.google.com') || url.hostname.endsWith('.workers.dev') || url.hostname.endsWith('esv.org') || url.hostname.endsWith('esvmedia.org')) {
     return;
   }
 
