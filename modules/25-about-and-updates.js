@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.4.9';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.9 — Compact QR, Auto-Width Scrollable Sidebar)';
+  var APP_VERSION = 'v24.5.0';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.5.0 — Exact Auto-Width & Scrollable Settings Sidebar)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;
