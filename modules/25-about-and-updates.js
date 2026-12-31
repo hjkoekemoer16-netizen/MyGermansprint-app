@@ -688,3 +688,46 @@
   installOutermostCommandWrapper();
   setTimeout(installOutermostCommandWrapper, 0);
 })();
+
+/* __V2450_MOVE_TRAILING_SETTINGS_CARDS_INTO_STAGE__ */
+(function initV2450MoveTrailingSettingsCards() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2450MoveCards) return;
+  TELC._v2450MoveCards = true;
+
+  function relocateIntoSettingsStage() {
+    if (!TELC.state || TELC.state.activeTab !== 'settings') return;
+    var grid = document.getElementById('v237-settings-grid');
+    var stage = document.getElementById('v237-settings-stage');
+    if (!grid || !stage) return;
+
+    /* Move any trailing full-width cards rendered outside #v237-settings-grid directly into #v237-settings-stage */
+    var next = grid.nextElementSibling;
+    while (next) {
+      var after = next.nextElementSibling;
+      var txt = String(next.textContent || '');
+      if (
+        next.id === 'sf-gtasks-appdata-card' ||
+        next.id === 'sf-gcloud-suite-master-card' ||
+        next.id === 'sf-dedicated-teacher-api-card' ||
+        /Storage,\s*Browser Quota|Android Home-Screen Tasks|Dedicated AI Teacher/i.test(txt)
+      ) {
+        stage.appendChild(next);
+      }
+      next = after;
+    }
+  }
+
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2450MoveHook) {
+    var _prevRM = TELC.renderMain;
+    var _nextRM = function () {
+      var r = _prevRM.apply(TELC, arguments);
+      relocateIntoSettingsStage();
+      return r;
+    };
+    _nextRM._v2450MoveHook = true;
+    TELC.renderMain = _nextRM;
+  }
+  setTimeout(relocateIntoSettingsStage, 60);
+})();
