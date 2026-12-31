@@ -351,7 +351,14 @@
           maxOutputTokens: Math.min(16384, outBudget)
         }
       };
-      if (sysText) body.systemInstruction = { parts: [{ text: sysText }] };
+      var csVault = (TELC.CloudSuite && TELC.CloudSuite.getVault) ? TELC.CloudSuite.getVault() : null;
+      var useWarmCache = Boolean(csVault && csVault.contextCacheEnabled && csVault.cachedContentName && csVault.cachedContentExpMs > Date.now() && !useGrounding && /gemini-2\.5-flash$/i.test(mId));
+      if (useWarmCache) {
+        body.cachedContent = csVault.cachedContentName;
+        if (TELC.CloudSuite && TELC.CloudSuite.recordUsage) TELC.CloudSuite.recordUsage('cachedInputTokens', csVault.cachedTokenCount || 4096);
+      } else if (sysText) {
+        body.systemInstruction = { parts: [{ text: sysText }] };
+      }
       if (opts.expectJson && !useGrounding) body.generationConfig.responseMimeType = 'application/json';
       if (useGrounding) body.tools = [{ google_search: {} }];
 
@@ -1493,7 +1500,7 @@
 
     /* A. Strip any stray Pace boxes from Daily Command & rename clock drift pill to neutral `Schedule Flow` (`Q6A`) */
     if (TELC.state.activeTab === 'command') {
-      var cmdPaceBoxes = document.querySelectorAll('#app-main [id*="pace"], #app-main .v2392-pace-box');
+      var cmdPaceBoxes = document.querySelectorAll('#app-main #sf-pure-study-pace-bar, #app-main #v2392-pace-box, #app-main .v2392-pace-box');
       Array.prototype.forEach.call(cmdPaceBoxes, function (el) {
         if (el && el.parentNode) el.parentNode.removeChild(el);
       });
