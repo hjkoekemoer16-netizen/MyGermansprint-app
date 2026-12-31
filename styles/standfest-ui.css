@@ -4742,9 +4742,10 @@ header.sticky [data-exam-stage="7d"]     { background: rgba(120, 53, 15, 0.78) !
 header.sticky [data-exam-stage="3d"]     { background: rgba(124, 45, 18, 0.82) !important; border-color: #fb923c !important; color: #ffedd5 !important; }
 header.sticky [data-exam-stage="1d"]     { background: rgba(136, 19, 55, 0.72) !important; border-color: #fda4af !important; color: #ffe4e6 !important; }
 
-/* 18. Standfest v24.4.6 — Auto-Adjust Expanded Sidebar Width on PC (Zero '...' Truncation) */
+/* 18. Standfest v24.4.7 — Auto-Adjust Expanded Sidebar Width & Independent Scroll on PC */
 html[data-device="desktop"] :is(#settings-workspace, #study-workspace, #hoth-workspace, .v240-ws, .sf-ws):not([data-rail="icons"]):not([data-phone-rail="icons"]) {
   grid-template-columns: max-content minmax(0, 1fr) !important;
+  align-items: start !important;
 }
 html[data-device="desktop"] :is(#settings-workspace, #study-workspace, #hoth-workspace, .v240-ws, .sf-ws):not([data-rail="icons"]):not([data-phone-rail="icons"]) > .v240-rail-slot,
 html[data-device="desktop"] :is(#settings-workspace, #study-workspace, #hoth-workspace, .v240-ws, .sf-ws):not([data-rail="icons"]):not([data-phone-rail="icons"]) .v240-rail,
@@ -4753,6 +4754,11 @@ html[data-device="desktop"] #settings-sidebar {
   width: max-content !important;
   min-width: 240px !important;
   max-width: 390px !important;
+  position: sticky !important;
+  top: 5.2rem !important;
+  max-height: calc(100vh - 6rem) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
 }
 html[data-device="desktop"] :is(#settings-subbar, #settings-sidebar, .v240-rail) button,
 html[data-device="desktop"] :is(#settings-subbar, #settings-sidebar, .v240-rail) button span {
