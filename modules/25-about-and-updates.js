@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.4.8';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.8 — Clean Single-Line Phone Top Bar & Relocated Quick Tools)';
+  var APP_VERSION = 'v24.4.9';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.9 — Compact QR, Auto-Width Scrollable Sidebar)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

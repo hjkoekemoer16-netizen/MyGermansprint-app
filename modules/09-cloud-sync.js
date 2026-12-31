@@ -2480,7 +2480,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         '<button type="button" data-act="v2448-qr-scan-open" class="bp !py-2 !px-3.5 font-extrabold">📷 Scan QR with Camera</button>' +
       '</div>' +
       '<div id="sf-qr-display" class="hidden p-3.5 rounded-xl bg-indigo-50/40 border-2 border-indigo-400 flex flex-col sm:flex-row items-center gap-4">' +
-        '<img id="sf-qr-img" alt="Pairing QR Code" class="w-44 h-44 rounded-xl border border-slate-200 bg-white shrink-0 p-1.5 shadow-sm" />' +
+        '<img id="sf-qr-img" alt="Pairing QR Code" width="196" height="196" style="width:196px;height:196px;max-width:196px;flex:0 0 196px;object-fit:contain;" class="rounded-xl border border-slate-200 bg-white shrink-0 p-1.5 shadow-sm" />' +
         '<div class="space-y-1.5 flex-1 min-w-0">' +
           '<div class="font-extrabold text-sm text-slate-900">Point your second device&rsquo;s camera here (📷 Scan QR with Camera)</div>' +
           '<div id="sf-qr-keys-summary" class="text-[11px] font-bold text-emerald-800"></div>' +
