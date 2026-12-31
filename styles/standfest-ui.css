@@ -4527,3 +4527,149 @@ html[data-theme="dark"] .sf-trans-pop .text-slate-500 {
   0%, 100% { border-color: rgba(245, 158, 11, 0.95); }
   50% { border-color: rgba(253, 224, 71, 0.55); }
 }
+
+/* 15. Standfest v24.4.1 — PC View Only: Icon-Only Auto, Dark & Settings on Single Top Row */
+html[data-device="desktop"] header.sticky .flex.flex-wrap.items-center:has(> [data-act="toggle-theme"], > [data-act="v15-toggle-theme"], > #btn-theme-toggle, > #v15-theme-btn) {
+  flex-wrap: nowrap !important;
+  gap: 0.4rem !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  [data-act="toggle-theme"],
+  [data-act="v15-toggle-theme"],
+  #btn-theme-toggle,
+  #v15-theme-btn,
+  [data-act="cycle-device-mode"],
+  [data-act="toggle-device"],
+  #btn-device-mode,
+  [data-act="open-settings"],
+  [data-act="nav"][data-tab="settings"],
+  #btn-settings
+) {
+  font-size: 0 !important;
+  line-height: 1 !important;
+  min-width: 2.15rem !important;
+  height: 2.15rem !important;
+  padding: 0 0.52rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  [data-act="toggle-theme"],
+  [data-act="v15-toggle-theme"],
+  #btn-theme-toggle,
+  #v15-theme-btn,
+  [data-act="cycle-device-mode"],
+  [data-act="toggle-device"],
+  #btn-device-mode,
+  [data-act="open-settings"],
+  [data-act="nav"][data-tab="settings"],
+  #btn-settings
+) > :first-child {
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  [data-act="toggle-theme"],
+  [data-act="v15-toggle-theme"],
+  #btn-theme-toggle,
+  #v15-theme-btn,
+  [data-act="cycle-device-mode"],
+  [data-act="toggle-device"],
+  #btn-device-mode,
+  [data-act="open-settings"],
+  [data-act="nav"][data-tab="settings"],
+  #btn-settings
+) > :not(:first-child):not(.rounded-full) {
+  display: none !important;
+}
+
+/* 16. Standfest v24.4.2 — PC View Only: Force Single Top Row & Icon-Only Dark / Auto / Settings */
+html[data-device="desktop"] header.sticky #hdr-inner > div > div:last-child,
+html[data-device="desktop"] header.sticky .flex.flex-wrap:has(> #btn-hdr-settings) {
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 0.38rem !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  #btn-hdr-settings,
+  [data-act="toggle-settings"],
+  [data-act="v15-toggle-theme"],
+  [data-act="toggle-theme"],
+  [data-act="dev-mode-cycle"],
+  [data-act="cycle-device"],
+  [data-act="toggle-device"],
+  [id*="btn-theme"],
+  [id*="btn-device"],
+  [id*="btn-hdr-dev"],
+  [id*="hdr-theme"]
+) {
+  font-size: 0 !important;
+  line-height: 1 !important;
+  min-width: 2.15rem !important;
+  width: 2.15rem !important;
+  height: 2.15rem !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  #btn-hdr-settings,
+  [data-act="toggle-settings"],
+  [data-act="v15-toggle-theme"],
+  [data-act="toggle-theme"],
+  [data-act="dev-mode-cycle"],
+  [data-act="cycle-device"],
+  [data-act="toggle-device"],
+  [id*="btn-theme"],
+  [id*="btn-device"],
+  [id*="btn-hdr-dev"],
+  [id*="hdr-theme"]
+) > :is(svg, span:first-child) {
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  #btn-hdr-settings,
+  [data-act="toggle-settings"],
+  [data-act="v15-toggle-theme"],
+  [data-act="toggle-theme"],
+  [data-act="dev-mode-cycle"],
+  [data-act="cycle-device"],
+  [data-act="toggle-device"],
+  [id*="btn-theme"],
+  [id*="btn-device"],
+  [id*="btn-hdr-dev"],
+  [id*="hdr-theme"]
+) > #hdr-ai-dot {
+  position: absolute !important;
+  top: 4px !important;
+  right: 4px !important;
+  width: 7px !important;
+  height: 7px !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  #btn-hdr-settings,
+  [data-act="toggle-settings"],
+  [data-act="v15-toggle-theme"],
+  [data-act="toggle-theme"],
+  [data-act="dev-mode-cycle"],
+  [data-act="cycle-device"],
+  [data-act="toggle-device"],
+  [id*="btn-theme"],
+  [id*="btn-device"],
+  [id*="btn-hdr-dev"],
+  [id*="hdr-theme"]
+) > :not(svg):not(:first-child):not(#hdr-ai-dot) {
+  display: none !important;
+}
