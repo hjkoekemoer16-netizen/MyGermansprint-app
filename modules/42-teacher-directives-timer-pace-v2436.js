@@ -864,6 +864,7 @@
         & HANDS-FREE IMMEDIATE FAMILY AUTO-CLOSE (`Q4A` & `Q5A`)
      ===================================================================== */
   var _autoClosedFamilyMap = {};     /* { "YYYY-MM-DD|blockId": true } */
+  var _reopenedFamilyUntilMs = {};   /* { "YYYY-MM-DD|blockId": epochMs } — fresh countdown on manual uncheck! */
   var _autoPartialSlotHandled = {};  /* { "YYYY-MM-DD|blockId|endMin": true } */
   var _unansweredDeadlineMs = 0;
   var _unansweredSnap = null;
@@ -1094,6 +1095,9 @@
       var eSec = (Number(b.endMin) || 0) * 60;
       var guardKey = todayIso + '|' + bid;
       /* Auto-close family tasks that reached endMin today (within active waking schedule) */
+      var reopenUntil = Number(_reopenedFamilyUntilMs[guardKey]) || 0;
+      if (reopenUntil > 0 && Date.now() < reopenUntil) return;
+      if (reopenUntil > 0 && Date.now() >= reopenUntil) { delete _reopenedFamilyUntilMs[guardKey]; }
       if (eSec > sSec && nowSecOfDay >= eSec && !_autoClosedFamilyMap[guardKey]) {
         _autoClosedFamilyMap[guardKey] = true;
         doneMap[bid] = true;
@@ -1156,7 +1160,8 @@
     var ownerTab = (ownerBlk.jTab || ownerBlk.pillar || (ownerMod ? 'study' : 'command')).toLowerCase();
 
     /* If Family block is within 1 second of endMin, close it hands-free right now before 00:00 modal can fire! */
-    if (isFamOwner && slotRemSec <= 1) {
+    var ownerReopenUntil = Number(_reopenedFamilyUntilMs[todayIso + '|' + ownerBid]) || 0;
+    if (isFamOwner && slotRemSec <= 1 && (!ownerReopenUntil || Date.now() >= ownerReopenUntil)) {
       _autoClosedFamilyMap[todayIso + '|' + ownerBid] = true;
       doneMap[ownerBid] = true;
       tm.running = false;
@@ -1696,9 +1701,21 @@
     getCostSummary: computeEuroCostSummary
   };
 
+  function markFamilyReopened(bid, durMin, optDayId) {
+    var dId = optDayId || getTodayIso();
+    var cleanId = baseBlockId(bid);
+    if (!cleanId) return;
+    var gk = dId + '|' + cleanId;
+    delete _autoClosedFamilyMap[gk];
+    var waitMs = Math.max(10, Math.min(180, Number(durMin) || 20)) * 60000;
+    _reopenedFamilyUntilMs[gk] = Date.now() + waitMs;
+    setTimeout(runScheduleAutoCountdownTick, 40);
+  }
+
   TELC.ScheduleAutoTimer = {
     isFamilyBlock: isFamilyScheduleBlock,
     tickNow: runScheduleAutoCountdownTick,
+    markFamilyReopened: markFamilyReopened,
     getUnansweredDeadlineMs: function () { return _unansweredDeadlineMs; }
   };
 
@@ -1708,3 +1725,13 @@
 
   setTimeout(enhanceStudyDomV2436, 50);
 })();
+
+  /* __V2442_INSTANT_RESHUFFLE_SYNC__ */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act') || '';
+    if (/^(?:move-block|v235-tog-shuffle|sched-resume-now|sched-catch-back|sched-reset-times|v221-late-shift|toggle-block)$/.test(act)) {
+      setTimeout(runScheduleAutoCountdownTick, 45);
+    }
+  }, false);

@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.4.1';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.1 — Blank Daily Command Fix & PC Header Icons)';
+  var APP_VERSION = 'v24.4.2';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.4.2 — Instant Reshuffle Timer Sync & Family Reopen Countdown Guard)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

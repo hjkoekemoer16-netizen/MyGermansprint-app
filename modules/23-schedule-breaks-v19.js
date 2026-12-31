@@ -1421,6 +1421,9 @@
       TELC.state.dayBlocksDone[id] = TELC.state.dayBlocksDone[id] || {};
       var nextDone = !TELC.state.dayBlocksDone[id][rawBid];
       TELC.state.dayBlocksDone[id][rawBid] = nextDone;
+      if (!nextDone && blk && TELC.ScheduleAutoTimer && TELC.ScheduleAutoTimer.markFamilyReopened && TELC.ScheduleAutoTimer.isFamilyBlock(blk)) {
+        TELC.ScheduleAutoTimer.markFamilyReopened(rawBid, blk.dur || 25, id);
+      }
       if (rawBid === 'fam_eve_sanctuary') { delete TELC.state.dayBlocksDone[id].dinner; delete TELC.state.dayBlocksDone[id].faith_fam_devo; }
       var ov = getOv(id, rawBid, true), freedNow = 0;
       if (nextDone && blk && !blk.skipped) {
