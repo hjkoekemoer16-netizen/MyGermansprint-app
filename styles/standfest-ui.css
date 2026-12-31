@@ -4782,3 +4782,47 @@ html[data-device="desktop"] :is(#settings-subbar, #settings-sidebar, .v240-rail,
   min-width: 0 !important;
   flex: 1 1 auto !important;
 }
+
+/* 19. Standfest v24.5.0 — Exact Real IDs: Auto-Width & Independently Scrollable PC Sidebars */
+@media (min-width: 768px) {
+  html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"],
+  html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"],
+  html[data-device="desktop"] #hoth-workspace[data-desk-rail="expanded"],
+  html[data-device="desktop"] .v240-ws[data-desk-rail="expanded"],
+  html[data-device="desktop"] .sf-ws[data-desk-rail="expanded"] {
+    grid-template-columns: max-content minmax(0, 1fr) !important;
+    align-items: start !important;
+  }
+
+  html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"] #v237-settings-rail-slot,
+  html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"] #study-rail-slot,
+  html[data-device="desktop"] #hoth-workspace[data-desk-rail="expanded"] #hoth-rail-slot,
+  html[data-device="desktop"] .v240-ws[data-desk-rail="expanded"] > .v240-rail-slot {
+    width: max-content !important;
+    min-width: 248px !important;
+    max-width: 480px !important;
+    position: sticky !important;
+    top: var(--sf-sticky-top, 5.2rem) !important;
+    align-self: start !important;
+  }
+
+  html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"] #v237-settings-sidebar,
+  html[data-device="desktop"] #study-workspace[data-desk-rail="expanded"] #study-subbar,
+  html[data-device="desktop"] #hoth-workspace[data-desk-rail="expanded"] #hoth-subbar,
+  html[data-device="desktop"] .v240-ws[data-desk-rail="expanded"] .v240-rail {
+    width: max-content !important;
+    min-width: 248px !important;
+    max-width: 480px !important;
+    max-height: calc(100vh - 6.5rem) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain !important;
+  }
+
+  html[data-device="desktop"] :is(#v237-settings-sidebar, #study-subbar, #hoth-subbar, .v240-rail) :is(.v2381-mod-btn, .v2381-mod-lbl, .v2381-grp-hdr) {
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    max-width: none !important;
+  }
+}
