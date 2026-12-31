@@ -4804,6 +4804,7 @@ html[data-device="desktop"] :is(#settings-subbar, #settings-sidebar, .v240-rail,
     position: sticky !important;
     top: var(--sf-sticky-top, 5.2rem) !important;
     align-self: start !important;
+    height: fit-content !important;
   }
 
   html[data-device="desktop"] #v237-settings-grid[data-desk-rail="expanded"] #v237-settings-sidebar,
