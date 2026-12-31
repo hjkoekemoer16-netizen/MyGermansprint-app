@@ -4673,3 +4673,71 @@ html[data-device="desktop"] header.sticky :is(
 ) > :not(svg):not(:first-child):not(#hdr-ai-dot) {
   display: none !important;
 }
+
+/* 17. Standfest v24.4.3 — Auto Icon Design D (Split Badge PC/Phone) & Calm 5-Stage Exam Timer */
+html[data-device="desktop"] header.sticky :is(
+  [data-act="dev-mode-cycle"],
+  [data-act="cycle-device"],
+  [data-act="toggle-device"],
+  [data-act="cycle-device-mode"],
+  [id*="btn-device"],
+  [id*="btn-hdr-dev"]
+) > :not(#hdr-ai-dot) {
+  display: none !important;
+}
+html[data-device="desktop"] header.sticky :is(
+  [data-act="dev-mode-cycle"],
+  [data-act="cycle-device"],
+  [data-act="toggle-device"],
+  [data-act="cycle-device-mode"],
+  [id*="btn-device"],
+  [id*="btn-hdr-dev"]
+)::before {
+  content: "";
+  display: inline-block;
+  width: 19px;
+  height: 19px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='20' height='20' rx='4.5' stroke-opacity='0.45'/%3E%3Crect x='4.5' y='4.8' width='7' height='5' rx='1'/%3E%3Cline x1='6.3' y1='11.2' x2='9.7' y2='11.2'/%3E%3Cline x1='18.5' y1='5.5' x2='5.5' y2='18.5' stroke-width='1.9'/%3E%3Crect x='14' y='12.2' width='5' height='7' rx='1'/%3E%3Ccircle cx='16.5' cy='17.5' r='0.45' fill='black' stroke='none'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='20' height='20' rx='4.5' stroke-opacity='0.45'/%3E%3Crect x='4.5' y='4.8' width='7' height='5' rx='1'/%3E%3Cline x1='6.3' y1='11.2' x2='9.7' y2='11.2'/%3E%3Cline x1='18.5' y1='5.5' x2='5.5' y2='18.5' stroke-width='1.9'/%3E%3Crect x='14' y='12.2' width='5' height='7' rx='1'/%3E%3Ccircle cx='16.5' cy='17.5' r='0.45' fill='black' stroke='none'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+/* Wider, Single-Line Exam Countdown Box (Larger Text + Zero Wrap) */
+header.sticky .sf-exam-box,
+header.sticky :has(> #hdr-exam-lbl) {
+  min-width: 158px !important;
+  padding: 0.3rem 0.85rem !important;
+  border-radius: 0.85rem !important;
+  border-width: 1.5px !important;
+  border-style: solid !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease !important;
+}
+#hdr-exam-lbl {
+  font-size: 0.64rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  white-space: nowrap !important;
+  line-height: 1.15 !important;
+}
+header.sticky [id*="hdr-exam-cd"],
+header.sticky [id*="exam-countdown"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 1.05rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+  line-height: 1.25 !important;
+}
+
+/* Calm, Low-Stress 5-Stage Exam Milestone Colors (1A) */
+header.sticky [data-exam-stage="normal"] { background: rgba(49, 46, 129, 0.72) !important; border-color: #6366f1 !important; color: #e0e7ff !important; }
+header.sticky [data-exam-stage="14d"]    { background: rgba(19, 78, 74, 0.78) !important;  border-color: #2dd4bf !important; color: #ccfbf1 !important; }
+header.sticky [data-exam-stage="7d"]     { background: rgba(120, 53, 15, 0.78) !important; border-color: #fbbf24 !important; color: #fef3c7 !important; }
+header.sticky [data-exam-stage="3d"]     { background: rgba(124, 45, 18, 0.82) !important; border-color: #fb923c !important; color: #ffedd5 !important; }
+header.sticky [data-exam-stage="1d"]     { background: rgba(136, 19, 55, 0.72) !important; border-color: #fda4af !important; color: #ffe4e6 !important; }
