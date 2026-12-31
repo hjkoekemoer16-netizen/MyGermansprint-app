@@ -2315,3 +2315,179 @@
   }
   setTimeout(injectGeneratorUi, 120);
 })();
+
+/* __V2446_QR_VAULT_TRANSFER__ */
+(function initV2446QrVaultTransfer() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC) return;
+  var _scanStream = null, _scanTimer = null, _lastCode = '';
+  function readLsJson(k) {
+    try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function collectTransferPayload() {
+    var cfg = (TELC.sync && TELC.sync.cfg) || {};
+    var ghSaved = readLsJson('telc_cloud_sync_v1');
+    var aiSaved = readLsJson('telc_personal_ai_v1');
+    var ttsSaved = readLsJson('telc_cloud_tts_vault_v1');
+    var tchrSaved = readLsJson('telc_teacher_ai_lane_v1');
+    var suiteSaved = readLsJson('telc_gcloud_suite_v2440');
+    var gcalSaved = readLsJson('telc_google_cal_vault_v1');
+    var payload = { v: 2, ts: Date.now() };
+    var gOwner = cfg.owner || ghSaved.owner || '';
+    var gRepo = cfg.repo || ghSaved.repo || '';
+    var gTok = cfg.token || ghSaved.token || '';
+    if (gOwner && gRepo && gTok) {
+      payload.gh = { o: gOwner, r: gRepo, b: cfg.branch || ghSaved.branch || 'main', p: cfg.path || ghSaved.path || 'telc-state.json', t: gTok };
+    }
+    if (aiSaved.key) payload.ai = { k: aiSaved.key, d: aiSaved.driveApiKey || '' };
+    if (ttsSaved.dedicatedKey) payload.tts = { k: ttsSaved.dedicatedKey, tier: ttsSaved.voiceTier || 'wavenet' };
+    if (tchrSaved.key) payload.tl = { k: tchrSaved.key, p: tchrSaved.provider || 'gemini' };
+    if (suiteSaved.unifiedKey) payload.gc = { k: suiteSaved.unifiedKey, o: suiteSaved.homeOriginBremen || 'Bremen-Burglesum' };
+    if (gcalSaved.clientId) payload.gcal = { c: gcalSaved.clientId };
+    return payload;
+  }
+  function encodePayload(obj) {
+    var utf8 = new TextEncoder().encode(JSON.stringify(obj));
+    var bin = '';
+    for (var i = 0; i < utf8.length; i++) bin += String.fromCharCode(utf8[i]);
+    return 'SF2-' + btoa(bin);
+  }
+  function applyImportedCode(rawCode) {
+    var s = String(rawCode || '').trim();
+    if (!s) return false;
+    try {
+      if (s.indexOf('SF2-') === 0) {
+        var bin = atob(s.slice(4));
+        var u8 = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        var p = JSON.parse(new TextDecoder().decode(u8));
+        var applied = [];
+        if (p.gh && p.gh.o && p.gh.r && p.gh.t) {
+          localStorage.setItem('telc_cloud_sync_v1', JSON.stringify({ owner: p.gh.o, repo: p.gh.r, branch: p.gh.b || 'main', path: p.gh.p || 'telc-state.json', token: p.gh.t }));
+          applied.push('GitHub Sync');
+        }
+        if (p.ai && p.ai.k) {
+          var ai = readLsJson('telc_personal_ai_v1'); ai.key = p.ai.k; if (p.ai.d) ai.driveApiKey = p.ai.d;
+          localStorage.setItem('telc_personal_ai_v1', JSON.stringify(ai)); applied.push('Gemini AI');
+        }
+        if (p.tts && p.tts.k) {
+          var ts = readLsJson('telc_cloud_tts_vault_v1'); ts.dedicatedKey = p.tts.k; if (p.tts.tier) ts.voiceTier = p.tts.tier;
+          localStorage.setItem('telc_cloud_tts_vault_v1', JSON.stringify(ts)); applied.push('Cloud TTS');
+        }
+        if (p.tl && p.tl.k) {
+          var tl = readLsJson('telc_teacher_ai_lane_v1'); tl.key = p.tl.k; tl.provider = p.tl.p || 'gemini'; tl.enabled = true;
+          localStorage.setItem('telc_teacher_ai_lane_v1', JSON.stringify(tl)); applied.push('Teacher Lane');
+        }
+        if (p.gc && p.gc.k) {
+          var gc = readLsJson('telc_gcloud_suite_v2440'); gc.unifiedKey = p.gc.k; if (p.gc.o) gc.homeOriginBremen = p.gc.o;
+          localStorage.setItem('telc_gcloud_suite_v2440', JSON.stringify(gc)); applied.push('Cloud Suite');
+        }
+        if (p.gcal && p.gcal.c) {
+          var gcal = readLsJson('telc_google_cal_vault_v1'); gcal.clientId = p.gcal.c;
+          localStorage.setItem('telc_google_cal_vault_v1', JSON.stringify(gcal)); applied.push('Google Calendar ID');
+        }
+        TELC.showToast('🔐 Secure Keys Imported!', 'Restored: ' + (applied.join(', ') || 'No keys found') + '. Refreshing…', false);
+        setTimeout(function () { window.location.reload(); }, 900);
+        return true;
+      }
+    } catch (e) {}
+    TELC.showToast('Invalid Pairing Code', 'Expected an SF2- QR/pairing code generated from your other device.', false);
+    return false;
+  }
+  function stopQrScanner() {
+    if (_scanTimer) { clearInterval(_scanTimer); _scanTimer = null; }
+    if (_scanStream) { try { _scanStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} _scanStream = null; }
+    var m = document.getElementById('sf-qr-scan-modal');
+    if (m) m.classList.add('hidden');
+  }
+  function openQrScanner() {
+    var m = document.getElementById('sf-qr-scan-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'sf-qr-scan-modal';
+      m.className = 'fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm p-3 flex items-center justify-center no-print';
+      m.innerHTML = '<div class="bg-white border-2 border-indigo-500 rounded-2xl p-4 max-w-sm w-full space-y-3 text-xs">' +
+        '<div class="flex items-center justify-between"><strong class="text-sm">📷 Scan Secure Pairing QR</strong><button type="button" data-act="v2446-qr-scan-close" class="bg !py-0.5 !px-2 font-black">&times;</button></div>' +
+        '<video id="sf-qr-video" autoplay playsinline muted class="w-full rounded-xl bg-slate-950 aspect-square object-cover"></video>' +
+        '<div id="sf-qr-scan-msg" class="text-slate-600 font-semibold text-center">Point your phone camera at the QR code on your PC screen…</div>' +
+      '</div>';
+      document.body.appendChild(m);
+    }
+    m.classList.remove('hidden');
+    var vid = document.getElementById('sf-qr-video'), msg = document.getElementById('sf-qr-scan-msg');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (msg) msg.textContent = 'Camera unavailable — paste the SF2- code manually instead.';
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
+      _scanStream = stream; vid.srcObject = stream;
+      if (!('BarcodeDetector' in window)) {
+        if (msg) msg.textContent = 'Your browser lacks built-in QR detection — use your phone Camera app or paste the SF2- code.';
+        return;
+      }
+      var det = new window.BarcodeDetector({ formats: ['qr_code'] });
+      _scanTimer = setInterval(function () {
+        if (!_scanStream || vid.readyState < 2) return;
+        det.detect(vid).then(function (codes) {
+          if (codes && codes[0] && codes[0].rawValue) {
+            var val = codes[0].rawValue;
+            stopQrScanner();
+            applyImportedCode(val);
+          }
+        }).catch(function () {});
+      }, 300);
+    }).catch(function () {
+      if (msg) msg.textContent = 'Camera permission denied — allow camera access or paste the SF2- code.';
+    });
+  }
+  function injectQrUi() {
+    if (!TELC.state || TELC.state.activeTab !== 'settings') return;
+    var pasteIn = document.querySelector('input[placeholder*="pairing code" i]');
+    if (!pasteIn) return;
+    pasteIn.setAttribute('data-no-stt', '1');
+    var card = pasteIn.closest('.cd') || pasteIn.parentElement;
+    if (!card || card.querySelector('#sf-qr-transfer-box')) return;
+    var box = document.createElement('div');
+    box.id = 'sf-qr-transfer-box';
+    box.className = 'mt-3 pt-3 border-t border-slate-200 space-y-2 text-xs';
+    box.innerHTML =
+      '<div class="flex flex-wrap items-center gap-2">' +
+        '<button type="button" data-act="v2446-qr-show" class="ba !py-1.5 !px-3 font-extrabold">📲 Generate Secure QR Code (All Keys &amp; Sync)</button>' +
+        '<button type="button" data-act="v2446-qr-scan-open" class="bp !py-1.5 !px-3 font-extrabold">📷 Scan QR with Camera</button>' +
+      '</div>' +
+      '<div id="sf-qr-display" class="hidden p-3 rounded-xl bg-white border-2 border-indigo-300 flex flex-col sm:flex-row items-center gap-3">' +
+        '<img id="sf-qr-img" alt="Pairing QR Code" class="w-44 h-44 rounded-lg border border-slate-200 bg-white" />' +
+        '<div class="space-y-1.5 flex-1 min-w-0">' +
+          '<div class="font-extrabold text-slate-900">Scan this QR code with your Phone (in-app 📷 Scan QR)</div>' +
+          '<div class="text-[11px] text-slate-600">Includes GitHub Sync, Gemini AI, Cloud TTS, Teacher Lane, Cloud Suite &amp; Google Calendar ID (stays local, never committed to GitHub).</div>' +
+          '<input id="sf-pair-code-out" type="text" readonly data-no-stt="1" value="' + (_lastCode || '') + '" class="in font-mono w-full !py-1 !text-[10.5px] bg-slate-50" />' +
+        '</div>' +
+      '</div>';
+    card.appendChild(box);
+  }
+  TELC.registerActions({
+    'v2446-qr-show': function () {
+      var payload = collectTransferPayload();
+      var code = encodePayload(payload);
+      _lastCode = code;
+      var disp = document.getElementById('sf-qr-display');
+      var img = document.getElementById('sf-qr-img');
+      var outEl = document.getElementById('sf-pair-code-out');
+      if (outEl) outEl.value = code;
+      if (img) img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=' + encodeURIComponent(code);
+      if (disp) disp.classList.remove('hidden');
+      try { navigator.clipboard.writeText(code); } catch (e) {}
+      TELC.showToast('📲 Secure QR Code Ready!', 'Scan it with your phone camera inside Standfest → Cloud Sync.', false);
+    },
+    'v2446-qr-scan-open': function () { openQrScanner(); },
+    'v2446-qr-scan-close': function () { stopQrScanner(); }
+  });
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2446PairGen) {
+    var _prevRM = TELC.renderMain;
+    var _nextRM = function () { var r = _prevRM.apply(TELC, arguments); setTimeout(injectQrUi, 30); return r; };
+    _nextRM._v2446PairGen = true;
+    TELC.renderMain = _nextRM;
+  }
+  setTimeout(injectQrUi, 120);
+})();
