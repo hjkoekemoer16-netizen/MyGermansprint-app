@@ -2251,6 +2251,14 @@
 
 /* __V2447_QR_VAULT_TRANSFER__ */
 (function initV2447QrVaultTransfer() {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2447QrVault) return;
+  TELC._v2447QrVault = true;
+  var _lastCode = '';
+  var _scanStream = null;
+  var _scanTimer = null;
+  function readLsJson(k) {
     try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; }
   }
   function collectTransferPayload() {
