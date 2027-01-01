@@ -2,7 +2,7 @@
    TELC General Sprint & Life Command Center — Atomic Multi-File Service Worker
    Version: v17.0.0 (Modular Zero-Build Architecture & Security Hardening)
    ===================================================================== */
-const CACHE_NAME = 'telc-sprint-pwa-v24.8.0';
+const CACHE_NAME = 'telc-sprint-pwa-v24.9.0';
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const APP_SHELL = [
   "./icon-512.png",
   "./styles/standfest-tailwind.css",
   "./styles/standfest-ui.css",
+  "./styles/standfest-extensions.css",
   "./vendor/tts/ort.min.js",
   "./vendor/tts/ort-wasm-simd-threaded.wasm",
   "./vendor/tts/ort-wasm-simd-threaded.mjs",
@@ -79,19 +80,20 @@ const APP_SHELL = [
   "./modules/48-life-calendar-ai-context-v2452.js",
   "./modules/46-command-translator-vocab-v2451.js",
   "./modules/45-studio-grammar-coach-v2451.js",
-  "./styles/standfest-v2451.css",
   "./modules/98-v17-security-and-quota.js",
   "./modules/99-boot-scheduler.js",
   "./modules/39-piper-onnx-worker-v241.js",
-  "./styles/standfest-v2470.css",
   "./modules/55-ecosystem-vault-and-shelf-v2470.js",
   "./modules/56-atomic-german-adhd-and-bridges-v2470.js",
   "./modules/57-audio-noise-commute-and-ocr-v2470.js",
   "./modules/58-multitrack-fachsprache-and-buffers-v2470.js",
   "./modules/59-dual-transcript-video-and-report-card-v2470.js",
-  "./styles/standfest-v2480.css",
   "./modules/60-german-dictionary-pons-v2480.js",
-  "./modules/61-pinned-floating-concierge-checkin-v2480.js"
+  "./modules/61-pinned-floating-concierge-checkin-v2480.js",
+  "./modules/62-lazy-oral-exam-engine-v2490.js",
+  "./modules/63-lazy-family-and-exercise-views-v2490.js",
+  "./modules/64-lazy-study-core-modules-v2490.js",
+  "./modules/65-ai-content-triage-and-prompt-architect-v2490.js"
 ];
 const RUNTIME_CDN_HOSTS = [];
 let lastSwUpdateCheckMs = 0;
