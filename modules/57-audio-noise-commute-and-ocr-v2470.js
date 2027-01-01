@@ -1101,6 +1101,7 @@
             (commuteUi.autoPlaylist ? '⏹ Stop Walk Auto-Loop' : '🚶‍♂️ Eyes-Free Walk Loop') +
           '</button>' +
           '<button type="button" data-v2470c-act="commute-next" class="bg !py-1.5 !px-2.5 text-xs font-bold">Skip &rarr;</button>' +
+          '<button type="button" data-v2480-export-wav="1" class="bg !py-1.5 !px-2.5 text-xs font-extrabold" title="Download offline .WAV cadence drill for lock-screen walking">📥 Shadow-Walk .WAV</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -1569,4 +1570,96 @@
       if (typeof TELC.renderMain === 'function') TELC.renderMain();
     }
   };
+})();
+/* __V2480_MP3_SHADOW_WALK_WAV_EXPORT__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2480ShadowWalkWavLoaded) return;
+  TELC._v2480ShadowWalkWavLoaded = true;
+
+  function buildPcm16WavBlob(sampleRate, samplesFloat32) {
+    var numSamples = samplesFloat32.length;
+    var buffer = new ArrayBuffer(44 + numSamples * 2);
+    var view = new DataView(buffer);
+    var writeStr = function (off, s) {
+      for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+
+    var offset = 44;
+    for (var j = 0; j < numSamples; j++) {
+      var s = Math.max(-1, Math.min(1, samplesFloat32[j]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function exportShadowWalkCadenceWav() {
+    /* Generates an offline lock-screen 8-round Pimsleur 3.5s recall cadence timer .WAV
+       (Prompt Chime -> 3.5s Spoken Recall Window -> Double Reveal Chime -> 3.0s Shadow Repeat) */
+    var sr = 16000;
+    var rounds = 8;
+    var secPerRound = 7.2;
+    var totalSamples = Math.floor(sr * rounds * secPerRound);
+    var pcm = new Float32Array(totalSamples);
+
+    var addTone = function (startSec, durSec, freqHz, amp) {
+      var s0 = Math.floor(startSec * sr);
+      var cnt = Math.floor(durSec * sr);
+      for (var i = 0; i < cnt && (s0 + i) < totalSamples; i++) {
+        var env = Math.sin((Math.PI * i) / cnt);
+        pcm[s0 + i] += Math.sin((2 * Math.PI * freqHz * i) / sr) * amp * env;
+      }
+    };
+
+    for (var r = 0; r < rounds; r++) {
+      var base = r * secPerRound;
+      /* 1. Prompt Start Chime (523 Hz C5) -> Speak your active Orbit/Atomic chunk aloud! */
+      addTone(base + 0.05, 0.24, 523.25, 0.35);
+      /* 2. 3.5-Second Pimsleur Recall Window (subtle 1s tick pulse) */
+      addTone(base + 1.3, 0.05, 880, 0.08);
+      addTone(base + 2.3, 0.05, 880, 0.08);
+      addTone(base + 3.3, 0.05, 880, 0.10);
+      /* 3. Reveal & Shadow-Repeat Double Chime (659 Hz E5 -> 784 Hz G5) */
+      addTone(base + 3.85, 0.18, 659.25, 0.32);
+      addTone(base + 4.08, 0.26, 783.99, 0.36);
+    }
+
+    var wavBlob = buildPcm16WavBlob(sr, pcm);
+    var url = URL.createObjectURL(wavBlob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'standfest-shadow-walk-8rounds-pimsleur-cadence.wav';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+
+    if (TELC.showToast) {
+      TELC.showToast(
+        '📥 Downloaded Offline Shadow-Walk .WAV!',
+        '8-round eyes-free 3.5s recall cadence track ready for lock-screen walking alongside your Tutor/Orbit card.',
+        false
+      );
+    }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-v2480-export-wav]') : null;
+    if (btn) exportShadowWalkCadenceWav();
+  });
 })();

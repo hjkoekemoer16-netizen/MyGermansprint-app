@@ -382,7 +382,8 @@
     { key: '01_Tier1_Core_Datasets',           label: '01_Tier1_Core_Datasets',           desc: 'CC-BY-SA Wiktionary/Netzverb tables, Goethe lists & Tatoeba cloze' },
     { key: '02_Tier2_Official_Exams',          label: '02_Tier2_Official_Exams',          desc: 'Official free telc, Goethe, DTZ & TestDaF Modellsätze PDFs/MP3s' },
     { key: '03_Tier3_Rotating_Audio_News',     label: '03_Tier3_Rotating_Audio_News',     desc: 'Top-RUS DW Top-Thema & Langsam gespr. Nachrichten + transcripts' },
-    { key: '04_User_Portfolio_Snapshots',      label: '04_User_Portfolio_Snapshots',      desc: 'Book-cover scans, Handwritten exam OCR & 1-Page Tutor Briefings' }
+    { key: '04_User_Portfolio_Snapshots',      label: '04_User_Portfolio_Snapshots',      desc: 'Book-cover scans, Handwritten exam OCR & 1-Page Tutor Briefings' },
+    { key: '05_Quarantine_30d',                label: '05_Quarantine_30d',                desc: '30-day rollback quarantine for superseded news/drills before pruning' }
   ];
 
   /* ------------------------------------------------------------------------
@@ -902,7 +903,8 @@
           retentionAvg: computeCurrentRetentionAvg(),
           keepForeverPinned: true,
           activeAssetIds: activeIds,
-          quarantinedIds: quarantineIds || []
+          quarantinedIds: quarantineIds || [],
+          module_mapping_diff: { added: addIds || [], archived_to_30d_quarantine: quarantineIds || [], layout: '/GermanApp_Vault/{CEFR_Level}/{Goal_Track}/{Media_Type}' }
         };
 
         return VaultAdapter.getActive().writeManifest(snapObj).then(function (res) {
@@ -971,6 +973,8 @@
      ------------------------------------------------------------------------ */
   var uiState = {
     subView: 'shelf',         /* 'shelf' | 'vault' | 'catalog' */
+    shelfFilter: 'ALL',       /* 'ALL' | 'ACTIVE' | 'KINDLE' | 'PRINT' */
+    vaultHierarchyMode: 'tiers', /* 'tiers' | 'matrix' */
     catFilter: 'ALL',
     editorOpen: false,
     ocrBusy: false,
@@ -1225,6 +1229,438 @@
   /* ------------------------------------------------------------------------
      7. RENDERERS: MY SHELF + 100GB GOOGLE ONE VAULT + 27-RESOURCE DIRECTORY
      ------------------------------------------------------------------------ */
+  /* __V2480_MP3_OWNED_PRINT_AND_KINDLE_LIBRARY__ */
+  var OWNED_LIBRARY_V2480 = [
+    /* --- 5 Owned Print / Exam Workbooks --- */
+    {
+      id: 'shelf_cudak_70_sprachbausteine_b1',
+      resId: 'custom_cudak_70_sb',
+      title: '70 beispielhafte Sprachbausteine. Deutsch B1',
+      authorOrPlatform: 'Kaja Cudak • Owned Print Book (Paired with Exam Cloze)',
+      itemType: 'workbook',
+      formatTag: 'print',
+      companionSub: 'cloze',
+      companionLabel: '🧪 Cloze Studio',
+      cefr: 'B1',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 70,
+      unitLabel: 'Baustein',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: true,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_grammatik_aktiv_a1b1',
+      resId: 'res_16_grammatik_aktiv',
+      title: 'Grammatik aktiv A1–B1 (2. aktualisierte Ausgabe)',
+      authorOrPlatform: 'Friederike Jin & Ute Voß • Cornelsen (Print + Kindle+)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'atomicergo',
+      companionLabel: '📖 Split Drills',
+      cefr: 'A1–B1',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 80,
+      unitLabel: 'Kapitel',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '978-3061229641',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_pons_600_uebungen',
+      resId: 'custom_pons_600',
+      title: 'PONS 600 Übungen Deutsch als Fremdsprache',
+      authorOrPlatform: 'PONS GmbH • Owned Print Workbook (A1–B2 Grammar & Vocab)',
+      itemType: 'workbook',
+      formatTag: 'print',
+      companionSub: 'grammar',
+      companionLabel: '⚡ Grammar Drills',
+      cefr: 'A1–B2',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 60,
+      unitLabel: 'Block (10 Üb.)',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_telc_pruefungstraining_a2b1',
+      resId: 'res_18_official_modellsaetze',
+      title: 'telc Prüfungstraining — telc Deutsch A2·B1',
+      authorOrPlatform: 'telc gGmbH • Owned Print Exam Trainer',
+      itemType: 'workbook',
+      formatTag: 'print',
+      companionSub: 'mockexams',
+      companionLabel: '🏛️ Mock Exams',
+      cefr: 'A2–B1',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 12,
+      unitLabel: 'Trainingseinheit',
+      minsPerSession: 25,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_collins_complete_german',
+      resId: 'custom_collins_complete',
+      title: 'Collins Easy Learning Complete German (3-in-1 Reference)',
+      authorOrPlatform: 'Collins • Grammar, Verbs & Vocabulary Reference (Owned)',
+      itemType: 'workbook',
+      formatTag: 'print',
+      companionSub: 'ponsdict',
+      companionLabel: '📖 Dictionary',
+      cefr: 'A1–B2',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 30,
+      unitLabel: 'Ref Topic',
+      minsPerSession: 10,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+
+    /* --- 13 Additional Owned Kindle+ Ebooks from Screenshots --- */
+    {
+      id: 'shelf_kindle_nomen_verb_p1',
+      resId: 'custom_hartmann_nvv_p1',
+      title: 'Learn German Part 1: 200+ Key Nomen-Verbindungen in Context',
+      authorOrPlatform: 'Theo Hartmann • Kindle+ (Texts & Dialogues • B1–B2 Bridge)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'atomicergo',
+      companionLabel: '🔗 Nomen-Verb',
+      cefr: 'B1–B2',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 20,
+      unitLabel: 'Lesson',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: true,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_nomen_verb_p2',
+      resId: 'custom_hartmann_nvv_p2',
+      title: 'Learn German Part 2: 300+ Key Nomen-Verbindungen in Context',
+      authorOrPlatform: 'Theo Hartmann • Kindle+ (Upper-Intermediate Self-Help & Stories)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'atomicergo',
+      companionLabel: '🔗 C1 Nominalstil',
+      cefr: 'B2–C1',
+      track: 'fachsprache',
+      currentUnit: 1,
+      totalUnits: 30,
+      unitLabel: 'Lesson',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_story_b1b2',
+      resId: 'res_19_dino_graded_readers',
+      title: 'Fluent German Story by Story (B1–B2): 100 Immersive Stories',
+      authorOrPlatform: 'Albrecht • Kindle+ (Paired with 20m Evening Kindle Slot)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'multitrackfach',
+      companionLabel: '📖 LingQ Reader',
+      cefr: 'B1–B2',
+      track: 'media',
+      currentUnit: 1,
+      totalUnits: 100,
+      unitLabel: 'Story',
+      minsPerSession: 20,
+      sessionsPerWeek: 3,
+      weaveInSchedule: true,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_story_b2c1',
+      resId: 'res_19_dino_graded_readers',
+      title: 'Fluent German Story by Story (B2–C1): 100 Advanced Stories',
+      authorOrPlatform: 'Albrecht • Kindle+ (Advanced Reading Stamina)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'multitrackfach',
+      companionLabel: '📖 LingQ Reader',
+      cefr: 'B2–C1',
+      track: 'media',
+      currentUnit: 1,
+      totalUnits: 100,
+      unitLabel: 'Story',
+      minsPerSession: 20,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_story_a2b1',
+      resId: 'res_19_dino_graded_readers',
+      title: 'Fluent German Story by Story (A2–B1): 150 Immersive Stories',
+      authorOrPlatform: 'Albrecht • Kindle+ (Relaxed Low-Battery Reading)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'multitrackfach',
+      companionLabel: '📖 LingQ Reader',
+      cefr: 'A2–B1',
+      track: 'media',
+      currentUnit: 1,
+      totalUnits: 150,
+      unitLabel: 'Story',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_story_travel_a2b1',
+      resId: 'res_19_dino_graded_readers',
+      title: 'Fluent German Story by Story — Special Travel Edition (50 Stories)',
+      authorOrPlatform: 'Albrecht • Kindle+ (DACH Travel & Trips Prep)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'multitrackfach',
+      companionLabel: '📖 LingQ Reader',
+      cefr: 'A2–B1',
+      track: 'street',
+      currentUnit: 1,
+      totalUnits: 50,
+      unitLabel: 'Travel Story',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_briefe_bilder_b1',
+      resId: 'custom_elkhatib_b1',
+      title: 'Briefe schreiben und Bilder beschreiben B1 (DACHL Farbdruck)',
+      authorOrPlatform: 'Adham El-Khatib • Kindle+ (Written Briefe & Oral Picture Prompts)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'write',
+      companionLabel: '✍️ Timed Briefe',
+      cefr: 'B1',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 25,
+      unitLabel: 'Modellbrief/Bild',
+      minsPerSession: 20,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_briefe_bilder_a2b1',
+      resId: 'custom_elkhatib_a2b1',
+      title: 'Briefe schreiben und Bilder beschreiben A2 & B1 (DACHL)',
+      authorOrPlatform: 'Adham El-Khatib • Kindle+ (DTZ / telc A2·B1 Prep)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'write',
+      companionLabel: '✍️ Timed Briefe',
+      cefr: 'A2–B1',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 25,
+      unitLabel: 'Modellbrief/Bild',
+      minsPerSession: 20,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_secret_rules_derdiedas',
+      resId: 'custom_racsko_derdiedas',
+      title: 'The Secret Rules of Der, Die, Das — German Articles Demystified',
+      authorOrPlatform: 'Norbert Racskó & Jürgen Heße • Kindle+ (2% Read • Spatial Anchors)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'atomicergo',
+      companionLabel: '🧬 Gender Rules',
+      cefr: 'A1–B2',
+      track: 'exam',
+      currentUnit: 1,
+      totalUnits: 18,
+      unitLabel: 'Rule Chapter',
+      minsPerSession: 10,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_vokabel_trainer_4',
+      resId: 'custom_puehringer_vt4',
+      title: 'Deutsch Vokabel Trainer 4 (1.750 Vokabeln in 25 Lektionen)',
+      authorOrPlatform: 'Alexander M. Pühringer • Kindle+ (Everyday B1+ Word Forms)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'vocab',
+      companionLabel: '🎨 Visual Anki',
+      cefr: 'B1+',
+      track: 'street',
+      currentUnit: 1,
+      totalUnits: 25,
+      unitLabel: 'Lektion',
+      minsPerSession: 15,
+      sessionsPerWeek: 2,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_vocab_trainer_1',
+      resId: 'custom_puehringer_vt1',
+      title: 'German Vocabulary Trainer 1 (850 Everyday Words in 20 Lessons)',
+      authorOrPlatform: 'Alexander M. Pühringer • Kindle+ (Core A1–A2 Foundation)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'vocab',
+      companionLabel: '🎨 Visual Anki',
+      cefr: 'A1–A2',
+      track: 'street',
+      currentUnit: 1,
+      totalUnits: 20,
+      unitLabel: 'Lesson',
+      minsPerSession: 10,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_small_talk_a1b2',
+      resId: 'custom_kyros_smalltalk',
+      title: 'German Small Talk A1–B2: Die deutschen Redemittel',
+      authorOrPlatform: 'Kyros Schule • Kindle+ (Everyday & Social Redemittel)',
+      itemType: 'reader',
+      formatTag: 'kindle',
+      companionSub: 'oral',
+      companionLabel: '🎙️ Speaking Studio',
+      cefr: 'A1–B2',
+      track: 'street',
+      currentUnit: 1,
+      totalUnits: 20,
+      unitLabel: 'Situation',
+      minsPerSession: 12,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    },
+    {
+      id: 'shelf_kindle_speak_90_days',
+      resId: 'custom_marx_90days',
+      title: 'Speak German in 90 Days: A Self-Study Guide to Becoming Fluent',
+      authorOrPlatform: 'Kevin Marx • Kindle+ (90-Day Grammar & Idiom Reference)',
+      itemType: 'workbook',
+      formatTag: 'kindle',
+      companionSub: 'grammar',
+      companionLabel: '⚡ Grammar Drills',
+      cefr: 'A1–B2',
+      track: 'street',
+      currentUnit: 1,
+      totalUnits: 90,
+      unitLabel: 'Day',
+      minsPerSession: 15,
+      sessionsPerWeek: 1,
+      weaveInSchedule: false,
+      hasLocalCover: false,
+      isbn: '',
+      addedAt: '2027-01-01'
+    }
+  ];
+
+  function ensureOwnedLibraryMergedV2480() {
+    var st = TELC.state;
+    if (!st) return;
+    st.myShelfItems = Array.isArray(st.myShelfItems) ? st.myShelfItems : [];
+    var changed = false;
+
+    /* Tag existing Grammatik aktiv B2-C1 & PONS Bildwoerterbuch with companion links */
+    st.myShelfItems.forEach(function (it) {
+      if (!it) return;
+      if (it.id === 'shelf_grammatik_aktiv_b2c1' && !it.companionSub) {
+        it.title = 'Grammatik aktiv B2/C1 (2. aktualisierte Ausgabe)';
+        it.authorOrPlatform = 'Friederike Jin & Ute Voß • Cornelsen (Print + Kindle+)';
+        it.formatTag = 'kindle';
+        it.companionSub = 'atomicergo';
+        it.companionLabel = '📖 Split Drills';
+        changed = true;
+      } else if (it.id === 'shelf_pons_bildwoerterbuch_daf' && !it.companionSub) {
+        it.formatTag = 'print';
+        it.companionSub = 'ponsdict';
+        it.companionLabel = '📖 PONS Visual';
+        changed = true;
+      } else if (it.id === 'shelf_vde_fachsprache' && !it.companionSub) {
+        it.formatTag = 'print';
+        it.companionSub = 'multitrackfach';
+        it.companionLabel = '⚡ VDE Studio';
+        changed = true;
+      } else if (it.id === 'shelf_easy_german_stream' && !it.companionSub) {
+        it.formatTag = 'stream';
+        it.companionSub = 'readinessreport';
+        it.companionLabel = '📺 Dual-Sub Video';
+        changed = true;
+      }
+    });
+
+    OWNED_LIBRARY_V2480.forEach(function (seed) {
+      var exists = st.myShelfItems.some(function (x) {
+        return x && (x.id === seed.id || String(x.title || '').toLowerCase() === seed.title.toLowerCase());
+      });
+      if (!exists) {
+        st.myShelfItems.push(JSON.parse(JSON.stringify(seed)));
+        changed = true;
+      }
+    });
+
+    if (changed) TELC.saveState();
+  }
+
   function renderCoverBoxHtml(item) {
     var src = item && item.id && _coverMem[item.id] ? _coverMem[item.id] : '';
     if (src) {
@@ -1238,10 +1674,18 @@
   }
 
   function renderShelfSection() {
+    ensureOwnedLibraryMergedV2480();
     var st = TELC.state || {};
-    var items = Array.isArray(st.myShelfItems) ? st.myShelfItems : [];
-    var wovenCount = items.filter(function (x) { return x && x.weaveInSchedule; }).length;
-    var weeklyMins = items.reduce(function (acc, x) {
+    var allItems = Array.isArray(st.myShelfItems) ? st.myShelfItems : [];
+    var items = allItems.filter(function (x) {
+      if (!x) return false;
+      if (uiState.shelfFilter === 'ACTIVE') return Boolean(x.weaveInSchedule);
+      if (uiState.shelfFilter === 'KINDLE') return x.formatTag === 'kindle' || /kindle/i.test(String(x.authorOrPlatform || ''));
+      if (uiState.shelfFilter === 'PRINT') return x.formatTag === 'print' || (!x.formatTag && x.itemType === 'workbook');
+      return true;
+    });
+    var wovenCount = allItems.filter(function (x) { return x && x.weaveInSchedule; }).length;
+    var weeklyMins = allItems.reduce(function (acc, x) {
       return acc + ((x && x.weaveInSchedule) ? (Number(x.minsPerSession || 15) * Number(x.sessionsPerWeek || 2)) : 0);
     }, 0);
 
@@ -1344,8 +1788,9 @@
             '<div class="flex items-center gap-1">' +
               '<button type="button" data-v2470-act="shelf-step" data-id="' + esc(it.id) + '" data-delta="1" class="bg !py-0.5 !px-2 text-[11px] font-extrabold">+1 ' + esc((it.unitLabel || 'Ch').slice(0, 4)) + '</button>' +
               '<button type="button" data-v2470-act="shelf-toggle-weave" data-id="' + esc(it.id) + '" class="' + (it.weaveInSchedule ? 'ba' : 'bg') + ' !py-0.5 !px-2 text-[11px] font-bold">' +
-                (it.weaveInSchedule ? '🗓️ Active in Plan' : 'Paused') +
+                (it.weaveInSchedule ? '🗓️ In Plan' : 'On Shelf') +
               '</button>' +
+              (it.companionSub ? '<button type="button" data-v2470-act="shelf-companion" data-sub="' + esc(it.companionSub) + '" class="bp !py-0.5 !px-2 text-[11px] font-extrabold">' + esc(it.companionLabel || 'Companion') + ' &rarr;</button>' : '') +
             '</div>' +
             '<button type="button" data-v2470-act="shelf-delete" data-id="' + esc(it.id) + '" class="bg !py-0.5 !px-2 text-[10px] font-bold">' +
               (delArmed ? 'Tap Again to Remove' : 'Remove') +
@@ -1370,6 +1815,14 @@
         '</div>' +
       '</div>' +
       editorHtml +
+      '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
+        '<div class="flex flex-wrap items-center gap-1">' +
+          [['ALL', '📚 All Owned (' + allItems.length + ')'], ['ACTIVE', '🗓️ Active in Plan (' + wovenCount + ')'], ['KINDLE', '📱 Kindle+ Library'], ['PRINT', '📖 Print & Reference']].map(function (f) {
+            return '<button type="button" data-v2470-act="shelf-filter" data-sf="' + f[0] + '" class="' + (uiState.shelfFilter === f[0] ? 'bp' : 'bg') + ' !py-1 !px-2.5 text-[11px] font-extrabold">' + f[1] + '</button>';
+          }).join('') +
+        '</div>' +
+        '<span class="text-[11px] opacity-75">Smart Rotation keeps active weekly slots balanced; activate or launch any book in 1 tap!</span>' +
+      '</div>' +
       '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">' + cardsHtml + '</div>' +
     '</div>';
   }
@@ -1413,15 +1866,24 @@
         '</div>' +
         '<input type="range" min="1" max="100" value="' + alloc.capGb + '" data-v2470-range="vault-cap" class="w-full accent-indigo-600" />' +
         '<div class="sf70-meter-track"><div class="sf70-meter-fill-green" style="width:' + pctUsed + '%"></div></div>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-5 gap-1.5 text-[11px] pt-1">' +
-          VAULT_FOLDERS.map(function (f) {
-            var fid = (oauth.folders && oauth.folders[f.key]) ? '🟢 Linked' : '📦 Local Ready';
-            return '<div class="p-2 rounded-lg border border-slate-200/80 bg-white/60">' +
-              '<div class="font-black truncate">' + esc(f.label) + '</div>' +
-              '<div class="text-[10px] opacity-75">' + fid + '</div>' +
-            '</div>';
-          }).join('') +
+        '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 text-[11px]">' +
+          '<span class="font-bold opacity-75">Vault Folder Schema: ' + (uiState.vaultHierarchyMode === 'matrix' ? '/GermanApp_Vault/{CEFR_Level}/{Goal_Track}/{Media_Type}' : '/GermanApp_Vault/00_Registry..05_Quarantine_30d') + '</span>' +
+          '<button type="button" data-v2470-act="toggle-vault-hierarchy" class="bg !py-0.5 !px-2 text-[10px] font-extrabold">⇄ Switch Tier / CEFR Matrix View</button>' +
         '</div>' +
+        (uiState.vaultHierarchyMode === 'matrix'
+          ? '<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] pt-1">' +
+              [['A1-A2/Street/Audio+Readers', 'DW Nicos Weg + Vokabel 1'], ['B1/Exam/PDF+Cloze', 'telc A2·B1 + 70 Sprachbausteine'], ['B2/Fachsprache/VDE+MP3', 'telc B2 Beruf + DW Top-Thema'], ['C1-C2/Academic/Corpus', 'DWDS Wortprofil + Nomen-Verb']].map(function (m) {
+                return '<div class="p-2 rounded-lg border border-indigo-200 bg-indigo-50/50"><div class="font-black font-mono text-[10px] text-indigo-900">/' + esc(m[0]) + '</div><div class="text-[10px] opacity-80 mt-0.5">' + esc(m[1]) + '</div></div>';
+              }).join('') + '</div>'
+          : '<div class="grid grid-cols-2 sm:grid-cols-6 gap-1.5 text-[11px] pt-1">' +
+              VAULT_FOLDERS.map(function (f) {
+                var fid = (oauth.folders && oauth.folders[f.key]) ? '🟢 Linked' : '📦 Local Ready';
+                return '<div class="p-2 rounded-lg border border-slate-200/80 bg-white/60">' +
+                  '<div class="font-black truncate">' + esc(f.label) + '</div>' +
+                  '<div class="text-[10px] opacity-75">' + fid + '</div>' +
+                '</div>';
+              }).join('') + '</div>'
+        ) +
       '</div>' +
 
       /* OAuth Connection & Multi-Tenant Adapter Bar */
@@ -1588,7 +2050,19 @@
     var st = TELC.state;
     if (!st) return;
 
-    if (act === 'switch-subview') {
+    if (act === 'shelf-filter') {
+      uiState.shelfFilter = btn.getAttribute('data-sf') || 'ALL';
+      refreshMountedUi();
+    } else if (act === 'shelf-companion') {
+      var cSub = btn.getAttribute('data-sub') || 'atomicergo';
+      st.activeTab = 'study';
+      st.studySubTab = cSub;
+      TELC.saveState();
+      if (typeof TELC.renderMain === 'function') TELC.renderMain();
+    } else if (act === 'toggle-vault-hierarchy') {
+      uiState.vaultHierarchyMode = uiState.vaultHierarchyMode === 'matrix' ? 'tiers' : 'matrix';
+      refreshMountedUi();
+    } else if (act === 'switch-subview') {
       uiState.subView = btn.getAttribute('data-sub') || 'shelf';
       refreshMountedUi();
     } else if (act === 'open-shelf-editor') {
@@ -1789,6 +2263,7 @@
   }
 
   /* Export Public Kernel APIs for MP2–MP6 */
+  ensureOwnedLibraryMergedV2480();
   TELC.VaultAdapter = VaultAdapter;
   TELC.EcosystemVault = {
     CATALOG_27: CATALOG_27,

@@ -11,9 +11,14 @@
     var paletteOpen = false, paletteQuery = '', paletteIdx = 0;
 
     var STUDY_GROUPS = {
+      'readinessreport': '🎯 Exams & Roadmap',
+      'multitrackfach': '🎯 Exams & Roadmap',
+      'shelfvault': '🎯 Exams & Roadmap',
       'roadmap': '🎯 Exams & Roadmap',
       'mockexams': '🎯 Exams & Roadmap',
       'vgm': '🎯 Exams & Roadmap',
+      'ponsdict': '⚡ Core Builders',
+      'atomicergo': '⚡ Core Builders',
       'grammar': '⚡ Core Builders',
       'verbs': '⚡ Core Builders',
       'sentbuilder': '⚡ Core Builders',
@@ -22,6 +27,7 @@
       'cloze': '✍️ Skills & Repair',
       'drills': '✍️ Skills & Repair',
       'write': '✍️ Skills & Repair',
+      'audiolabocr': '✍️ Skills & Repair',
       'oral': '✍️ Skills & Repair',
       'corrections': '✍️ Skills & Repair'
     };

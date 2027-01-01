@@ -22,7 +22,7 @@
     var kTag = document.querySelector('script[data-module="kernel"]');
     var src = (kTag && kTag.getAttribute('src')) || '';
     var m = /\?v=([^"&]+)/.exec(src);
-    return m ? m[1] : 'v24.7.0';
+    return m ? m[1] : 'v24.8.0';
   }
 
   /* 1. Pre-seed lightweight defaultState keys for deferred modules so early Cloud Sync
@@ -71,7 +71,8 @@
         { mod: 'atomic-german-adhd-and-bridges-v2470', src: './modules/56-atomic-german-adhd-and-bridges-v2470.js' },
         { mod: 'audio-noise-commute-and-ocr-v2470', src: './modules/57-audio-noise-commute-and-ocr-v2470.js' },
         { mod: 'multitrack-fachsprache-and-buffers-v2470', src: './modules/58-multitrack-fachsprache-and-buffers-v2470.js' },
-        { mod: 'dual-transcript-video-and-report-card-v2470', src: './modules/59-dual-transcript-video-and-report-card-v2470.js' }
+        { mod: 'dual-transcript-video-and-report-card-v2470', src: './modules/59-dual-transcript-video-and-report-card-v2470.js' },
+        { mod: 'german-dictionary-pons-v2480', src: './modules/60-german-dictionary-pons-v2480.js' }
       ]
     },
     study_speaking: {
@@ -366,5 +367,39 @@
       videoGenerativeHooksStub: false,
       videoCompletedIdsV2470: {}
     });
+  }
+})();
+/* __V2480_MP4_STATE_PRESEED__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2480PreseedDone) return;
+  TELC._v2480PreseedDone = true;
+  if (typeof TELC.registerDefaults === 'function') {
+    TELC.registerDefaults({
+      ponsShelfSeededV2480: false,
+      ponsSavedEntriesV2480: [],
+      ponsRecentSearchesV2480: [],
+      conciergeLastCheckInIsoV2480: '',
+      conciergeLastFeelingLabelV2480: ''
+    });
+  }
+  /* Lazy proxy if GermanDictionary.openWithQuery is called before study_builders mounts */
+  if (!TELC.GermanDictionary) {
+    TELC.GermanDictionary = {
+      openWithQuery: function (seedQuery) {
+        if (TELC.state) {
+          TELC.state.activeTab = 'study';
+          TELC.state.studySubTab = 'ponsdict';
+          TELC.saveState();
+          if (typeof TELC.renderMain === 'function') TELC.renderMain();
+          setTimeout(function () {
+            if (TELC.GermanDictionary && TELC.GermanDictionary.PONS_CHAPTERS) {
+              TELC.GermanDictionary.openWithQuery(seedQuery);
+            }
+          }, 180);
+        }
+      }
+    };
   }
 })();

@@ -232,6 +232,54 @@
       verbChunk: 'liegen auf + Dat.', aux: 'haben',
       exDe: 'Das Abisolierwerkzeug liegt ordentlich auf der Werkbank.',
       exEn: 'The wire-stripping tool is lying neatly on the workbench.'
+    }    ,
+    {
+      id: 'at_19_nvv_verfuegung', g: 'f', art: 'die', sg: 'Verfügung (Nomen-Verb)', pl: 'zur Verfügung stehen / stellen', plTag: 'NVV • B1–B2',
+      weakN: false, weakForms: '', cefr: 'B1–B2', dom: 'nvv',
+      en: 'to be available / to make available (Hartmann NVV Part 1)',
+      verbChunk: 'zur Verfügung stehen (+ Dat.) / stellen (+ Akk.)', aux: 'haben',
+      exDe: 'Für Rückfragen zum Prüfprotokoll stehe ich Ihnen jederzeit zur Verfügung.',
+      exEn: 'I am available to you at any time for questions regarding the test report.'
+    },
+    {
+      id: 'at_20_nvv_entscheidung', g: 'f', art: 'die', sg: 'Entscheidung (Nomen-Verb)', pl: 'eine Entscheidung treffen', plTag: 'NVV • B1–B2',
+      weakN: false, weakForms: '', cefr: 'B1–B2', dom: 'nvv',
+      en: 'to make a decision (never "machen"!)',
+      verbChunk: 'eine Entscheidung treffen über + Akk.', aux: 'haben',
+      exDe: 'Nach der Messung treffen wir gemeinsam eine Entscheidung über die Freigabe.',
+      exEn: 'After the measurement we jointly make a decision regarding clearance.'
+    },
+    {
+      id: 'at_21_nvv_anspruch', g: 'm', art: 'der', sg: 'Anspruch (Nomen-Verb)', pl: 'in Anspruch nehmen', plTag: 'NVV • B2',
+      weakN: false, weakForms: '', cefr: 'B2', dom: 'nvv',
+      en: 'to make use of / to take up (time / service)',
+      verbChunk: 'in Anspruch nehmen (+ Akk.)', aux: 'haben',
+      exDe: 'Die Nachprüfung des Schaltschranks nimmt etwa zwei Stunden in Anspruch.',
+      exEn: 'Re-testing the control cabinet takes up roughly two hours.'
+    },
+    {
+      id: 'at_22_nvv_massnahme', g: 'f', art: 'die', sg: 'Maßnahme (Nomen-Verb)', pl: 'Maßnahmen ergreifen', plTag: 'NVV • B2–C1',
+      weakN: false, weakForms: '', cefr: 'B2–C1', dom: 'nvv',
+      en: 'to take corrective measures (Hartmann NVV Part 2 / 8D)',
+      verbChunk: 'geeignete Maßnahmen ergreifen gegen + Akk.', aux: 'haben',
+      exDe: 'Zur Vermeidung weiterer Ausfälle haben wir sofort geeignete Maßnahmen ergriffen.',
+      exEn: 'To prevent further outages we immediately took appropriate measures.'
+    },
+    {
+      id: 'at_23_nvv_ruecksprache', g: 'f', art: 'die', sg: 'Rücksprache (Nomen-Verb)', pl: 'Rücksprache halten', plTag: 'NVV • B2',
+      weakN: false, weakForms: '', cefr: 'B2', dom: 'nvv',
+      en: 'to consult / confer with someone',
+      verbChunk: 'Rücksprache halten mit + Dat.', aux: 'haben',
+      exDe: 'Vor dem Einschalten halte ich kurz Rücksprache mit dem Schichtleiter.',
+      exEn: 'Before switching on, I confer briefly with the shift supervisor.'
+    },
+    {
+      id: 'at_24_nvv_kauf', g: 'm', art: 'der', sg: 'Kauf (Nomen-Verb)', pl: 'in Kauf nehmen', plTag: 'NVV • B2–C1',
+      weakN: false, weakForms: '', cefr: 'B2–C1', dom: 'nvv',
+      en: 'to accept as a trade-off / put up with',
+      verbChunk: 'etwas in Kauf nehmen (+ Akk.)', aux: 'haben',
+      exDe: 'Für maximale Sicherheit nehmen wir eine kurze Verzögerung bewusst in Kauf.',
+      exEn: 'For maximum safety we deliberately accept a brief delay.'
     }
   ];
 
@@ -815,7 +863,7 @@
           '<p class="text-xs opacity-75">Eliminates bare-noun amnesia: Blue/Left = <strong>der</strong>, Green/Center = <strong>das</strong>, Red/Right = <strong>die</strong> + separable prefix dots (<code>an·schließen</code>).</p>' +
         '</div>' +
         '<div class="flex flex-wrap items-center gap-1">' +
-          [['ALL', 'All Cards'], ['vde', '⚡ DIN VDE'], ['WEAK', '⚠️ n-Deklination'], ['amt', '🏛️ Amt'], ['haus', '🏠 Household']].map(function (f) {
+          [['ALL', 'All Cards'], ['vde', '⚡ DIN VDE'], ['nvv', '🔗 Nomen-Verb (Hartmann)'], ['WEAK', '⚠️ n-Deklination'], ['amt', '🏛️ Amt'], ['haus', '🏠 Household']].map(function (f) {
             return '<button type="button" data-v2470b-act="atomic-filter" data-f="' + f[0] + '" class="' + (ui.atomicDomFilter === f[0] ? 'bp' : 'bg') + ' !py-1 !px-2.5 text-[11px] font-bold">' + f[1] + '</button>';
           }).join('') +
         '</div>' +
@@ -834,6 +882,22 @@
           : '') +
       '</div>' +
 
+      '<details class="sf70-subpanel text-xs">' +
+        '<summary class="cursor-pointer font-extrabold text-indigo-700">🔑 Kindle Companion: Secret Ending Rules of Der, Die, Das (90%+ Suffix Accuracy Cheat-Card)</summary>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">' +
+          '<div class="sf70-gender-der"><div class="font-black">🟦 DER (Left • Mask.)</div><div class="text-[11px] mt-0.5"><strong>-ling, -ismus, -or, -ig, -ich</strong> + male persons/agents in <strong>-er, -ant, -ent, -ist</strong> (watch weak n-Dekl. on -ant/-ent/-ist!) + seasons/months/days.</div></div>' +
+          '<div class="sf70-gender-das"><div class="font-black">🟩 DAS (Center • Neutr.)</div><div class="text-[11px] mt-0.5"><strong>-chen, -lein, -ment, -um, -tum, -ma</strong> + nominalized infinitives (<em>das Prüfen</em>) + 90% of collective <strong>Ge-</strong> nouns (<em>das Gespräch, das Gerät</em>).</div></div>' +
+          '<div class="sf70-gender-die"><div class="font-black">🟥 DIE (Right • Fem.)</div><div class="text-[11px] mt-0.5">100% reliable: <strong>-ung, -heit, -keit, -schaft, -tion, -tät, -ik, -ur, -enz, -anz, -ei</strong> + most two-syllable <strong>-e</strong> nouns (<em>die Klemme, die Lampe</em>).</div></div>' +
+        '</div>' +
+      '</details>' +
+      '<details class="sf70-subpanel text-xs">' +
+        '<summary class="cursor-pointer font-extrabold text-indigo-700">🔑 Kindle Companion: Secret Ending Rules of Der, Die, Das (90%+ Suffix Accuracy Cheat-Card)</summary>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">' +
+          '<div class="sf70-gender-der"><div class="font-black">🟦 DER (Left • Mask.)</div><div class="text-[11px] mt-0.5"><strong>-ling, -ismus, -or, -ig, -ich</strong> + male persons/agents in <strong>-er, -ant, -ent, -ist</strong> (watch weak n-Dekl. on -ant/-ent/-ist!) + seasons/months/days.</div></div>' +
+          '<div class="sf70-gender-das"><div class="font-black">🟩 DAS (Center • Neutr.)</div><div class="text-[11px] mt-0.5"><strong>-chen, -lein, -ment, -um, -tum, -ma</strong> + nominalized infinitives (<em>das Prüfen</em>) + 90% of collective <strong>Ge-</strong> nouns (<em>das Gespräch, das Gerät</em>).</div></div>' +
+          '<div class="sf70-gender-die"><div class="font-black">🟥 DIE (Right • Fem.)</div><div class="text-[11px] mt-0.5">100% reliable: <strong>-ung, -heit, -keit, -schaft, -tion, -tät, -ik, -ur, -enz, -anz, -ei</strong> + most two-syllable <strong>-e</strong> nouns (<em>die Klemme, die Lampe</em>).</div></div>' +
+        '</div>' +
+      '</details>' +
       '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">' +
         cards.map(renderSingleAtomicCard).join('') +
       '</div>' +
@@ -1024,6 +1088,13 @@
           ].map(function (b) {
             return '<button type="button" data-v2470b-act="bridge-mode" data-m="' + b[0] + '" class="' + (mode === b[0] ? 'bp' : 'bg') + ' !py-1.5 !px-3 text-xs font-extrabold">' + b[1] + '</button>';
           }).join('') +
+        '</div>' +
+      '</div>' +
+      '<div class="sf70-subpanel flex flex-wrap items-center justify-between gap-2 text-xs border-sky-300">' +
+        '<div><strong>📅 Calendar 2-Min Micro-Anchor (v2.0 Habit Bridge):</strong> Pair your <code>🔋 2m Low-Battery</code> deep-link with a daily real-world cue (Google Calendar / .ics).</div>' +
+        '<div class="flex flex-wrap items-center gap-1.5">' +
+          '<button type="button" data-v2480-cal-anchor="coffee" class="ba !py-1 !px-2.5 text-[11px] font-extrabold">☕ Pair 07:10 Morning Coffee</button>' +
+          '<button type="button" data-v2480-cal-anchor="commute" class="bg !py-1 !px-2.5 text-[11px] font-extrabold">🚆 Pair 16:30 Commute</button>' +
         '</div>' +
       '</div>' +
       (mode === 'tutor' ? generateTutorBriefingHtml() : mode === 'lined' ? generateLinedExamSheetHtml() : generateStickyNotesHtml()) +
@@ -1408,4 +1479,115 @@
       if (typeof TELC.renderMain === 'function') TELC.renderMain();
     }
   };
+})();
+/* __V2480_MP3_CALENDAR_2M_MICRO_ANCHOR__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2480CalMicroAnchorLoaded) return;
+  TELC._v2480CalMicroAnchorLoaded = true;
+
+  function trigger2mCalendarMicroAnchor(habitSlot) {
+    var slotHm = habitSlot === 'commute' ? '16:30' : '07:10';
+    var title = habitSlot === 'commute'
+      ? '🔋 2m Standfest German Micro-Anchor (Commute)'
+      : '☕ 2m Standfest German Micro-Anchor (Morning Coffee)';
+    var deepLink = window.location.origin + window.location.pathname + '?tab=study&sub=atomicergo&energy=2m';
+    var desc = 'No-Avalanche 2-Minute Low-Battery German Anchor (protects 28-day momentum with 0 streak guilt): ' + deepLink;
+
+    /* 1. Try pushing directly to Google Calendar API if connected in Module 36 */
+    var gcalRaw = null;
+    try { gcalRaw = JSON.parse(window.localStorage.getItem('telc_google_cal_vault_v1') || '{}'); } catch (e) { gcalRaw = {}; }
+    var hasTok = Boolean(gcalRaw && gcalRaw.accessToken && Number(gcalRaw.expiresAt || 0) > (Date.now() + 30000));
+
+    if (hasTok) {
+      var todayIso = new Date().toISOString().slice(0, 10);
+      var startDt = new Date(todayIso + 'T' + slotHm + ':00');
+      var endDt = new Date(startDt.getTime() + 5 * 60000);
+      var calId = encodeURIComponent(gcalRaw.selectedCalId || 'primary');
+      fetch('https://www.googleapis.com/calendar/v3/calendars/' + calId + '/events', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + gcalRaw.accessToken,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          summary: title,
+          description: desc,
+          start: { dateTime: startDt.toISOString(), timeZone: 'Europe/Berlin' },
+          end: { dateTime: endDt.toISOString(), timeZone: 'Europe/Berlin' },
+          recurrence: ['RRULE:FREQ=DAILY;COUNT=30']
+        })
+      }).then(function (r) {
+        if (r.ok) {
+          if (TELC.showToast) TELC.showToast('📅 2m Micro-Anchor Added to Google Calendar!', title + ' (' + slotHm + ' daily for 30d).', false);
+        } else {
+          downloadMicroAnchorIcs(title, desc, slotHm);
+        }
+      }).catch(function () {
+        downloadMicroAnchorIcs(title, desc, slotHm);
+      });
+      return;
+    }
+
+    downloadMicroAnchorIcs(title, desc, slotHm);
+  }
+
+  function downloadMicroAnchorIcs(title, desc, slotHm) {
+    var now = new Date();
+    var yyyy = now.getFullYear();
+    var mm = String(now.getMonth() + 1).padStart(2, '0');
+    var dd = String(now.getDate()).padStart(2, '0');
+    var hh = slotHm.slice(0, 2);
+    var mn = slotHm.slice(3, 5);
+    var endMn = String(Math.min(59, Number(mn) + 5)).padStart(2, '0');
+    var ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Standfest//2m German Micro-Anchor//EN',
+      'BEGIN:VEVENT',
+      'UID:sf2480-2m-anchor-' + Date.now() + '@standfest.local',
+      'DTSTAMP:' + yyyy + mm + dd + 'T060000Z',
+      'DTSTART:' + yyyy + mm + dd + 'T' + hh + mn + '00',
+      'DTEND:' + yyyy + mm + dd + 'T' + hh + endMn + '00',
+      'RRULE:FREQ=DAILY;COUNT=30',
+      'SUMMARY:' + title,
+      'DESCRIPTION:' + desc.replace(/\r?\n/g, ' '),
+      'BEGIN:VALARM',
+      'TRIGGER:-PT0M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:' + title,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+
+    var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'standfest-2m-german-micro-anchor.ics';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    if (TELC.showToast) {
+      TELC.showToast('📅 Downloaded 2m Calendar Micro-Anchor (.ics)', 'Open the .ics file to pair your 2-min Low-Battery link with ' + slotHm + '!', false);
+    }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-v2480-cal-anchor]') : null;
+    if (!btn) return;
+    trigger2mCalendarMicroAnchor(btn.getAttribute('data-v2480-cal-anchor') || 'coffee');
+  });
+
+  /* Handle ?energy=2m deep-link automatically when launched from Calendar alarm */
+  var qs = String((window.location && window.location.search) || '');
+  if (/energy=2m/i.test(qs)) {
+    setTimeout(function () {
+      var lowBtn = document.querySelector('[data-v2470b-act="launch-energy"][data-e="2m"]');
+      if (lowBtn) lowBtn.click();
+    }, 650);
+  }
 })();

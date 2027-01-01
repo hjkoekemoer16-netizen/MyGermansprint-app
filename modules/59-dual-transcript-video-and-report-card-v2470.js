@@ -188,6 +188,41 @@
   /* ------------------------------------------------------------------------
      3. LIVE 4-SKILL & READINESS TELEMETRY AGGREGATOR (SECTION 9 SPEC)
      ------------------------------------------------------------------------ */
+  /* __V2480_MP3_SPONTANEOUS_SPOKEN_COUNTER__ */
+  function countSpontaneousSpokenVocabulary() {
+    var st = TELC.state || {};
+    var uniqueLemmas = {};
+    var ingestText = function (txt) {
+      String(txt || '').toLowerCase().replace(/[^a-zäöüß\s-]/gi, ' ').split(/\s+/).forEach(function (w) {
+        if (w.length >= 3) uniqueLemmas[w] = 1;
+      });
+    };
+
+    /* 1. Speaking Studio Roleplay user turns (Mod 28) */
+    var rpMap = st.spkRoleplayMap || {};
+    Object.keys(rpMap).forEach(function (k) {
+      var turns = (rpMap[k] && rpMap[k].turns) || [];
+      turns.forEach(function (t) {
+        if (t && t.role !== 'partner' && t.role !== 'ai') ingestText(t.de || t.text || '');
+      });
+    });
+
+    /* 2. Everyday Speak / Speech Capture Lab transcripts (Mod 28) */
+    (st.everydaySpeakSessions || []).forEach(function (sess) {
+      if (sess && !sess.deleted) ingestText(sess.transcript || sess.de || sess.notes || '');
+    });
+
+    /* 3. Oral Exam personal notes & Commute Reflex reps */
+    var oralNotes = st.oralNotes || {};
+    Object.keys(oralNotes).forEach(function (ok) { ingestText(oralNotes[ok]); });
+
+    var liveCount = Object.keys(uniqueLemmas).length + (Number(st.commuteCompletedCount || 0) * 4);
+    var activeVoc = (TELC.AdhdErgonomics && TELC.AdhdErgonomics.computeRollingMomentum)
+      ? TELC.AdhdErgonomics.computeRollingMomentum().activeVocab
+      : 240;
+    return Math.min(activeVoc, Math.max(48, liveCount));
+  }
+
   function computeFourSkillsAndReport() {
     var st = TELC.state || {};
     var fc = (TELC.CurriculumEngine && typeof TELC.CurriculumEngine.computeBufferedRoadmapForecast === 'function')

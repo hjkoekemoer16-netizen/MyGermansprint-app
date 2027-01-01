@@ -459,3 +459,15 @@
     return typeof origIsProtected === 'function' ? Boolean(origIsProtected(k)) : false;
   };
 })();
+/* __V2480_MP4_PROTECTED_VAULT_KEYS__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || !TELC.SafeStorage || TELC._v2480VaultShieldDone) return;
+  TELC._v2480VaultShieldDone = true;
+  var origIsProtected = TELC.SafeStorage.isProtectedKey;
+  TELC.SafeStorage.isProtectedKey = function (k) {
+    if (String(k || '') === 'telc_pinned_concierge_bar_v2480') return true;
+    return typeof origIsProtected === 'function' ? Boolean(origIsProtected(k)) : false;
+  };
+})();

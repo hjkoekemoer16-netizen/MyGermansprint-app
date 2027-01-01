@@ -1178,3 +1178,204 @@
     }
   };
 })();
+/* __V2480_MP3_LANGUA_CODESWITCH_AND_CONTRACTIONS__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2480CodeSwitchLoaded) return;
+  TELC._v2480CodeSwitchLoaded = true;
+
+  var esc = (TELC.kit && TELC.kit.esc) || function (s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+
+  var csState = {
+    draft: 'Bevor wir den Schaltschrank einschalten, müssen wir... how do you say verify absence of voltage?',
+    busy: false,
+    recastDe: 'Bevor wir den Schaltschrank einschalten, müssen wir allpolig die Spannungsfreiheit feststellen.',
+    missingChunk: 'die Spannungsfreiheit fest·stellen',
+    missingEn: 'to verify absence of voltage (DIN VDE Rule 3)',
+    tandemDone: false
+  };
+
+  var STREET_CONTRACTIONS = [
+    ['„Ham wa alles dabei?“', 'Haben wir alles dabei?', 'Very common Northern/colloquial fast speech'],
+    ['„Hast du mal \'nen Spannungsprüfer?“', 'Hast du mal einen Spannungsprüfer?', '\'nen = einen (Akk. Mask. ONLY — never for Neutrum \'n!)'],
+    ['„Machste heute früher Feierabend?“', 'Machst du heute früher Feierabend?', '-ste = -st du clitic contraction'],
+    ['„Isses schon freigeschaltet?“', 'Ist es schon freigeschaltet?', 'isses = ist es in rapid everyday turn-taking']
+  ];
+
+  var BILDBESCHREIBUNG_DACHL = [
+    ['1. Einstieg & Thema', 'Auf dem Bild sieht man eine typische Alltagssituation am Arbeitsplatz / in der Familie.'],
+    ['2. Raumaufteilung (Dativ!)', 'Im Vordergrund steht..., während man im Hintergrund deutlich ... erkennen kann.'],
+    ['3. Vermutung & Erfahrung', 'Die Personen wirken konzentriert; vermutlich besprechen sie gerade... Das erinnert mich an...']
+  ];
+
+  var PODCAST_IDIOMS = [
+    ['Easy German #412 (14:20)', 'auf dem Laufenden bleiben', 'to stay up to date / in the loop'],
+    ['Auf Deutsch gesagt! (22:10)', 'den Nagel auf den Kopf treffen', 'to hit the nail on the head (C1 idiom)'],
+    ['Auf Deutsch gesagt! (31:05)', 'über seinen Schatten springen', 'to overcome one\'s own hesitation']
+  ];
+
+  function buildStreetV2CardHtml() {
+    return '<div id="v2480-v2-street-extras" class="space-y-3 mt-3 text-xs">' +
+      /* 1. Resource #20: Langua-Style Mid-Sentence English Code-Switching Partner */
+      '<div class="sf70-panel border-indigo-300 space-y-2.5">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div>' +
+            '<h4 class="text-sm font-black">🗣️ Resource #20: Low-Anxiety Mid-Sentence English Code-Switching Partner</h4>' +
+            '<p class="opacity-75">Stuck mid-sentence? Mix German + English naturally — AI recasts smoothly into native German &amp; creates an instant SRS flashcard!</p>' +
+          '</div>' +
+          '<span class="tg bg-emerald-100 text-emerald-900 font-black">Zero Speaking Freeze</span>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-2">' +
+          '<input id="v2480-cs-in" type="text" value="' + esc(csState.draft) + '" placeholder="Speak or type German + English when stuck..." class="in flex-1 min-w-[220px] text-xs font-semibold" />' +
+          '<button type="button" data-v2480s-act="cs-mic" class="bg !py-1.5 !px-2.5 text-xs font-extrabold" title="Speak mixed DE/EN">🎙️</button>' +
+          '<button type="button" data-v2480s-act="cs-recast" class="bp !py-1.5 !px-3 text-xs font-extrabold">' + (csState.busy ? '⏳ Recasting...' : '✨ Recast to Native German') + '</button>' +
+        '</div>' +
+        (csState.recastDe
+          ? '<div class="sf70-subpanel flex flex-wrap items-center justify-between gap-2 border-emerald-300">' +
+              '<div class="space-y-0.5">' +
+                '<div class="font-black text-sm text-emerald-900 dark:text-emerald-300">🇩🇪 „' + esc(csState.recastDe) + '“</div>' +
+                '<div class="text-[11px] font-bold text-indigo-700">Bridged Gap: <code>' + esc(csState.missingChunk) + '</code> — ' + esc(csState.missingEn) + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-1">' +
+                '<button type="button" data-v2480s-act="cs-speak" class="bg !py-1 !px-2.5 text-[11px] font-bold">🔊</button>' +
+                '<button type="button" data-v2480s-act="cs-srs" class="ba !py-1 !px-2.5 text-[11px] font-extrabold">+ Auto-Deck SRS</button>' +
+              '</div>' +
+            '</div>'
+          : '') +
+      '</div>' +
+
+      /* 2. Colloquial Street Contractions + Kindle Bildbeschreibung Oral Redemittel + Podcast/Tandem */
+      '<div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5">' +
+        '<div class="sf70-panel space-y-1.5">' +
+          '<div class="font-black">⚡ Street Contractions Decoder (Track 2)</div>' +
+          STREET_CONTRACTIONS.map(function (c) {
+            return '<div class="sf70-subpanel !p-2"><div class="font-extrabold text-indigo-700">' + esc(c[0]) + '</div><div class="font-semibold">= ' + esc(c[1]) + '</div><div class="text-[10px] opacity-75">' + esc(c[2]) + '</div></div>';
+          }).join('') +
+        '</div>' +
+
+        '<div class="sf70-panel space-y-1.5">' +
+          '<div class="font-black">🖼️ Kindle Companion: telc A2·B1 Bildbeschreibung</div>' +
+          BILDBESCHREIBUNG_DACHL.map(function (b) {
+            return '<div class="sf70-subpanel !p-2"><div class="text-[10px] font-black uppercase text-emerald-700">' + esc(b[0]) + '</div><div class="font-semibold">„' + esc(b[1]) + '“</div></div>';
+          }).join('') +
+        '</div>' +
+
+        '<div class="sf70-panel flex flex-col justify-between space-y-2">' +
+          '<div class="space-y-1.5">' +
+            '<div class="font-black">🎧 Podcast Timestamp Idioms (#15 &amp; #23)</div>' +
+            PODCAST_IDIOMS.map(function (p) {
+              return '<div class="sf70-subpanel !p-2 flex items-center justify-between gap-1">' +
+                '<div><div class="text-[10px] opacity-70">' + esc(p[0]) + '</div><div class="font-extrabold">' + esc(p[1]) + '</div><div class="text-[10px] opacity-80">' + esc(p[2]) + '</div></div>' +
+                '<button type="button" data-v2480s-act="idiom-srs" data-de="' + esc(p[1]) + '" data-en="' + esc(p[2]) + '" class="ba !py-0.5 !px-2 text-[10px] font-extrabold">+ SRS</button>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          '<label class="sf70-subpanel !p-2 flex items-start gap-2 cursor-pointer border-amber-300">' +
+            '<input type="checkbox" data-v2480s-tandem="1" ' + (csState.tandemDone ? 'checked' : '') + ' class="mt-0.5" />' +
+            '<span><strong>📱 Weekend Peer Challenge:</strong> Send 2 short German voice notes using 1 new idiom/chunk!</span>' +
+          '</label>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function injectStreetExtrasIfVisible() {
+    var root = document.getElementById('v2470-tracks-root');
+    if (!root) return;
+    /* Only mount when Street Particles & Bremen Missions sub-tab is active */
+    if (root.innerHTML.indexOf('Track 2: Street Fluency') === -1) return;
+    if (document.getElementById('v2480-v2-street-extras')) return;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = buildStreetV2CardHtml();
+    if (wrap.firstElementChild) root.appendChild(wrap.firstElementChild);
+  }
+
+  function refreshStreetExtras() {
+    var old = document.getElementById('v2480-v2-street-extras');
+    if (old) {
+      var wrap = document.createElement('div');
+      wrap.innerHTML = buildStreetV2CardHtml();
+      if (wrap.firstElementChild) old.replaceWith(wrap.firstElementChild);
+    }
+  }
+
+  document.addEventListener('input', function (ev) {
+    if (ev.target && ev.target.id === 'v2480-cs-in') {
+      csState.draft = ev.target.value;
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.hasAttribute && ev.target.hasAttribute('data-v2480s-tandem')) {
+      csState.tandemDone = Boolean(ev.target.checked);
+      if (csState.tandemDone && TELC.showToast) {
+        TELC.showToast('🎉 Weekend Voice-Note Mission Logged!', 'Great real-world social bridge!', false);
+      }
+    }
+  });
+
+  document.addEventListener('click', function (ev) {
+    setTimeout(injectStreetExtrasIfVisible, 15);
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-v2480s-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-v2480s-act');
+
+    if (act === 'cs-speak') {
+      if (TELC.StudioTTS && TELC.StudioTTS.speak) TELC.StudioTTS.speak(csState.recastDe, 'Kore');
+    } else if (act === 'cs-mic') {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { if (TELC.showToast) TELC.showToast('Mic Unavailable', 'Type your mixed German + English sentence directly.', false); return; }
+      var sr = new SR();
+      sr.lang = 'de-DE';
+      sr.onresult = function (e) {
+        var t = e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript;
+        if (t) { csState.draft = t; refreshStreetExtras(); }
+      };
+      try { sr.start(); } catch (err) {}
+    } else if (act === 'cs-recast') {
+      if (!csState.draft.trim() || csState.busy) return;
+      if (typeof TELC.callAI !== 'function' || (TELC.hasPersonalKey && !TELC.hasPersonalKey())) {
+        if (TELC.showToast) TELC.showToast('Offline Example Active', 'Add your free Gemini key in Settings -> AI to recast any custom code-switched sentence!', false);
+        return;
+      }
+      csState.busy = true;
+      refreshStreetExtras();
+      TELC.callAI({
+        taskId: 'v2480-langua-codeswitch',
+        tier: 'FAST',
+        _skipLifeContext: true,
+        expectJson: true,
+        system: 'You are a supportive Langua-style German speaking partner. The user spoke German mixed with English mid-sentence when stuck. Smoothly recast their full sentence into natural B1-C1 German and extract the exact missing German chunk. Return ONLY valid JSON: {"recastDe":"...","missingChunk":"...","missingEn":"..."}',
+        prompt: csState.draft,
+        onSuccess: function (res) {
+          csState.busy = false;
+          if (res && res.recastDe) {
+            csState.recastDe = String(res.recastDe);
+            csState.missingChunk = String(res.missingChunk || res.recastDe);
+            csState.missingEn = String(res.missingEn || 'Code-switched spoken phrase');
+          }
+          refreshStreetExtras();
+        },
+        onError: function () {
+          csState.busy = false;
+          refreshStreetExtras();
+        }
+      });
+    } else if (act === 'cs-srs' || act === 'idiom-srs') {
+      var de = act === 'cs-srs' ? csState.missingChunk : (btn.getAttribute('data-de') || '');
+      var en = act === 'cs-srs' ? csState.missingEn : (btn.getAttribute('data-en') || '');
+      if (!de || !TELC.state) return;
+      if (TELC.LexiconBus && TELC.LexiconBus.harvestWords) {
+        TELC.LexiconBus.harvestWords([{ g: 'x', sg: de, pl: 'Spoken Chunk', en: en, cefr: 'B2', dom: 'spoken', s1: csState.recastDe || de, s1En: en }], '🗣️ Code-Switch Coach');
+      }
+      if (TELC.showToast) TELC.showToast('🃏 Saved to Visual Anki SRS!', de + ' -> ' + en, false);
+    }
+  });
+
+  if (typeof TELC.onAfterStudyRender === 'function') {
+    TELC.onAfterStudyRender('v2480-street-v2-extras', 68, injectStreetExtrasIfVisible);
+  }
+})();

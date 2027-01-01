@@ -592,9 +592,9 @@
         '<span>🇩🇪⇄🇬🇧 Translate &ldquo;' + esc(state.selText.slice(0, 22) + (state.selText.length > 22 ? '…' : '')) + '&rdquo;</span>' +
       '</button>';
 
-    var hasConcierge = Boolean(TELC.LifeConcierge && typeof TELC.LifeConcierge.renderPanelHtml === 'function');
+    var hasConcierge = false; /* __V2480_MP2_PURE_TRANSLATE_DECOUPLED__ */
     var fabHtml =
-      '<button type="button" data-act="sf46-fab-tog" id="sf-study-trans-fab" class="sf-trans-fab' + (state.open ? ' is-open' : '') + '" title="EN⇄DE Translator (Alt+T) &amp; AI Life Concierge (Alt+A)">' +
+      '<button type="button" data-act="sf46-fab-tog" id="sf-study-trans-fab" class="sf-trans-fab' + (state.open ? ' is-open' : '') + '" title="EN⇄DE Quick Study &amp; Command Translator (Alt+T)">' +
         '<span>🇩🇪⇄🇬🇧</span>' +
         (hasConcierge ? '<span class="opacity-50">|</span><span>🤖</span>' : '') +
         '<span>' + (state.open ? 'Close' : (hasConcierge ? 'Tools' : 'Translate')) + '</span>' +
@@ -611,7 +611,7 @@
       : buildTranslatorPaneHtml();
 
     var popHtml =
-      '<div id="sf-study-trans-pop" class="sf-trans-pop sf2452-unified-pop text-xs" role="dialog" aria-label="Standfest Translator and AI Life Concierge">' +
+      '<div id="sf-study-trans-pop" class="sf-trans-pop sf2452-unified-pop sf2480-pure-trans-pop text-xs" role="dialog" aria-label="Standfest Translator and AI Life Concierge">' +
         '<div class="bg-slate-900 text-white px-2.5 py-2 flex items-center justify-between gap-1.5">' +
           '<div class="inline-flex rounded-xl bg-slate-800 p-0.5 gap-0.5">' +
             '<button type="button" data-act="sf46-tab" data-t="translate" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ' +
@@ -894,4 +894,16 @@
 
   syncFloatingSurfaces();
   setTimeout(syncFloatingSurfaces, 65);
+})();
+/* __V2480_MP2_REDIRECT_OPEN_CONCIERGE__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (TELC && TELC.UnifiedFloatingTools) {
+    TELC.UnifiedFloatingTools.openConcierge = function () {
+      if (TELC.PinnedConciergeBar && typeof TELC.PinnedConciergeBar.openAndFocus === 'function') {
+        TELC.PinnedConciergeBar.openAndFocus(false);
+      }
+    };
+  }
 })();

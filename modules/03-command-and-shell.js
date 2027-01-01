@@ -219,9 +219,9 @@
     }
 
     var PHONE_STUDY_GROUPS = [
-      ['👩‍🏫 Head Coach & Exams', ['teachermode', 'roadmap', 'mockexams', 'vgm']],
-      ['⚡ Core Builders', ['grammar', 'verbs', 'sentbuilder', 'vocab']],
-      ['✍️ Skills, Speaking & Vault', ['lessons', 'cloze', 'drills', 'write', 'oral', 'corrections']]
+      ['👩‍🏫 Head Coach, Report & Shelf', ['teachermode', 'readinessreport', 'multitrackfach', 'shelfvault', 'roadmap', 'mockexams', 'vgm']],
+      ['⚡ Core Builders & Dictionary', ['ponsdict', 'atomicergo', 'grammar', 'verbs', 'sentbuilder', 'vocab']],
+      ['✍️ Skills, Speaking & Audio/OCR Lab', ['audiolabocr', 'lessons', 'cloze', 'drills', 'write', 'oral', 'corrections']]
     ];
     function buildPhoneStudyBarInner(tabs) {
       var st = TELC.state, sch = buildSchedule(curDay());
