@@ -1,0 +1,240 @@
+/* ==========================================================================
+   STANDFEST v24.7.0 — SCOPED ECOSYSTEM, 100GB VAULT, SHELF OCR, ATOMIC CARDS
+   & 5-SECOND CEFR REPORT CARD STYLES (Keeps standfest-ui.css lean & untouched)
+   ========================================================================== */
+
+:root {
+  --sf70-der-bg: #eff6ff;
+  --sf70-der-bd: #2563eb;
+  --sf70-der-tx: #1e3a8a;
+  --sf70-das-bg: #ecfdf5;
+  --sf70-das-bd: #059669;
+  --sf70-das-tx: #064e3b;
+  --sf70-die-bg: #fff1f2;
+  --sf70-die-bd: #e11d48;
+  --sf70-die-tx: #881337;
+  --sf70-focus-bg: #f0f9ff;
+  --sf70-focus-bd: #0284c7;
+  --sf70-focus-tx: #0c4a6e;
+  --sf70-card-bg: #ffffff;
+  --sf70-card-bd: #e2e8f0;
+  --sf70-muted-bg: #f8fafc;
+}
+
+html[data-theme="dark"],
+html[data-night="1"],
+body.dark,
+html.dark {
+  --sf70-der-bg: rgba(37, 99, 235, 0.16);
+  --sf70-der-bd: #60a5fa;
+  --sf70-der-tx: #dbeafe;
+  --sf70-das-bg: rgba(5, 150, 105, 0.16);
+  --sf70-das-bd: #34d399;
+  --sf70-das-tx: #d1fae5;
+  --sf70-die-bg: rgba(225, 29, 72, 0.16);
+  --sf70-die-bd: #fb7185;
+  --sf70-die-tx: #ffe4e6;
+  --sf70-focus-bg: rgba(2, 132, 199, 0.16);
+  --sf70-focus-bd: #38bdf8;
+  --sf70-focus-tx: #e0f2fe;
+  --sf70-card-bg: #0f172a;
+  --sf70-card-bd: #334155;
+  --sf70-muted-bg: #1e293b;
+}
+
+.sf70-panel {
+  background: var(--sf70-card-bg);
+  border: 1px solid var(--sf70-card-bd);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.sf70-subpanel {
+  background: var(--sf70-muted-bg);
+  border: 1px solid var(--sf70-card-bd);
+  border-radius: 12px;
+  padding: 11px;
+}
+
+/* Spatial + Color Gender Anchor Cards (Left=der, Center=das, Right=die) */
+.sf70-gender-der {
+  background: var(--sf70-der-bg);
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  border-left: 5px solid var(--sf70-der-bd);
+  color: var(--sf70-der-tx);
+  text-align: left;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.sf70-gender-das {
+  background: var(--sf70-das-bg);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  border-top: 5px solid var(--sf70-das-bd);
+  color: var(--sf70-das-tx);
+  text-align: center;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.sf70-gender-die {
+  background: var(--sf70-die-bg);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  border-right: 5px solid var(--sf70-die-bd);
+  color: var(--sf70-die-tx);
+  text-align: right;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+/* Book Cover Thumbnail Frame in My Shelf */
+.sf70-cover-box {
+  width: 60px;
+  height: 84px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--sf70-card-bd);
+  background: linear-gradient(135deg, #e0e7ff 0%, #f1f5f9 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sf70-cover-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sf70-cover-box-lg {
+  width: 96px;
+  height: 132px;
+  border-radius: 12px;
+}
+
+/* RUS Score & Diagnostic Traffic-Light Progress Bars (Zero Harsh Failure Red) */
+.sf70-meter-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.sf70-meter-fill-green {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #059669);
+  transition: width 0.35s ease;
+}
+
+.sf70-meter-fill-amber {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+  transition: width 0.35s ease;
+}
+
+.sf70-meter-fill-blue {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #0284c7);
+  transition: width 0.35s ease;
+}
+
+.sf70-meter-fill-indigo {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #4f46e5);
+  transition: width 0.35s ease;
+}
+
+/* Satzklammer Smooth Verb Slide Pill */
+.sf70-verb-slide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-weight: 800;
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease;
+}
+
+/* Energy-State Launch Pills (2m / 10m / 30m) */
+.sf70-energy-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sf70-energy-pill {
+  border-radius: 10px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid var(--sf70-card-bd);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.sf70-energy-pill:active {
+  transform: scale(0.96);
+}
+
+/* Interactive Dual-Transcript Video Rows */
+.sf70-tx-row {
+  border-radius: 11px;
+  padding: 8px 10px;
+  border: 1px solid var(--sf70-card-bd);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sf70-tx-row.is-active {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: #6366f1;
+}
+
+/* LingQ-Style Known-Word Highlights */
+.sf70-tok-new {
+  background: rgba(56, 189, 248, 0.24);
+  border-bottom: 2px solid #0284c7;
+  border-radius: 4px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.sf70-tok-learning {
+  background: rgba(245, 158, 11, 0.22);
+  border-bottom: 2px dashed #d97706;
+  border-radius: 4px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+/* Clean 1-Page A4 Print Layout for Report Card, Tutor Briefing & Lined Exam Sheets */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .sf70-printable-root,
+  .sf70-printable-root * {
+    visibility: visible;
+  }
+  .sf70-printable-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  .sf70-no-print {
+    display: none !important;
+  }
+}
