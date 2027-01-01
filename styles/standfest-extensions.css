@@ -1,0 +1,601 @@
+/* ==========================================================================
+   STANDFEST v24.9.0 — CONSOLIDATED EXTENSIONS STYLESHEET
+   Merges standfest-v2451.css + standfest-v2470.css + standfest-v2480.css
+   in exact cascade order (-2 blocking <head> stylesheet requests).
+   Keeps standfest-ui.css & Phone 46px sticky bar 100% untouched.
+   ========================================================================== */
+
+/* >>> BEGIN MERGED standfest-v2451.css >>> */
+/* ==========================================================================
+   Standfest v24.5.1 Scoped Styles — Grammar Coach, Pinned Command Translator
+   & Family Holiday / Situation Hub (Phone 46px sticky top bar untouched)
+   ========================================================================== */
+
+/* Suppress duplicate floating Study Translator FAB when Command Pinned Translator is expanded */
+html[data-active-tab="command"][data-sf46-cmd-trans="expanded"] #sf-study-trans-fab,
+html[data-active-tab="command"][data-sf46-cmd-trans="expanded"] .sf-trans-fab {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(10px) scale(0.92) !important;
+}
+
+.sf2451-trans-card {
+  background: linear-gradient(135deg, rgba(238, 242, 255, 0.94), rgba(255, 255, 255, 0.98), rgba(240, 249, 255, 0.94));
+  border: 1.5px solid rgba(99, 102, 241, 0.34);
+  border-radius: 0.95rem;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.75rem;
+  box-shadow: 0 4px 14px -6px rgba(30, 41, 59, 0.14);
+}
+
+html[data-theme="dark"] .sf2451-trans-card {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.98));
+  border-color: rgba(129, 140, 248, 0.38);
+  color: #e2e8f0;
+}
+
+.sf2451-blueprint {
+  background: linear-gradient(135deg, #0f172a, #1e1b4b);
+  color: #f8fafc;
+  border-radius: 0.95rem;
+  padding: 1rem;
+  border: 1px solid rgba(129, 140, 248, 0.38);
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.45);
+}
+
+.sf2451-slot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.sf2451-slot {
+  flex: 1 1 118px;
+  min-width: 110px;
+  border-radius: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.sf2451-slot.is-verb {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+}
+
+.sf2451-slot.is-focus {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+  box-shadow: 0 0 0 1.5px rgba(52, 211, 153, 0.45);
+}
+
+.sf2451-lvl-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (min-width: 768px) {
+  .sf2451-lvl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sf2451-fam-hub {
+  background: linear-gradient(135deg, rgba(240, 253, 250, 0.92), rgba(255, 255, 255, 0.98), rgba(254, 252, 232, 0.9));
+  border: 1.5px solid rgba(13, 148, 136, 0.34);
+  border-radius: 1rem;
+  padding: 0.9rem;
+  margin-bottom: 0.85rem;
+}
+
+html[data-theme="dark"] .sf2451-fam-hub {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(19, 78, 74, 0.36));
+  border-color: rgba(45, 212, 191, 0.35);
+  color: #e2e8f0;
+}
+
+.sf2451-mode-btn {
+  border-radius: 0.65rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sf2451-mode-btn.is-on {
+  background: #0d9488;
+  border-color: #0f766e;
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 2px 8px -2px rgba(13, 148, 136, 0.5);
+}
+
+html[data-theme="dark"] .sf2451-mode-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(71, 85, 105, 0.8);
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .sf2451-mode-btn.is-on {
+  background: #0d9488;
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+.sf2451-people-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (min-width: 860px) {
+  .sf2451-people-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* === BEGIN_V2452_UNIFIED_TOOLS_CSS === */
+/* Standfest v24.5.2 — Remove Duplicate Study Top-Bar Translate Button & Style Unified Floating Tools Drawer */
+
+/* 1. Permanently suppress duplicate Translate button inside Study Hub sticky 5-Color Legend row */
+#sf-pinned-5color-row .sf-hdr-trans-btn,
+.sf-pinned-legend-row [data-act="tr41-toggle"] {
+  display: none !important;
+}
+
+/* 2. Remove retired inline Command translator host if any cached DOM remains */
+#sf46-cmd-translator-host {
+  display: none !important;
+}
+
+/* 3. Ensure Unified Floating Pill & Drawer never collide on Phone or Desktop */
+#sf-study-trans-pop.sf2452-unified-pop {
+  width: 392px;
+  max-width: calc(100vw - 1.3rem);
+}
+
+html[data-device="phone"] #sf-study-trans-pop.sf2452-unified-pop {
+  left: 0.65rem;
+  right: 0.65rem;
+  width: auto;
+  bottom: calc(7.15rem + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-kb="open"] #sf-study-trans-pop.sf2452-unified-pop {
+  bottom: 0.65rem !important;
+  max-height: 76vh;
+  overflow-y: auto;
+}
+/* === END_V2452_UNIFIED_TOOLS_CSS === */
+/* <<< END MERGED standfest-v2451.css <<< */
+
+/* >>> BEGIN MERGED standfest-v2470.css >>> */
+/* ==========================================================================
+   STANDFEST v24.7.0 — SCOPED ECOSYSTEM, 100GB VAULT, SHELF OCR, ATOMIC CARDS
+   & 5-SECOND CEFR REPORT CARD STYLES (Keeps standfest-ui.css lean & untouched)
+   ========================================================================== */
+
+:root {
+  --sf70-der-bg: #eff6ff;
+  --sf70-der-bd: #2563eb;
+  --sf70-der-tx: #1e3a8a;
+  --sf70-das-bg: #ecfdf5;
+  --sf70-das-bd: #059669;
+  --sf70-das-tx: #064e3b;
+  --sf70-die-bg: #fff1f2;
+  --sf70-die-bd: #e11d48;
+  --sf70-die-tx: #881337;
+  --sf70-focus-bg: #f0f9ff;
+  --sf70-focus-bd: #0284c7;
+  --sf70-focus-tx: #0c4a6e;
+  --sf70-card-bg: #ffffff;
+  --sf70-card-bd: #e2e8f0;
+  --sf70-muted-bg: #f8fafc;
+}
+
+html[data-theme="dark"],
+html[data-night="1"],
+body.dark,
+html.dark {
+  --sf70-der-bg: rgba(37, 99, 235, 0.16);
+  --sf70-der-bd: #60a5fa;
+  --sf70-der-tx: #dbeafe;
+  --sf70-das-bg: rgba(5, 150, 105, 0.16);
+  --sf70-das-bd: #34d399;
+  --sf70-das-tx: #d1fae5;
+  --sf70-die-bg: rgba(225, 29, 72, 0.16);
+  --sf70-die-bd: #fb7185;
+  --sf70-die-tx: #ffe4e6;
+  --sf70-focus-bg: rgba(2, 132, 199, 0.16);
+  --sf70-focus-bd: #38bdf8;
+  --sf70-focus-tx: #e0f2fe;
+  --sf70-card-bg: #0f172a;
+  --sf70-card-bd: #334155;
+  --sf70-muted-bg: #1e293b;
+}
+
+.sf70-panel {
+  background: var(--sf70-card-bg);
+  border: 1px solid var(--sf70-card-bd);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.sf70-subpanel {
+  background: var(--sf70-muted-bg);
+  border: 1px solid var(--sf70-card-bd);
+  border-radius: 12px;
+  padding: 11px;
+}
+
+/* Spatial + Color Gender Anchor Cards (Left=der, Center=das, Right=die) */
+.sf70-gender-der {
+  background: var(--sf70-der-bg);
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  border-left: 5px solid var(--sf70-der-bd);
+  color: var(--sf70-der-tx);
+  text-align: left;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.sf70-gender-das {
+  background: var(--sf70-das-bg);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  border-top: 5px solid var(--sf70-das-bd);
+  color: var(--sf70-das-tx);
+  text-align: center;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.sf70-gender-die {
+  background: var(--sf70-die-bg);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  border-right: 5px solid var(--sf70-die-bd);
+  color: var(--sf70-die-tx);
+  text-align: right;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+/* Book Cover Thumbnail Frame in My Shelf */
+.sf70-cover-box {
+  width: 60px;
+  height: 84px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--sf70-card-bd);
+  background: linear-gradient(135deg, #e0e7ff 0%, #f1f5f9 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sf70-cover-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sf70-cover-box-lg {
+  width: 96px;
+  height: 132px;
+  border-radius: 12px;
+}
+
+/* RUS Score & Diagnostic Traffic-Light Progress Bars (Zero Harsh Failure Red) */
+.sf70-meter-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.sf70-meter-fill-green {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #059669);
+  transition: width 0.35s ease;
+}
+
+.sf70-meter-fill-amber {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+  transition: width 0.35s ease;
+}
+
+.sf70-meter-fill-blue {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #0284c7);
+  transition: width 0.35s ease;
+}
+
+.sf70-meter-fill-indigo {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #4f46e5);
+  transition: width 0.35s ease;
+}
+
+/* Satzklammer Smooth Verb Slide Pill */
+.sf70-verb-slide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-weight: 800;
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease;
+}
+
+/* Energy-State Launch Pills (2m / 10m / 30m) */
+.sf70-energy-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sf70-energy-pill {
+  border-radius: 10px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid var(--sf70-card-bd);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.sf70-energy-pill:active {
+  transform: scale(0.96);
+}
+
+/* Interactive Dual-Transcript Video Rows */
+.sf70-tx-row {
+  border-radius: 11px;
+  padding: 8px 10px;
+  border: 1px solid var(--sf70-card-bd);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sf70-tx-row.is-active {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: #6366f1;
+}
+
+/* LingQ-Style Known-Word Highlights */
+.sf70-tok-new {
+  background: rgba(56, 189, 248, 0.24);
+  border-bottom: 2px solid #0284c7;
+  border-radius: 4px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.sf70-tok-learning {
+  background: rgba(245, 158, 11, 0.22);
+  border-bottom: 2px dashed #d97706;
+  border-radius: 4px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+/* Clean 1-Page A4 Print Layout for Report Card, Tutor Briefing & Lined Exam Sheets */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .sf70-printable-root,
+  .sf70-printable-root * {
+    visibility: visible;
+  }
+  .sf70-printable-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  .sf70-no-print {
+    display: none !important;
+  }
+}
+/* <<< END MERGED standfest-v2470.css <<< */
+
+/* >>> BEGIN MERGED standfest-v2480.css >>> */
+/* ==========================================================================
+   STANDFEST v24.8.0 — SCOPED STYLES FOR:
+   1. Study Hub German Dictionary & PONS Bildwoerterbuch DaF Companion
+   2. Pinned Floating Top Concierge Bar (PC Below Main Heading / Phone Above
+      Module Heading) & First-Open-of-Day Morning Check-In
+   (Keeps standfest-ui.css lean; Phone 46px sticky top bar untouched!)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. PINNED FLOATING TOP CONCIERGE BAR (PC vs. PHONE PLACEMENT)
+   -------------------------------------------------------------------------- */
+#sf80-concierge-pc-slot {
+  width: 100%;
+}
+
+/* On Phone, hide the PC header slot; on Desktop, hide the Phone main slot */
+html[data-device="phone"] #sf80-concierge-pc-slot {
+  display: none !important;
+}
+
+html[data-device="desktop"] #sf80-concierge-phone-slot {
+  display: none !important;
+}
+
+/* Phone Sticky Floating Wrapper: sits at top of #app-main right ABOVE the module heading */
+#sf80-concierge-phone-slot {
+  position: sticky;
+  top: var(--sf-sticky-top, 6.1rem);
+  z-index: 27;
+  margin-bottom: 0.55rem;
+}
+
+/* Auto-tuck Phone floating bar when mobile keyboard is open in other inputs */
+html[data-device="phone"][data-kb="open"] #sf80-concierge-phone-slot:not(.is-focused) {
+  display: none !important;
+}
+
+.sf80-concierge-bar {
+  background: linear-gradient(90deg, #fffbeb 0%, #ffffff 48%, #eef2ff 100%);
+  color: #0f172a;
+  border-bottom: 1.5px solid rgba(245, 158, 11, 0.55);
+  box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.25);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+#sf80-concierge-phone-slot .sf80-concierge-bar {
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
+  border-radius: 14px;
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.34);
+}
+
+html[data-theme="dark"] .sf80-concierge-bar,
+html.dark .sf80-concierge-bar {
+  background: linear-gradient(90deg, #1e1b4b 0%, #0f172a 52%, #1e293b 100%);
+  color: #f8fafc;
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+.sf80-concierge-inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0.42rem 0.85rem;
+}
+
+#sf80-concierge-phone-slot .sf80-concierge-inner {
+  padding: 0.42rem 0.65rem;
+}
+
+.sf80-checkin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.72rem;
+  padding: 0.36rem 0.68rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  transition: transform 0.12s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.sf80-checkin-chip:active {
+  transform: scale(0.97);
+}
+
+.sf80-concierge-drawer {
+  max-height: min(68vh, 440px);
+  overflow-y: auto;
+}
+
+/* Pure Translate Popover Width Cleanup (Concierge decoupled from Mod 46) */
+#sf-study-trans-pop.sf2480-pure-trans-pop {
+  width: 372px;
+  max-width: calc(100vw - 1.3rem);
+}
+
+/* --------------------------------------------------------------------------
+   2. GERMAN DICTIONARY & PONS BILDWÖRTERBUCH VISUAL CARDS
+   -------------------------------------------------------------------------- */
+.sf80-dict-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (min-width: 768px) {
+  .sf80-dict-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sf80-thumb-frame {
+  width: 66px;
+  height: 76px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--sf70-card-bd, #e2e8f0);
+  background: var(--sf70-card-bg, #ffffff);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.sf80-thumb-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sf80-pons-rail {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.sf80-pons-chip {
+  flex-shrink: 0;
+  border-radius: 0.65rem;
+  padding: 0.32rem 0.65rem;
+  font-size: 0.71rem;
+  font-weight: 800;
+  border: 1px solid var(--sf70-card-bd, #cbd5e1);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sf80-verb-card {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  border-left: 5px solid #d97706;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+@media print {
+  #sf80-concierge-pc-slot,
+  #sf80-concierge-phone-slot,
+  .sf80-no-print {
+    display: none !important;
+  }
+}
+
+/* === BEGIN_V2480_MP2_STICKY_STACK_CSS === */
+/* Stack Daily Command sticky flow bar cleanly below Phone Floating Concierge Bar (zero overlap!) */
+html[data-device="phone"] .v234-flow-bar {
+  top: calc(var(--sf-sticky-top, 6.15rem) + var(--sf80-ph-concierge-h, 0px)) !important;
+}
+
+/* Hide legacy inline Concierge button inside Daily Command cards since Top Bar is pinned */
+#app-main [data-act="sf51-open-concierge"] {
+  display: none !important;
+}
+/* === END_V2480_MP2_STICKY_STACK_CSS === */
+/* <<< END MERGED standfest-v2480.css <<< */
+
