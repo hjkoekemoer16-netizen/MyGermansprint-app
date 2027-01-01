@@ -130,3 +130,37 @@ html[data-theme="dark"] .sf2451-mode-btn.is-on {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* === BEGIN_V2452_UNIFIED_TOOLS_CSS === */
+/* Standfest v24.5.2 — Remove Duplicate Study Top-Bar Translate Button & Style Unified Floating Tools Drawer */
+
+/* 1. Permanently suppress duplicate Translate button inside Study Hub sticky 5-Color Legend row */
+#sf-pinned-5color-row .sf-hdr-trans-btn,
+.sf-pinned-legend-row [data-act="tr41-toggle"] {
+  display: none !important;
+}
+
+/* 2. Remove retired inline Command translator host if any cached DOM remains */
+#sf46-cmd-translator-host {
+  display: none !important;
+}
+
+/* 3. Ensure Unified Floating Pill & Drawer never collide on Phone or Desktop */
+#sf-study-trans-pop.sf2452-unified-pop {
+  width: 392px;
+  max-width: calc(100vw - 1.3rem);
+}
+
+html[data-device="phone"] #sf-study-trans-pop.sf2452-unified-pop {
+  left: 0.65rem;
+  right: 0.65rem;
+  width: auto;
+  bottom: calc(7.15rem + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-kb="open"] #sf-study-trans-pop.sf2452-unified-pop {
+  bottom: 0.65rem !important;
+  max-height: 76vh;
+  overflow-y: auto;
+}
+/* === END_V2452_UNIFIED_TOOLS_CSS === */
