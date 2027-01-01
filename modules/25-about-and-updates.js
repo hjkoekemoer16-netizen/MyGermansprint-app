@@ -27,11 +27,11 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.5.3';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.5.3 — Holiday/Event AI Context, 18+ Studio & SA en-ZA Voices, Dynamic Auto-Clear Drills, AI Life Concierge & Unified All-Tabs Floating Drawer)';
+  var APP_VERSION = 'v24.6.0';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.6.0 — On-Demand Offline Pillar Loader, 03-Shell 4-Way Split, Coalesced rAF/DOM Bus & 365-Day IndexedDB Cold-Archive)';
 
   function getLoadedCounts() {
-    var modCount = document.querySelectorAll('script[data-module]').length;
+    var modCount = (TELC.PillarLoader && TELC.PillarLoader.getCounts) ? TELC.PillarLoader.getCounts().totalCount : document.querySelectorAll('script[data-module]').length;
     var packCount = TELC.packManifest ? Object.keys(TELC.packManifest).length : 0;
     return { mods: modCount, packs: packCount };
   }
@@ -422,6 +422,7 @@
       '<div class="cd space-y-2 text-xs">' +
         '<h4 class="font-extrabold text-slate-900">✨ Included in ' + esc(APP_VERSION) + '</h4>' +
         '<ul class="list-disc pl-5 space-y-1 text-slate-700">' +
+          '<li><strong>Micro-Kernel Architecture Refactor: On-Demand Pillar Loader, 03-Shell 4-Way Split, Coalesced Render/DOM Bus &amp; 365-Day Cold-Archive (v24.6.0):</strong> Defers ~1.15 MB of secondary pillar JS off cold boot (pre-cached 100% offline in <code>sw.js</code> for &lt;6ms tab mounts + idle warm-up), splits <code>03-command-and-shell.js</code> (-335 KB into <code>03c</code>/<code>03d</code>/<code>03e</code>), coalesces post-render &amp; timer-filtered DOM hooks into 1 frame, and archives logs older than 45 days into IndexedDB with transparent auto-hydration.</li>' +
           '<li><strong>Holiday/Event AI Context, 18+ Studio &amp; 🇿🇦 SA Voices, Dynamic Auto-Clear Drills &amp; AI Life Concierge (v24.5.2):</strong> Adds centralized public/school holiday, birthday &amp; 3-day lookahead awareness across live AI and Faith Devotion questions, 18+ Studio/HD &amp; South African (<code>en-ZA</code>) voices + a dedicated Study Listening Cards Voice Hub in Settings, non-repetitive auto-clearing drills, and a unified all-tabs floating <strong>🇩🇪⇄🇬🇧 Translate | 🤖 Life Concierge</strong> drawer with 1-tap <code>↩ Undo All</code>.</li>' +
           '<li><strong>Complete 10-Service Google Cloud Suite &amp; All-Service Euro (<code>€</code>) Cost Calculator (v24.4.0):</strong> Unlocks 10 browser-direct Google Cloud accelerators on a single <code>AIza…</code> key with a <strong>🛡️ 95% Free-Tier €0 Overage Guard</strong> &amp; <strong>🔒 1-Tap €0 Post-Trial Lock</strong>: <strong>📷 Handwritten 25m Brief &amp; Bremen Letter OCR</strong> (Cloud Vision), <strong>⚡ &lt;90ms Instant Translator + Case/POS Syntax</strong> (Cloud Translation v2 + Natural Language), <strong>🎯 Word-Confidence Pronunciation Coach</strong> (Cloud STT), <strong>🧠 2h Full-Library Explicit Context Caching</strong>, <strong>📞 Live 2-Way Voice Exam Call</strong> (Gemini Live WebSocket), <strong>🗺️ Verified Bremen Kid-Friendly Places + Weather Pairing</strong> (Places API New), <strong>🚗 Smart Burglesum Commute Buffers</strong> (Routes API), <strong>📺 Verified DaF Video Finder</strong> (YouTube v3), and opt-in <strong>📲 2-Way Android Google Tasks &amp; &lt;200ms Drive <code>appDataFolder</code> Sync</strong>.</li>' +
           '<li><strong>AI Teacher Directive Studio, Dedicated Teacher API Lane, Schedule Auto-Countdown &amp; Study-Only Pace (v24.3.6):</strong> Adds an interactive <strong>💬 AI Teacher Directives &amp; Official Rubric Research</strong> box (with 2-step <code>google_search</code> grounding), locks Pre-Exam study &amp; Visual Anki to <strong>100% Exam + Bremen Dad-of-3 Context</strong> (auto-graduating to B2&rarr;C1 + DIN VDE on <code>examDate + 1</code>), mounts a live <strong>🏆 Max-Score Examiner Boosters</strong> bar in Oral Sim, adds an isolated <strong>👩‍🏫 Dedicated AI Teacher API Lane</strong> (Gemini 2.5 Pro/Flash + OpenAI + live 90-Day Trial &amp; Monthly Euro <code>€</code> Cost Estimator), drives the sticky header countdown automatically from your active schedule slot (hands-free Family auto-close + 10-minute unanswered Auto-Partial), and restricts <strong>Pace</strong> 100% to German Study Hub data.</li>' +

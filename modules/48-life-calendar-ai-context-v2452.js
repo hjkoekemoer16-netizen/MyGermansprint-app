@@ -485,7 +485,8 @@
     getContext: getLifeContextSnapshot,
     evaluateDate: evaluateSingleDateCalendar,
     buildDevotionQuestions: buildContextAwareDevotionQuestions,
-    shouldInject: shouldInjectLifeContext
+    shouldInject: shouldInjectLifeContext,
+    rebindHooks: bootLifeContextHooks
   };
 
   function bootLifeContextHooks() {

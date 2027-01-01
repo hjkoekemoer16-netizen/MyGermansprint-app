@@ -722,7 +722,10 @@
     }
   });
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp4Hooked) {
+  /* __V2460_BUS_MIGRATED_51__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('sf51-concierge-trigger', 55, injectDailyCommandConciergeTrigger);
+  } else if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp4Hooked) {
     var prevRM = TELC.renderMain;
     var wrappedRM = function () {
       var r = prevRM.apply(TELC, arguments);

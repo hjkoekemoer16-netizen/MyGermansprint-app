@@ -665,7 +665,10 @@
     ensureSettingsAudioCardMountedDom();
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp2Hooked) {
+  /* __V2460_BUS_MIGRATED_49__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('sf49-voices-sync', 50, syncVoiceSurfaces);
+  } else if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp2Hooked) {
     var prevRM = TELC.renderMain;
     var nextRM = function () {
       installSettingsPanelHooks();
@@ -677,9 +680,14 @@
     TELC.renderMain = nextRM;
   }
 
-  /* Catch async Bible chapter loads in Faith tab so newly rendered reader bars upgrade immediately */
-  var _faithObsTimer = null;
-  if (window.MutationObserver && document.body) {
+  if (typeof TELC.onDomMutated === 'function') {
+    TELC.onDomMutated(
+      'sf49-faith-voice-selects',
+      function () { return Boolean(TELC.state && TELC.state.activeTab === 'faith'); },
+      enhanceFaithScriptureVoiceSelects
+    );
+  } else if (window.MutationObserver && document.body) {
+    var _faithObsTimer = null;
     var obs = new MutationObserver(function () {
       if (!TELC.state || TELC.state.activeTab !== 'faith') return;
       clearTimeout(_faithObsTimer);

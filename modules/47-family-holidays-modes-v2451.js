@@ -753,7 +753,10 @@
     }
   });
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2451Mp3Hooked) {
+  /* __V2460_BUS_MIGRATED_47__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('sf47-family-situation-hub', 45, mountFamilySituationHub);
+  } else if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2451Mp3Hooked) {
     var prevRM = TELC.renderMain;
     var wrappedRM = function () {
       var r = prevRM.apply(TELC, arguments);

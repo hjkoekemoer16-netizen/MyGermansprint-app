@@ -863,26 +863,33 @@
     renderUnifiedDrawerDom();
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp5Hooked) {
-    var prevRM = TELC.renderMain;
-    var wrappedRM = function () {
-      var r = prevRM.apply(TELC, arguments);
-      setTimeout(syncFloatingSurfaces, 15);
-      return r;
-    };
-    wrappedRM._v2452Mp5Hooked = true;
-    TELC.renderMain = wrappedRM;
-  }
-
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2452Mp5Hooked) {
-    var prevRS = TELC.renderStudyStage;
-    var wrappedRS = function () {
-      var r = prevRS.apply(TELC, arguments);
-      setTimeout(syncFloatingSurfaces, 15);
-      return r;
-    };
-    wrappedRS._v2452Mp5Hooked = true;
-    TELC.renderStudyStage = wrappedRS;
+  /* __V2460_BUS_MIGRATED_46__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('sf46-floating-tools', 60, syncFloatingSurfaces);
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('sf46-floating-tools-study', 60, syncFloatingSurfaces);
+    }
+  } else {
+    if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp5Hooked) {
+      var prevRM = TELC.renderMain;
+      var wrappedRM = function () {
+        var r = prevRM.apply(TELC, arguments);
+        setTimeout(syncFloatingSurfaces, 15);
+        return r;
+      };
+      wrappedRM._v2452Mp5Hooked = true;
+      TELC.renderMain = wrappedRM;
+    }
+    if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2452Mp5Hooked) {
+      var prevRS = TELC.renderStudyStage;
+      var wrappedRS = function () {
+        var r = prevRS.apply(TELC, arguments);
+        setTimeout(syncFloatingSurfaces, 15);
+        return r;
+      };
+      wrappedRS._v2452Mp5Hooked = true;
+      TELC.renderStudyStage = wrappedRS;
+    }
   }
 
   syncFloatingSurfaces();
