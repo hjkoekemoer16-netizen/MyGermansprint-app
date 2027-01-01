@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.6.0';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.6.0 — On-Demand Offline Pillar Loader, 03-Shell 4-Way Split, Coalesced rAF/DOM Bus & 365-Day IndexedDB Cold-Archive)';
+  var APP_VERSION = 'v24.7.0';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.7.0 — 27-Resource Ecosystem, 100GB Google One Vault, Book-Cover OCR Shelf, Atomic Satzklammer/Register, 0-PII Behördenpost & 5-Sec CEFR Report Card)';
 
   function getLoadedCounts() {
     var modCount = (TELC.PillarLoader && TELC.PillarLoader.getCounts) ? TELC.PillarLoader.getCounts().totalCount : document.querySelectorAll('script[data-module]').length;

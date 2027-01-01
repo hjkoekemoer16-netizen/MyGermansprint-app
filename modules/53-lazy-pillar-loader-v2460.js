@@ -22,7 +22,7 @@
     var kTag = document.querySelector('script[data-module="kernel"]');
     var src = (kTag && kTag.getAttribute('src')) || '';
     var m = /\?v=([^"&]+)/.exec(src);
-    return m ? m[1] : 'v24.6.0';
+    return m ? m[1] : 'v24.7.0';
   }
 
   /* 1. Pre-seed lightweight defaultState keys for deferred modules so early Cloud Sync
@@ -66,7 +66,12 @@
         { mod: 'mega-pdf-and-epub-studio-v2432', src: './modules/40-mega-pdf-and-epub-studio-v2432.js' },
         { mod: 'pass4-visual-maps', src: './modules/11-pass4-visual-maps.js' },
         { mod: 'visual-anki-vocab-v23', src: './modules/29-visual-anki-vocab-v23.js' },
-        { mod: 'dynamic-drills-engine-v2452', src: './modules/50-dynamic-drills-engine-v2452.js' }
+        { mod: 'dynamic-drills-engine-v2452', src: './modules/50-dynamic-drills-engine-v2452.js' },
+        { mod: 'ecosystem-vault-and-shelf-v2470', src: './modules/55-ecosystem-vault-and-shelf-v2470.js' },
+        { mod: 'atomic-german-adhd-and-bridges-v2470', src: './modules/56-atomic-german-adhd-and-bridges-v2470.js' },
+        { mod: 'audio-noise-commute-and-ocr-v2470', src: './modules/57-audio-noise-commute-and-ocr-v2470.js' },
+        { mod: 'multitrack-fachsprache-and-buffers-v2470', src: './modules/58-multitrack-fachsprache-and-buffers-v2470.js' },
+        { mod: 'dual-transcript-video-and-report-card-v2470', src: './modules/59-dual-transcript-video-and-report-card-v2470.js' }
       ]
     },
     study_speaking: {
@@ -317,4 +322,49 @@
       };
     }
   };
+})();
+/* __V2470_MP6_STATE_PRESEED__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2470PreseedDone) return;
+  TELC._v2470PreseedDone = true;
+  if (typeof TELC.registerDefaults === 'function') {
+    TELC.registerDefaults({
+      vaultStorageCapGb: 85,
+      vaultAdapterMode: 'gdrive_idb',
+      vaultWifiOnlyBatch: true,
+      watchdogAutoApprove: false,
+      watchdogLastCheckIso: '2027-01-01',
+      vaultActiveSnapshotId: 'snap_v2027_01_base',
+      resourceTelemetry: {},
+      adhdEnergyMode: '10m',
+      fsrsDailyCap: 18,
+      activeStudyDaysV2470: {},
+      atomicMasteredMap: {},
+      splitDrillAnswersV2470: {},
+      splitDrillCheckedV2470: {},
+      streetNoisePct: 40,
+      streetNoiseProfile: 'cafe',
+      commuteWindowSec: 3.5,
+      commuteCompletedCount: 0,
+      shadowLastAccuracy: 0,
+      paperExamCompletedCount: 0,
+      ecoStartCefr: 'B1',
+      ecoTargetCefr: 'B2',
+      ecoExamBody: 'telc B2+ Beruf',
+      ecoPrimaryFachDomain: 'vde_it',
+      ecoWeeklyStudyHours: 8.0,
+      ecoWeeklyCommuteMins: 90,
+      ecoBaseLifeProfile: 'worker_25',
+      ecoAutoFlexFamilyMode: true,
+      ecoLoggedBaselineHours: 42,
+      relocationMissionGoals: {},
+      rpgQuestNodeId: 'start',
+      videoAutoPauseLine: true,
+      videoShowEnglishSub: true,
+      videoGenerativeHooksStub: false,
+      videoCompletedIdsV2470: {}
+    });
+  }
 })();

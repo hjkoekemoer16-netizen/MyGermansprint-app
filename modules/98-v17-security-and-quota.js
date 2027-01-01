@@ -442,3 +442,20 @@
     };
   }
 })();
+/* __V2470_MP6_PROTECTED_VAULT_KEYS__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || !TELC.SafeStorage || TELC._v2470VaultShieldDone) return;
+  TELC._v2470VaultShieldDone = true;
+  var PROTECTED_V2470 = {
+    telc_gdrive_vault_oauth_v2470: true,
+    telc_ecosystem_vault_cfg_v2470: true,
+    telc_behoerdenpost_local_v2470: true
+  };
+  var origIsProtected = TELC.SafeStorage.isProtectedKey;
+  TELC.SafeStorage.isProtectedKey = function (k) {
+    if (PROTECTED_V2470[String(k || '')]) return true;
+    return typeof origIsProtected === 'function' ? Boolean(origIsProtected(k)) : false;
+  };
+})();
