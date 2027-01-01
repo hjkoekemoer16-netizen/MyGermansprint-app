@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.5.2';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.5.2 — Holiday/Event AI Context, 18+ Studio & SA en-ZA Voices, Dynamic Auto-Clear Drills, AI Life Concierge & Unified All-Tabs Floating Drawer)';
+  var APP_VERSION = 'v24.5.3';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.5.3 — Holiday/Event AI Context, 18+ Studio & SA en-ZA Voices, Dynamic Auto-Clear Drills, AI Life Concierge & Unified All-Tabs Floating Drawer)';
 
   function getLoadedCounts() {
     var modCount = document.querySelectorAll('script[data-module]').length;

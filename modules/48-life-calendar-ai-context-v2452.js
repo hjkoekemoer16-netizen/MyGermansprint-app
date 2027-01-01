@@ -1,5 +1,5 @@
 /* ============================================================================
-   STANDFEST v24.5.2 — MODULE 48: UNIFIED LIFE, HOLIDAY & EVENT AI CONTEXT BUS
+   STANDFEST v24.5.3 — MODULE 48: UNIFIED LIFE, HOLIDAY & EVENT AI CONTEXT BUS
    - Adapts Live AI Prompts (`TELC.callAI`) & Offline Faith Devotion Questions
      to Public Holidays (`Feiertage`), School Holidays (`Schulferien`),
      Birthdays, Anniversaries, Trips, Google Calendar & Family Situation Modes
@@ -143,7 +143,7 @@
     var ea = easterUtc(yr);
 
     var pub = {};
-    pub[yr + '-01-01'] = 'Neujahrstag (New Year's Day)';
+    pub[yr + '-01-01'] = 'Neujahrstag (New Year\'s Day)';
     pub[utcToIso(ea, -2)] = 'Karfreitag (Good Friday)';
     pub[utcToIso(ea, 1)] = 'Ostermontag (Easter Monday)';
     pub[yr + '-05-01'] = 'Tag der Arbeit (May Day)';
@@ -162,7 +162,7 @@
 
     var specialEve = '';
     if (isoDate.slice(5) === '12-24') specialEve = 'Heiligabend (Christmas Eve — shops close ~14:00)';
-    else if (isoDate.slice(5) === '12-31') specialEve = 'Silvester (New Year's Eve — shops close ~14:00)';
+    else if (isoDate.slice(5) === '12-31') specialEve = 'Silvester (New Year\'s Eve — shops close ~14:00)';
     else if (isoDate === utcToIso(ea, 0)) specialEve = 'Ostersonntag (Easter Sunday)';
 
     var fh = (TELC.state && TELC.state.familyHubV2451) || {};
@@ -206,7 +206,6 @@
     };
   }
 
-  /* Merge Built-in Family Birthdays & Wedding Anniversary with `TELC.state.familyEnrolledMembers` */
   function getMergedFamilyMilestones() {
     var byId = {};
     BUILTIN_FAMILY_SEEDS.forEach(function (d) {
@@ -228,14 +227,13 @@
     var hits = [];
     members.forEach(function (m) {
       var mMd = m.dob.slice(5);
-      /* Leap-day safety: Feb 29celebrated Feb 28 on non-leap years */
       var isLeap = (yr % 4 === 0 && yr % 100 !== 0) || (yr % 400 === 0);
       if (mMd === '02-29' && !isLeap) mMd = '02-28';
       if (mMd === md) {
         var spanYears = Math.max(0, yr - Number(m.dob.slice(0, 4)));
         var desc = m.kind === 'anniversary'
           ? (m.name + ' (' + spanYears + ' years!)')
-          : (m.kind === 'milestone' ? m.name : (m.name + ''s Birthday (turning ' + spanYears + '!)'));
+          : (m.kind === 'milestone' ? m.name : (m.name + '\'s Birthday (turning ' + spanYears + '!)'));
         hits.push({ kind: m.kind || 'birthday', name: m.name, years: spanYears, label: desc });
       }
     });
@@ -265,7 +263,6 @@
     return notes;
   }
 
-  /* Master Context Snapshot for Any Date (`Today` / `selectedDayId`) + 3-Day Lookahead */
   function getLifeContextSnapshot(optIsoDate) {
     var iso = resolveActiveIsoDate(optIsoDate);
     var bl = getBundesland();
@@ -274,13 +271,11 @@
     var todayMilestones = findMilestonesOnDate(iso, members);
     var todayExternal = findTripsAndGcalEventsOnDate(iso);
 
-    /* Active Family Situation Toggle from Module 47 */
     var fh = (TELC.state && TELC.state.familyHubV2451) || {};
     var rawMode = (fh.modeByDay && fh.modeByDay[iso]) || '';
     var sickWho = (fh.sickWhoByDay && fh.sickWhoByDay[iso]) || 'kid';
     var effectiveMode = rawMode || ((todayCal.publicHoliday || todayCal.schoolHoliday || todayCal.customClosure) ? 'holiday' : 'normal');
 
-    /* 3-Day Lookahead (`+1`, `+2`, `+3` days) */
     var lookahead = [];
     var prevSchoolOff = todayCal.isSchoolOff;
     for (var d = 1; d <= 3; d++) {
@@ -291,7 +286,6 @@
       if (fCal.publicHoliday) lookahead.push(whenLbl + ': Public Holiday — ' + fCal.publicHoliday + ' (shops closed)');
       else if (fCal.specialEve) lookahead.push(whenLbl + ': ' + fCal.specialEve);
 
-      /* Detect school-vacation transition (e.g. last day of holidays before school resumes tomorrow!) */
       if (d === 1 && prevSchoolOff && !fCal.isSchoolOff) {
         lookahead.push('Tomorrow (' + fIso + '): Regular school resumes for Juandré (12y) & Divan (8y)');
       } else if (d === 1 && !prevSchoolOff && fCal.schoolHoliday) {
@@ -306,7 +300,6 @@
       });
     }
 
-    /* Crisp UI Badge */
     var badgeParts = [];
     if (todayMilestones.length) badgeParts.push('🎉 ' + todayMilestones[0].label);
     if (effectiveMode === 'sick') badgeParts.push('🤒 Sick / Recovery (' + sickWho + ')');
@@ -317,7 +310,6 @@
     else if (todayCal.isWeekend && !badgeParts.length) badgeParts.push('🏡 Weekend (No School)');
     if (!badgeParts.length) badgeParts.push('🎒 Regular Bremen School & Work Week');
 
-    /* Build Authoritative Prompt Context Block for `TELC.callAI` */
     var lines = [
       '=== ACTIVE HOUSEHOLD, HOLIDAY & CALENDAR CONTEXT (' + iso + ' • DE-' + bl + ' Bremen-Burglesum) ==='
     ];
@@ -367,11 +359,6 @@
     };
   }
 
-  /* ==========================================================================
-     1. AUTOMATIC `TELC.callAI` SYSTEM-PROMPT INJECTOR (WITH EXAM RUBRIC GUARD)
-     ========================================================================== */
-
-  /* Strictly exclude German Study graders, mock exams & lexicon parsers (`Q2A`) */
   var PURE_STUDY_TASK_RE = /^(?:ai-ping|grade|de-|mock|me-|brief|write|voc-anki|study-trans|sf45-grammar|sf46-bidir|tm-diag|sb-|verb-)/i;
 
   function shouldInjectLifeContext(opts) {
@@ -380,11 +367,9 @@
     if (PURE_STUDY_TASK_RE.test(tid)) return false;
 
     var sys = String(opts.system || '');
-    /* Always inject into Faith, Family, Habits, Trips, Concierge, Exercise & Life Pacing */
     if (/^(?:soap-|bp-|faith|fam-|sf47-|sf51-|hoth|habit|trip|ex-|v22-adapt)/i.test(tid)) return true;
     if (/(?:Juandr|Divan|Family Table|Devotional|S\.O\.A\.P|Burglesum|Family Coach|Habits of the Household|Weekend Trip)/i.test(sys)) return true;
 
-    /* Active non-study tabs automatically receive context */
     var tab = TELC.state && TELC.state.activeTab;
     if (tab && tab !== 'study' && tab !== 'settings') return true;
     return false;
@@ -409,12 +394,8 @@
     TELC.callAI = wrappedCallAI;
   }
 
-  /* ==========================================================================
-     2. DYNAMIC OFFLINE FAITH DEVOTION QUESTIONS & TABLE GUIDE FIX (`Mod 31`)
-     ========================================================================== */
-
   function buildContextAwareDevotionQuestions(slot, scriptureRef, ctx) {
-    var ref = scriptureRef || 'today's Scripture';
+    var ref = scriptureRef || 'today\'s Scripture';
     var c = ctx || getLifeContextSnapshot();
 
     if (slot === 'family') {
@@ -425,7 +406,7 @@
       if (bdayToday) {
         q1Juandre = '👦 For Juandré (12y): As we celebrate ' + bdayToday.label + ' today, what truth or promise in ' + ref + ' encourages you most for the year ahead?';
       } else if (c.situationMode === 'sick') {
-        q1Juandre = '👦 For Juandré (12y): When someone at home is resting and recovering today, how does God's care and peace in ' + ref + ' encourage us tonight?';
+        q1Juandre = '👦 For Juandré (12y): When someone at home is resting and recovering today, how does God\'s care and peace in ' + ref + ' encourage us tonight?';
       } else if (c.calendar.specialEve && /Silvester|Neujahr/i.test(c.calendar.specialEve + ' ' + c.calendar.publicHoliday)) {
         q1Juandre = '👦 For Juandré (12y): As we step from the Christmas holidays into a brand-new year, what test of trust in ' + ref + ' stands out for life at home or with friends?';
       } else if (c.calendar.schoolHoliday) {
@@ -443,26 +424,26 @@
       var q3Blessing = bdayToday
         ? ('🎉 Celebration Blessing: What is one thing we thank God for about ' + bdayToday.name + ' as we pray over Mom, Juandré, Divan, and baby Daniel tonight?')
         : (bdaySoon
-          ? ('👶 Household Blessing (' + bdaySoon.replace(/^.*🎉\s*/, '') + ' coming up!): How can we show God's kindness from ' + ref + ' to Mom, baby Daniel, and each other tomorrow?')
+          ? ('👶 Household Blessing (' + bdaySoon.replace(/^.*🎉\s*/, '') + ' coming up!): How can we show God\'s kindness from ' + ref + ' to Mom, baby Daniel, and each other tomorrow?')
           : (c.isSchoolOff
-            ? ('👶 Holiday Household Blessing: What is one cheerful way we can show God's kindness from ' + ref + ' to Mom and baby Daniel during our day together tomorrow?')
-            : ('👶 Household Blessing: What is one way we can show God's kindness from ' + ref + ' to Mom and baby Daniel tomorrow?')));
+            ? ('👶 Holiday Household Blessing: What is one cheerful way we can show God\'s kindness from ' + ref + ' to Mom and baby Daniel during our day together tomorrow?')
+            : ('👶 Household Blessing: What is one way we can show God\'s kindness from ' + ref + ' to Mom and baby Daniel tomorrow?')));
 
       return [q1Juandre, q2Divan, q3Blessing];
     }
 
     if (slot === 'evening') {
       return [
-        '🌿 Gratitude (' + c.summaryBadge + '): Where did you trace God's quiet mercy with Christelle and the boys today in light of ' + ref + '?',
+        '🌿 Gratitude (' + c.summaryBadge + '): Where did you trace God\'s quiet mercy with Christelle and the boys today in light of ' + ref + '?',
         '🕊️ Surrender: Which unfinished task, pressure, or tomorrow concern does ' + ref + ' invite you to hand over before sleep?',
-        '🙏 Rest: How does ' + ref + ' anchor your heart in Christ's finished work as you close your eyes tonight?'
+        '🙏 Rest: How does ' + ref + ' anchor your heart in Christ\'s finished work as you close your eyes tonight?'
       ];
     }
 
     return [
-      '📖 Observation (' + ref + '): What attribute of God's character or covenant promise anchors this passage?',
+      '📖 Observation (' + ref + '): What attribute of God\'s character or covenant promise anchors this passage?',
       '💍👦 Household Stewardship (' + c.summaryBadge + '): How can this truth shape my patience and presence today with Christelle, Juandré, Divan, and baby Daniel?',
-      '⚒️ Calling & Rhythm: What specific obedience, peace, or focus does ' + ref + ' call for in today's schedule?'
+      '⚒️ Calling & Rhythm: What specific obedience, peace, or focus does ' + ref + ' call for in today\'s schedule?'
     ];
   }
 
@@ -490,12 +471,10 @@
 
       var html = origRenderBox.apply(BP, arguments);
 
-      /* Do not dirty Cloud Sync state passively on read; keep dynamic until user requests AI */
       if (tempInjected && rec) {
         rec.aiQuestions = [];
       }
 
-      /* Add subtle Context Awareness Pill right inside the Devotion Questions box */
       var badgeHtml = '<div class="text-[10.5px] font-bold text-teal-900 bg-teal-50/90 border border-teal-200 rounded-lg px-2 py-0.5 inline-flex items-center gap-1">' +
         '<span>📅 Context:</span><span>' + esc(ctx.summaryBadge) + '</span></div>';
       return html.replace('</ul>', '</ul>' + badgeHtml);
