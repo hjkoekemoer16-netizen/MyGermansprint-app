@@ -1,19 +1,28 @@
 /* ============================================================================
-   STANDFEST v24.5.1 — MODULE 46: PINNED COMMAND EN<->DE TRANSLATOR,
-   AUTO-VOCAB HARVESTER & TALKING STUDIO GRAMMAR COACH SHORTCUT
-   Strict-CSP • Zero Inline Handlers • Reuses <80ms Cloud Translate + NL POS
+   STANDFEST v24.5.2 — MODULE 46 (UPGRADED): UNIFIED ALL-TABS FLOATING DRAWER
+   `[🇩🇪⇄🇬🇧 Translate | 🤖 Life Concierge]` + AUTO-VOCAB + STUDIO SHORTCUT
+   - Replaces BOTH the retired inline Daily Command translator card AND Module
+     41's Study-only popover with ONE unified floating pill & drawer across ALL
+     7 primary tabs (`Command`, `Faith`, `Study`, `Fit`, `Family`, `Habits`,
+     `Trips` + Book/Visual Lightbox modals; auto-hidden only inside `Settings`).
+   - Removes duplicate `🇩🇪⇄🇬🇧 Translate` button from Study Hub's sticky 5-Color
+     top bar (`#sf-pinned-5color-row`).
+   - Full Command Translator features everywhere: `🇬🇧 EN→DE` / `🇩🇪 DE→EN` /
+     `✨ Auto` + `⇄` Swap, `🎙️` Dictation, `🔊` Study Voice playback, Smart
+     Auto-Add to `My Vocab` (`1–4` words) + `↩ Undo`, `🧪 Coach in Talking Studio →`,
+     Highlight-to-Translate selection chip across all tabs, and `Alt+T` / `Alt+A`.
+   Strict-CSP • Zero Inline Handlers • Zero Blocking Dialogs
    ============================================================================ */
-/* __V2451_MP2_COMMAND_TRANSLATOR_AND_AUTOVOCAB__ */
+/* __V2452_MP5_UNIFIED_FLOATING_TRANSLATOR_AND_CONCIERGE__ */
 (function () {
   'use strict';
 
   var TELC = window.TELC;
-  if (!TELC || TELC._v2451CommandTranslatorLoaded) return;
-  TELC._v2451CommandTranslatorLoaded = true;
+  if (!TELC || TELC._v2452UnifiedFloatingToolsLoaded) return;
+  TELC._v2452UnifiedFloatingToolsLoaded = true;
 
   var VAULT_LS_KEY = 'telc_study_translator_v1';
 
-  /* High-frequency English <-> German everyday Bremen parent, school, medical & VDE terms */
   var BIDIR_SEED = [
     { g: 'f', sg: 'Krankmeldung', pl: 'Krankmeldungen', en: 'sick note', syn: ['absence note', 'school excuse'], cefr: 'B1', dom: 'fam', ex: 'Ich {y:schicke} {f:der Schule} heute Morgen {f:die Krankmeldung} für {m:unseren Sohn}.', exEn: 'I am sending the school the sick note for our son this morning.' },
     { g: 'm', sg: 'Kinderarzt', pl: 'Kinderärzte', en: 'pediatrician', syn: ['children doctor', 'kids doctor'], cefr: 'A2', dom: 'fam', ex: 'Wir {y:haben} um elf Uhr {m:einen Termin} beim {m:Kinderarzt} in Bremen-Nord.', exEn: 'We have an appointment at the pediatrician in Bremen-North at 11.' },
@@ -27,40 +36,55 @@
     { g: 'p', sg: 'Schulferien', pl: 'Schulferien', en: 'school holidays', syn: ['school break', 'school vacation'], cefr: 'A2', dom: 'fam', ex: 'In {p:den Schulferien} {y:machen} wir {m:einen Familienausflug}.', exEn: 'During the school holidays, we take a family outing.' }
   ];
 
-  var prefs = {
-    dir: 'en-de',        /* 'en-de' | 'de-en' | 'auto' */
-    folded: false,
+  var state = {
+    open: false,
+    drawerTab: 'translate',  /* 'translate' | 'concierge' */
+    dir: 'en-de',            /* 'en-de' | 'de-en' | 'auto' */
     autoVocab: true,
     query: '',
     busy: false,
+    recOn: false,
     lastRes: null,
-    lastAddedSg: ''
+    lastAddedSg: '',
+    history: [],
+    selText: '',
+    selX: 0,
+    selY: 0
   };
 
   try {
     var raw = window.localStorage ? window.localStorage.getItem(VAULT_LS_KEY) : null;
     var obj = raw ? JSON.parse(raw) : null;
     if (obj && typeof obj === 'object') {
-      if (obj.cmdDir) prefs.dir = obj.cmdDir;
-      if (typeof obj.cmdFolded === 'boolean') prefs.folded = obj.cmdFolded;
-      if (typeof obj.autoVocab === 'boolean') prefs.autoVocab = obj.autoVocab;
-      if (obj.lastCmdQuery) prefs.query = String(obj.lastCmdQuery);
-      if (obj.lastCmdRes) prefs.lastRes = obj.lastCmdRes;
+      if (obj.cmdDir) state.dir = obj.cmdDir;
+      if (typeof obj.autoVocab === 'boolean') state.autoVocab = obj.autoVocab;
+      if (obj.lastCmdQuery) state.query = String(obj.lastCmdQuery);
+      if (obj.lastCmdRes) state.lastRes = obj.lastCmdRes;
+      if (Array.isArray(obj.history)) state.history = obj.history.slice(0, 6);
     }
   } catch (e) {}
 
-  function savePrefs() {
+  function saveVault() {
     try {
       if (!window.localStorage) return;
       var cur = {};
       try { cur = JSON.parse(window.localStorage.getItem(VAULT_LS_KEY) || '{}') || {}; } catch (e2) {}
-      cur.cmdDir = prefs.dir;
-      cur.cmdFolded = prefs.folded;
-      cur.autoVocab = prefs.autoVocab;
-      cur.lastCmdQuery = prefs.query;
-      cur.lastCmdRes = prefs.lastRes;
+      cur.cmdDir = state.dir;
+      cur.autoVocab = state.autoVocab;
+      cur.lastCmdQuery = state.query;
+      cur.lastCmdRes = state.lastRes;
+      cur.history = state.history.slice(0, 6);
       window.localStorage.setItem(VAULT_LS_KEY, JSON.stringify(cur));
     } catch (e) {}
+  }
+
+  function pushHistory(q, en, dePlain) {
+    var cleanQ = String(q || '').trim();
+    if (!cleanQ || !en) return;
+    state.history = [{ q: cleanQ.slice(0, 44), en: String(en).slice(0, 56), dePlain: String(dePlain || cleanQ).slice(0, 72) }]
+      .concat(state.history.filter(function (h) { return h && String(h.q || '').toLowerCase() !== cleanQ.toLowerCase(); }))
+      .slice(0, 6);
+    saveVault();
   }
 
   function esc(s) {
@@ -97,7 +121,10 @@
       .replace(/\{y:([^}]+)\}/g, '<span class="cy">$1</span>');
   }
 
-  /* Add word/chunk to `My Vocab` (`LexiconBus.harvestWords` + `vocabCustomDeck` + `vocabOrbitIds`) */
+  /* ==========================================================================
+     1. VOCAB AUTO-HARVESTER + UNDO (`Visual Anki & Words in Orbit`)
+     ========================================================================== */
+
   function harvestToMyVocab(ankiCard, silentToast) {
     if (!ankiCard || !ankiCard.sg || !TELC.state) return 0;
     var cleanSg = String(ankiCard.sg).replace(/^(?:der|die|das|ein|eine)\s+/i, '').trim();
@@ -131,7 +158,7 @@
       }
     }
 
-    if (added > 0) prefs.lastAddedSg = cleanSg;
+    if (added > 0) state.lastAddedSg = cleanSg;
     if (!silentToast) {
       TELC.showToast(
         added > 0 ? '🃏 Added to My Vocab & Orbit!' : '✓ Already in My Vocab',
@@ -143,7 +170,7 @@
   }
 
   function undoLastVocabAdd() {
-    var targetSg = prefs.lastAddedSg;
+    var targetSg = state.lastAddedSg;
     if (!targetSg || !TELC.state || !Array.isArray(TELC.state.vocabCustomDeck)) return;
     var removedId = '';
     TELC.state.vocabCustomDeck.forEach(function (w) {
@@ -156,21 +183,25 @@
     if (removedId && Array.isArray(TELC.state.vocabOrbitIds)) {
       TELC.state.vocabOrbitIds = TELC.state.vocabOrbitIds.filter(function (id) { return id !== removedId; });
     }
-    prefs.lastAddedSg = '';
-    if (prefs.lastRes) prefs.lastRes.autoSaved = false;
-    savePrefs();
+    state.lastAddedSg = '';
+    if (state.lastRes) state.lastRes.autoSaved = false;
+    saveVault();
     TELC.saveState(true);
     TELC.showToast('↩ Removed from My Vocab', targetSg + ' removed from custom deck.', false);
-    mountCommandTranslatorDom();
+    renderUnifiedDrawerDom();
   }
 
-  /* Offline Bidirectional Search (English <-> German) */
+  /* ==========================================================================
+     2. BIDIRECTIONAL `EN <-> DE` ENGINE (`0ms` Offline -> `<80ms` Cloud -> Gemini)
+     ========================================================================== */
+
+  var _rawLookup41 = (TELC.StudyTranslator && TELC.StudyTranslator.lookupOffline) ? TELC.StudyTranslator.lookupOffline : null;
+
   function searchOfflineBidirectional(rawQ, dir) {
     var q = String(rawQ || '').trim();
     if (!q) return null;
     var low = q.toLowerCase().replace(/^(?:to|the|a|an|der|die|das|ein|eine)\s+/i, '').trim();
 
-    /* 1. Built-in bidirectional seed */
     for (var i = 0; i < BIDIR_SEED.length; i++) {
       var b = BIDIR_SEED[i];
       var matchEn = (dir !== 'de-en') && (b.en.toLowerCase() === low || (b.syn || []).indexOf(low) !== -1);
@@ -192,10 +223,8 @@
       }
     }
 
-    /* 2. Delegate to Module 41's 200 Anki Nouns + 69 Verbs + Custom Deck lookup (matches both `sg` and `en`!) */
-    var ST = TELC.StudyTranslator;
-    if (ST && typeof ST.lookupOffline === 'function') {
-      var hit41 = ST.lookupOffline(q) || ST.lookupOffline(low);
+    if (typeof _rawLookup41 === 'function') {
+      var hit41 = _rawLookup41(q) || _rawLookup41(low);
       if (hit41) {
         return Object.assign({
           dirUsed: String(hit41.en || '').toLowerCase() === low ? 'en-de' : 'de-en',
@@ -206,33 +235,38 @@
     return null;
   }
 
-  function runBidirectionalTranslate(rawQuery) {
-    var q = String(rawQuery || '').trim();
-    if (!q) return;
-    prefs.query = q;
-    var wc = q.split(/\s+/).filter(Boolean).length;
-    var isShortWordOrChunk = wc <= 4 && !/[.?!]$/.test(q);
-
-    /* 1. Try 0ms Offline Bidirectional Lexicon */
-    var offHit = searchOfflineBidirectional(q, prefs.dir);
-    if (offHit) {
-      finalizeCommandTranslation(offHit, isShortWordOrChunk);
+  function runBidirectionalTranslate(rawQuery, forceDeepAi) {
+    var q = String(rawQuery == null ? state.query : rawQuery).trim();
+    state.query = q;
+    if (!q) {
+      state.lastRes = null;
+      renderUnifiedDrawerDom();
       return;
     }
 
-    /* 2. Try <80ms Google Cloud Translate v2 + Cloud NL Case/Gender Analyzer */
-    var CS = TELC.CloudSuite;
-    var cloudKey = CS && CS.resolveKey ? CS.resolveKey() : '';
-    var looksEn = /\b(the|and|to|for|with|because|would|like|have|my|boys|today|sick|note|school|doctor|board|power|holiday)\b/i.test(q);
-    var tgt = prefs.dir === 'en-de' ? 'de' : (prefs.dir === 'de-en' ? 'en' : (looksEn ? 'de' : 'en'));
+    var wc = q.split(/\s+/).filter(Boolean).length;
+    var isShortWordOrChunk = wc <= 4 && !/[.?!]$/.test(q);
 
-    if (cloudKey && CS.canConsumeFreeTier && CS.canConsumeFreeTier('translateChars', q.length)) {
-      prefs.busy = true;
-      mountCommandTranslatorDom();
+    if (!forceDeepAi) {
+      var offHit = searchOfflineBidirectional(q, state.dir);
+      if (offHit) {
+        finalizeTranslation(q, offHit, isShortWordOrChunk);
+        return;
+      }
+    }
+
+    var CS = TELC.CloudSuite;
+    var cloudKey = (!forceDeepAi && CS && CS.resolveKey) ? CS.resolveKey() : '';
+    var looksEn = /\b(the|and|to|for|with|because|would|like|have|my|boys|today|sick|note|school|doctor|board|power|holiday|pharmacy)\b/i.test(q);
+    var tgt = state.dir === 'en-de' ? 'de' : (state.dir === 'de-en' ? 'en' : (looksEn ? 'de' : 'en'));
+
+    if (!forceDeepAi && cloudKey && CS.canConsumeFreeTier && CS.canConsumeFreeTier('translateChars', q.length)) {
+      state.busy = true;
+      renderUnifiedDrawerDom();
 
       var payload = { q: q, target: tgt, format: 'text' };
-      if (prefs.dir === 'en-de') payload.source = 'en';
-      else if (prefs.dir === 'de-en') payload.source = 'de';
+      if (state.dir === 'en-de') payload.source = 'en';
+      else if (state.dir === 'de-en') payload.source = 'de';
 
       window.fetch('https://translation.googleapis.com/language/translate/v2?key=' + encodeURIComponent(cloudKey), {
         method: 'POST',
@@ -241,15 +275,14 @@
       }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         var tr = j && j.data && j.data.translations && j.data.translations[0];
         if (!tr || !tr.translatedText) {
-          runGeminiBidirectionalFallback(q, tgt, isShortWordOrChunk);
+          runGeminiFallback(q, tgt, isShortWordOrChunk);
           return;
         }
         if (CS.recordUsage) CS.recordUsage('translateChars', q.length);
         var txtOut = tr.translatedText;
         var detSrc = tr.detectedSourceLanguage || '';
 
-        /* If Auto mode translated EN->EN or DE->DE, flip target automatically */
-        if (prefs.dir === 'auto' && ((tgt === 'en' && /^en/i.test(detSrc)) || (tgt === 'de' && /^de/i.test(detSrc)))) {
+        if (state.dir === 'auto' && ((tgt === 'en' && /^en/i.test(detSrc)) || (tgt === 'de' && /^de/i.test(detSrc)))) {
           var flipTgt = tgt === 'de' ? 'en' : 'de';
           window.fetch('https://translation.googleapis.com/language/translate/v2?key=' + encodeURIComponent(cloudKey), {
             method: 'POST',
@@ -257,8 +290,7 @@
             body: JSON.stringify({ q: q, target: flipTgt, format: 'text' })
           }).then(function (r2) { return r2.ok ? r2.json() : null; }).then(function (j2) {
             var tr2 = j2 && j2.data && j2.data.translations && j2.data.translations[0];
-            var finalOut = (tr2 && tr2.translatedText) || txtOut;
-            enrichWithCloudNlAndFinish(q, finalOut, flipTgt, isShortWordOrChunk);
+            enrichWithCloudNlAndFinish(q, (tr2 && tr2.translatedText) || txtOut, flipTgt, isShortWordOrChunk);
           }).catch(function () {
             enrichWithCloudNlAndFinish(q, txtOut, tgt, isShortWordOrChunk);
           });
@@ -266,13 +298,12 @@
         }
         enrichWithCloudNlAndFinish(q, txtOut, tgt, isShortWordOrChunk);
       }).catch(function () {
-        runGeminiBidirectionalFallback(q, tgt, isShortWordOrChunk);
+        runGeminiFallback(q, tgt, isShortWordOrChunk);
       });
       return;
     }
 
-    /* 3. Fast Gemini AI Dictionary & Sentence Fallback */
-    runGeminiBidirectionalFallback(q, tgt, isShortWordOrChunk);
+    runGeminiFallback(q, tgt, isShortWordOrChunk);
   }
 
   function enrichWithCloudNlAndFinish(rawQ, translatedStr, targetLang, isShort) {
@@ -282,15 +313,15 @@
     var synP = (CS && typeof CS.analyzeSyntax === 'function') ? CS.analyzeSyntax(deSide).catch(function () { return null; }) : Promise.resolve(null);
 
     synP.then(function (syn) {
-      prefs.busy = false;
+      state.busy = false;
       var pNoun = syn && syn.primaryNoun;
       var bareDe = deSide.replace(/^(?:der|die|das|ein|eine)\s+/i, '').trim();
       var isCapNoun = Boolean(pNoun) || (isShort && /^[A-ZÄÖÜ][a-zäöüß-]+$/.test(bareDe));
       var g = pNoun ? pNoun.g : (isCapNoun ? guessGender(bareDe) : 'x');
       var headDe = (isShort && isCapNoun && !/^(?:der|die|das)\s+/i.test(deSide)) ? (artForG(g) + (pNoun ? pNoun.sg : bareDe)) : deSide;
 
-      finalizeCommandTranslation({
-        source: '⚡ <80ms Cloud Translate + NL',
+      finalizeTranslation(rawQ, {
+        source: '⚡ <80ms Cloud + POS',
         dirUsed: targetLang === 'de' ? 'en-de' : 'de-en',
         isWord: isShort,
         dePlain: headDe,
@@ -313,10 +344,10 @@
     });
   }
 
-  function runGeminiBidirectionalFallback(rawQ, targetLang, isShort) {
+  function runGeminiFallback(rawQ, targetLang, isShort) {
     if (!(TELC.hasPersonalKey && TELC.hasPersonalKey())) {
-      prefs.busy = false;
-      finalizeCommandTranslation({
+      state.busy = false;
+      finalizeTranslation(rawQ, {
         source: '🔑 Offline Mode',
         dirUsed: targetLang === 'de' ? 'en-de' : 'de-en',
         isWord: isShort,
@@ -331,36 +362,37 @@
       return;
     }
 
-    prefs.busy = true;
-    mountCommandTranslatorDom();
+    state.busy = true;
+    renderUnifiedDrawerDom();
 
     var sys = 'You are an instant bidirectional English <-> German dictionary & sentence tutor (A1-C1 + Bremen family/school + DIN VDE engineering). ' +
-      'Preferred direction: ' + (prefs.dir === 'en-de' ? 'English to German' : (prefs.dir === 'de-en' ? 'German to English' : 'Auto-detect')) + '. ' +
+      'Preferred direction: ' + (state.dir === 'en-de' ? 'English to German' : (state.dir === 'de-en' ? 'German to English' : 'Auto-detect')) + '. ' +
       'Always include exact der/die/das article and plural for nouns, and 5-color tags {m:...} {f:...} {n:...} {p:...} {y:...}. ' +
       'Return ONLY valid JSON: {"dirUsed":"en-de|de-en","dePlain":"German word with article or full German sentence","deTagged":"5-color tagged German","en":"natural English","note":"concise gender/plural/verb/case note","ex":"5-color German example","exEn":"English example","anki":{"g":"m|f|n|p|x","sg":"singular or phrase","pl":"plural","en":"English meaning","cefr":"A2|B1|B2|C1"}}';
 
     TELC.callAI({
       taskId: 'sf46-bidir-trans',
+      _skipLifeContext: true,
       expectJson: true,
       maxTokens: 700,
       system: sys,
       prompt: 'Translate: "' + rawQ.slice(0, 360) + '"'
     }, function (js, err) {
-      prefs.busy = false;
+      state.busy = false;
       if (!js || typeof js !== 'object' || err) {
-        finalizeCommandTranslation({
+        finalizeTranslation(rawQ, {
           source: '⚠️ Retry Needed',
           dirUsed: targetLang === 'de' ? 'en-de' : 'de-en',
           isWord: isShort,
           dePlain: rawQ,
           deTagged: rawQ,
-          en: err || 'Translation timed out — please tap Translate again.',
+          en: err || 'Translation timed out — please tap Go again.',
           ankiWord: null
         }, false);
         return;
       }
       var ak = js.anki || {};
-      finalizeCommandTranslation({
+      finalizeTranslation(rawQ, {
         source: '✨ Gemini AI',
         dirUsed: js.dirUsed || (targetLang === 'de' ? 'en-de' : 'de-en'),
         isWord: isShort,
@@ -384,265 +416,475 @@
     });
   }
 
-  function finalizeCommandTranslation(res, shouldAutoVocab) {
+  function finalizeTranslation(rawQ, res, shouldAutoVocab) {
     res.autoSaved = false;
     res.inVocab = false;
-    if (shouldAutoVocab && prefs.autoVocab && res.ankiWord) {
+    if (shouldAutoVocab && state.autoVocab && res.ankiWord) {
       var added = harvestToMyVocab(res.ankiWord, true);
       res.autoSaved = added > 0;
       res.inVocab = added === 0;
     }
-    prefs.lastRes = res;
-    savePrefs();
-    mountCommandTranslatorDom();
+    state.lastRes = res;
+    pushHistory(rawQ, res.en, res.dePlain);
+    saveVault();
+    renderUnifiedDrawerDom();
   }
 
-  function renderCommandTranslatorInnerHtml() {
-    var dirPill = function (k, lbl) {
-      var on = prefs.dir === k;
-      return '<button type="button" data-act="sf46-dir" data-dir="' + k + '" class="px-2 py-0.5 rounded-md text-[11px] font-extrabold transition ' +
-        (on ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white/80 text-slate-700 border border-slate-200 hover:bg-indigo-50') + '">' + lbl + '</button>';
-    };
-
-    var r = prefs.lastRes;
-    var resHtml = '';
-    if (prefs.busy) {
-      resHtml = '<div class="mt-2 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900 animate-pulse">⚡ Translating &amp; checking 5-color grammar…</div>';
-    } else if (r) {
-      var vocBtn = r.autoSaved
-        ? '<span class="tg bg-emerald-100 text-emerald-900 font-extrabold">✓ Auto-Added to My Vocab</span>' +
-          '<button type="button" data-act="sf46-undo-voc" class="bg !py-0.5 !px-2 !text-[10.5px]">↩ Undo</button>'
-        : (r.inVocab
-          ? '<span class="tg bg-slate-200 text-slate-700 font-bold">🃏 In My Vocab</span>'
-          : (r.ankiWord ? '<button type="button" data-act="sf46-add-voc" class="ba !py-0.5 !px-2.5 !text-[11px]">🃏 + Add to My Vocab</button>' : ''));
-
-      resHtml =
-        '<div class="mt-2 p-2.5 rounded-xl bg-white/95 border border-slate-200 space-y-1.5">' +
-          '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
-            '<div class="flex flex-wrap items-center gap-1.5">' +
-              '<span class="tg bg-slate-100 text-slate-700">' + (r.dirUsed === 'en-de' ? '🇬🇧 EN → 🇩🇪 DE' : '🇩🇪 DE → 🇬🇧 EN') + ' • ' + esc(r.source) + '</span>' +
-              '<span class="text-xs sm:text-sm font-extrabold">' + renderTagged(r.deTagged || r.dePlain) + '</span>' +
-              '<button type="button" data-act="sf46-speak" data-txt="' + esc(r.dePlain) + '" class="bg !py-0.5 !px-2 !text-[11px]" title="Listen with WaveNet HD">🔊</button>' +
-            '</div>' +
-            '<div class="flex flex-wrap items-center gap-1">' +
-              vocBtn +
-              '<button type="button" data-act="sf46-to-coach" data-seed="' + esc(r.dePlain) + '" class="bp !py-1 !px-2.5 !text-[11px] font-extrabold">🧪 Coach in Talking Studio →</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="text-xs font-bold text-indigo-950">🇬🇧 ' + esc(r.en) + '</div>' +
-          (r.note ? '<div class="text-[11px] text-slate-600">' + esc(r.note) + '</div>' : '') +
-          (r.ex ? '<div class="p-2 rounded-lg bg-slate-50 border border-slate-200/80 text-xs space-y-0.5">' +
-            '<div class="font-semibold">' + renderTagged(r.ex) + '</div>' +
-            (r.exEn ? '<div class="text-[11px] text-slate-500">🇬🇧 ' + esc(r.exEn) + '</div>' : '') +
-          '</div>' : '') +
-        '</div>';
+  function startTranslatorDictation() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      TELC.showToast('🎙️ Mic Unavailable', 'Type your word or sentence directly.', false);
+      return;
     }
+    var sr = new SR();
+    sr.lang = state.dir === 'en-de' ? 'en-GB' : 'de-DE';
+    sr.interimResults = false;
+    state.recOn = true;
+    renderUnifiedDrawerDom();
+    sr.onresult = function (ev) {
+      state.recOn = false;
+      var txt = ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
+      if (txt && txt.trim()) runBidirectionalTranslate(txt.trim(), false);
+      else renderUnifiedDrawerDom();
+    };
+    sr.onerror = function () { state.recOn = false; renderUnifiedDrawerDom(); };
+    sr.onend = function () { if (state.recOn) { state.recOn = false; renderUnifiedDrawerDom(); } };
+    try { sr.start(); } catch (e) { state.recOn = false; renderUnifiedDrawerDom(); }
+  }
+
+  /* ==========================================================================
+     3. UNIFIED FLOATING PILL & DRAWER RENDERER (ALL 7 TABS!)
+     ========================================================================== */
+
+  function ensureDrawerRoot() {
+    var root = document.getElementById('sf-study-translator-root');
+    if (root) return root;
+    if (!document.body) return null;
+    root = document.createElement('div');
+    root.id = 'sf-study-translator-root';
+    root.className = 'no-print';
+    document.body.appendChild(root);
+    return root;
+  }
+
+  function stripDuplicateStudyHeaderBtn() {
+    var row = document.getElementById('sf-pinned-5color-row');
+    if (!row) return;
+    var dupBtns = row.querySelectorAll('.sf-hdr-trans-btn, [data-act="tr41-toggle"]');
+    Array.prototype.forEach.call(dupBtns, function (b) {
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+    });
+  }
+
+  function removeRetiredCommandHost() {
+    var oldHost = document.getElementById('sf46-cmd-translator-host');
+    if (oldHost && oldHost.parentNode) oldHost.parentNode.removeChild(oldHost);
+    document.documentElement.removeAttribute('data-sf46-cmd-trans');
+  }
+
+  function buildTranslatorPaneHtml() {
+    var dirPill = function (k, lbl) {
+      var on = state.dir === k;
+      return '<button type="button" data-act="sf46-dir" data-dir="' + k + '" class="px-2 py-0.5 rounded-md text-[10.5px] font-extrabold transition ' +
+        (on ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-indigo-50') + '">' + lbl + '</button>';
+    };
 
     var custCnt = (TELC.state && Array.isArray(TELC.state.vocabCustomDeck))
       ? TELC.state.vocabCustomDeck.filter(function (w) { return w && !w.deleted; }).length
       : 0;
 
-    return '<div class="sf2451-trans-card no-print">' +
-      '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold tracking-wide">📌 TRANSLATOR</span>' +
-          dirPill('en-de', '🇬🇧 EN → 🇩🇪 DE') +
-          dirPill('de-en', '🇩🇪 DE → 🇬🇧 EN') +
-          dirPill('auto', '✨ Auto') +
-          '<button type="button" data-act="sf46-swap" class="bg !py-0.5 !px-2 !text-xs font-black" title="Swap English <-> German">⇄</button>' +
-        '</div>' +
-        '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<button type="button" data-act="sf46-tog-autovoc" class="px-2 py-0.5 rounded-md text-[10.5px] font-bold border ' +
-            (prefs.autoVocab ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-200') + '">' +
-            (prefs.autoVocab ? '✓ Auto-Vocab (' + custCnt + ')' : 'Auto-Vocab: OFF') +
-          '</button>' +
-          '<button type="button" data-act="sf46-to-coach" data-seed="' + esc((r && r.dePlain) || prefs.query || '') + '" class="ba !py-0.5 !px-2 !text-[11px]">🧪 Say-It Coach</button>' +
-          '<button type="button" data-act="sf46-fold" class="bg !py-0.5 !px-2 !text-[11px]">' + (prefs.folded ? '▸ Expand' : '▾ Fold') + '</button>' +
-        '</div>' +
-      '</div>' +
-      (prefs.folded ? '' :
-        '<div class="mt-2">' +
-          '<div class="flex gap-1.5">' +
-            '<input id="sf46-cmd-in" type="text" value="' + esc(prefs.query) + '" placeholder="Type English or German word / sentence to translate &amp; save to My Vocab…" autocomplete="off" class="in flex-1 !py-1.5 !text-xs sm:!text-sm font-semibold" />' +
-            '<button type="button" data-act="sf46-run" class="bp !py-1.5 !px-3.5 !text-xs font-extrabold shrink-0">Translate ⚡</button>' +
+    var r = state.lastRes;
+    var resHtml = '';
+    if (state.busy) {
+      resHtml = '<div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-950 animate-pulse">⚡ Translating &amp; tagging 5-color grammar…</div>';
+    } else if (r) {
+      var vocActionHtml = r.autoSaved
+        ? '<span class="tg bg-emerald-100 text-emerald-900 font-extrabold">✓ Auto-Added</span>' +
+          '<button type="button" data-act="sf46-undo-voc" class="bg !py-0.5 !px-1.5 !text-[10px]">↩ Undo</button>'
+        : (r.inVocab
+          ? '<span class="tg bg-slate-200 text-slate-700 font-bold">🃏 In Vocab</span>'
+          : (r.ankiWord ? '<button type="button" data-act="sf46-add-voc" class="ba !py-0.5 !px-2 !text-[10.5px]">🃏 + Vocab</button>' : ''));
+
+      resHtml =
+        '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">' +
+          '<div class="flex items-start justify-between gap-1.5">' +
+            '<div class="text-xs font-extrabold leading-snug">' + renderTagged(r.deTagged || r.dePlain) + '</div>' +
+            '<span class="tg bg-emerald-100 text-emerald-900 shrink-0">' + (r.dirUsed === 'en-de' ? '🇬🇧→🇩🇪 ' : '🇩🇪→🇬🇧 ') + esc(r.source || '') + '</span>' +
           '</div>' +
-          resHtml +
-        '</div>') +
+          '<div class="text-xs font-extrabold text-indigo-950 leading-snug">🇬🇧 ' + esc(r.en) + '</div>' +
+          (r.note ? '<div class="text-[11px] text-slate-600 leading-relaxed">' + esc(r.note) + '</div>' : '') +
+          (r.ex ? '<div class="p-2 rounded-lg bg-white border border-slate-200 text-[11px] space-y-0.5">' +
+            '<div class="font-bold">' + renderTagged(r.ex) + '</div>' +
+            (r.exEn ? '<div class="text-slate-500">🇬🇧 ' + esc(r.exEn) + '</div>' : '') +
+          '</div>' : '') +
+          '<div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-200/80">' +
+            '<div class="flex items-center gap-1">' +
+              '<button type="button" data-act="sf46-speak" data-txt="' + esc(r.dePlain) + '" class="bg !py-1 !px-2 !text-[11px]">🔊 Listen</button>' +
+              ((String(r.source || '').indexOf('0ms') !== -1 || String(r.source || '').indexOf('<80ms') !== -1) && TELC.hasPersonalKey && TELC.hasPersonalKey()
+                ? '<button type="button" data-act="sf46-deep-ai" class="bg !py-1 !px-2 !text-[10.5px]" title="Fetch 5-color example sentence &amp; deeper nuance">✨ Nuance</button>'
+                : '') +
+              vocActionHtml +
+            '</div>' +
+            '<button type="button" data-act="sf46-to-coach" data-seed="' + esc(r.dePlain) + '" class="bp !py-1 !px-2.5 !text-[11px] font-extrabold">🧪 Coach in Studio →</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      resHtml = '<div class="text-[11px] text-slate-500 px-0.5">Type or dictate any English or German word/sentence — or <strong>highlight text</strong> anywhere to translate!</div>';
+    }
+
+    var histHtml = !state.history.length ? '' :
+      '<div class="flex flex-wrap items-center gap-1">' +
+        '<span class="text-[10px] font-bold text-slate-400">Recent:</span>' +
+        state.history.slice(0, 4).map(function (h) {
+          return '<button type="button" data-act="sf46-pick-hist" data-q="' + esc(h.q) + '" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-50 border border-slate-200 text-[10.5px] font-bold text-slate-700 truncate max-w-[110px]">' + esc(h.q) + '</button>';
+        }).join('') +
+      '</div>';
+
+    return '<div class="p-3 space-y-2 text-xs">' +
+      '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+        '<div class="inline-flex items-center gap-1">' +
+          dirPill('en-de', '🇬🇧 EN→DE') +
+          dirPill('de-en', '🇩🇪 DE→EN') +
+          dirPill('auto', '✨ Auto') +
+          '<button type="button" data-act="sf46-swap" class="bg !py-0.5 !px-2 !text-xs font-black" title="Swap EN <-> DE">⇄</button>' +
+        '</div>' +
+        '<button type="button" data-act="sf46-tog-autovoc" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ' +
+          (state.autoVocab ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-200') + '">' +
+          (state.autoVocab ? ('✓ Auto-Vocab (' + custCnt + ')') : 'Auto-Vocab: OFF') +
+        '</button>' +
+      '</div>' +
+      '<div class="flex gap-1.5">' +
+        '<input id="sf46-float-in" type="text" value="' + esc(state.query) + '" data-no-stt="1" autocomplete="off" placeholder="English or German word / sentence…" class="in flex-1 !py-1.5 !px-2.5 !text-xs font-semibold" />' +
+        '<button type="button" data-act="sf46-mic" class="' + (state.recOn ? 'br animate-pulse' : 'bg') + ' !py-1.5 !px-2 !text-xs font-bold shrink-0" title="Dictate word or sentence">🎙️</button>' +
+        '<button type="button" data-act="sf46-run" class="bp !py-1.5 !px-3 !text-xs font-extrabold shrink-0">Go</button>' +
+      '</div>' +
+      histHtml +
+      resHtml +
     '</div>';
   }
 
-  /* Mount Pinned Translator cleanly inside Daily Command `#app-main` (never touching 46px sticky header) */
-  function mountCommandTranslatorDom() {
-    if (!TELC.state || TELC.state.activeTab !== 'command') {
-      document.documentElement.removeAttribute('data-sf46-cmd-trans');
+  function renderUnifiedDrawerDom() {
+    removeRetiredCommandHost();
+    stripDuplicateStudyHeaderBtn();
+
+    var root = ensureDrawerRoot();
+    if (!root) return;
+
+    var activeTab = (TELC.state && TELC.state.activeTab) || 'command';
+    var gdModal = document.getElementById('gdrive-map-modal');
+    var modalOpen = Boolean(gdModal && !gdModal.classList.contains('hidden'));
+
+    /* Auto-hide ONLY inside Settings (`C4`) unless a Book/Map modal is open */
+    if (activeTab === 'settings' && !modalOpen) {
+      root.innerHTML = '';
+      state.selText = '';
       return;
     }
-    var main = document.getElementById('app-main');
-    if (!main) return;
 
-    document.documentElement.setAttribute('data-sf46-cmd-trans', prefs.folded ? 'folded' : 'expanded');
-
-    var host = document.getElementById('sf46-cmd-translator-host');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'sf46-cmd-translator-host';
-      var flow = main.querySelector('#v234-sticky-flow');
-      if (flow && flow.parentNode === main) {
-        flow.insertAdjacentElement('afterend', host);
-      } else if (main.firstElementChild) {
-        main.insertBefore(host, main.firstElementChild);
-      } else {
-        main.appendChild(host);
-      }
+    var activeElId = document.activeElement && document.activeElement.id;
+    var selStart = null;
+    if (activeElId === 'sf46-float-in' || activeElId === 'sf51-msg-in') {
+      try { selStart = document.activeElement.selectionStart; } catch (e) {}
     }
-    var activeId = document.activeElement && document.activeElement.id;
-    host.innerHTML = renderCommandTranslatorInnerHtml();
-    if (activeId === 'sf46-cmd-in') {
-      var inp = document.getElementById('sf46-cmd-in');
-      if (inp) inp.focus();
-    }
-  }
 
-  /* Upgrade Floating Study Translator (`#sf-study-trans-pop`) with `🧪 Coach in Talking Studio ->` & Auto-Vocab */
-  function enhanceFloatingStudyTranslator() {
-    var ST = TELC.StudyTranslator;
-    if (ST && !ST._v2451Enhanced && typeof ST.translate === 'function') {
-      ST._v2451Enhanced = true;
-      var origTr = ST.translate;
-      ST.translate = function (rawQ, forceAi) {
-        var q = String(rawQ || '').trim();
-        var wc = q.split(/\s+/).filter(Boolean).length;
-        /* If user enters an English word/phrase in Study Translator, feed our bidirectional engine too */
-        if (q && wc <= 4 && prefs.autoVocab) {
-          var biHit = searchOfflineBidirectional(q, 'auto');
-          if (biHit && biHit.ankiWord) harvestToMyVocab(biHit.ankiWord, true);
+    var selChipHtml = !state.selText ? '' :
+      '<button type="button" data-act="sf46-translate-sel" class="sf-sel-trans-chip" style="left:' + Math.max(10, Math.min((window.innerWidth || 380) - 215, state.selX)) + 'px;top:' + Math.max(58, state.selY) + 'px">' +
+        '<span>🇩🇪⇄🇬🇧 Translate &ldquo;' + esc(state.selText.slice(0, 22) + (state.selText.length > 22 ? '…' : '')) + '&rdquo;</span>' +
+      '</button>';
+
+    var hasConcierge = Boolean(TELC.LifeConcierge && typeof TELC.LifeConcierge.renderPanelHtml === 'function');
+    var fabHtml =
+      '<button type="button" data-act="sf46-fab-tog" id="sf-study-trans-fab" class="sf-trans-fab' + (state.open ? ' is-open' : '') + '" title="EN⇄DE Translator (Alt+T) &amp; AI Life Concierge (Alt+A)">' +
+        '<span>🇩🇪⇄🇬🇧</span>' +
+        (hasConcierge ? '<span class="opacity-50">|</span><span>🤖</span>' : '') +
+        '<span>' + (state.open ? 'Close' : (hasConcierge ? 'Tools' : 'Translate')) + '</span>' +
+      '</button>';
+
+    if (!state.open) {
+      root.innerHTML = selChipHtml + fabHtml;
+      return;
+    }
+
+    var isConcierge = (hasConcierge && state.drawerTab === 'concierge');
+    var bodyHtml = isConcierge
+      ? TELC.LifeConcierge.renderPanelHtml()
+      : buildTranslatorPaneHtml();
+
+    var popHtml =
+      '<div id="sf-study-trans-pop" class="sf-trans-pop sf2452-unified-pop text-xs" role="dialog" aria-label="Standfest Translator and AI Life Concierge">' +
+        '<div class="bg-slate-900 text-white px-2.5 py-2 flex items-center justify-between gap-1.5">' +
+          '<div class="inline-flex rounded-xl bg-slate-800 p-0.5 gap-0.5">' +
+            '<button type="button" data-act="sf46-tab" data-t="translate" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ' +
+              (!isConcierge ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:text-white') + '">🇩🇪⇄🇬🇧 Translate</button>' +
+            (hasConcierge
+              ? '<button type="button" data-act="sf46-tab" data-t="concierge" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ' +
+                  (isConcierge ? 'bg-amber-400 text-slate-950 shadow-xs' : 'text-slate-300 hover:text-white') + '">🤖 Life Concierge</button>'
+              : '') +
+          '</div>' +
+          '<button type="button" data-act="sf46-close" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-white font-black leading-none">&times;</button>' +
+        '</div>' +
+        bodyHtml +
+      '</div>';
+
+    root.innerHTML = selChipHtml + popHtml + fabHtml;
+
+    if (isConcierge && TELC.LifeConcierge && TELC.LifeConcierge.scrollChatToBottom) {
+      TELC.LifeConcierge.scrollChatToBottom();
+    }
+    if (activeElId === 'sf46-float-in' || activeElId === 'sf51-msg-in') {
+      var restored = document.getElementById(activeElId);
+      if (restored) {
+        restored.focus();
+        if (selStart != null) {
+          try { restored.setSelectionRange(selStart, selStart); } catch (e2) {}
         }
-        var out = origTr.apply(ST, arguments);
-        setTimeout(injectFloatingCoachShortcutButton, 40);
-        return out;
-      };
-    }
-    injectFloatingCoachShortcutButton();
-  }
-
-  function injectFloatingCoachShortcutButton() {
-    var pop = document.getElementById('sf-study-trans-pop');
-    if (!pop || pop.querySelector('#sf46-pop-coach-bar')) return;
-    var body = pop.querySelector('.p-3');
-    if (!body) return;
-    var inp = document.getElementById('tr41-query-in');
-    var fastHit = TELC.StudyTranslator && TELC.StudyTranslator._lastFastCloudHit;
-    if (fastHit && fastHit.ankiWord && prefs.autoVocab && !fastHit._autoHarvested) {
-      var wc = String(fastHit.dePlain || '').split(/\s+/).filter(Boolean).length;
-      if (wc <= 4) {
-        fastHit._autoHarvested = true;
-        harvestToMyVocab(fastHit.ankiWord, true);
       }
     }
-    var seed = (fastHit && fastHit.dePlain) || (inp && inp.value) || '';
-    var bar = document.createElement('div');
-    bar.id = 'sf46-pop-coach-bar';
-    bar.className = 'pt-1.5 border-t border-slate-200 flex items-center justify-between gap-1.5';
-    bar.innerHTML =
-      '<span class="text-[10.5px] font-bold text-slate-500">EN⇄DE + Auto-Vocab Active</span>' +
-      '<button type="button" data-act="sf46-pop-to-coach" data-seed="' + esc(seed) + '" class="bp !py-1 !px-2.5 !text-[11px] font-extrabold">🧪 Coach in Talking Studio →</button>';
-    body.appendChild(bar);
   }
+
+  function openTranslatorDrawer(optText) {
+    state.open = true;
+    state.drawerTab = 'translate';
+    state.selText = '';
+    if (typeof optText === 'string' && optText.trim()) {
+      runBidirectionalTranslate(optText.trim(), false);
+    } else {
+      renderUnifiedDrawerDom();
+    }
+    setTimeout(function () {
+      var inp = document.getElementById('sf46-float-in');
+      if (inp) {
+        inp.focus();
+        try { inp.select(); } catch (e) {}
+      }
+    }, 30);
+  }
+
+  function openConciergeDrawer() {
+    state.open = true;
+    state.drawerTab = 'concierge';
+    state.selText = '';
+    renderUnifiedDrawerDom();
+    setTimeout(function () {
+      var inp = document.getElementById('sf51-msg-in');
+      if (inp) inp.focus();
+    }, 30);
+  }
+
+  /* ==========================================================================
+     4. OVERRIDE `TELC.StudyTranslator` & WIRE HIGHLIGHT-TO-TRANSLATE ALL TABS
+     ========================================================================== */
+
+  function takeOverStudyTranslator() {
+    TELC.StudyTranslator = {
+      open: openTranslatorDrawer,
+      close: function () { state.open = false; renderUnifiedDrawerDom(); },
+      lookupOffline: searchOfflineBidirectional,
+      translate: runBidirectionalTranslate,
+      refreshDom: renderUnifiedDrawerDom
+    };
+
+    if (TELC.LifeConcierge && typeof TELC.LifeConcierge.setOnUiChange === 'function') {
+      TELC.LifeConcierge.setOnUiChange(function () {
+        if (state.open && state.drawerTab === 'concierge') renderUnifiedDrawerDom();
+      });
+    }
+  }
+
+  /* Highlight-to-Translate selection chip across ALL 7 tabs (`#app-main` & `#gdrive-map-modal`) */
+  function checkGlobalSelectionForChip() {
+    var activeTab = TELC.state && TELC.state.activeTab;
+    var gdModal = document.getElementById('gdrive-map-modal');
+    var modalOpen = Boolean(gdModal && !gdModal.classList.contains('hidden'));
+    if (activeTab === 'settings' && !modalOpen) return;
+
+    var ae = document.activeElement;
+    if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+    var sel = window.getSelection ? window.getSelection() : null;
+    var txt = sel ? String(sel.toString() || '').replace(/\s+/g, ' ').trim() : '';
+    if (!txt || txt.length < 2 || txt.length > 150 || !/[A-Za-zÄÖÜäöüß]/.test(txt)) {
+      if (state.selText) { state.selText = ''; renderUnifiedDrawerDom(); }
+      return;
+    }
+    var anchor = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    if (!anchor || !anchor.closest) return;
+    if (anchor.closest('#sf-study-translator-root') || anchor.closest('nav') || anchor.closest('header')) return;
+    if (!anchor.closest('#app-main') && !anchor.closest('#gdrive-map-modal')) return;
+
+    try {
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (rect && (rect.width > 0 || rect.height > 0)) {
+        state.selText = txt;
+        state.selX = Math.round(rect.left);
+        state.selY = Math.round(Math.max(58, rect.top - 38));
+        renderUnifiedDrawerDom();
+      }
+    } catch (e) {}
+  }
+
+  document.addEventListener('mouseup', function () { setTimeout(checkGlobalSelectionForChip, 45); });
+  document.addEventListener('touchend', function () { setTimeout(checkGlobalSelectionForChip, 130); }, { passive: true });
+
+  document.addEventListener('input', function (ev) {
+    if (ev.target && ev.target.id === 'sf46-float-in') {
+      state.query = ev.target.value;
+    }
+  });
+
+  /* Capture `Alt+T` across ALL non-settings tabs before Module 41's Study-only handler */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.altKey && (ev.key === 't' || ev.key === 'T')) {
+      var tab = TELC.state && TELC.state.activeTab;
+      if (tab !== 'settings') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (state.open && state.drawerTab === 'translate') {
+          state.open = false;
+          renderUnifiedDrawerDom();
+        } else {
+          openTranslatorDrawer('');
+        }
+        return;
+      }
+    }
+    if (ev.target && ev.target.id === 'sf46-float-in') {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        runBidirectionalTranslate(ev.target.value, false);
+      } else if (ev.key === 'Escape') {
+        state.open = false;
+        renderUnifiedDrawerDom();
+      }
+    }
+  }, true);
 
   TELC.registerActions({
+    /* Override legacy `tr41-toggle` / `tr41-close` so any trigger opens the unified drawer */
+    'tr41-toggle': function () {
+      if (state.open) { state.open = false; renderUnifiedDrawerDom(); }
+      else openTranslatorDrawer('');
+    },
+    'tr41-close': function () {
+      state.open = false;
+      renderUnifiedDrawerDom();
+    },
+    'sf46-fab-tog': function () {
+      if (state.open) { state.open = false; renderUnifiedDrawerDom(); }
+      else {
+        state.open = true;
+        renderUnifiedDrawerDom();
+        setTimeout(function () {
+          var targetId = state.drawerTab === 'concierge' ? 'sf51-msg-in' : 'sf46-float-in';
+          var el = document.getElementById(targetId);
+          if (el) el.focus();
+        }, 30);
+      }
+    },
+    'sf46-close': function () {
+      state.open = false;
+      renderUnifiedDrawerDom();
+    },
+    'sf46-tab': function (el) {
+      state.drawerTab = (el && el.getAttribute('data-t')) === 'concierge' ? 'concierge' : 'translate';
+      renderUnifiedDrawerDom();
+    },
+    'sf46-translate-sel': function () {
+      var txt = state.selText;
+      state.selText = '';
+      openTranslatorDrawer(txt);
+    },
     'sf46-dir': function (el) {
-      prefs.dir = (el && el.getAttribute('data-dir')) || 'en-de';
-      savePrefs();
-      mountCommandTranslatorDom();
+      state.dir = (el && el.getAttribute('data-dir')) || 'en-de';
+      saveVault();
+      renderUnifiedDrawerDom();
     },
     'sf46-swap': function () {
-      prefs.dir = prefs.dir === 'en-de' ? 'de-en' : 'en-de';
-      savePrefs();
-      mountCommandTranslatorDom();
+      state.dir = state.dir === 'en-de' ? 'de-en' : 'en-de';
+      saveVault();
+      renderUnifiedDrawerDom();
     },
     'sf46-tog-autovoc': function () {
-      prefs.autoVocab = !prefs.autoVocab;
-      savePrefs();
-      mountCommandTranslatorDom();
-    },
-    'sf46-fold': function () {
-      prefs.folded = !prefs.folded;
-      savePrefs();
-      mountCommandTranslatorDom();
+      state.autoVocab = !state.autoVocab;
+      saveVault();
+      renderUnifiedDrawerDom();
     },
     'sf46-run': function () {
-      var inp = document.getElementById('sf46-cmd-in');
-      runBidirectionalTranslate(inp ? inp.value : prefs.query);
+      var inp = document.getElementById('sf46-float-in');
+      runBidirectionalTranslate(inp ? inp.value : state.query, false);
+    },
+    'sf46-deep-ai': function () {
+      var inp = document.getElementById('sf46-float-in');
+      runBidirectionalTranslate(inp ? inp.value : state.query, true);
+    },
+    'sf46-pick-hist': function (el) {
+      var q = (el && el.getAttribute('data-q')) || '';
+      if (q) runBidirectionalTranslate(q, false);
+    },
+    'sf46-mic': function () {
+      startTranslatorDictation();
     },
     'sf46-add-voc': function () {
-      if (prefs.lastRes && prefs.lastRes.ankiWord) {
-        harvestToMyVocab(prefs.lastRes.ankiWord, false);
-        prefs.lastRes.autoSaved = true;
-        savePrefs();
-        mountCommandTranslatorDom();
+      if (state.lastRes && state.lastRes.ankiWord) {
+        harvestToMyVocab(state.lastRes.ankiWord, false);
+        state.lastRes.autoSaved = true;
+        saveVault();
+        renderUnifiedDrawerDom();
       }
     },
     'sf46-undo-voc': function () {
       undoLastVocabAdd();
     },
     'sf46-speak': function (el) {
-      var txt = (el && el.getAttribute('data-txt')) || '';
+      var txt = (el && el.getAttribute('data-txt')) || (state.lastRes && state.lastRes.dePlain) || '';
       if (txt && TELC.StudioTTS && typeof TELC.StudioTTS.speak === 'function') {
-        TELC.StudioTTS.speak(txt, 'role:lukas');
+        TELC.StudioTTS.speak(txt, 'sf_study_card');
       }
     },
     'sf46-to-coach': function (el) {
-      var inp = document.getElementById('sf46-cmd-in');
-      var seed = (el && el.getAttribute('data-seed')) || (inp && inp.value) || '';
-      if (TELC.GrammarCoach && typeof TELC.GrammarCoach.openWithSentence === 'function') {
-        TELC.GrammarCoach.openWithSentence(seed, true);
-      }
-    },
-    'sf46-pop-to-coach': function (el) {
-      var inp = document.getElementById('tr41-query-in');
-      var fastHit = TELC.StudyTranslator && TELC.StudyTranslator._lastFastCloudHit;
-      var seed = (fastHit && fastHit.dePlain) || (inp && inp.value) || (el && el.getAttribute('data-seed')) || '';
-      if (TELC.StudyTranslator && typeof TELC.StudyTranslator.close === 'function') {
-        TELC.StudyTranslator.close();
-      }
+      var inp = document.getElementById('sf46-float-in');
+      var seed = (el && el.getAttribute('data-seed')) || (state.lastRes && state.lastRes.dePlain) || (inp && inp.value) || '';
+      state.open = false;
+      renderUnifiedDrawerDom();
       if (TELC.GrammarCoach && typeof TELC.GrammarCoach.openWithSentence === 'function') {
         TELC.GrammarCoach.openWithSentence(seed, true);
       }
     }
   });
 
-  document.addEventListener('keydown', function (ev) {
-    if (ev.target && ev.target.id === 'sf46-cmd-in' && ev.key === 'Enter') {
-      ev.preventDefault();
-      runBidirectionalTranslate(ev.target.value);
-    }
-  });
+  TELC.UnifiedFloatingTools = {
+    openTranslator: openTranslatorDrawer,
+    openConcierge: openConciergeDrawer,
+    close: function () { state.open = false; renderUnifiedDrawerDom(); },
+    refresh: renderUnifiedDrawerDom
+  };
 
-  function syncTranslatorSurfaces() {
-    mountCommandTranslatorDom();
-    enhanceFloatingStudyTranslator();
+  function syncFloatingSurfaces() {
+    takeOverStudyTranslator();
+    renderUnifiedDrawerDom();
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2451Mp2Hooked) {
+  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2452Mp5Hooked) {
     var prevRM = TELC.renderMain;
     var wrappedRM = function () {
       var r = prevRM.apply(TELC, arguments);
-      syncTranslatorSurfaces();
+      setTimeout(syncFloatingSurfaces, 15);
       return r;
     };
-    wrappedRM._v2451Mp2Hooked = true;
+    wrappedRM._v2452Mp5Hooked = true;
     TELC.renderMain = wrappedRM;
   }
 
-  if (TELC.StudyTranslator && typeof TELC.StudyTranslator.refreshDom === 'function' && !TELC.StudyTranslator._v2451RefHooked) {
-    TELC.StudyTranslator._v2451RefHooked = true;
-    var prevRef = TELC.StudyTranslator.refreshDom;
-    TELC.StudyTranslator.refreshDom = function () {
-      var r = prevRef.apply(this, arguments);
-      injectFloatingCoachShortcutButton();
+  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2452Mp5Hooked) {
+    var prevRS = TELC.renderStudyStage;
+    var wrappedRS = function () {
+      var r = prevRS.apply(TELC, arguments);
+      setTimeout(syncFloatingSurfaces, 15);
       return r;
     };
+    wrappedRS._v2452Mp5Hooked = true;
+    TELC.renderStudyStage = wrappedRS;
   }
 
-  setTimeout(syncTranslatorSurfaces, 40);
+  syncFloatingSurfaces();
+  setTimeout(syncFloatingSurfaces, 65);
 })();
