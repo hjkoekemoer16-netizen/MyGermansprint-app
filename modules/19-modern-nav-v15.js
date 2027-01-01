@@ -14,6 +14,7 @@
       'readinessreport': '🎯 Exams & Roadmap',
       'multitrackfach': '🎯 Exams & Roadmap',
       'shelfvault': '🎯 Exams & Roadmap',
+      'triagearchitect': '🎯 Exams & Roadmap',
       'roadmap': '🎯 Exams & Roadmap',
       'mockexams': '🎯 Exams & Roadmap',
       'vgm': '🎯 Exams & Roadmap',

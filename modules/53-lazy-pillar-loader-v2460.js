@@ -22,7 +22,7 @@
     var kTag = document.querySelector('script[data-module="kernel"]');
     var src = (kTag && kTag.getAttribute('src')) || '';
     var m = /\?v=([^"&]+)/.exec(src);
-    return m ? m[1] : 'v24.8.0';
+    return m ? m[1] : 'v24.9.0';
   }
 
   /* 1. Pre-seed lightweight defaultState keys for deferred modules so early Cloud Sync
@@ -59,8 +59,9 @@
     study_builders: {
       id: 'study_builders',
       label: 'Study Core Builders, Books/PDF, Maps, Anki & Dynamic Drills',
-      estKb: 414,
+      estKb: 972,
       scripts: [
+        { mod: 'lazy-study-core-modules-v2490', src: './modules/64-lazy-study-core-modules-v2490.js' },
         { mod: 'pass2-plugins', src: './modules/04-pass2-plugins.js' },
         { mod: 'pass3-sentence-builder', src: './modules/05-pass3-sentence-builder.js' },
         { mod: 'mega-pdf-and-epub-studio-v2432', src: './modules/40-mega-pdf-and-epub-studio-v2432.js' },
@@ -72,14 +73,16 @@
         { mod: 'audio-noise-commute-and-ocr-v2470', src: './modules/57-audio-noise-commute-and-ocr-v2470.js' },
         { mod: 'multitrack-fachsprache-and-buffers-v2470', src: './modules/58-multitrack-fachsprache-and-buffers-v2470.js' },
         { mod: 'dual-transcript-video-and-report-card-v2470', src: './modules/59-dual-transcript-video-and-report-card-v2470.js' },
-        { mod: 'german-dictionary-pons-v2480', src: './modules/60-german-dictionary-pons-v2480.js' }
+        { mod: 'german-dictionary-pons-v2480', src: './modules/60-german-dictionary-pons-v2480.js' },
+        { mod: 'ai-content-triage-and-prompt-architect-v2490', src: './modules/65-ai-content-triage-and-prompt-architect-v2490.js' }
       ]
     },
     study_speaking: {
       id: 'study_speaking',
       label: 'Talking Studio & Say-It Grammar Coach',
-      estKb: 214,
+      estKb: 345,
       scripts: [
+        { mod: 'lazy-oral-exam-engine-v2490', src: './modules/62-lazy-oral-exam-engine-v2490.js' },
         { mod: 'speaking-studio-v23', src: './modules/28-speaking-studio-v23.js' },
         { mod: 'studio-grammar-coach-v2451', src: './modules/45-studio-grammar-coach-v2451.js' }
       ]
@@ -97,8 +100,9 @@
     life_extensions: {
       id: 'life_extensions',
       label: 'Household Habits, Bremen Trips & Family Birthdays',
-      estKb: 215,
+      estKb: 315,
       scripts: [
+        { mod: 'lazy-family-and-exercise-views-v2490', src: './modules/63-lazy-family-and-exercise-views-v2490.js' },
         { mod: 'habits-household-v236', src: './modules/32-habits-household-v236.js' },
         { mod: 'trips-travel-bremen-v236', src: './modules/33-trips-travel-bremen-v236.js' },
         { mod: 'family-enrollment-birthdays-v237', src: './modules/34-family-enrollment-birthdays-v237.js' }
@@ -196,7 +200,7 @@
   function getBundlesForTab(tab, settingsSub) {
     if (tab === 'faith') return ['faith_readers'];
     if (tab === 'study') return ['study_builders', 'study_speaking', 'study_mocks'];
-    if (tab === 'family' || tab === 'household' || tab === 'trips') return ['life_extensions'];
+    if (tab === 'exercise' || tab === 'family' || tab === 'household' || tab === 'trips') return ['life_extensions'];
     if (tab === 'settings' && settingsSub === 'family_enroll') return ['life_extensions'];
     return [];
   }
@@ -398,6 +402,41 @@
               TELC.GermanDictionary.openWithQuery(seedQuery);
             }
           }, 180);
+        }
+      }
+    };
+  }
+})();
+/* __V2490_MP5_STATE_PRESEED__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2490PreseedDone) return;
+  TELC._v2490PreseedDone = true;
+  if (typeof TELC.registerDefaults === 'function') {
+    TELC.registerDefaults({
+      contentTriageHistoryV2490: [],
+      contentTriageAutoOnUpload: true
+    });
+  }
+  if (!TELC.ContentTriageArchitect) {
+    TELC.ContentTriageArchitect = {
+      _isLazyStub: true,
+      openStudio: function () {
+        if (TELC.state) {
+          TELC.state.activeTab = 'study';
+          TELC.state.studySubTab = 'triagearchitect';
+          TELC.saveState();
+          if (typeof TELC.renderMain === 'function') TELC.renderMain();
+        }
+      },
+      triageUploadedResource: function (meta, existingShelfId) {
+        if (TELC.PillarLoader && typeof TELC.PillarLoader.ensureBundle === 'function') {
+          TELC.PillarLoader.ensureBundle('study_builders').then(function () {
+            if (TELC.ContentTriageArchitect && !TELC.ContentTriageArchitect._isLazyStub) {
+              TELC.ContentTriageArchitect.triageUploadedResource(meta, existingShelfId);
+            }
+          });
         }
       }
     };
