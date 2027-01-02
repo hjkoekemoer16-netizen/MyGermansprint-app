@@ -19,11 +19,18 @@
   }
   var runBoot = function () {
     var TELC = window.TELC;
-    if (!TELC) return;
+    if (!TELC || TELC._isClosingOAuthPopupV2503) return;
     var q = String((window.location && window.location.search) || '');
     var h = String((window.location && window.location.hash) || '');
     var hasDeepLink = /[?&](?:tab|sub|sfTab)=/.test(q) || /^#tab=/.test(h);
-    if (!hasDeepLink && TELC.state) {
+    /* __V2503_PRESERVE_TAB_ON_DRIVE_VAULT_OAUTH_RETURN__ */
+    if (TELC._returnToDriveVaultV2503 && TELC.state) {
+      TELC.state.activeTab = 'study';
+      TELC.state.lastPrimaryTab = 'study';
+      TELC.state.studySubTab = 'shelfvault';
+      TELC.state.studyActivePathV2500 = 'roadmap';
+      TELC.state.studyHubOverviewOpenV2500 = false;
+    } else if (!hasDeepLink && TELC.state) {
       /* Do not interrupt an actively running strictly-timed Mock Exam across accidental reload */
       var inLiveMock = Boolean(TELC.state.mockExamRun && !TELC.state.mockExamRun.finished && TELC.state.activeTab === 'study' && TELC.state.studySubTab === 'mockexams');
       if (!inLiveMock) {

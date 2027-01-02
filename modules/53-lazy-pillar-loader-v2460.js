@@ -22,7 +22,7 @@
     var kTag = document.querySelector('script[data-module="kernel"]');
     var src = (kTag && kTag.getAttribute('src')) || '';
     var m = /\?v=([^"&]+)/.exec(src);
-    return m ? m[1] : 'v25.0.2';
+    return m ? m[1] : 'v25.0.3';
   }
 
   /* 1. Pre-seed lightweight defaultState keys for deferred modules so early Cloud Sync
@@ -533,3 +533,96 @@ if (window.TELC && typeof window.TELC.registerDefaults === 'function') {
 if (window.TELC && typeof window.TELC.registerDefaults === 'function') {
   window.TELC.registerDefaults({ conciergeLastAutoOpenedIsoV2500: '' });
 }
+/* __V2503_DRIVE_VAULT_BOOT_OAUTH_INTERCEPTOR__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2503DriveVaultBootOAuthDone) return;
+  TELC._v2503DriveVaultBootOAuthDone = true;
+
+  var DRIVE_VAULT_LS = 'telc_gdrive_vault_oauth_v2470';
+  var rawHash = String((window.location && window.location.hash) || '');
+  if (rawHash.length < 2) return;
+  if (rawHash.indexOf('access_token=') === -1 && rawHash.indexOf('error=') === -1) return;
+
+  try {
+    var params = new URLSearchParams(rawHash.replace(/^#/, ''));
+    var stParam = String(params.get('state') || '');
+    /* Matches both clean `sf_vault_drive_v2503_*` and URL-decoded `sf_vault_drive=1` */
+    if (stParam.indexOf('sf_vault_drive') === -1) return;
+
+    /* Scrub URL bar immediately so token never lingers in browser history */
+    if (window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    }
+
+    var tok = String(params.get('access_token') || '').trim();
+    var expSec = Number(params.get('expires_in') || 3600);
+    var errCode = String(params.get('error') || '').trim();
+
+    var savedRaw = window.localStorage ? window.localStorage.getItem(DRIVE_VAULT_LS) : null;
+    var cur = savedRaw ? (JSON.parse(savedRaw) || {}) : {};
+    cur.folders = cur.folders || {};
+    cur.pendingReturnToVault = false;
+
+    if (tok) {
+      cur.accessToken = tok;
+      cur.expiresAt = Date.now() + Math.max(300, expSec) * 1000;
+      cur.connectedAtIso = new Date().toISOString();
+      cur.lastStatus = 'Connected to Google Drive / Google One (/GermanApp_Vault/)';
+      if (window.localStorage) {
+        window.localStorage.setItem(DRIVE_VAULT_LS, JSON.stringify(cur));
+      }
+
+      /* 1. Desktop Popup Handshake: Notify opener without reloading Standfest & close popup! */
+      if (window.opener && window.opener !== window && !window.opener.closed) {
+        try {
+          window.opener.postMessage(
+            { type: 'SF_DRIVE_VAULT_OAUTH_OK', expiresAt: cur.expiresAt },
+            window.location.origin
+          );
+        } catch (ePost) {}
+        TELC._isClosingOAuthPopupV2503 = true;
+        try { window.close(); } catch (eClose) {}
+        return;
+      }
+
+      /* 2. Phone / Standalone PWA / Redirect Return: Keep user right inside 100GB Vault! */
+      TELC._returnToDriveVaultV2503 = true;
+      TELC._openShelfVaultSubViewV2503 = 'vault';
+      TELC._justConnectedDriveRedirectV2503 = true;
+      if (TELC.state) {
+        TELC.state.activeTab = 'study';
+        TELC.state.lastPrimaryTab = 'study';
+        TELC.state.studySubTab = 'shelfvault';
+        TELC.state.studyActivePathV2500 = 'roadmap';
+        TELC.state.studyHubOverviewOpenV2500 = false;
+      }
+      if (TELC.PillarLoader && typeof TELC.PillarLoader.ensureBundle === 'function') {
+        TELC.PillarLoader.ensureBundle('study_builders');
+      }
+    } else if (errCode) {
+      if (window.localStorage) {
+        window.localStorage.setItem(DRIVE_VAULT_LS, JSON.stringify(cur));
+      }
+      if (window.opener && window.opener !== window && !window.opener.closed) {
+        try {
+          window.opener.postMessage(
+            { type: 'SF_DRIVE_VAULT_OAUTH_ERR', error: errCode },
+            window.location.origin
+          );
+        } catch (ePostErr) {}
+        TELC._isClosingOAuthPopupV2503 = true;
+        try { window.close(); } catch (eCloseErr) {}
+        return;
+      }
+      TELC._returnToDriveVaultV2503 = true;
+      TELC._openShelfVaultSubViewV2503 = 'vault';
+      setTimeout(function () {
+        if (typeof TELC.showToast === 'function') {
+          TELC.showToast('Google Drive Sign-In Cancelled', 'Reason: ' + errCode + '. Local IndexedDB remains 100% active.', false);
+        }
+      }, 450);
+    }
+  } catch (e) {}
+})();

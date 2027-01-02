@@ -614,29 +614,128 @@
     return Boolean(oauth && oauth.accessToken && Number(oauth.expiresAt || 0) > (Date.now() + 30000));
   }
 
-  /* Parse OAuth redirect hash if returning from Google OAuth popup/redirect */
+  /* __V2503_LIVE_IDB_PROBE_AND_POPUP_OAUTH__ */
+  var _idbHealth = {
+    supported: Boolean(window.indexedDB),
+    verified: false,
+    probeDone: false
+  };
+
+  function verifyVaultIndexedDbReady() {
+    if (!_idbHealth.supported) {
+      _idbHealth.probeDone = true;
+      return Promise.resolve(false);
+    }
+    return openVaultIdb().then(function (db) {
+      _idbHealth.probeDone = true;
+      _idbHealth.verified = Boolean(
+        db &&
+        db.objectStoreNames &&
+        db.objectStoreNames.contains('covers') &&
+        db.objectStoreNames.contains('manifests') &&
+        db.objectStoreNames.contains('assets')
+      );
+      return _idbHealth.verified;
+    }).catch(function () {
+      _idbHealth.probeDone = true;
+      _idbHealth.verified = false;
+      return false;
+    });
+  }
+
+  /* Parse OAuth redirect hash if Module 55 loaded with a pending #access_token hash */
   (function captureDriveVaultOauthHash() {
     var h = String(window.location.hash || '');
-    if (h.indexOf('access_token=') < 0 || h.indexOf('sf_vault_drive=1') < 0) return;
-    try {
-      var params = new URLSearchParams(h.replace(/^#/, ''));
-      var tok = params.get('access_token');
-      var expSec = Number(params.get('expires_in') || 3600);
-      if (tok) {
-        var cur = loadDriveOauthState();
-        cur.accessToken = tok;
-        cur.expiresAt = Date.now() + expSec * 1000;
-        cur.lastStatus = 'Connected to Google Drive / Google One (/GermanApp_Vault/)';
-        saveDriveOauthState(cur);
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    if (h.indexOf('access_token=') >= 0) {
+      try {
+        var params = new URLSearchParams(h.replace(/^#/, ''));
+        var stParam = String(params.get('state') || '');
+        var tok = params.get('access_token');
+        var expSec = Number(params.get('expires_in') || 3600);
+        if (tok && stParam.indexOf('sf_vault_drive') !== -1) {
+          var cur = loadDriveOauthState();
+          cur.accessToken = tok;
+          cur.expiresAt = Date.now() + Math.max(300, expSec) * 1000;
+          cur.connectedAtIso = new Date().toISOString();
+          cur.pendingReturnToVault = false;
+          cur.lastStatus = 'Connected to Google Drive / Google One (/GermanApp_Vault/)';
+          saveDriveOauthState(cur);
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+          }
+          TELC._justConnectedDriveRedirectV2503 = true;
         }
-        setTimeout(function () {
-          GoogleDriveVaultAdapter.probeQuotaAndEnsureFolders();
-        }, 400);
+      } catch (e) {}
+    }
+
+    verifyVaultIndexedDbReady().then(function () {
+      if (document.getElementById('v2470-shelfvault-root')) {
+        refreshMountedUi();
       }
-    } catch (e) {}
+    });
+
+    setTimeout(function () {
+      if (TELC._openShelfVaultSubViewV2503 === 'vault') {
+        uiState.subView = 'vault';
+        TELC._openShelfVaultSubViewV2503 = '';
+        refreshMountedUi();
+      }
+      var curOauth = loadDriveOauthState();
+      if (hasValidDriveToken(curOauth)) {
+        if (TELC._justConnectedDriveRedirectV2503 || !curOauth.folders || !curOauth.folders.root || !curOauth.accountLimitGb) {
+          var wasFreshRedirect = Boolean(TELC._justConnectedDriveRedirectV2503);
+          TELC._justConnectedDriveRedirectV2503 = false;
+          uiState.driveSyncBusy = true;
+          refreshMountedUi();
+          GoogleDriveVaultAdapter.probeQuotaAndEnsureFolders().then(function () {
+            uiState.driveSyncBusy = false;
+            refreshMountedUi();
+            if (wasFreshRedirect) {
+              toast('🟢 Google One Drive Connected!', 'Linked all 6 /GermanApp_Vault/ folders & verified your storage quota.');
+            }
+          });
+        }
+      }
+    }, 120);
   })();
+
+  function handlePopupDriveOauthSuccess() {
+    var cur = loadDriveOauthState();
+    if (!hasValidDriveToken(cur)) return;
+    uiState.driveSyncBusy = true;
+    refreshMountedUi();
+    GoogleDriveVaultAdapter.probeQuotaAndEnsureFolders().then(function () {
+      uiState.driveSyncBusy = false;
+      refreshMountedUi();
+      var refreshed = loadDriveOauthState();
+      toast(
+        '🟢 Google One Drive Connected!',
+        'Linked all 6 /GermanApp_Vault/ folders' + (refreshed.userEmail ? (' for ' + refreshed.userEmail) : '') + ' with zero app reload.'
+      );
+    });
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (!ev || ev.origin !== window.location.origin || !ev.data) return;
+    if (ev.data.type === 'SF_DRIVE_VAULT_OAUTH_OK') {
+      handlePopupDriveOauthSuccess();
+    } else if (ev.data.type === 'SF_DRIVE_VAULT_OAUTH_ERR') {
+      toast('Google Drive Sign-In Cancelled', 'Local IndexedDB Vault remains 100% active.');
+    }
+  });
+
+  window.addEventListener('storage', function (ev) {
+    if (ev && ev.key === DRIVE_VAULT_OAUTH_LS && ev.newValue) {
+      try {
+        var parsed = JSON.parse(ev.newValue);
+        if (hasValidDriveToken(parsed) && (!parsed.folders || !parsed.folders.root)) {
+          handlePopupDriveOauthSuccess();
+        } else {
+          refreshMountedUi();
+        }
+      } catch (e) {}
+    }
+  });
 
   var IndexedDBVaultAdapter = {
     id: 'idb_only',
@@ -669,25 +768,71 @@
     label: 'Google Drive / Google One 100GB Vault (/GermanApp_Vault/)',
     startOAuthConnect: function (customClientId) {
       var cur = loadDriveOauthState();
-      if (customClientId) cur.clientId = String(customClientId).trim();
+      if (customClientId !== undefined && customClientId !== null) {
+        cur.clientId = String(customClientId).trim();
+      }
       if (!cur.clientId) {
         toast('OAuth Client ID Needed', 'Paste your Google Cloud Web OAuth Client ID (or connect Calendar/Tasks first in Settings -> Cloud).');
         return;
       }
-      saveDriveOauthState(cur);
       var redir = window.location.origin + window.location.pathname;
       var scope = encodeURIComponent('https://www.googleapis.com/auth/drive.file');
-      var stateTag = encodeURIComponent('sf_vault_drive=1');
+      var stateNonce = 'sf_vault_drive_v2503_' + Date.now().toString(36);
       var authUrl = 'https://accounts.google.com/o/oauth2/v2/auth' +
         '?client_id=' + encodeURIComponent(cur.clientId) +
         '&redirect_uri=' + encodeURIComponent(redir) +
         '&response_type=token' +
         '&scope=' + scope +
         '&include_granted_scopes=true' +
-        '&prompt=consent' +
-        '&state=' + stateTag;
-      /* Append state marker for hash parser safety */
+        '&state=' + encodeURIComponent(stateNonce) +
+        (cur.userEmail ? ('&login_hint=' + encodeURIComponent(cur.userEmail)) : '&prompt=select_account');
+
+      /* Desktop Browser: Zero-Reload Centered Popup (`window.open` + `postMessage`) */
+      var isPh = (typeof TELC.isPhone === 'function')
+        ? Boolean(TELC.isPhone())
+        : (document.documentElement.getAttribute('data-device') === 'phone');
+      var isStandalone = (document.documentElement.getAttribute('data-standalone') === 'true') ||
+        Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+      if (!isPh && !isStandalone && typeof window.open === 'function') {
+        cur.pendingReturnToVault = false;
+        saveDriveOauthState(cur);
+        var w = 520, h = 650;
+        var left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || 1024) - w) / 2));
+        var top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || 768) - h) / 2));
+        var pop = window.open(
+          authUrl,
+          'sf_drive_vault_oauth',
+          'width=' + w + ',height=' + h + ',left=' + left + ',top=' + top
+        );
+        if (pop) {
+          try { pop.focus(); } catch (eFocus) {}
+          toast('🔐 Complete Google Sign-In in Popup', 'Standfest stays open right here — no app refresh!');
+          return;
+        }
+      }
+
+      /* Phone / Standalone PWA / Popup-Blocked Fallback: State-Preserving Redirect Back to Vault */
+      cur.pendingReturnToVault = true;
+      saveDriveOauthState(cur);
+      if (TELC.state) {
+        TELC.state.activeTab = 'study';
+        TELC.state.lastPrimaryTab = 'study';
+        TELC.state.studySubTab = 'shelfvault';
+        TELC.state.studyActivePathV2500 = 'roadmap';
+        TELC.state.studyHubOverviewOpenV2500 = false;
+        TELC.saveState();
+      }
       window.location.assign(authUrl);
+    },
+    disconnectOAuth: function () {
+      var cur = loadDriveOauthState();
+      cur.accessToken = '';
+      cur.expiresAt = 0;
+      cur.pendingReturnToVault = false;
+      cur.lastStatus = 'Disconnected (Local IndexedDB Active)';
+      saveDriveOauthState(cur);
+      refreshMountedUi();
     },
     probeQuotaAndEnsureFolders: function () {
       var cur = loadDriveOauthState();
@@ -992,7 +1137,8 @@
     draftWeave: true,
     draftIsbn: '',
     confirmDeleteId: '',
-    oauthClientDraft: ''
+    oauthClientDraft: null,
+    driveSyncBusy: false
   };
 
   /* Hydrate stored thumbnails from IndexedDB into _coverMem */
@@ -1877,34 +2023,63 @@
               }).join('') + '</div>'
           : '<div class="grid grid-cols-2 sm:grid-cols-6 gap-1.5 text-[11px] pt-1">' +
               VAULT_FOLDERS.map(function (f) {
-                var fid = (oauth.folders && oauth.folders[f.key]) ? '🟢 Linked' : '📦 Local Ready';
-                return '<div class="p-2 rounded-lg border border-slate-200/80 bg-white/60">' +
+                var isLinked = Boolean(connected && oauth.folders && oauth.folders[f.key]);
+                var fid = isLinked ? '🟢 Drive Linked' : '📦 Local IDB Ready';
+                return '<div class="p-2 rounded-lg border ' + (isLinked ? 'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/30' : 'border-slate-200/80 bg-white/60 dark:bg-slate-800/60') + '">' +
                   '<div class="font-black truncate">' + esc(f.label) + '</div>' +
-                  '<div class="text-[10px] opacity-75">' + fid + '</div>' +
+                  '<div class="text-[10px] font-semibold ' + (isLinked ? 'text-emerald-800 dark:text-emerald-300' : 'opacity-75') + '">' + fid + '</div>' +
                 '</div>';
               }).join('') + '</div>'
         ) +
       '</div>' +
 
-      /* OAuth Connection & Multi-Tenant Adapter Bar */
-      '<div class="sf70-subpanel flex flex-wrap items-center justify-between gap-2 text-xs">' +
-        '<div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">' +
-          '<span class="tg ' + (connected ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-800') + ' font-bold">' +
-            (connected ? ('🟢 Drive Connected' + (oauth.userEmail ? (' • ' + esc(oauth.userEmail)) : '')) : '⚪ Offline IndexedDB Active (Connect Drive Optional)') +
-          '</span>' +
-          '<input type="text" data-v2470-in="oauthClientDraft" value="' + esc(uiState.oauthClientDraft || oauth.clientId || '') + '" placeholder="Google OAuth Web Client ID (auto-shared with Calendar/Tasks)" class="in text-xs flex-1 min-w-[190px]" />' +
-        '</div>' +
-        '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<button type="button" data-v2470-act="connect-drive-vault" class="bp !py-1 !px-2.5 text-xs font-extrabold">' +
-            (connected ? '🔄 Sync &amp; Probe 100GB Quota' : '🔗 Connect Google One Drive') +
-          '</button>' +
-          '<select data-v2470-act="change-vault-adapter" class="in text-xs !py-1">' +
-            '<option value="gdrive_idb" ' + (st.vaultAdapterMode === 'gdrive_idb' ? 'selected' : '') + '>Adapter: Google Drive + IDB</option>' +
-            '<option value="idb_only" ' + (st.vaultAdapterMode === 'idb_only' ? 'selected' : '') + '>Adapter: Offline IDB Only</option>' +
-            '<option value="cloudflare_r2_stub" ' + (st.vaultAdapterMode === 'cloudflare_r2_stub' ? 'selected' : '') + '>Adapter: Cloudflare R2 (SaaS Stub)</option>' +
-          '</select>' +
-        '</div>' +
-      '</div>' +
+      /* OAuth Connection, Dual Local IDB + Google One Drive Status & Multi-Tenant Adapter Bar */
+      (function () {
+        var sh = (typeof TELC.getStorageHealth === 'function') ? TELC.getStorageHealth() : null;
+        var idbOk = _idbHealth.supported && (_idbHealth.verified || !_idbHealth.probeDone);
+        var idbMeta = [];
+        if (_idbHealth.verified) idbMeta.push('Verified');
+        if (sh && sh.originUsageMb != null) idbMeta.push(sh.originUsageMb + ' MB');
+        if (sh && sh.persisted === true) idbMeta.push('Shielded');
+        var idbBadgeTxt = idbOk
+          ? ('🟢 Local IndexedDB: Active' + (idbMeta.length ? (' (' + idbMeta.join(' • ') + ')') : ''))
+          : '⚠️ Local IndexedDB: Restricted by Browser';
+        var driveBadgeTxt = connected
+          ? ('🟢 Google One Drive: Connected' + (oauth.userEmail ? (' (' + oauth.userEmail + ')') : ''))
+          : '⚪ Google One Drive: Not Connected (Optional)';
+        var cidVal = (uiState.oauthClientDraft !== null && uiState.oauthClientDraft !== undefined)
+          ? uiState.oauthClientDraft
+          : (oauth.clientId || '');
+
+        return '<div class="sf70-subpanel space-y-2.5 text-xs">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<span class="tg ' + (idbOk ? 'bg-emerald-100 text-emerald-950 border border-emerald-300' : 'bg-amber-100 text-amber-950 border border-amber-300') + ' font-extrabold">' +
+              esc(idbBadgeTxt) +
+            '</span>' +
+            '<span class="tg ' + (connected ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600') + ' font-extrabold">' +
+              esc(driveBadgeTxt) +
+            '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<input type="text" data-v2470-in="oauthClientDraft" value="' + esc(cidVal) + '" placeholder="Google OAuth Web Client ID (auto-shared with Calendar/Tasks)" class="in text-xs flex-1 min-w-[210px] font-mono" />' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" data-v2470-act="connect-drive-vault" class="bp !py-1.5 !px-3 text-xs font-extrabold">' +
+                (uiState.driveSyncBusy
+                  ? '⏳ Linking Vault...'
+                  : (connected ? '🔄 Sync &amp; Probe 100GB Quota' : '🔗 Connect Google One Drive')) +
+              '</button>' +
+              (connected
+                ? '<button type="button" data-v2470-act="disconnect-drive-vault" class="bg !py-1.5 !px-2.5 text-xs font-extrabold !text-rose-700 !border-rose-300" title="Disconnect Google Drive OAuth (keeps Local IndexedDB active)">🔌 Disconnect</button>'
+                : '') +
+              '<select data-v2470-act="change-vault-adapter" class="in text-xs !py-1.5">' +
+                '<option value="gdrive_idb" ' + (st.vaultAdapterMode === 'gdrive_idb' ? 'selected' : '') + '>Adapter: Google Drive + IDB</option>' +
+                '<option value="idb_only" ' + (st.vaultAdapterMode === 'idb_only' ? 'selected' : '') + '>Adapter: Offline IDB Only</option>' +
+                '<option value="cloudflare_r2_stub" ' + (st.vaultAdapterMode === 'cloudflare_r2_stub' ? 'selected' : '') + '>Adapter: Cloudflare R2 (SaaS Stub)</option>' +
+              '</select>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      })() +
 
       /* Retention Dip Alert (>8%) or Bi-Weekly Watchdog Digest + 1-Click Rollback */
       (dipAlert
@@ -2112,14 +2287,29 @@
       VaultAdapter.setStorageCapGb(Number(btn.getAttribute('data-cap') || 85));
       toast('Vault Storage Cap Updated', 'Set /GermanApp_Vault/ ceiling to ' + st.vaultStorageCapGb + ' GB.');
     } else if (act === 'connect-drive-vault') {
+      if (uiState.driveSyncBusy) return;
       var oauth = loadDriveOauthState();
+      var cidDraft = (uiState.oauthClientDraft !== null && uiState.oauthClientDraft !== undefined)
+        ? String(uiState.oauthClientDraft).trim()
+        : String(oauth.clientId || '').trim();
+      if (cidDraft && cidDraft !== oauth.clientId) {
+        oauth.clientId = cidDraft;
+        saveDriveOauthState(oauth);
+      }
       if (hasValidDriveToken(oauth)) {
+        uiState.driveSyncBusy = true;
+        refreshMountedUi();
         GoogleDriveVaultAdapter.probeQuotaAndEnsureFolders().then(function () {
-          toast('Google One Vault Synced', 'Verified /GermanApp_Vault/ folders & storage quota.');
+          uiState.driveSyncBusy = false;
+          refreshMountedUi();
+          toast('🟢 Google One Vault Synced', 'Verified /GermanApp_Vault/ folders & 100GB Google One quota.');
         });
       } else {
-        GoogleDriveVaultAdapter.startOAuthConnect(uiState.oauthClientDraft || oauth.clientId);
+        GoogleDriveVaultAdapter.startOAuthConnect(cidDraft);
       }
+    } else if (act === 'disconnect-drive-vault') {
+      GoogleDriveVaultAdapter.disconnectOAuth();
+      toast('🔌 Disconnected Google Drive OAuth', 'Local IndexedDB Vault remains 100% active.');
     } else if (act === 'approve-watchdog-digest') {
       var wd = st.watchdogPendingDigest;
       if (wd) {
