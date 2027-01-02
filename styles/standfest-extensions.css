@@ -599,3 +599,443 @@ html[data-device="phone"] .v234-flow-bar {
 /* === END_V2480_MP2_STICKY_STACK_CSS === */
 /* <<< END MERGED standfest-v2480.css <<< */
 
+/* === BEGIN_V2500_MP4_HYGIENE_CHORES_CSS === */
+.sf25-settings-zone5 {
+  background: linear-gradient(90deg, rgba(240, 253, 250, 0.9), rgba(255, 255, 255, 0.96), rgba(236, 253, 245, 0.88));
+  border-color: rgba(20, 184, 166, 0.38);
+  color: #0f172a;
+}
+
+html[data-theme="dark"] .sf25-settings-zone5,
+html.dark .sf25-settings-zone5 {
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.95), rgba(19, 78, 74, 0.32));
+  border-color: rgba(45, 212, 191, 0.36);
+  color: #e2e8f0;
+}
+
+.sf25-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.58rem;
+  border-radius: 0.62rem;
+  font-size: 0.69rem;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.sf25-step-chip:hover {
+  border-color: #14b8a6;
+}
+
+.sf25-step-chip.is-done {
+  background: #0d9488;
+  border-color: #0f766e;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .sf25-step-chip,
+html.dark .sf25-step-chip {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(71, 85, 105, 0.85);
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .sf25-step-chip.is-done,
+html.dark .sf25-step-chip.is-done {
+  background: #0d9488;
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+/* === END_V2500_MP4_HYGIENE_CHORES_CSS === */
+
+/* === BEGIN_V2500_MP5_STUDY_3PATHS_CSS === */
+/* Suppress duplicate legacy pinned 5-color legend bar when unified 3-Path Header is active */
+#study-workspace:has(#v2500-study-3path-header) #sf-pinned-5color-row {
+  display: none !important;
+}
+
+.sf25-3path-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.sf25-path-tab-pc {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sf25-path-tab-pc:hover {
+  border-color: #818cf8;
+  background: #eef2ff;
+}
+
+.sf25-path-tab-pc.is-on {
+  background: linear-gradient(135deg, var(--sf-hdr1, #1e1b4b) 0%, var(--sf-pri, #4f46e5) 100%);
+  border-color: var(--sf-ring, #6366f1);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.45);
+}
+
+.sf25-path-pill-ph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.42rem 0.35rem;
+  border-radius: 0.75rem;
+  font-size: 0.71rem;
+  font-weight: 800;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sf25-path-pill-ph.is-on {
+  background: var(--sf-pri, #4f46e5);
+  border-color: var(--sf-pri-h, #4338ca);
+  color: #ffffff;
+  box-shadow: 0 3px 10px -3px rgba(79, 70, 229, 0.45);
+}
+
+.sf25-hub-tool-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.78rem 0.88rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--sf70-card-bd, #e2e8f0);
+  background: var(--sf70-card-bg, #ffffff);
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sf25-hub-tool-card:hover {
+  border-color: #6366f1;
+  box-shadow: 0 8px 20px -10px rgba(79, 70, 229, 0.28);
+  transform: translateY(-1px);
+}
+
+.sf25-tool-focus-bar {
+  background: var(--sf70-card-bg, #ffffff);
+  border-color: var(--sf70-card-bd, #e2e8f0);
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="dark"] .sf25-path-tab-pc,
+html.dark .sf25-path-tab-pc,
+html[data-theme="dark"] .sf25-path-pill-ph,
+html.dark .sf25-path-pill-ph {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .sf25-path-tab-pc.is-on,
+html.dark .sf25-path-tab-pc.is-on {
+  background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%);
+  border-color: #818cf8;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .sf25-path-pill-ph.is-on,
+html.dark .sf25-path-pill-ph.is-on {
+  background: #4f46e5;
+  border-color: #818cf8;
+  color: #ffffff;
+}
+/* === END_V2500_MP5_STUDY_3PATHS_CSS === */
+
+/* === BEGIN_V2500_MP6_DOCK_CONCIERGE_PHONE_ZEN_CSS === */
+
+/* 1. Suppress retired standalone Translate FAB & standalone Geistesblitz bulb (merged into #sf25-merged-edge-dock!) */
+#sf-study-trans-fab,
+#v234-gb-tab {
+  display: none !important;
+}
+
+/* 2. Vertically Draggable & Left/Right Snappable Merged `[⋮⋮ 🇩🇪⇄🇬🇧 | 💡]` Edge Dock */
+.sf25-merged-dock {
+  position: fixed;
+  z-index: 44;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  height: 36px;
+  padding: 0 0.35rem 0 0.45rem;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  border: 1.5px solid rgba(251, 191, 36, 0.68);
+  box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.45);
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  opacity: 0.86;
+  transition: opacity 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sf25-merged-dock[data-side="right"] {
+  right: 0;
+  border-right: 0;
+  border-radius: 9999px 0 0 9999px;
+}
+
+.sf25-merged-dock[data-side="left"] {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 9999px 9999px 0;
+  padding: 0 0.45rem 0 0.35rem;
+}
+
+.sf25-merged-dock:hover,
+.sf25-merged-dock.is-dragging {
+  opacity: 1;
+  background: linear-gradient(135deg, var(--sf-hdr1, #1e1b4b) 0%, #0f172a 100%);
+  box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.55);
+}
+
+.sf25-merged-dock.is-dragging {
+  transition: none !important;
+  transform: translateY(-50%) scale(1.06) !important;
+  cursor: grabbing !important;
+}
+
+.sf25-dock-grip {
+  font-size: 10px;
+  font-weight: 900;
+  color: #94a3b8;
+  cursor: grab;
+  padding: 0 2px;
+  letter-spacing: -0.5px;
+}
+
+.sf25-dock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 0.38rem;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.sf25-dock-btn:hover {
+  background: rgba(99, 102, 241, 0.35);
+}
+
+.sf25-dock-sep {
+  width: 1px;
+  height: 15px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.sf25-dock-badge {
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #fbbf24;
+  color: #0f172a;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 14px;
+}
+
+/* Auto-hide floating dock when mobile virtual keyboard is open */
+html[data-kb="open"] #sf25-merged-edge-dock {
+  display: none !important;
+}
+
+/* Align Translate Popover cleanly with docked side on PC and lowered clean sheet on Phone */
+html[data-device="desktop"][data-sf25-dock-side="right"] #sf-study-trans-pop {
+  right: 0.85rem !important;
+  left: auto !important;
+}
+
+html[data-device="desktop"][data-sf25-dock-side="left"] #sf-study-trans-pop {
+  left: 0.85rem !important;
+  right: auto !important;
+}
+
+html[data-device="phone"] #sf-study-trans-pop.sf2452-unified-pop {
+  bottom: calc(4.15rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* 3. Idea-A Compact In-Header Concierge Pill & Anchored Non-Obstructing Popover */
+.sf25-hdr-concierge-pill {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.32rem;
+  height: 32px;
+  padding: 0 0.62rem;
+  border-radius: 0.72rem;
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.sf25-hdr-concierge-pill:hover,
+.sf25-hdr-concierge-pill.is-open {
+  background: rgba(79, 70, 229, 0.42);
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+
+.sf25-hdr-concierge-lbl {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-device="phone"] .sf25-hdr-concierge-pill {
+  height: 30px;
+  padding: 0 0.48rem;
+  gap: 0.24rem;
+}
+
+html[data-device="phone"] .sf25-hdr-concierge-lbl {
+  max-width: 56px;
+  font-size: 10.5px;
+}
+
+@media (max-width: 359px) {
+  html[data-device="phone"] .sf25-hdr-concierge-lbl {
+    display: none;
+  }
+}
+
+.sf25-concierge-popover {
+  position: fixed;
+  top: calc(var(--sf-sticky-top, 56px) + 4px);
+  right: 0.85rem;
+  width: 408px;
+  max-width: calc(100vw - 1.3rem);
+  z-index: 48;
+  background: var(--sf70-card-bg, #ffffff);
+  color: inherit;
+  border-radius: 1rem;
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
+  box-shadow: 0 22px 46px -12px rgba(15, 23, 42, 0.42);
+  overflow: hidden;
+}
+
+html[data-device="phone"] .sf25-concierge-popover {
+  top: calc(3.15rem + env(safe-area-inset-top, 0px));
+  left: 0.55rem;
+  right: 0.55rem;
+  width: auto;
+  max-width: none;
+}
+
+.sf25-concierge-pop-body {
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+}
+
+/* 4. Universal Top-Left `<- Back` (Phone 46px Header) & Universal Top-Right `×` Close Button */
+.sf25-phone-top-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 31px;
+  padding: 0 0.58rem;
+  border-radius: 0.68rem;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.sf25-phone-top-back:hover,
+.sf25-phone-top-back:active {
+  background: var(--sf-pri, #4f46e5);
+  border-color: var(--sf-ring, #6366f1);
+}
+
+.sf25-phone-top-back.hidden {
+  display: none !important;
+}
+
+.sf25-hide-on-phone-back {
+  display: none !important;
+}
+
+.sf25-top-right-x {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 0.55rem !important;
+  background: rgba(30, 41, 59, 0.92);
+  color: #ffffff;
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sf25-top-right-x:hover {
+  background: #e11d48 !important;
+  border-color: #f43f5e !important;
+  color: #ffffff !important;
+}
+
+/* 5. Minimalist Zen Phone Polish (Crisp 46px Top Bar + Clean Zen Cards + Reset Banner Offset) */
+html[data-device="phone"] .v234-flow-bar {
+  top: var(--sf-sticky-top, 6.15rem) !important;
+}
+
+html[data-device="phone"] #hdr-brand p {
+  display: none !important;
+}
+
+html[data-device="phone"] #app-main {
+  padding-top: 0.55rem;
+}
+
+html[data-device="phone"] #app-main .sched-card {
+  border-radius: 0.95rem;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+html[data-device="phone"] #v15-top-fab {
+  padding: 0.35rem 0.68rem !important;
+  font-size: 11px !important;
+}
+/* === END_V2500_MP6_DOCK_CONCIERGE_PHONE_ZEN_CSS === */
