@@ -22,7 +22,7 @@
     var kTag = document.querySelector('script[data-module="kernel"]');
     var src = (kTag && kTag.getAttribute('src')) || '';
     var m = /\?v=([^"&]+)/.exec(src);
-    return m ? m[1] : 'v25.0.1';
+    return m ? m[1] : 'v25.0.2';
   }
 
   /* 1. Pre-seed lightweight defaultState keys for deferred modules so early Cloud Sync

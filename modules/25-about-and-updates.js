@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v25.0.1';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v25.0.1 — 3-Path Study Hub RenderBus Parent-Safe Hotfix, Self-Paced Faith & Family Qs, Hygiene/Chores Realism, Draggable Merged Dock & Android Swipe-Back)';
+  var APP_VERSION = 'v25.0.2';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v25.0.2 — 3-Path Study Hub RenderBus & Lexical Backslash Hotfix, Self-Paced Faith & Family Qs, Hygiene/Chores Realism, Draggable Merged Dock & Android Swipe-Back)';
 
   function getLoadedCounts() {
     var modCount = (TELC.PillarLoader && TELC.PillarLoader.getCounts) ? TELC.PillarLoader.getCounts().totalCount : document.querySelectorAll('script[data-module]').length;

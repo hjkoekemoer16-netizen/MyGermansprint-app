@@ -1536,7 +1536,8 @@
   if (typeof TELC.onAfterStudyRender === 'function') {
     TELC.onAfterStudyRender('v2470-speaking-noise-pill', 55, function () {
       var st = TELC.state;
-      /* __V2501_HOTFIX_57__ */\n      if (!st || st.activeTab !== 'study' || st.studyHubOverviewOpenV2500 || st.studySubTab !== 'oral') return;
+      /* __V2501_HOTFIX_57__ */
+      if (!st || st.activeTab !== 'study' || st.studyHubOverviewOpenV2500 || st.studySubTab !== 'oral') return;
       if (document.getElementById('v2470-oral-noise-strip')) return;
       var stage = document.querySelector('#study-stage, #study-plugin-host, [data-study-stage]');
       if (!stage || !stage.firstElementChild) return;
