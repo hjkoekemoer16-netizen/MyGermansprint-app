@@ -672,6 +672,8 @@
   }
 
   function injectYoutubeFinderBarDom() {
+    /* __V2501_HOTFIX_44__ */
+    if (TELC.state && TELC.state.studyHubOverviewOpenV2500) return;
     if (!TELC.state) return;
     var inTeacher = (TELC.state.activeTab === 'study' && (TELC.state.studySubTab || 'teachermode') === 'teachermode');
     if (!inTeacher) return;

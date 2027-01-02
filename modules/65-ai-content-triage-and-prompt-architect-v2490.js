@@ -731,7 +731,7 @@
 
   function injectTriageBannerIntoShelfAndPdfStudios() {
     var st = TELC.state;
-    if (!st || st.activeTab !== 'study') return;
+    /* __V2501_HOTFIX_65__ */\n    if (!st || st.activeTab !== 'study' || st.studyHubOverviewOpenV2500) return;
 
     /* Mount compact AI Triage Card inside My Shelf (`shelfvault`) right below its top nav bar */
     if (st.studySubTab === 'shelfvault') {

@@ -1481,8 +1481,26 @@
     }
 
     if (TELC.state.activeTab !== 'study') return;
+    /* __V2501_HOTFIX_INSERTBEFORE_AND_OVERVIEW_GUARD__ */
+    if (TELC.state.studyHubOverviewOpenV2500) return;
     var stage = document.getElementById('study-stage');
     if (!stage) return;
+
+    var insertAfterSafe42 = function (newNode, refNode) {
+      if (!newNode) return;
+      if (refNode && refNode.parentNode) {
+        if (refNode.nextSibling) refNode.parentNode.insertBefore(newNode, refNode.nextSibling);
+        else refNode.parentNode.appendChild(newNode);
+        return;
+      }
+      var focusBar = stage.querySelector('#v2500-tool-focus-bar');
+      if (focusBar && focusBar.parentNode) {
+        if (focusBar.nextSibling) focusBar.parentNode.insertBefore(newNode, focusBar.nextSibling);
+        else focusBar.parentNode.appendChild(newNode);
+        return;
+      }
+      stage.insertBefore(newNode, stage.firstChild);
+    };
 
     var sub = TELC.state.studySubTab || 'teachermode';
     if (sub === 'teachermode') {
@@ -1493,8 +1511,7 @@
           pTmp.innerHTML = pHtml;
           var prioEl = stage.querySelector('.sf-prio-strip');
           if (pTmp.firstElementChild) {
-            if (prioEl && prioEl.nextSibling) stage.insertBefore(pTmp.firstElementChild, prioEl.nextSibling);
-            else stage.insertBefore(pTmp.firstElementChild, stage.firstChild);
+            insertAfterSafe42(pTmp.firstElementChild, prioEl);
           }
         }
       }
@@ -1504,8 +1521,7 @@
         dTmp.innerHTML = dHtml;
         var anchorAfter = document.getElementById('sf-pure-study-pace-bar') || stage.querySelector('.sf-prio-strip');
         if (dTmp.firstElementChild) {
-          if (anchorAfter && anchorAfter.nextSibling) stage.insertBefore(dTmp.firstElementChild, anchorAfter.nextSibling);
-          else stage.insertBefore(dTmp.firstElementChild, stage.firstChild);
+          insertAfterSafe42(dTmp.firstElementChild, anchorAfter);
         }
       }
     } else if (sub === 'oral') {

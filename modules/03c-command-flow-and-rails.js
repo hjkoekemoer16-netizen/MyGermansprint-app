@@ -995,7 +995,8 @@
     var bar = document.getElementById('study-subbar');
     if (!bar || !bar.hasAttribute('data-v2381-rail')) return;
     var ctrl = bar.querySelector('.v2381-rail-ctrl-row');
-    if (ctrl && bar.firstElementChild !== ctrl) {
+    /* __V2501_HOTFIX_03C__ */
+    if (ctrl && ctrl.parentNode === bar && bar.firstElementChild !== ctrl) {
       bar.insertBefore(ctrl, bar.firstElementChild);
     }
     Array.prototype.forEach.call(bar.querySelectorAll('button[data-act="study-sub"]'), function (btn) {

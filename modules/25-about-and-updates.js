@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v25.0.0';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v25.0.0 — 3-Path Study Hub, Self-Paced Faith & Per-Member Family Qs, Hygiene/Chores Realism, Draggable [Translate | Geistesblitz] Dock, Once/Day Concierge & Android Swipe-Back)';
+  var APP_VERSION = 'v25.0.1';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v25.0.1 — 3-Path Study Hub RenderBus Parent-Safe Hotfix, Self-Paced Faith & Family Qs, Hygiene/Chores Realism, Draggable Merged Dock & Android Swipe-Back)';
 
   function getLoadedCounts() {
     var modCount = (TELC.PillarLoader && TELC.PillarLoader.getCounts) ? TELC.PillarLoader.getCounts().totalCount : document.querySelectorAll('script[data-module]').length;
@@ -651,8 +651,11 @@
     var ctrl = bar.querySelector('.v2381-rail-ctrl-row');
     var tmBtn = bar.querySelector('button[data-act="study-sub"][data-sub="teachermode"]');
     if (tmBtn) {
-      if (ctrl && ctrl.nextElementSibling !== tmBtn) bar.insertBefore(tmBtn, ctrl.nextElementSibling);
-      var isAct = Boolean(TELC.state && TELC.state.studySubTab === 'teachermode');
+      /* __V2501_HOTFIX_25__ */
+      if (ctrl && ctrl.parentNode === bar && tmBtn.parentNode === bar && ctrl.nextElementSibling !== tmBtn) {
+        bar.insertBefore(tmBtn, ctrl.nextElementSibling);
+      }
+      var isAct = Boolean(TELC.state && !TELC.state.studyHubOverviewOpenV2500 && TELC.state.studySubTab === 'teachermode');
       var wantCls = 'v2381-mod-btn' + (isAct ? ' is-active' : '');
       if (tmBtn.className !== wantCls) tmBtn.className = wantCls;
       if (!tmBtn.querySelector('.v2381-mod-lbl')) {

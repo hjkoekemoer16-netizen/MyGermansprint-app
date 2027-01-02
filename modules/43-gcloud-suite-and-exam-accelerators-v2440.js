@@ -1267,9 +1267,15 @@
     card.id = 'gc43-word-conf-bar';
     card.className = 'cd !p-2.5 !border-indigo-200 bg-indigo-50/40 space-y-1 text-xs mb-2.5';
     card.innerHTML = innerHtml;
-    var prio = stage.querySelector('.sf-prio-strip');
-    if (prio && prio.nextSibling) stage.insertBefore(card, prio.nextSibling);
-    else stage.insertBefore(card, stage.firstChild);
+    /* __V2501_HOTFIX_43__ */
+    if (TELC.state && TELC.state.studyHubOverviewOpenV2500) return;
+    var prio = stage.querySelector('.sf-prio-strip') || stage.querySelector('#v2500-tool-focus-bar');
+    if (prio && prio.parentNode) {
+      if (prio.nextSibling) prio.parentNode.insertBefore(card, prio.nextSibling);
+      else prio.parentNode.appendChild(card);
+    } else {
+      stage.insertBefore(card, stage.firstChild);
+    }
   }
 
   /* Render the 10-Service Google Cloud Suite & Euro (€) Cost Calculator inside Settings -> Personal AI */
