@@ -27,8 +27,8 @@
   /* __V240_MP3_RELEASE_V2400__ */
   /* __V241_MP3_RELEASE_V2410__ */
   /* __V2411_RELEASE_STAMP__ */
-  var APP_VERSION = 'v24.9.0';
-  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v24.9.0 — 03-Shell 3-Way Lazy Decomposition [-59% Cold-Boot JS], Consolidated standfest-extensions.css & AI Book/Content Upload Triage + Master-Prompt Architect)';
+  var APP_VERSION = 'v25.0.0';
+  var APP_BUILD_LABEL = 'Modular Micro-Kernel PWA (v25.0.0 — 3-Path Study Hub, Self-Paced Faith & Per-Member Family Qs, Hygiene/Chores Realism, Draggable [Translate | Geistesblitz] Dock, Once/Day Concierge & Android Swipe-Back)';
 
   function getLoadedCounts() {
     var modCount = (TELC.PillarLoader && TELC.PillarLoader.getCounts) ? TELC.PillarLoader.getCounts().totalCount : document.querySelectorAll('script[data-module]').length;
@@ -675,15 +675,9 @@
       outerCmd._v2392Outermost = true;
       TELC.views.command = outerCmd;
     }
-    if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v242CleanBtn) {
-      var innerRS = TELC.renderStudyStage;
-      var outerRS = function () {
-        var r = innerRS.apply(TELC, arguments);
-        ensureStudyTeacherBtnClean();
-        return r;
-      };
-      outerRS._v242CleanBtn = true;
-      TELC.renderStudyStage = outerRS;
+    /* __V2500_MP2_BUS_25_A__ */
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('v2500-25-clean-teacher-btn', 32, ensureStudyTeacherBtnClean);
     }
   }
 
@@ -721,15 +715,9 @@
     }
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2450MoveHook) {
-    var _prevRM = TELC.renderMain;
-    var _nextRM = function () {
-      var r = _prevRM.apply(TELC, arguments);
-      relocateIntoSettingsStage();
-      return r;
-    };
-    _nextRM._v2450MoveHook = true;
-    TELC.renderMain = _nextRM;
+  /* __V2500_MP2_BUS_25_B__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-25-relocate-settings', 90, relocateIntoSettingsStage);
   }
   setTimeout(relocateIntoSettingsStage, 60);
 })();

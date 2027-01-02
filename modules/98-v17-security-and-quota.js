@@ -471,3 +471,15 @@
     return typeof origIsProtected === 'function' ? Boolean(origIsProtected(k)) : false;
   };
 })();
+/* __V2500_MP7_PROTECTED_LOCAL_KEYS__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || !TELC.SafeStorage || TELC._v2500VaultShieldDone) return;
+  TELC._v2500VaultShieldDone = true;
+  var origIsProtected = TELC.SafeStorage.isProtectedKey;
+  TELC.SafeStorage.isProtectedKey = function (k) {
+    if (String(k || '') === 'telc_merged_dock_pos_v2500') return true;
+    return typeof origIsProtected === 'function' ? Boolean(origIsProtected(k)) : false;
+  };
+})();

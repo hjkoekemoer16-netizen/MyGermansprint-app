@@ -1445,7 +1445,7 @@
     TELC.onAfterStudyRender('v2470-study-adhd-energy-bar', 45, function () {
       var st = TELC.state;
       if (!st || st.activeTab !== 'study' || st.studySubTab === 'atomicergo') return;
-      if (document.getElementById('v2470-adhd-ergo-bar')) return;
+      if (document.getElementById('v2470-adhd-ergo-bar') || document.getElementById('v2500-study-3path-header')) return;
       var stage = document.querySelector('#study-stage, #study-plugin-host, [data-study-stage]');
       if (!stage || !stage.firstElementChild) return;
       var wrap = document.createElement('div');
@@ -1458,6 +1458,7 @@
 
   /* Export Public Kernel APIs for MP3, MP4 & MP5 (Report Card & Commute Reflex) */
   TELC.AtomicGerman = {
+    setSubTab: function (s) { ui.subTab = s || 'atomic'; },
     ATOMIC_CARDS: ATOMIC_CARDS,
     SPLIT_SPREADS: SPLIT_SPREADS,
     REGISTER_PRESETS: REGISTER_PRESETS,

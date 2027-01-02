@@ -489,18 +489,38 @@
   }
 
   function triageUploadedResource(meta, existingShelfId) {
+    /* __V2500_MP1_TRIAGE_CALLAI_FIXED__ */
     var cleanTitle = String((meta && meta.title) || '').trim();
     if (!cleanTitle || ui.busy) return;
 
     var basePlan = evaluateOfflineDeterministic(meta);
 
-    /* Enhance via Personal Gemini FAST router when available (zero paid overage) */
+    /* Sample Quick-Test Verdict buttons resolve instantaneously in 0ms (zero spinner wait, zero token spend) */
+    if (meta && meta.kind === 'demo') {
+      finalizeAndStoreTriagePlan(basePlan, existingShelfId, false);
+      return;
+    }
+
+    /* Enhance real uploads/books via Personal Gemini FAST router with 2nd-arg callback + 12s watchdog */
     if (typeof TELC.callAI === 'function' && (!TELC.hasPersonalKey || TELC.hasPersonalKey())) {
       ui.busy = true;
       refreshTriageUi();
 
+      var settled = false;
+      var finishOnce = function (finalPlan) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdogTimer);
+        ui.busy = false;
+        finalizeAndStoreTriagePlan(finalPlan || basePlan, existingShelfId, false);
+      };
+
+      var watchdogTimer = setTimeout(function () {
+        finishOnce(basePlan);
+      }, 12000);
+
       var sys = [
-        'You are the Principal Curriculum & Micro-Kernel Triage Architect inside Standfest (a 65-module German learning PWA).',
+        'You are the Principal Curriculum & Micro-Kernel Triage Architect inside Standfest (a 68-module German learning PWA).',
         'Existing built-in Standfest studios (NO code update needed if these cover the upload):',
         '- `ponsdict`: PONS Visual Dictionary & lookups',
         '- `atomicergo`: Grammatik aktiv 2-page split drills, der/die/das spatial anchors, Nomen-Verb-Verbindungen, Satzklammer & C1/DIN VDE Register Transformer',
@@ -510,10 +530,10 @@
         '- `readinessreport`: 5-Sec CEFR Report Card & 90/10 Dual-Transcript YouTube Wrapper',
         'Decide honestly:',
         '1. Set "verdict" to "DIRECT_IN_APP" if Standfest already supports this book/content well via existing studios.',
-        '2. Set "verdict" to "HYBRID" if we should link it + seed starter SRS cards now, AND a specialized new `[LAZY]` micro-module (e.g. schematic hotspot trainer, specialized parser, custom timed exam format) would give meaningfully better ROI.',
+        '2. Set "verdict" to "HYBRID" if we should link it + seed starter SRS cards now, AND a specialized new `[LAZY]` micro-module would give meaningfully better ROI.',
         '3. Set "verdict" to "APP_UPDATE" if using it properly requires new UI/audio/binary-import code.',
         'Return ONLY valid JSON:',
-        '{"verdict":"DIRECT_IN_APP"|"HYBRID"|"APP_UPDATE","cefr":"B1-B2","companionSub":"ponsdict"|"atomicergo"|"multitrackfach"|"cloze"|"write"|"grammar"|"verbs"|"vocab"|"mockexams"|"oral"|"audiolabocr"|"readinessreport","companionLabel":"short icon + studio name","isReferenceOnly":boolean,"explanation":"warm 2-sentence explanation to Hennie","gapSummary":"specific `[LAZY]` micro-module feature description for an app update (or optional polish if DIRECT_IN_APP)","affectedViews":"exact Standfest views/modules affected","starterCards":[{"g":"m"|"f"|"n"|"x","sg":"German noun without article or chunk","pl":"plural or principal parts","en":"English meaning","s1":"German example sentence","s1En":"English translation"}]}'
+        '{"verdict":"DIRECT_IN_APP"|"HYBRID"|"APP_UPDATE","cefr":"B1-B2","companionSub":"ponsdict"|"atomicergo"|"multitrackfach"|"cloze"|"write"|"grammar"|"verbs"|"vocab"|"mockexams"|"oral"|"audiolabocr"|"readinessreport","companionLabel":"short icon + studio name","isReferenceOnly":boolean,"explanation":"warm 2-sentence explanation to Hennie","gapSummary":"specific `[LAZY]` micro-module feature description for an app update","affectedViews":"exact Standfest views/modules affected","starterCards":[{"g":"m"|"f"|"n"|"x","sg":"German noun without article or chunk","pl":"plural or principal parts","en":"English meaning","s1":"German example sentence","s1En":"English translation"}]}'
       ].join('\n');
 
       TELC.callAI({
@@ -522,29 +542,22 @@
         _skipLifeContext: true,
         expectJson: true,
         system: sys,
-        prompt: 'Newly uploaded book/content: "' + cleanTitle + '"\nNotes/Author/Format: ' + String((meta && meta.notes) || (meta && meta.kind) || 'User upload'),
-        onSuccess: function (res) {
-          ui.busy = false;
-          if (res && /^(?:DIRECT_IN_APP|HYBRID|APP_UPDATE)$/.test(res.verdict || '')) {
-            var mergedPlan = Object.assign({}, basePlan, {
-              verdict: res.verdict,
-              cefr: String(res.cefr || basePlan.cefr),
-              companionSub: String(res.companionSub || basePlan.companionSub),
-              companionLabel: String(res.companionLabel || basePlan.companionLabel),
-              isReferenceOnly: typeof res.isReferenceOnly === 'boolean' ? res.isReferenceOnly : basePlan.isReferenceOnly,
-              explanation: String(res.explanation || basePlan.explanation),
-              gapSummary: String(res.gapSummary || basePlan.gapSummary),
-              affectedViews: String(res.affectedViews || basePlan.affectedViews),
-              starterCards: (Array.isArray(res.starterCards) && res.starterCards.length) ? res.starterCards : basePlan.starterCards
-            });
-            finalizeAndStoreTriagePlan(mergedPlan, existingShelfId, false);
-          } else {
-            finalizeAndStoreTriagePlan(basePlan, existingShelfId, false);
-          }
-        },
-        onError: function () {
-          ui.busy = false;
-          finalizeAndStoreTriagePlan(basePlan, existingShelfId, false);
+        prompt: 'Newly uploaded book/content: "' + cleanTitle + '"\nNotes/Author/Format: ' + String((meta && meta.notes) || (meta && meta.kind) || 'User upload')
+      }, function (res, err) {
+        if (!err && res && /^(?:DIRECT_IN_APP|HYBRID|APP_UPDATE)$/.test(res.verdict || '')) {
+          finishOnce(Object.assign({}, basePlan, {
+            verdict: res.verdict,
+            cefr: String(res.cefr || basePlan.cefr),
+            companionSub: String(res.companionSub || basePlan.companionSub),
+            companionLabel: String(res.companionLabel || basePlan.companionLabel),
+            isReferenceOnly: typeof res.isReferenceOnly === 'boolean' ? res.isReferenceOnly : basePlan.isReferenceOnly,
+            explanation: String(res.explanation || basePlan.explanation),
+            gapSummary: String(res.gapSummary || basePlan.gapSummary),
+            affectedViews: String(res.affectedViews || basePlan.affectedViews),
+            starterCards: (Array.isArray(res.starterCards) && res.starterCards.length) ? res.starterCards : basePlan.starterCards
+          }));
+        } else {
+          finishOnce(basePlan);
         }
       });
       return;
@@ -595,6 +608,13 @@
       '</div>';
 
     if (!latest) {
+      /* __V2500_MP5_SLIM_IDLE_SHELF_TRIAGE__ */
+      if (compactMode) {
+        return '<div id="v2490-triage-card" class="sf70-subpanel flex flex-wrap items-center justify-between gap-2 text-xs border-indigo-200">' +
+          '<span class="font-bold">🧠 <strong>AI Upload Triage Active:</strong> Auto-evaluates any new book cover or PDF/.EPUB you add.</span>' +
+          '<button type="button" data-v2490t-act="open-companion" data-sub="triagearchitect" class="bg !py-0.5 !px-2.5 !text-[11px] font-extrabold">Open Triage Studio &rarr;</button>' +
+        '</div>';
+      }
       return '<div id="v2490-triage-card" class="sf70-panel space-y-2.5 text-xs border-indigo-300">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +

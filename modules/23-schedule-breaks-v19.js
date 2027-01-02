@@ -442,6 +442,16 @@
   var _cache = {};
   function solve(d) {
     var st = TELC.state;
+    /* __V2500_MP4_DAYSOLVER_ROUTINE_CACHE_GUARD__ */
+    if (st) {
+      var _did0 = (d && d.id) || (st.selectedDayId) || '';
+      var _rc0 = (st.dayConfigs && _did0 && st.dayConfigs[_did0]) || {};
+      var _fm0 = (st.familyHubV2451 && st.familyHubV2451.modeByDay && _did0 && st.familyHubV2451.modeByDay[_did0]) || '';
+      var _rsig = [_did0, _rc0.hygieneOn, _rc0.hygieneAmMin, _rc0.choresMin, _rc0.hygienePmMin, _fm0].join('|');
+      if (_cache._v2500RoutineSig !== _rsig) {
+        _cache = { _v2500RoutineSig: _rsig };
+      }
+    }
     if (!d) d = (TELC.getCurrentDayObj && TELC.getCurrentDayObj()) || { id:getTodayId(), label:'Today', scripture:'Psalm 103:1-5', devoTheme:'Daily Grace' };
     migrateDay(d.id);
     var c = ensureDayCfg(d), ovMap = getOvMap(d.id, false), doneM = st.dayBlocksDone[d.id] || {};
@@ -753,6 +763,111 @@
     }
     eve.push({ id:'faith_eve_devo', cardType:'HARD_ANCHOR', priority:7, cat:'Final Anchor', col:'amber', zone:'eve', isFinalCard:true, targetStartMin:bedMin - eveDevoDur, dur:eveDevoDur, jTab:'faith', jLbl:'Evening Prayer →', title:'🙏 Evening Bible Devotional & Prayer' + (eDevo && eDevo.scripture ? (' (' + eDevo.scripture + ')') : ''), detail:(eRef ? (eRef + ' • ') : '') + 'Final anchor of the day • Target sleep '+(c.bedTime||'22:15') });
 
+    /* __V2500_MP4_HYGIENE_AND_CHORES_BLOCKS__ */
+    (function injectEverydayHygieneAndChores() {
+      var hygOn = (c.hygieneOn !== false);
+      if (!hygOn) return;
+      var famModeToday = (st.familyHubV2451 && st.familyHubV2451.modeByDay && st.familyHubV2451.modeByDay[d.id]) || '';
+      var isRecoveryOrSurvival = /^(?:sick|survival)$/i.test(famModeToday);
+
+      /* Smart defaults tailored to Work / Train / Trip / Home days */
+      var defAmMin = workMode === 'work_commute'
+        ? Math.max(10, Math.min(15, hm2m(c.commuteOutStart || '04:30') - wakeMin - (Number(c.breakfastMin) || 15) - baseGap))
+        : (workMode === 'work_trip' ? 15 : 20);
+      var defChoresMin = (workMode === 'work_trip' && c.tripSubType !== 'sameday')
+        ? 0
+        : (isRecoveryOrSurvival ? 10 : ((workMode === 'work_std' || workMode === 'work_commute') ? 15 : 20));
+      var defPmMin = 15;
+
+      var amDur = (c.hygieneAmMin !== undefined && c.hygieneAmMin !== '')
+        ? Math.max(0, Math.min(60, Number(c.hygieneAmMin) || 0))
+        : defAmMin;
+      var choresDur = d.isExamDay
+        ? 0
+        : ((c.choresMin !== undefined && c.choresMin !== '')
+            ? Math.max(0, Math.min(90, Number(c.choresMin) || 0))
+            : defChoresMin);
+      var pmDur = (c.hygienePmMin !== undefined && c.hygienePmMin !== '')
+        ? Math.max(0, Math.min(45, Number(c.hygienePmMin) || 0))
+        : defPmMin;
+
+      /* 1. Morning Hygiene & Grooming (Shower, Shave, Brush Teeth & Dress) */
+      if (amDur > 0 && !pre.some(function (x) { return x && x.id === 'hygiene_am'; })) {
+        var amBlk = {
+          id: 'hygiene_am',
+          cardType: 'FLOATING',
+          priority: 6,
+          cat: 'Routine',
+          col: 'cyan',
+          isRoutineV25: true,
+          dur: amDur,
+          minDur: 10,
+          title: '🚿 Morning Hygiene & Grooming',
+          detail: workMode === 'work_commute'
+            ? 'Quick Wash • Brush Teeth • Get Dressed before Train'
+            : 'Shower • Shave • Brush Teeth • Get Dressed (Realistic morning buffer)'
+        };
+        var faithPos = -1;
+        for (var pi = 0; pi < pre.length; pi++) {
+          if (pre[pi] && pre[pi].id === 'faith') { faithPos = pi; break; }
+        }
+        if (faithPos >= 0 && workMode !== 'work_commute') {
+          pre.splice(faithPos + 1, 0, amBlk);
+        } else {
+          pre.unshift(amBlk);
+        }
+      }
+
+      /* 2. Daily Household Chores & Pre-Dinner Reset (Before 18:15 Sanctuary) */
+      if (choresDur > 0 && !pre.some(function (x) { return x && x.id === 'chores_daily'; })) {
+        var chTargetMin = Math.max(wakeMin + 120, cutoffMin - choresDur - Math.min(10, baseGap));
+        var softAnchorChores = (workMode === 'none' && c.anchorMeals !== false);
+        pre.push({
+          id: 'chores_daily',
+          cardType: softAnchorChores ? 'SOFT_ANCHOR' : 'FLOATING',
+          softAnchorHm: softAnchorChores ? m2hm(chTargetMin) : undefined,
+          targetStartMin: softAnchorChores ? chTargetMin : undefined,
+          priority: 5,
+          cat: 'Chores',
+          col: 'emerald',
+          isRoutineV25: true,
+          dur: choresDur,
+          minDur: 10,
+          title: '🧹 Daily Chores & Pre-Dinner Reset',
+          detail: isRecoveryOrSurvival
+            ? '10m Essential Kitchen & Surface Reset before Family Dinner'
+            : 'Kitchen & Dishwasher • Trash & Surfaces • Help Wife & Boys Tidy before 18:15 Dinner'
+        });
+      }
+
+      /* 3. Evening Hygiene & Next-Day Prep (Right Before Evening Devotional — 0m Bedtime Spill!) */
+      if (pmDur > 0 && eve.length && !eve.some(function (x) { return x && x.id === 'hygiene_pm'; })) {
+        var eveReserve = pmDur + eveDevoDur + (c.kindleEveOn !== false ? (Number(c.kindleEveMin) || 20) : 0) + Math.min(15, baseGap * 2);
+        var maxSanctuaryDur = Math.max(75, (bedMin - cutoffMin) - eveReserve);
+        if (eve[0] && eve[0].id !== 'faith_eve_devo' && eve[0].id !== 'kindle_eve' && eve[0].dur > maxSanctuaryDur) {
+          eve[0].dur = maxSanctuaryDur;
+        }
+        var pmBlk = {
+          id: 'hygiene_pm',
+          cardType: 'FLOATING',
+          priority: 6,
+          cat: 'Routine',
+          col: 'cyan',
+          zone: 'eve',
+          isRoutineV25: true,
+          dur: pmDur,
+          minDur: 10,
+          title: '🪥 Evening Hygiene & Next-Day Prep',
+          detail: 'Brush Teeth & Wash Up • Lay Out Tomorrow\'s Clothes & Bag'
+        };
+        var eveDevoIdx = eve.length - 1;
+        for (var ei = 0; ei < eve.length; ei++) {
+          if (eve[ei] && eve[ei].id === 'faith_eve_devo') { eveDevoIdx = ei; break; }
+        }
+        eve.splice(eveDevoIdx, 0, pmBlk);
+      }
+    })();
+
     /* Hydrate Overrides, Manual Anchors & Independent Split Completion */
     var allRaw = pre.concat(eve), locked = [];
     allRaw.forEach(function (b) {
@@ -913,6 +1028,7 @@
   }
 
   TELC.DaySolver = {
+    invalidateCache: function () { _cache = {}; },
     hm2m:hm2m, m2hm:m2hm, m2hmLabel:m2hmLabel, getTodayId:getTodayId, getNowMin:getNowMin, getSnapNowMin:getSnapNowMin,
     baseId:baseId, isoWeekday:isoWeekday, isSundayDate:isSundayDate, ensureDayCfg:ensureDayCfg, getOvMap:getOvMap, getOv:getOv,
     collectUserCardsForDay:collectUserCardsForDay, handleHardAnchorCollisions:handleHardAnchorCollisions, syncOverrunAndCatchUp:syncOverrunAndCatchUp,

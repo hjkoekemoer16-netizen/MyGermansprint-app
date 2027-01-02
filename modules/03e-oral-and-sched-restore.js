@@ -149,16 +149,12 @@
       rb.parentNode.insertBefore(ub, rb);
     });
   }
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2444Hist) {
-    var _prevRM = TELC.renderMain;
-    var _nextRM = function () {
-      var r = _prevRM.apply(TELC, arguments);
+  /* __V2500_MP2_BUS_03E_A__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-03e-sched-hist', 26, function () {
       if (TELC.state && TELC.state.selectedDayId) { var s = loadStore(); getDayBucket(s, TELC.state.selectedDayId); saveStore(s); }
       injectRollbackBtn();
-      return r;
-    };
-    _nextRM._v2444Hist = true;
-    TELC.renderMain = _nextRM;
+    });
   }
   TELC.registerActions({
     'sched-rollback-1': function () { if (TELC.state && TELC.state.selectedDayId) rollbackOneStep(TELC.state.selectedDayId); }
@@ -575,15 +571,9 @@
     }
   });
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2445Hook) {
-    var _prevRM = TELC.renderMain;
-    var _nextRM = function () {
-      var r = _prevRM.apply(TELC, arguments);
-      enhanceDailyCommandV2445();
-      return r;
-    };
-    _nextRM._v2445Hook = true;
-    TELC.renderMain = _nextRM;
+  /* __V2500_MP2_BUS_03E_B__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-03e-rollover-enhance', 28, enhanceDailyCommandV2445);
   }
 
   TELC.SmartRolloverRestore = { start: startSmartRestore, enhanceDom: enhanceDailyCommandV2445 };

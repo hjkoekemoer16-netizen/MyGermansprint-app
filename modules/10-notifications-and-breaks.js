@@ -351,11 +351,10 @@
       }
     }
 
-    var prevRenderMain = TELC.renderMain;
-    TELC.renderMain = function () {
-      prevRenderMain();
-      try { injectBreakComposerIntoCommand(); } catch (err) { console.warn('[v13] injectBreakComposerIntoCommand:', err); }
-    };
+    /* __V2500_MP2_BUS_10__ */
+    if (typeof TELC.onAfterRender === 'function') {
+      TELC.onAfterRender('v2500-10-break-composer', 30, injectBreakComposerIntoCommand);
+    }
 
     var prevSettings = TELC.views.settings;
     TELC.views.settings = function () {

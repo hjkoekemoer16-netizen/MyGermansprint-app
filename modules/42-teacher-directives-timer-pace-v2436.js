@@ -1513,26 +1513,12 @@
     }
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2436Wrapped) {
-    var _prevRM42 = TELC.renderMain;
-    var _nextRM42 = function () {
-      var r = _prevRM42.apply(TELC, arguments);
-      enhanceStudyDomV2436();
-      return r;
-    };
-    _nextRM42._v2436Wrapped = true;
-    TELC.renderMain = _nextRM42;
-  }
-
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2436Wrapped) {
-    var _prevRS42 = TELC.renderStudyStage;
-    var _nextRS42 = function () {
-      var r = _prevRS42.apply(TELC, arguments);
-      enhanceStudyDomV2436();
-      return r;
-    };
-    _nextRS42._v2436Wrapped = true;
-    TELC.renderStudyStage = _nextRS42;
+  /* __V2500_MP2_BUS_42__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-42-study-dom', 36, enhanceStudyDomV2436);
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('v2500-42-study-stage', 36, enhanceStudyDomV2436);
+    }
   }
 
   /* =====================================================================

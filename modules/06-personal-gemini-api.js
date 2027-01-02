@@ -293,13 +293,34 @@
     }
 
     TELC.callAI = function (opts, onDone) {
-      var cfg = TELC.aiCfg, key = String(cfg.key || '').trim();
-      if (!key) { onDone(null, 'NO_KEY'); return; }
+      opts = opts || {};
+      /* __V2500_MP1_CALLAI_CALLBACK_BRIDGE__ */
+      var invokeCallerDone = function (payload, errMsg) {
+        if (typeof onDone === 'function') {
+          onDone(payload, errMsg);
+          return;
+        }
+        if (errMsg || payload == null) {
+          if (typeof opts.onError === 'function') {
+            opts.onError(new Error(String(errMsg || 'AI_EMPTY_RESPONSE')));
+          }
+        } else if (typeof opts.onSuccess === 'function') {
+          opts.onSuccess(payload);
+        }
+      };
+      var cfg = TELC.aiCfg, key = String((cfg && cfg.key) || '').trim();
+      if (!key) { invokeCallerDone(null, 'NO_KEY'); return; }
       var tid = opts.taskId || 'ai', route = TELC.classifyAiTask(opts);
       TELC.aiTasks[tid] = true; if (TELC.renderCurrentScope) TELC.renderCurrentScope();
       var finishCall = function (payload, errMsg) {
         delete TELC.aiTasks[tid];
-        try { onDone(payload, errMsg); } finally { if (TELC.renderCurrentScope) TELC.renderCurrentScope(); }
+        try {
+          invokeCallerDone(payload, errMsg);
+        } catch (cbErr) {
+          if (window.console && console.warn) console.warn('[TELC.callAI callback]', cbErr);
+        } finally {
+          if (TELC.renderCurrentScope) TELC.renderCurrentScope();
+        }
       };
       var goalCtx = (route.pillar === 'German Study' && TELC.GoalEngine && !/^(ai-ping|oral-turn-ai)$/.test(tid)) ? ('\n' + TELC.GoalEngine.getProfile().promptDirective) : '';
       var orbitCtx = (route.pillar === 'German Study' && TELC.LexiconBus && /^(gram-ai|verb-ai-|sb-arch-ai|cloze-ai|brief-ai|oral-ai|sb-lesson-ai|spk-acad-gen|tm-holistic-ai|tm-shape-ai)/.test(tid)) ? TELC.LexiconBus.getOrbitPromptContext() : '';
@@ -579,8 +600,10 @@
       if (dot) dot.className = 'w-2 h-2 rounded-full ' + (ok ? 'bg-emerald-400' : 'bg-amber-400');
       if (btn) btn.title = !ok ? 'Settings & Personal Gemini API (Offline Mode)' : (cfg.autoMode ? ('Auto Router Active • Fast: ' + (tr.FAST || 'auto') + ' | Bal: ' + (tr.BALANCED || 'auto') + ' | Deep: ' + (tr.DEEP || 'auto') + (cfg.lastModel ? ' • Last: ' + cfg.lastModel + ' (' + cfg.lastMs + 'ms)' : '')) : ('Pinned Gemini Model: ' + resolveActiveModel(cfg)));
     }
-    var origRenderMain = TELC.renderMain;
-    TELC.renderMain = function () { origRenderMain(); syncHeaderAiDot(); };
+    /* __V2500_MP2_BUS_06__ */
+    if (typeof TELC.onAfterRender === 'function') {
+      TELC.onAfterRender('v2500-06-ai-dot', 20, syncHeaderAiDot);
+    }
 
     function syncDomToPersonalCfg() {
       var dfEl = document.getElementById('p-drive-folder'), dkEl = document.getElementById('p-drive-key'), drEl = document.getElementById('p-drive-reuse');

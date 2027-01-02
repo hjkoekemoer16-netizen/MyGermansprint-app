@@ -349,10 +349,7 @@
     ['en-US-Chirp3-HD-Charon','🎭 Chirp 3 HD — Charon (Expressive Male)']
   ];
 
-  function isCloudHdFaithChoice(val) {
-    var s = String(val || '');
-    return s === '__gemini_hd__' || /^en-(?:GB|US)-/i.test(s);
-  }
+  function isCloudHdFaithChoice(val) { /* __V2500_MP3_MOD27_ALL_HD_VOICES__ */ return /^en-(?:GB|US|ZA|AU)-/i.test(String(val || '')); }
 
   function isCloudOrPiperFaithChoice(val) {
     return isCloudHdFaithChoice(val) || val === '__piper_en__';

@@ -359,18 +359,14 @@
       return pos !== -1 ? (html.slice(0, pos) + barHtml + html.slice(pos)) : (barHtml + html);
     };
 
-    /* 7. Hook TELC.renderMain & TELC.renderStudyStage */
-    var prevRenderMain = TELC.renderMain;
-    TELC.renderMain = function () {
-      prevRenderMain();
-      try { enhanceAdaptiveDOM(); } catch (err) { console.warn('[v13] enhanceAdaptiveDOM:', err); }
-    };
-
-    var prevRenderStudyStage = TELC.renderStudyStage;
-    TELC.renderStudyStage = function () {
-      prevRenderStudyStage();
-      try { enhanceAdaptiveDOM(); } catch (err) { console.warn('[v13] enhanceAdaptiveDOM(stage):', err); }
-    };
+    /* 7. Subscribe to Render Bus (`52-`) — Zero Recursive Wrapper Stack! */
+    /* __V2500_MP2_BUS_07__ */
+    if (typeof TELC.onAfterRender === 'function') {
+      TELC.onAfterRender('v2500-07-adaptive-dom', 15, enhanceAdaptiveDOM);
+      if (typeof TELC.onAfterStudyRender === 'function') {
+        TELC.onAfterStudyRender('v2500-07-adaptive-dom-study', 15, enhanceAdaptiveDOM);
+      }
+    }
 
     /* 8. Register Device Mode Actions */
     TELC.registerActions({

@@ -10,27 +10,29 @@
     var recentSubs = ['roadmap', 'mockexams', 'grammar', 'verbs'];
     var paletteOpen = false, paletteQuery = '', paletteIdx = 0;
 
+    /* __V2500_MP5_PALETTE_3PATHS__ */
     var STUDY_GROUPS = {
-      'readinessreport': '🎯 Exams & Roadmap',
-      'multitrackfach': '🎯 Exams & Roadmap',
-      'shelfvault': '🎯 Exams & Roadmap',
-      'triagearchitect': '🎯 Exams & Roadmap',
-      'roadmap': '🎯 Exams & Roadmap',
-      'mockexams': '🎯 Exams & Roadmap',
-      'vgm': '🎯 Exams & Roadmap',
-      'ponsdict': '⚡ Core Builders',
-      'atomicergo': '⚡ Core Builders',
-      'grammar': '⚡ Core Builders',
-      'verbs': '⚡ Core Builders',
-      'sentbuilder': '⚡ Core Builders',
-      'vocab': '⚡ Core Builders',
-      'lessons': '✍️ Skills & Repair',
-      'cloze': '✍️ Skills & Repair',
-      'drills': '✍️ Skills & Repair',
-      'write': '✍️ Skills & Repair',
-      'audiolabocr': '✍️ Skills & Repair',
-      'oral': '✍️ Skills & Repair',
-      'corrections': '✍️ Skills & Repair'
+      'teachermode':     '🎯 1. AI Exam Command',
+      'readinessreport': '🎯 1. AI Exam Command',
+      'mockexams':       '🎯 1. AI Exam Command',
+      'write':           '🎯 1. AI Exam Command',
+      'oral':            '🎯 1. AI Exam Command',
+      'corrections':     '🎯 1. AI Exam Command',
+      'roadmap':         '🗺️ 2. Easy-Pace Roadmap',
+      'vgm':             '🗺️ 2. Easy-Pace Roadmap',
+      'multitrackfach':  '🗺️ 2. Easy-Pace Roadmap',
+      'shelfvault':      '🗺️ 2. Easy-Pace Roadmap',
+      'ponsdict':        '🧰 3. Self-Study & Drills',
+      'atomicergo':      '🧰 3. Self-Study & Drills',
+      'vocab':           '🧰 3. Self-Study & Drills',
+      'grammar':         '🧰 3. Self-Study & Drills',
+      'verbs':           '🧰 3. Self-Study & Drills',
+      'sentbuilder':     '🧰 3. Self-Study & Drills',
+      'lessons':         '🧰 3. Self-Study & Drills',
+      'cloze':           '🧰 3. Self-Study & Drills',
+      'drills':          '🧰 3. Self-Study & Drills',
+      'audiolabocr':     '🧰 3. Self-Study & Drills',
+      'triagearchitect': '🧰 3. Self-Study & Drills'
     };
 
     var PALETTE_ITEMS = [
@@ -314,17 +316,14 @@
       if (fab) fab.classList.toggle('is-vis', (window.scrollY || document.documentElement.scrollTop || 0) > 420);
     }, { passive: true });
 
-    /* Hook renderMain & renderStudyStage non-destructively */
-    var prevRenderMain = TELC.renderMain;
-    TELC.renderMain = function () {
-      prevRenderMain();
-      try { decorateStudyNavigation(); } catch (err) { console.warn('[v15] nav:', err); }
-    };
-    var prevRenderStage = TELC.renderStudyStage;
-    TELC.renderStudyStage = function () {
-      prevRenderStage();
-      try { decorateStudyNavigation(); } catch (err) { console.warn('[v15] stage-nav:', err); }
-    };
+    /* Subscribe to Render Bus (`52-`) */
+    /* __V2500_MP2_BUS_19__ */
+    if (typeof TELC.onAfterRender === 'function') {
+      TELC.onAfterRender('v2500-19-nav', 24, decorateStudyNavigation);
+      if (typeof TELC.onAfterStudyRender === 'function') {
+        TELC.onAfterStudyRender('v2500-19-stage-nav', 24, decorateStudyNavigation);
+      }
+    }
 
     ensureHeaderAndFloatingUi();
   })();

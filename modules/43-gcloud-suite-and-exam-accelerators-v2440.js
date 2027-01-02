@@ -1405,27 +1405,15 @@
   }
   wrapSettingsHubAi43();
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2440SuiteHook) {
-    var _rm43 = TELC.renderMain;
-    var _nrm43 = function () {
-      var r = _rm43.apply(TELC, arguments);
+  /* __V2500_MP2_BUS_43__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-43-cloud-suite', 40, function () {
       wrapSettingsHubAi43();
       enhanceCloudSuiteDom();
-      return r;
-    };
-    _nrm43._v2440SuiteHook = true;
-    TELC.renderMain = _nrm43;
-  }
-
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2440SuiteHook) {
-    var _rs43 = TELC.renderStudyStage;
-    var _nrs43 = function () {
-      var r = _rs43.apply(TELC, arguments);
-      enhanceCloudSuiteDom();
-      return r;
-    };
-    _nrs43._v2440SuiteHook = true;
-    TELC.renderStudyStage = _nrs43;
+    });
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('v2500-43-cloud-suite-study', 40, enhanceCloudSuiteDom);
+    }
   }
 
   document.addEventListener('change', function (ev) {

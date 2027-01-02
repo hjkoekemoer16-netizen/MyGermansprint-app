@@ -1558,6 +1558,7 @@
 
   /* Export Public Kernel APIs for MP4, MP5 & MP6 */
   TELC.AudioOcrLab = {
+    setSubTab: function (s) { labUi.subTab = s || 'noise_commute'; },
     startAmbientNoise: startAmbientNoise,
     stopAmbientNoise: stopAmbientNoise,
     scrubGermanPiiLocally: scrubGermanPiiLocally,

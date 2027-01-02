@@ -473,7 +473,14 @@
       var hasOliver = sel.querySelector('option[value="en-GB-Wavenet-B"]');
       if (!hasOliver) return;
 
-      var curVal = sel.value || vPrefs.scriptureVoiceId || 'en-GB-Studio-B';
+      /* __V2500_MP3_FAITH_VOICE_LOCK__ */
+      var savedCast = '';
+      try {
+        var rawVc = window.localStorage ? window.localStorage.getItem(VOICE_CAST_KEY) : '';
+        var parsedVc = rawVc ? JSON.parse(rawVc) : null;
+        if (parsedVc && parsedVc.faithHd) savedCast = String(parsedVc.faithHd);
+      } catch (e) {}
+      var curVal = vPrefs.scriptureVoiceId || savedCast || sel.value || 'en-GB-Studio-B';
       sel.setAttribute('data-v2452-faith-voices', '1');
 
       /* Keep existing offline/browser options at bottom while putting categorized Studio & SA HD voices on top */
@@ -486,7 +493,8 @@
       });
 
       sel.innerHTML = buildScriptureOptgroupsHtml(curVal) +
-        (browserOpts.length ? ('<optgroup label="📱 Offline & Device Browser Voices">' + browserOpts.join('') + '</optgroup>') : '');
+        (browserOpts.length ? ('<optgroup label="📖 Official ESV &amp; Offline Device Voices">' + browserOpts.join('') + '</optgroup>') : '');
+      try { sel.value = curVal; } catch (eSel) {}
 
       if (!sel.parentElement.querySelector('[data-act="sf49-faith-sample"]')) {
         var btn = document.createElement('button');
@@ -698,4 +706,30 @@
 
   syncVoiceSurfaces();
   setTimeout(syncVoiceSurfaces, 80);
+
+  /* __V2500_MP3_FAITH_VOICE_CAPTURE_SYNC__ */
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!t || t.tagName !== 'SELECT') return;
+    var isFaithSel = t.getAttribute('data-v2452-faith-voices') === '1' ||
+      Boolean(t.querySelector('option[value="esv_official"], option[value="en-GB-Wavenet-B"]'));
+    if (!isFaithSel) return;
+    var picked = String(t.value || '').trim();
+    if (!picked) return;
+    vPrefs.scriptureVoiceId = picked;
+    saveVoicePrefs();
+    try {
+      if (window.localStorage) {
+        var raw = window.localStorage.getItem(VOICE_CAST_KEY);
+        var obj = raw ? (JSON.parse(raw) || {}) : {};
+        obj.faithHd = picked;
+        obj.faithVoice = picked;
+        window.localStorage.setItem(VOICE_CAST_KEY, JSON.stringify(obj));
+      }
+    } catch (e) {}
+    if (TELC.state) {
+      if (typeof TELC.state.bibleAudioVoice !== 'undefined') TELC.state.bibleAudioVoice = picked;
+      if (typeof TELC.state.faithVoiceId !== 'undefined') TELC.state.faithVoiceId = picked;
+    }
+  }, true);
 })();

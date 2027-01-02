@@ -2557,11 +2557,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     'v2448-qr-scan-open': function () { openQrScanner(); },
     'v2448-qr-scan-close': function () { stopQrScanner(); }
   });
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2448QrVault) {
-    var _prevRM = TELC.renderMain;
-    var _nextRM = function () { var r = _prevRM.apply(TELC, arguments); setTimeout(injectQrUi, 30); return r; };
-    _nextRM._v2448QrVault = true;
-    TELC.renderMain = _nextRM;
+  /* __V2500_MP2_BUS_09__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-09-qr-vault', 64, injectQrUi);
   }
   setTimeout(injectQrUi, 120);
 })();

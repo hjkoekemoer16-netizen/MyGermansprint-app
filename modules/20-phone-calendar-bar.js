@@ -116,11 +116,10 @@
     obs.observe(htmlEl, { attributes: true, attributeFilter: ['data-device'] });
   }
 
-  var prevRenderMain = TELC.renderMain;
-  TELC.renderMain = function () {
-    prevRenderMain();
-    try { syncPhoneCalendarPlacement(); } catch (err) { console.warn('[phone-cal]', err); }
-  };
+  /* __V2500_MP2_BUS_20__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-20-phone-cal', 16, syncPhoneCalendarPlacement);
+  }
 
   syncPhoneCalendarPlacement();
 })();

@@ -1165,6 +1165,7 @@
 
   /* Export Public Kernel API for MP5 (5-Second CEFR Report Card) */
   TELC.CurriculumEngine = {
+    setSubView: function (s) { ui.subView = s || 'tracks_buffers'; },
     FACH_DOMAIN_SPECS: FACH_DOMAIN_SPECS,
     computeBufferedRoadmapForecast: computeBufferedRoadmapForecast,
     weaveBufferedBlocksIntoTodaySchedule: weaveBufferedBlocksIntoTodaySchedule,

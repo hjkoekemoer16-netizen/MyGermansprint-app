@@ -1035,26 +1035,12 @@
     injectGeistesblitzTasksBtnDom();
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2440Mp2Hook) {
-    var _rm44 = TELC.renderMain;
-    var _nrm44 = function () {
-      var r = _rm44.apply(TELC, arguments);
-      enhanceAllTier2CloudDom();
-      return r;
-    };
-    _nrm44._v2440Mp2Hook = true;
-    TELC.renderMain = _nrm44;
-  }
-
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2440Mp2Hook) {
-    var _rs44 = TELC.renderStudyStage;
-    var _nrs44 = function () {
-      var r = _rs44.apply(TELC, arguments);
-      injectYoutubeFinderBarDom();
-      return r;
-    };
-    _nrs44._v2440Mp2Hook = true;
-    TELC.renderStudyStage = _nrs44;
+  /* __V2500_MP2_BUS_44__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-44-tier2-cloud', 42, enhanceAllTier2CloudDom);
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('v2500-44-yt-finder', 42, injectYoutubeFinderBarDom);
+    }
   }
 
   document.addEventListener('click', function () {

@@ -22,7 +22,7 @@
     var kTag = document.querySelector('script[data-module="kernel"]');
     var src = (kTag && kTag.getAttribute('src')) || '';
     var m = /\?v=([^"&]+)/.exec(src);
-    return m ? m[1] : 'v24.9.0';
+    return m ? m[1] : 'v25.0.0';
   }
 
   /* 1. Pre-seed lightweight defaultState keys for deferred modules so early Cloud Sync
@@ -50,16 +50,17 @@
     faith_readers: {
       id: 'faith_readers',
       label: 'Faith Scripture Readers & 3-Slot Bible Plans',
-      estKb: 168,
+      estKb: 209,
       scripts: [
         { mod: 'faith-prayer-gratitude-wall-v22', src: './modules/27-faith-prayer-gratitude-wall-v22.js' },
-        { mod: 'bible-plans-soap-tts-v236', src: './modules/31-bible-plans-soap-tts-v236.js' }
+        { mod: 'bible-plans-soap-tts-v236', src: './modules/31-bible-plans-soap-tts-v236.js' },
+        { mod: 'faith-selfpaced-family-ai-v2500', src: './modules/66-faith-selfpaced-family-ai-v2500.js' }
       ]
     },
     study_builders: {
       id: 'study_builders',
       label: 'Study Core Builders, Books/PDF, Maps, Anki & Dynamic Drills',
-      estKb: 972,
+      estKb: 1011,
       scripts: [
         { mod: 'lazy-study-core-modules-v2490', src: './modules/64-lazy-study-core-modules-v2490.js' },
         { mod: 'pass2-plugins', src: './modules/04-pass2-plugins.js' },
@@ -74,7 +75,8 @@
         { mod: 'multitrack-fachsprache-and-buffers-v2470', src: './modules/58-multitrack-fachsprache-and-buffers-v2470.js' },
         { mod: 'dual-transcript-video-and-report-card-v2470', src: './modules/59-dual-transcript-video-and-report-card-v2470.js' },
         { mod: 'german-dictionary-pons-v2480', src: './modules/60-german-dictionary-pons-v2480.js' },
-        { mod: 'ai-content-triage-and-prompt-architect-v2490', src: './modules/65-ai-content-triage-and-prompt-architect-v2490.js' }
+        { mod: 'ai-content-triage-and-prompt-architect-v2490', src: './modules/65-ai-content-triage-and-prompt-architect-v2490.js' },
+        { mod: 'study-hub-3path-architecture-v2500', src: './modules/68-study-hub-3path-architecture-v2500.js' }
       ]
     },
     study_speaking: {
@@ -106,6 +108,15 @@
         { mod: 'habits-household-v236', src: './modules/32-habits-household-v236.js' },
         { mod: 'trips-travel-bremen-v236', src: './modules/33-trips-travel-bremen-v236.js' },
         { mod: 'family-enrollment-birthdays-v237', src: './modules/34-family-enrollment-birthdays-v237.js' }
+      ]
+    },
+    ui_and_cloud_ext: {
+      id: 'ui_and_cloud_ext',
+      label: 'Theme Scraper Studio & Bremen Places / Routes / YouTube / Tasks',
+      estKb: 139,
+      scripts: [
+        { mod: 'themes-and-styles-studio-v237', src: './modules/35-themes-and-styles-studio-v237.js' },
+        { mod: 'bremen-maps-youtube-tasks-v2440', src: './modules/44-bremen-maps-youtube-tasks-v2440.js' }
       ]
     }
   };
@@ -199,9 +210,12 @@
 
   function getBundlesForTab(tab, settingsSub) {
     if (tab === 'faith') return ['faith_readers'];
-    if (tab === 'study') return ['study_builders', 'study_speaking', 'study_mocks'];
-    if (tab === 'exercise' || tab === 'family' || tab === 'household' || tab === 'trips') return ['life_extensions'];
-    if (tab === 'settings' && settingsSub === 'family_enroll') return ['life_extensions'];
+    if (tab === 'study') return ['study_builders', 'study_speaking', 'study_mocks', 'ui_and_cloud_ext'];
+    if (tab === 'exercise') return ['life_extensions'];
+    if (tab === 'family' || tab === 'household' || tab === 'trips') return ['life_extensions', 'ui_and_cloud_ext'];
+    if (tab === 'settings') {
+      return settingsSub === 'family_enroll' ? ['life_extensions', 'ui_and_cloud_ext'] : ['ui_and_cloud_ext'];
+    }
     return [];
   }
 
@@ -251,7 +265,7 @@
   }
 
   /* 5. Gentle Background Idle Warm-Up (Starts 3.5s after boot, 1 bundle per idle slice -> 0 jank!) */
-  var IDLE_ORDER = ['faith_readers', 'study_builders', 'study_speaking', 'life_extensions', 'study_mocks'];
+  var IDLE_ORDER = ['faith_readers', 'study_builders', 'study_speaking', 'life_extensions', 'ui_and_cloud_ext', 'study_mocks'];
   var _idleStarted = false;
 
   function runGentleIdleWarmup(idx) {
@@ -442,3 +456,80 @@
     };
   }
 })();
+/* __V2500_MP2_ARCH2_LAZY_PROXIES__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2500Arch2ProxiesLoaded) return;
+  TELC._v2500Arch2ProxiesLoaded = true;
+
+  function ensureUiAndCloudExt() {
+    if (TELC.PillarLoader && typeof TELC.PillarLoader.ensureBundle === 'function') {
+      return TELC.PillarLoader.ensureBundle('ui_and_cloud_ext');
+    }
+    return Promise.resolve(false);
+  }
+
+  /* If returning from Google Tasks / Drive AppData OAuth redirect hash, mount 44- immediately */
+  var bootHash = String((window.location && window.location.hash) || '');
+  if (bootHash.indexOf('sf_gtasks_appdata_v2440') !== -1) {
+    ensureUiAndCloudExt();
+  }
+
+  /* Lazy proxy for TELC.BremenCloudLife (called by Family Situation Hub 47- & Route Buffer buttons) */
+  if (!TELC.BremenCloudLife) {
+    var makeProxyMethod = function (methodName) {
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        return ensureUiAndCloudExt().then(function () {
+          if (TELC.BremenCloudLife && !TELC.BremenCloudLife._isLazyStub && typeof TELC.BremenCloudLife[methodName] === 'function') {
+            return TELC.BremenCloudLife[methodName].apply(TELC.BremenCloudLife, args);
+          }
+        });
+      };
+    };
+    TELC.BremenCloudLife = {
+      _isLazyStub: true,
+      searchPlaces: makeProxyMethod('searchPlaces'),
+      computeRouteMinutes: makeProxyMethod('computeRouteMinutes'),
+      searchYoutube: makeProxyMethod('searchYoutube'),
+      syncGoogleTasks: makeProxyMethod('syncGoogleTasks'),
+      syncDriveAppData: makeProxyMethod('syncDriveAppData'),
+      openRouteModal: makeProxyMethod('openRouteModal')
+    };
+  }
+})();
+/* __V2500_MP3_FAITH_PRESEED__ */
+(function () {
+  'use strict';
+  var TELC = window.TELC;
+  if (!TELC || TELC._v2500FaithPreseedDone) return;
+  TELC._v2500FaithPreseedDone = true;
+  if (typeof TELC.registerDefaults === 'function') {
+    TELC.registerDefaults({
+      faithSelfPacedV2500: {},
+      faithFamilyActiveMembersV2500: {
+        mem_hennie: true,
+        mem_christelle: true,
+        mem_juandre: true,
+        mem_divan: true,
+        mem_daniel: false
+      },
+      faithFamilyAnsweredV2500: {},
+      faithAutoQuestionsCacheV2500: {}
+    });
+  }
+})();
+
+/* __V2500_MP4_ROUTINE_PRESEED__ */
+if (window.TELC && typeof window.TELC.registerDefaults === 'function') {
+  window.TELC.registerDefaults({ routineStepChecksV2500: {} });
+}
+/* __V2500_MP5_STUDY_3PATHS_PRESEED__ */
+if (window.TELC && typeof window.TELC.registerDefaults === 'function') {
+  window.TELC.registerDefaults({ studyActivePathV2500: 'exam', studyHubOverviewOpenV2500: true });
+}
+/* __V2500_MP6_CONCIERGE_PRESEED__ */
+if (window.TELC && typeof window.TELC.registerDefaults === 'function') {
+  window.TELC.registerDefaults({ conciergeLastAutoOpenedIsoV2500: '' });
+}

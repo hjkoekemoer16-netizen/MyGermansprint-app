@@ -21,6 +21,14 @@
   var CORE = B.CORE || TELC._coreRef;
   var PRESETS = B.PRESETS || TELC.PRESETS_V221 || {};
   var GMAPS = B.GMAPS || {};
+  /* __V2500_MP1_PHASES_AND_BRIEFUI_FIX__ */
+  var PHASES = B.PHASES || [
+    [1, 'Phase 1: Diagnostic & A1–A2 Core Repair', 'Core Foundation', ['Day-1 Diagnostic: telc Test 1 + Bonus 01', 'Repair Verb Position 2, Inversion & Nebensatz Verb-End', 'Master Core Grammar Maps 1–16']],
+    [2, 'Phase 2: High-Volume Output & Vocab Maps', 'Output & Vocab', ['Daily Timed Brief + Zero-Prep Speaking (60% weight)', 'Complete A2–B1 Vocab Maps (17–46 + 50)', 'Drill B1 Signal Connectors']],
+    [3, 'Phase 3: Full Timed Test 2 & B1/B2 Stretch', 'B1 Lock -> B2 Stretch', ['Complete Full Timed telc Test 2', 'Remediate flagged grammar maps (⚑)', 'Upgrade with obwohl, trotzdem, falls, sodass']],
+    [4, 'Phase 4: Test 3, Oral Sims & Taper', 'Exam Readiness', ['Complete Timed Test 3 Dress Rehearsal', 'Daily zero-prep 3-part Oral simulations', 'Polish Redemittel & Nomen-Verb-Verbindungen']]
+  ];
+  var briefUi = B.briefUi = B.briefUi || { openGrade: {}, delId: '' };
   var WRITE_PROMPTS = B.WRITE_PROMPTS || [];
   var v235CmdUi = B.v235CmdUi || {};
   var redrill = B.redrill || { active: false, ids: [], answers: {}, results: null };
@@ -108,7 +116,7 @@
       var cntBox = function (lbl, ck, mx) { return '<div class="sc"><div class="font-bold text-xs">' + lbl + ': ' + st[ck] + (mx < 99 ? '/'+mx : '') + '</div><div class="flex gap-1 mt-1"><button type="button" data-act="step-cnt" data-ck="' + ck + '" data-mx="' + mx + '" data-d="-1" class="bg !px-2.5">-</button><button type="button" data-act="step-cnt" data-ck="' + ck + '" data-mx="' + mx + '" data-d="1" class="bp flex-1">+1</button></div></div>'; };
       return '<div class="space-y-3.5"><div class="grid grid-cols-1 md:grid-cols-3 gap-3"><div class="cd"><div class="flex justify-between text-xs font-extrabold"><span>110 Sprachbausteine</span><span class="text-indigo-700">' + sbT + '/110 (' + sbPct + '%)</span></div><div class="w-full bg-slate-100 h-2 rounded-full mt-1.5 overflow-hidden"><div class="bg-indigo-600 h-full" style="width:' + sbPct + '%"></div></div><div class="grid grid-cols-2 gap-2 mt-2.5">' + cntBox('70-Book','sb70Count',70) + cntBox('40-Book','sb40Count',40) + '</div></div>' +
         '<div class="cd"><div class="text-xs font-extrabold">Kindle Stories &amp; Small Talk</div><div class="grid grid-cols-2 gap-2 mt-3">' + cntBox('Stories','storiesCount',99) + cntBox('Small Talk','smallTalkCount',99) + '</div></div>' +
-        '<div class="cd text-xs space-y-1.5"><div class="font-extrabold">Mind Maps Progress</div><div>Grammar Maps (1–16): <strong>' + Object.keys(GMAPS).filter(function (k) { return st.mapDone[k]; }).length + '/16</strong> • Flagged (⚑): <strong class="text-rose-600">' + Object.keys(GMAPS).filter(function (k) { return st.mapFlag[k]; }).length + '</strong></div><div>Vocab Maps (17–46, 50): <strong>' + vMaps.filter(function (k) { return st.mapDone[k]; }).length + '/31</strong></div></div></div>' +
+        '<div class="cd text-xs space-y-1.5"><div class="flex flex-wrap items-center justify-between gap-1.5"><span class="font-extrabold">Mind Maps &amp; 120 Visual Maps</span><button type="button" data-act="study-sub" data-sub="vgm" id="v2500-open-vgm-from-roadmap" class="bp !py-0.5 !px-2.5 !text-[11px] font-extrabold">📘 Open 120 Maps &rarr;</button></div><div>Grammar Maps (1–16): <strong>' + Object.keys(GMAPS).filter(function (k) { return st.mapDone[k]; }).length + '/16</strong> • Flagged (⚑): <strong class="text-rose-600">' + Object.keys(GMAPS).filter(function (k) { return st.mapFlag[k]; }).length + '</strong></div><div>Vocab Maps (17–46, 50): <strong>' + vMaps.filter(function (k) { return st.mapDone[k]; }).length + '/31</strong></div></div></div>' +
         /* __V231_MP3_ROADMAP_GALLERY_VGM__ */
         (function renderDriveRoadmapSection() {
           var DS = TELC.DriveSync, files = (DS && DS.getFiles) ? DS.getFiles() : [];

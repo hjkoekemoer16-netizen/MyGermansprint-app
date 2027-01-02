@@ -1007,25 +1007,18 @@
   });
 
   /* Keep floating badge & context subtitle synchronized across tab navigations & Cloud Sync */
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v234GbSync) {
-    var prevRM = TELC.renderMain;
-    var wrapRM = function () {
-      prevRM.apply(TELC, arguments);
+  /* __V2500_MP2_BUS_30_A__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-30-gb-sync', 58, function () {
       installTeacherHook();
       renderGeistesblitzShell(true);
-    };
-    wrapRM._v234GbSync = true;
-    TELC.renderMain = wrapRM;
-  }
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v234GbSync) {
-    var prevRS = TELC.renderStudyStage;
-    var wrapRS = function () {
-      installTeacherHook();
-      prevRS.apply(TELC, arguments);
-      renderGeistesblitzShell(true);
-    };
-    wrapRS._v234GbSync = true;
-    TELC.renderStudyStage = wrapRS;
+    });
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('v2500-30-gb-sync-study', 58, function () {
+        installTeacherHook();
+        renderGeistesblitzShell(true);
+      });
+    }
   }
 
   renderGeistesblitzShell(false);
@@ -1305,14 +1298,9 @@
     TELC.Geistesblitz.refresh = wrapRefresh;
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2381Bulb) {
-    var prevRM = TELC.renderMain;
-    var wrapRM = function () {
-      prevRM.apply(TELC, arguments);
-      applyBulbDockedPosition();
-    };
-    wrapRM._v2381Bulb = true;
-    TELC.renderMain = wrapRM;
+  /* __V2500_MP2_BUS_30_B__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-30-bulb-pos', 59, applyBulbDockedPosition);
   }
 
   applyBulbDockedPosition();

@@ -18,28 +18,12 @@
     }
   }
 
-  if (typeof TELC.renderMain === 'function' && !TELC.renderMain._v2411HdrSync) {
-    var prevRM = TELC.renderMain;
-    var wrapRM = function () {
-      var res = prevRM.apply(TELC, arguments);
-      syncPhoneTopHdrHeight();
-      requestAnimationFrame(syncPhoneTopHdrHeight);
-      return res;
-    };
-    wrapRM._v2411HdrSync = true;
-    TELC.renderMain = wrapRM;
-  }
-
-  if (typeof TELC.renderStudyStage === 'function' && !TELC.renderStudyStage._v2411HdrSync) {
-    var prevRS = TELC.renderStudyStage;
-    var wrapRS = function () {
-      var res = prevRS.apply(TELC, arguments);
-      syncPhoneTopHdrHeight();
-      requestAnimationFrame(syncPhoneTopHdrHeight);
-      return res;
-    };
-    wrapRS._v2411HdrSync = true;
-    TELC.renderStudyStage = wrapRS;
+  /* __V2500_MP2_BUS_03B__ */
+  if (typeof TELC.onAfterRender === 'function') {
+    TELC.onAfterRender('v2500-03b-hdr-sync', 22, syncPhoneTopHdrHeight);
+    if (typeof TELC.onAfterStudyRender === 'function') {
+      TELC.onAfterStudyRender('v2500-03b-hdr-sync-study', 22, syncPhoneTopHdrHeight);
+    }
   }
 
   window.addEventListener('resize', syncPhoneTopHdrHeight, { passive: true });

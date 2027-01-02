@@ -105,9 +105,9 @@
     }
 
     var PHONE_STUDY_GROUPS = [
-      ['👩‍🏫 Head Coach, Report & Shelf', ['teachermode', 'readinessreport', 'multitrackfach', 'shelfvault', 'triagearchitect', 'roadmap', 'mockexams', 'vgm']],
-      ['⚡ Core Builders & Dictionary', ['ponsdict', 'atomicergo', 'grammar', 'verbs', 'sentbuilder', 'vocab']],
-      ['✍️ Skills, Speaking & Audio/OCR Lab', ['audiolabocr', 'lessons', 'cloze', 'drills', 'write', 'oral', 'corrections']]
+      ['🎯 1. AI Exam Command', ['teachermode', 'readinessreport', 'mockexams', 'write', 'oral', 'corrections']],
+      ['🗺️ 2. Easy-Pace Roadmap & Courses', ['roadmap', 'vgm', 'multitrackfach', 'shelfvault']],
+      ['🧰 3. Self-Study Tools & Labs', ['ponsdict', 'atomicergo', 'vocab', 'grammar', 'verbs', 'sentbuilder', 'lessons', 'cloze', 'drills', 'audiolabocr', 'triagearchitect']]
     ];
     function buildPhoneStudyBarInner(tabs) {
       var st = TELC.state, sch = buildSchedule(curDay());
@@ -323,8 +323,12 @@
           '<button type="button" data-act="v234-apply-mon-fri" class="bd w-full !py-1.5 !text-[11px]">📅 Apply This Setup to Upcoming Mon–Fri</button>' +
         '</div></div>';
 
+      /* __V2500_MP4_ROUTINE_SETTINGS_HOOK__ */
+      var zone5Routine = (TELC.RoutineStewardship && typeof TELC.RoutineStewardship.renderSettingsBar === 'function')
+        ? TELC.RoutineStewardship.renderSettingsBar(d, cfg)
+        : '';
       return '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 pt-2.5 border-t border-slate-200/80 text-xs">' +
-        zone1 + zone2 + zone3 + zone4 + '</div>';
+        zone1 + zone2 + zone3 + zone4 + '</div>' + zone5Routine;
     }
     var openSchedEditors = {}, schedBlurTimer = null;
 
@@ -1888,10 +1892,9 @@
     var v2381StudyUi = { phoneDrawerOpen: false };
 
     var STUDY_RAIL_GROUPS = [
-      ['', ['teachermode', 'readinessreport']],
-      ['🎯 EXAMS, SHELF & TRIAGE', ['multitrackfach', 'shelfvault', 'triagearchitect', 'roadmap', 'mockexams', 'vgm']],
-      ['⚡ CORE BUILDERS & DICT', ['ponsdict', 'atomicergo', 'grammar', 'verbs', 'sentbuilder', 'vocab']],
-      ['✍️ SKILLS, SPEAKING & LAB', ['audiolabocr', 'lessons', 'cloze', 'drills', 'write', 'oral', 'corrections']]
+      ['🎯 1. AI EXAM COMMAND', ['teachermode', 'readinessreport', 'mockexams', 'write', 'oral', 'corrections']],
+      ['🗺️ 2. EASY-PACE ROADMAP', ['roadmap', 'vgm', 'multitrackfach', 'shelfvault']],
+      ['🧰 3. SELF-STUDY & DRILLS', ['ponsdict', 'atomicergo', 'vocab', 'grammar', 'verbs', 'sentbuilder', 'lessons', 'cloze', 'drills', 'audiolabocr', 'triagearchitect']]
     ];
 
     function splitTabIconAndLabel(rawLabel) {
@@ -1974,7 +1977,7 @@
           used[id] = 1;
           var item = byId[id];
           var parsed = splitTabIconAndLabel(item[1]);
-          var isOn = (id === st.studySubTab);
+          var isOn = (!st.studyHubOverviewOpenV2500 && id === st.studySubTab);
           var hasVaultDot = (id === 'corrections' && actCorrs > 0 && !isOn);
           var iconFace = (id === 'teachermode')
             ? '<svg class="v2392-teacher-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true"><path d="M12 3L2.5 8l9.5 5 9.5-5L12 3z" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round"/><path d="M6.5 10.4v4.8c0 1.9 2.5 3.5 5.5 3.5s5.5-1.6 5.5-3.5v-4.8" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.5 8.5v5.5" stroke="currentColor" stroke-width="1.95" stroke-linecap="round"/><circle cx="20.5" cy="14.6" r="1.25" fill="currentColor"/></svg>'
@@ -2074,6 +2077,7 @@
     });
     window.addEventListener('scroll', hideStudyRailTooltip, { passive: true });
 
+    /* __V2500_MP5_STUDY_STAGE_3PATHS__ */
     TELC.renderStudyStage = function () {
       hideStudyRailTooltip();
       v2381StudyUi.phoneDrawerOpen = false;
@@ -2081,9 +2085,9 @@
       var ws = document.getElementById('study-workspace');
       if (!el || !ws || TELC.state.activeTab !== 'study') { TELC.renderMain(); return; }
 
-      var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
       var st = TELC.state;
+      var SH3 = TELC.StudyHub3Paths;
 
       ws.setAttribute('data-desk-rail', TELC.RailLayout ? TELC.RailLayout.resolve('studyDeskRailMode') : (st.studyRailCollapsed !== false ? 'collapsed' : 'expanded'));
       ws.setAttribute('data-phone-rail', st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons');
@@ -2093,33 +2097,48 @@
         bar.innerHTML = buildStudyRailInnerHtml(tabs);
       }
       var pulseEl = document.getElementById('v2381-study-pulse-bar');
-      if (pulseEl) pulseEl.innerHTML = buildMergedStudyPulseBarHtml(tabs);
+      if (pulseEl) {
+        pulseEl.innerHTML = (SH3 && typeof SH3.renderHeaderHtml === 'function')
+          ? SH3.renderHeaderHtml(tabs)
+          : buildMergedStudyPulseBarHtml(tabs);
+      }
 
       var drHost = document.getElementById('v2381-phone-drawer-host');
       if (drHost) drHost.innerHTML = buildPhoneSlideDrawerInnerHtml(tabs);
 
-      el.innerHTML = (TELC.renderStudyPriorityStrip ? TELC.renderStudyPriorityStrip() : '') + stageHtml;
+      if (SH3 && typeof SH3.renderStageHtml === 'function') {
+        el.innerHTML = SH3.renderStageHtml(tabs, renderStudyStageHTML);
+      } else {
+        var stageHtml = renderStudyStageHTML();
+        el.innerHTML = (TELC.renderStudyPriorityStrip ? TELC.renderStudyPriorityStrip() : '') + stageHtml;
+      }
       if (TELC.StudioTTS && TELC.StudioTTS.schedulePrewarm) TELC.StudioTTS.schedulePrewarm();
     };
 
     TELC.views.study = function () {
       hideStudyRailTooltip();
       var st = TELC.state;
-      var stageHtml = renderStudyStageHTML();
       var tabs = getStudyTabList();
+      var SH3 = TELC.StudyHub3Paths;
       var deskAttr = TELC.RailLayout ? TELC.RailLayout.resolve('studyDeskRailMode') : (st.studyRailCollapsed !== false ? 'collapsed' : 'expanded');
       var phAttr = st.phoneStudyRailMode === 'hidden' ? 'hidden' : 'icons';
+      var pulseHtml = (SH3 && typeof SH3.renderHeaderHtml === 'function')
+        ? SH3.renderHeaderHtml(tabs)
+        : buildMergedStudyPulseBarHtml(tabs);
+      var stageInner = (SH3 && typeof SH3.renderStageHtml === 'function')
+        ? SH3.renderStageHtml(tabs, renderStudyStageHTML)
+        : ((TELC.renderStudyPriorityStrip ? TELC.renderStudyPriorityStrip() : '') + renderStudyStageHTML());
 
       return renderTimerBanner() +
         '<div id="v2381-phone-drawer-host">' + buildPhoneSlideDrawerInnerHtml(tabs) + '</div>' +
         '<div id="study-workspace" data-desk-rail="' + deskAttr + '" data-phone-rail="' + phAttr + '">' +
-          '<div id="v2381-study-pulse-bar" class="cd !py-2 !px-3">' + buildMergedStudyPulseBarHtml(tabs) + '</div>' +
+          '<div id="v2381-study-pulse-bar" class="cd !py-2 !px-3">' + pulseHtml + '</div>' +
           '<div id="study-rail-slot">' +
             '<nav id="study-subbar" data-v2381-rail="1" data-auto-hover="' + (st.studyRailAutoHover ? '1' : '0') + '" aria-label="German Study Modules" class="cd !p-2 flex flex-col gap-1">' +
               buildStudyRailInnerHtml(tabs) +
             '</nav>' +
           '</div>' +
-          '<div id="study-stage" class="min-w-0">' + (TELC.renderStudyPriorityStrip ? TELC.renderStudyPriorityStrip() : '') + stageHtml + '</div>' +
+          '<div id="study-stage" class="min-w-0">' + stageInner + '</div>' +
         '</div>';
     };
 
@@ -3400,6 +3419,8 @@
       CORE: CORE,
       PRESETS: PRESETS,
       GMAPS: GMAPS,
+      PHASES: PHASES,
+      briefUi: briefUi,
       WRITE_PROMPTS: WRITE_PROMPTS,
       v235CmdUi: v235CmdUi,
       redrill: redrill,

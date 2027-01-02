@@ -1064,12 +1064,9 @@
     syncActiveTabAttr();
   };
 
-  if (typeof TELC.renderStudyStage === 'function') {
-    var prevRS = TELC.renderStudyStage;
-    TELC.renderStudyStage = function () {
-      prevRS.apply(this, arguments);
-      syncActiveTabAttr();
-    };
+  /* __V2500_MP2_BUS_03C__ */
+  if (typeof TELC.onAfterStudyRender === 'function') {
+    TELC.onAfterStudyRender('v2500-03c-active-tab', 12, syncActiveTabAttr);
   }
 
   syncActiveTabAttr();

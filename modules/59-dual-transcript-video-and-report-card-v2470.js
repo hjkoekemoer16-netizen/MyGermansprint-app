@@ -845,7 +845,7 @@
     TELC.onAfterStudyRender('v2470-teacher-reportcard-banner', 50, function () {
       var st = TELC.state;
       if (!st || st.activeTab !== 'study' || st.studySubTab !== 'teachermode') return;
-      if (document.getElementById('v2470-teacher-rc-banner')) return;
+      if (document.getElementById('v2470-teacher-rc-banner') || document.getElementById('v2500-study-3path-header')) return;
       var stage = document.querySelector('#study-stage, #study-plugin-host, [data-study-stage]');
       if (!stage || !stage.firstElementChild) return;
       var rep = computeFourSkillsAndReport();
@@ -862,6 +862,8 @@
   }
 
   TELC.ReadinessReport = {
+    setSubView: function (s) { ui.subView = (s === 'video9010') ? 'video9010' : 'report'; },
+    getSubView: function () { return ui.subView || 'report'; },
     computeFourSkillsAndReport: computeFourSkillsAndReport,
     openReportCard: function () {
       if (TELC.state) {
